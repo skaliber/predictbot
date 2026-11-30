@@ -15,6 +15,7 @@
 import { flag } from './screening.js';
 import { devigProportional } from '../betting/odds.js';
 import { slipProbability } from './sieve.js';
+import { weighFiveDollar } from './fiveDollarCheck.js';
 
 /** Prag de mișcare a pieței (pp, de-vigat) împotriva pick-ului ca să conteze. */
 export const MARKET_MOVE_PP = 5;
@@ -259,10 +260,12 @@ const pct = (x) => `${(x * 100).toFixed(0)}%`;
  * @param {object|null} ext        intrarea din JSON-ul scores24 pentru meci
  * @param {object} ctx             { home, away, marketOdds: [o1,ox,o2] | null }
  */
-export function weighPick(ours, ext, { home, away, marketOdds = null } = {}) {
+export function weighPick(ours, ext, { home, away, marketOdds = null, modelProb = null } = {}) {
   const fm = ext?.fotmob?.ok ? orientFotmob(ext.fotmob) : null;
   const fb = ext?.forebet?.found ? orientForebet(ext.forebet) : null;
-  const out = { selection: ours, found: !!ext?.found || !!fm || !!fb, verdict: 'negăsit', pro: [], contra: [], flags: [], relations: [] };
+  // 5DollarFootballAPI (Bet365): intră doar pe lista scurtă, deci poate lipsi și când scores24 există
+  const fd = ext?.fivedollar ?? null;
+  const out = { selection: ours, found: !!ext?.found || !!fm || !!fb || !!fd?.found, verdict: 'negăsit', pro: [], contra: [], flags: [], relations: [] };
   if (!ext?.found) {
     // `tried` = the pages the agent opened in Chrome; without them "not found" cannot be checked
     const tried = Array.isArray(ext?.tried) ? ext.tried.filter(Boolean) : [];
@@ -272,7 +275,7 @@ export function weighPick(ours, ext, { home, away, marketOdds = null } = {}) {
         : 'Meciul n-a fost găsit pe scores24 și nu e notat unde s-a căutat — fără a doua opinie; verifică manual.',
       { tried }));
     // FotMob may still have the match: continue only with its part
-    if (!fm && !fb) return out;
+    if (!fm && !fb && !fd) return out;
   }
   // The page was opened but has no "Latest news": different from "not found" and from "no absences"
   if (ext.found && ext.news_found === false) {
@@ -371,6 +374,11 @@ export function weighPick(ours, ext, { home, away, marketOdds = null } = {}) {
     if (note) out.flags.push(flag('FOTMOB_LINEUP', 'note', note.message, note.meta));
   }
   if (fb) weighForebet(ours, fb, out);
+  if (fd) {
+    const w = weighFiveDollar(ours, fd, { modelProb });
+    out.flags.push(...w.flags); out.pro.push(...w.pro); out.contra.push(...w.contra);
+    out.bet365 = { market_prob: w.market_prob, opening_prob: w.opening_prob, drift_pp: w.drift_pp };
+  }
 
   const ed = ext.editor_pick?.expert;
   if (ed && ed.won + ed.lost > 0) out.expert = { ...ed, hit_rate: ed.won / (ed.won + ed.lost) };
@@ -427,7 +435,8 @@ export function crossCheck(report, external, { top = 4 } = {}) {
   for (const p of report.sieve?.play ?? []) weighed[p.slug] = weighPick(p.pick, matches[p.slug], ctxOf(p.slug));
   for (const s of report.slips ?? []) for (const l of s.legs) {
     const slug = l.slug ?? l.match?.slug;
-    weighed[`${slug}|${l.pick?.selection}`] = weighPick(l.pick?.selection, matches[slug], ctxOf(slug));
+    const modelProb = Number.isFinite(l.pick?.prob_pct) ? l.pick.prob_pct / 100 : null;
+    weighed[`${slug}|${l.pick?.selection}`] = weighPick(l.pick?.selection, matches[slug], { ...ctxOf(slug), modelProb });
   }
   return {
     source: external?.source ?? 'scores24',

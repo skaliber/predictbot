@@ -142,6 +142,37 @@ insuficient, duplicare de identitate de echipă (bug: două `team_id` pentru
 același club), sau plafon de lambda depășit. Dacă un club mare apare cu istoric
 aproape gol, e probabil bug de duplicare, nu incertitudine reală. Menționează-l.
 
+## Pasul 2b — cotele Bet365 din 5DollarFootballAPI, doar pe lista scurtă
+
+**Bugetul e mic: 60 de cereri pe oră** pe tot contul (plan Free, plus un
+plafon de 20/min). De aceea pasul vine **după** motor și atinge doar lista
+scurtă: sita cu rezervele și legurile din bilete (max. 8 meciuri). Nu îl rula
+niciodată pe tot slate-ul.
+
+```bash
+NODE_USE_ENV_PROXY=1 node scripts/fiveDollarOdds.js --report="$TMP/report.json" \
+  --out=data/external/5dollar-<YYYY-MM-DD>.json
+```
+
+- Cheia e în env, ca `FIVE_DOLAR_APIKEY`. Dacă lipsește, scriptul iese cu codul
+  3 și pasul se sare. Spune asta în raport și nu inventa cote.
+- Cost per rulare: 1–3 cereri pentru lista meciurilor (ferestre de 24h) + 1
+  cerere per candidat, deci ~10 din 60. Rezumatul de pe stdout arată câte
+  cereri s-au consumat și câte au rămas în fereastră.
+- Răspunsurile stau în cache (`data/cache/`, 30 min pentru cote, 6h pentru
+  liste), așa că o rulare repetată în aceeași oră nu mai consumă buget.
+- Scriptul se oprește singur dacă atinge `--max-calls` (implicit 20), dacă
+  fereastra coboară sub `--reserve` (implicit 10 cereri rămase) sau dacă
+  primește 429. Ce a strâns până atunci rămâne valid. Meciurile neverificate
+  apar cu `found: false` și motivul.
+- Planul Free acoperă doar ligile top-5 europene. Pentru Liga I, Portugalia
+  și celelalte, `found: false` e normal.
+
+Ce aduce: probabilitatea pieței (Bet365, de-vigată) pe **Over/Under și BTTS**,
+unde până acum aveam cote doar pe 1X2, plus mișcarea cotei de la deschidere până
+acum. Fișierul intră în cântărire la 3b, cu `--fivedollar`. Ca la scores24,
+pick-ul nu se schimbă.
+
 ## Pasul 3 — a doua opinie: scores24.live, FotMob și Forebet, într-un browser real
 
 **Scopul: cântărire, nu copiere.** Pick-urile rămân ale noastre. Nu înlocui o
@@ -432,8 +463,12 @@ Un meci negăsit pe scores24, dar găsit pe FotMob, se scrie cu `"found": false`
 echipa altfel decât ambele variante, adaugă `"side": "home"|"away"` pe el.
 
 ```bash
-node scripts/crossCheck.js --report="$TMP/report.json" --external=data/external/scores24-<data>.json --top=4 --markdown
+node scripts/crossCheck.js --report="$TMP/report.json" --external=data/external/scores24-<data>.json \
+  --fivedollar=data/external/5dollar-<data>.json --top=4 --markdown
 ```
+
+`--fivedollar` e opțional: dacă Pasul 2b s-a sărit, îl lași deoparte. Merge și
+doar cu `--fivedollar`, fără `--external`, când browserul n-a fost disponibil.
 
 Scriptul (`src/bot/externalCheck.js`, testat) face cântărirea determinist:
 
@@ -448,6 +483,11 @@ Scriptul (`src/bot/externalCheck.js`, testat) face cântărirea determinist:
 | `EXTERNAL_NOT_FOUND` | note | meciul n-a fost găsit (mesajul listează `tried`; fără `tried` cere verificare manuală) |
 | `EXTERNAL_NO_NEWS` | note | pagina găsită, dar fără „Latest news" — lotul nu e verificat din sursa asta |
 | `FOREBET_DISAGREES` | note | modelul Forebet alege un rezultat incompatibil cu pick-ul nostru (procentele lui în mesaj); nu mută tier-ul |
+| `BET365_DRIFT` | downgrade | Bet365 a coborât șansa pick-ului cu ≥5pp de la prima cotă (de-vigat) |
+| `BET365_NOT_FAVOURED` | downgrade | pentru Bet365, pick-ul are sub 50%. Contează mai ales la legurile pe goluri/BTTS, unde până acum nu aveam piață |
+| `BET365_MODEL_GAP` | note | modelul nostru e cu ≥10pp peste Bet365. Spune „probabil greșește modelul" (BACKTEST.md), nu „value" |
+| `BET365_PRICE` | note | probabilitatea Bet365 de acum și de la deschidere, ca reper |
+| `FIVEDOLLAR_NOT_COVERED` / `FIVEDOLLAR_NO_MARKET` | note | meci în afara planului / neverificat (buget) sau fără preț pe piața aleasă |
 | `FOTMOB_LINEUP` | note | formații, rating pe linii, atacul părții noastre vs apărarea adversă; spune tipul de echipă (`lastStarting11` / `predicted` / `confirmed`). Nu mișcă tier-ul, nu e validat pe istoric |
 
 Absențele FotMob intră în aceleași reguli `EXTERNAL_KEY_ABSENCE` /

@@ -185,6 +185,16 @@ rămân ale noastre** — scores24 doar coboară în sită / înjumătățește 
 contrazice, are absențe pe partea noastră sau cota s-a mutat ≥5pp. Acordul lor
 nu promovează nimic până nu e măsurat pe istoric.
 
+**Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,
+`src/bot/fiveDollarCheck.js`, `scripts/fiveDollarOdds.js`). Cheia e
+`FIVE_DOLAR_APIKEY` (cu un singur L, așa e setată în env). Planul Free are **60
+de cereri/oră pe tot contul** și acoperă doar top-5 ligi. De aceea scriptul
+rulează doar pe lista scurtă de după motor (sita + legurile, max. 8 meciuri):
+~10 cereri, cache pe disc și oprire singură la `--max-calls`, la rezervă sau la
+429. Aduce piața pe Over/Under și BTTS plus mișcarea cotei de la deschidere.
+Efectul e la fel de prudent ca la scores24 (`BET365_DRIFT`,
+`BET365_NOT_FAVOURED`).
+
 ## Comenzi
 
 ```bash
