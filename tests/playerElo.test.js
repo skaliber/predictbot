@@ -88,6 +88,16 @@ test('normFixture: variante de nume de câmpuri', () => {
   assert.equal(c.home, 'Kiel');
 });
 
+test('normFixture: formatul live /v1/fixtures (kickoff_time, provisional.p_*, *_team_elo)', () => {
+  const f = normFixture({ fixture_id: 1651509, kickoff_time: '2026-11-30T01:07:00+00:00', league_name: 'Liga MX', home_team_id: 2278,
+    home_team: 'Guadalajara Chivas', away_team_id: 2292, away_team: 'CF Pachuca', lineup_prediction_available: false,
+    provisional: { p_home: 0.534499, p_draw: 0.257225, p_away: 0.208276, home_team_elo: 2078, away_team_elo: 1978 } });
+  assert.deepEqual([f.id, f.home, f.away, f.date, f.league, f.home_id], [1651509, 'Guadalajara Chivas', 'CF Pachuca', '2026-11-30', 'Liga MX', 2278]);
+  assert.deepEqual([f.home_elo, f.away_elo], [2078, 1978]);
+  close(f.provisional[0] + f.provisional[1] + f.provisional[2], 1);
+  close(f.provisional[0], 0.534499 / 1.0);
+});
+
 test('normScorelines + goalMarkets: din scoruri exacte (probabilități sau cote) → Over 2.5 și BTTS', () => {
   const sl = normScorelines([{ score: '1-0', probability: 0.2 }, { score: '1-1', probability: 0.2 }, { score: '2-1', probability: 0.3 }, { score: '0-0', probability: 0.3 }]);
   const g = goalMarkets(sl);
