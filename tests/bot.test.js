@@ -47,9 +47,19 @@ test('runBot calculează edge, EV și Kelly când primește cote', () => {
   assert.ok(r.reasoning.bullets.some((b) => b.includes('de-vig')));
 });
 
-test('runBot alege NO BET când cotele nu lasă edge', () => {
-  // Cotă 1.30 pentru gazde ⇒ piața cere ~75%, modelul dă ~65%.
+test('runBot: cotele 1X2 fără edge nu mai elimină piețele de goluri fără cotă', () => {
+  // Cotă 1.30 pentru gazde ⇒ piața cere ~75%, modelul dă ~65%: niciun 1X2 nu trece.
   const r = runBot(clone(), { personalityId: 'statisticianul', odds: { '1x2': [1.30, 5.5, 9.0] }, simulations: 2000 });
+  assert.notEqual(r.market, '1x2');
+  if (r.selection) {
+    assert.equal(r.pick_unpriced, true);
+    assert.equal(r.edge_pct, null);
+    assert.ok(r.confidence >= 58);
+  }
+});
+
+test('runBot alege NO BET când cotele nu lasă edge (value-hunter cere cote)', () => {
+  const r = runBot(clone(), { personalityId: 'value-hunter', odds: { '1x2': [1.30, 5.5, 9.0] }, simulations: 2000 });
   assert.equal(r.selection, null);
   assert.equal(r.prediction, 'NO BET');
   assert.ok(r.no_bet_reason.includes('praguri'));
@@ -149,6 +159,44 @@ test('selectPick exclude egalul pentru Statisticianul', () => {
   const p = getPersonality('statisticianul');
   const candidates = [{ market: '1x2', selection: 'X', label: 'Egal', model_prob: 0.9, model_prob_pct: 90 }];
   assert.equal(selectPick(candidates, p, { hasOdds: false }).pick, null);
+});
+
+// Cazul Espanyol–Getafe (2026-11-30): cote doar pe 1X2, niciuna peste pragul de edge,
+// iar Sub 2.5 (fără cotă) la 72%. Înainte, filtrul de edge arunca tăcut piața de goluri.
+const espanyolCandidates = () => [
+  { market: '1x2', selection: '1', label: 'Gazde', model_prob: 0.454, model_prob_pct: 45.4, edge_pct: -1.8, ev_pct: -5 },
+  { market: '1x2', selection: 'X', label: 'Egal', model_prob: 0.305, model_prob_pct: 30.5, edge_pct: 1.4, ev_pct: 2 },
+  { market: '1x2', selection: '2', label: 'Oaspeți', model_prob: 0.241, model_prob_pct: 24.1, edge_pct: 0.4, ev_pct: -1 },
+  { market: 'over_under', selection: 'Under 2.5', label: 'Sub 2.5', model_prob: 0.727, model_prob_pct: 72.7 },
+  { market: 'btts', selection: 'BTTS No', label: 'GG Nu', model_prob: 0.661, model_prob_pct: 66.1 },
+];
+
+test('selectPick: cu cote 1X2 sub prag, piața fără cotă rămâne eligibilă pe încredere', () => {
+  const r = selectPick(espanyolCandidates(), getPersonality('ai-analyst'), { hasOdds: true });
+  assert.equal(r.pick.selection, 'Under 2.5');
+  assert.equal(r.pick.unpriced, true);
+  assert.equal(r.unpriced, true);
+  assert.equal(r.alternatives[0].selection, 'BTTS No'); // ordonat pe încredere
+});
+
+test('selectPick: o piață cotată care trece edge-ul are prioritate față de una fără cotă', () => {
+  const c = espanyolCandidates();
+  c[0].edge_pct = 4.2; c[0].model_prob_pct = 55; c[0].model_prob = 0.55;
+  const r = selectPick(c, getPersonality('ai-analyst'), { hasOdds: true });
+  assert.equal(r.pick.selection, '1');
+  assert.ok(!r.pick.unpriced);
+  assert.ok(r.alternatives.every((a) => Number.isFinite(a.edge_pct)));
+});
+
+test('selectPick: value-hunter (requireOdds) nu cade pe piețe fără cotă', () => {
+  const r = selectPick(espanyolCandidates(), getPersonality('value-hunter'), { hasOdds: true });
+  assert.equal(r.pick, null);
+  assert.match(r.reason_no_bet, /edge/);
+});
+
+test('selectPick: piața fără cotă tot trebuie să treacă pragul de încredere', () => {
+  const c = espanyolCandidates().map((x) => (x.edge_pct === undefined ? { ...x, model_prob_pct: 50 } : x));
+  assert.equal(selectPick(c, getPersonality('ai-analyst'), { hasOdds: true }).pick, null);
 });
 
 test('buildReasoning produce text fără pariu', () => {
