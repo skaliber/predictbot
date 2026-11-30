@@ -176,6 +176,15 @@ Flag-uri cu `severity: exclude` scot pick-ul; `downgrade` îl coboară din SAFE;
 `note` doar se raportează. Dacă adaugi o regulă nouă, adaug-o în
 `src/bot/screening.js` cu test, nu în SKILL.md.
 
+**A doua opinie (scores24.live).** Agentul navighează cu browserul (Cloudflare
+dă 403 la `curl`), extrage pagina meciului cu
+`.claude/skills/bets/scores24-extract.js` și scrie
+`data/external/scores24-<data>.json`; `scripts/crossCheck.js` +
+`src/bot/externalCheck.js` cântăresc determinist. Regula de bază: **pick-urile
+rămân ale noastre** — scores24 doar coboară în sită / înjumătățește miza când
+contrazice, are absențe pe partea noastră sau cota s-a mutat ≥5pp. Acordul lor
+nu promovează nimic până nu e măsurat pe istoric.
+
 ## Comenzi
 
 ```bash
