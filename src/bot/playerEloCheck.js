@@ -39,12 +39,13 @@ const teamName = (row, side) => {
   if (typeof t === 'string') return t;
   return first(t ?? {}, 'name', 'club', 'team_name', 'short_name') ?? first(row, `${side}_name`, `${side}_team_name`);
 };
-const teamElo = (row, side) => num(first(row, `${side}.elo`, `${side}_team.elo`, `teams.${side}.elo`, `${side}_elo`, `${side}Elo`, `elo.${side}`, `team_elo.${side}`));
+const teamElo = (row, side) => num(first(row, `${side}.elo`, `${side}_team.elo`, `teams.${side}.elo`, `${side}_elo`, `${side}Elo`, `elo.${side}`, `team_elo.${side}`,
+  `provisional.${side}_team_elo`, `${side}_team_elo`));
 const teamId = (row, side) => first(row, `${side}.id`, `${side}_team.id`, `teams.${side}.id`, `${side}_id`, `${side}_team_id`);
 
 /** Un rând din /v1/fixtures → forma noastră. */
 export function normFixture(row) {
-  const ko = first(row, 'kickoff_utc', 'kickoff', 'kick_off', 'start_time', 'utc_date', 'date_utc', 'datetime', 'date');
+  const ko = first(row, 'kickoff_utc', 'kickoff_time', 'kickoff', 'kick_off', 'start_time', 'utc_date', 'date_utc', 'datetime', 'date');
   const iso = typeof ko === 'number' ? new Date(ko * (ko < 1e12 ? 1000 : 1)).toISOString() : ko ? String(ko) : null;
   return {
     id: first(row, 'id', 'fixture_id', 'match_id'),
