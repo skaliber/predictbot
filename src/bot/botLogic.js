@@ -228,7 +228,18 @@ export function selectPick(candidates, personality, { hasOdds }) {
     pool = pool.filter((c) => !(c.market === '1x2' && c.selection === favourite?.selection));
     if (underdog && !pool.includes(underdog)) pool.push(underdog);
   }
-  if (hasOdds) pool = pool.filter((c) => (c.edge_pct ?? -Infinity) >= minEdge);
+  // Cu cote: piețele cotate trebuie să treacă pragul de edge. Piețele fără cotă
+  // (tipic Over/Under și BTTS, când API-ul dă doar 1X2) nu se aruncă tăcut: rămân
+  // rezervă pe încredere, folosită doar dacă nicio piață cotată nu trece. Fără
+  // asta, apariția cotelor 1X2 elimina pick-uri pe goluri valide (Espanyol–Getafe).
+  // Personalitățile cu requireOdds (value-hunter) rămân doar pe piețe cotate.
+  let unpriced = false;
+  if (hasOdds) {
+    const priced = pool.filter((c) => Number.isFinite(c.edge_pct) && c.edge_pct >= minEdge);
+    const noPrice = policy.requireOdds ? [] : pool.filter((c) => !Number.isFinite(c.edge_pct));
+    unpriced = !priced.length && noPrice.length > 0;
+    pool = priced.length ? priced : noPrice;
+  }
 
   if (!pool.length) {
     return {
@@ -239,12 +250,13 @@ export function selectPick(candidates, personality, { hasOdds }) {
     };
   }
 
-  const rankBy = policy.rankBy ?? (hasOdds ? 'ev' : 'confidence');
+  const rankBy = unpriced ? 'confidence' : (policy.rankBy ?? (hasOdds ? 'ev' : 'confidence'));
   const score = (c) => (rankBy === 'edge' ? (c.edge_pct ?? -1e9)
     : rankBy === 'ev' ? (c.ev_pct ?? c.model_prob_pct)
     : c.model_prob_pct);
   pool.sort((a, b) => score(b) - score(a));
-  return { pick: pool[0], alternatives: pool.slice(1, 4) };
+  const pick = unpriced ? { ...pool[0], unpriced: true } : pool[0];
+  return { pick, alternatives: pool.slice(1, 4), unpriced };
 }
 
 /**
@@ -348,6 +360,8 @@ export function runBot(bundle, options = {}) {
     market: pick?.market ?? null,
     confidence: pick ? pick.model_prob_pct : null,
     edge_pct: pick?.edge_pct ?? null,
+    // Pick pe o piață fără cotă, deși meciul are cote 1X2: doar încredere de model.
+    pick_unpriced: !!pick?.unpriced,
     ev_percent: pick?.ev_pct ?? null,
     kelly_stake: pick?.kelly_stake ?? null,
     no_bet_reason: pick ? null : reason_no_bet,

@@ -72,6 +72,9 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
   ];
   if (!bundle.market_odds) {
     flags.push(flag('NO_ODDS', 'note', 'Fără cote de piață pentru acest meci — edge-ul nu poate fi calculat.'));
+  } else if (analysis.pick_unpriced) {
+    flags.push(flag('NO_ODDS', 'note',
+      `Fără cotă pentru „${analysis.selection}" (API-ul dă cote doar pe 1X2) — edge-ul nu poate fi calculat; ales doar pe încredere de model.`));
   } else if (analysis.selection) {
     const sel = analysis.candidates?.find((c) => c.selection === analysis.selection);
     flags.push(...marketRealityCheck({
