@@ -112,11 +112,20 @@ export async function listMatches({ status, league, from, to, page, limit = MAX_
   if (page !== undefined) {
     return (await listMatchesPage({ status, league, from, to, page, limit: Math.min(limit, MAX_PAGE_LIMIT) })).matches;
   }
+  // The page size stays the same on every page: the API computes offset = (page - 1) * limit,
+  // so a smaller limit on the last page (60 → 50 + 10) would ask for matches 11–20 again instead of 51–60.
+  const pageSize = Math.min(MAX_PAGE_LIMIT, limit);
   const out = [];
+  const seen = new Set();
   for (let p = 1; out.length < limit; p++) {
-    const pageSize = Math.min(MAX_PAGE_LIMIT, limit - out.length);
     const { matches, pagination } = await listMatchesPage({ status, league, from, to, page: p, limit: pageSize });
-    out.push(...matches);
+    for (const m of matches) {
+      // safety net: a list that changes between pages must not put the same match in twice
+      const key = m?.slug ?? m?.id;
+      if (key !== undefined && seen.has(key)) continue;
+      if (key !== undefined) seen.add(key);
+      out.push(m);
+    }
     if (!matches.length) break;
     if (pagination && p >= pagination.pages) break;
     if (!pagination && matches.length < pageSize) break;

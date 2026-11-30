@@ -98,7 +98,8 @@ test('listMatches paginează când limit depășește maximul API-ului (50)', as
   try {
     const all = await listMatches({ status: 'TIMED', limit: 120 });
     assert.equal(all.length, 120);
-    assert.deepEqual(requested.map((r) => r.limit), [50, 50, 20]);
+    // Same page size on every page: with [50, 50, 20], page 3 would be offset 40 (matches 41–60 again), not 101–120.
+    assert.deepEqual(requested.map((r) => r.limit), [50, 50, 50]);
     assert.deepEqual(requested.map((r) => r.page), [1, 2, 3]);
     assert.equal(new Set(all.map((m) => m.slug)).size, 120, 'fără duplicate între pagini');
   } finally { globalThis.fetch = realFetch; }

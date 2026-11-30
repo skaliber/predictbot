@@ -53,6 +53,39 @@ test('request reîncearcă pe 429 respectând ratelimit-reset', async () => {
   } finally { globalThis.fetch = realFetch; limiter.blockedUntil = 0; }
 });
 
+/** Server fals cu paginare offset = (page - 1) * limit, ca API-ul real. */
+function pagedFetch(total, requests) {
+  return async (url) => {
+    const q = new URL(url).searchParams;
+    const page = Number(q.get('page')); const limit = Number(q.get('limit'));
+    requests.push({ page, limit });
+    const start = (page - 1) * limit;
+    const matches = [];
+    for (let i = start; i < Math.min(start + limit, total); i++) matches.push({ slug: `m-${i + 1}` });
+    return new Response(JSON.stringify({
+      matches, pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    }), { status: 200 });
+  };
+}
+
+for (const [limit, total] of [[60, 127], [127, 127], [100, 127], [50, 127], [60, 55], [7, 127]]) {
+  test(`listMatches limit=${limit} din ${total}: fiecare meci o dată, în ordine, fără goluri`, async () => {
+    const { listMatches, limiter, MAX_PAGE_LIMIT } = await import('../src/dataFetcher.js');
+    limiter.blockedUntil = 0;
+    const requests = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = pagedFetch(total, requests);
+    try {
+      const out = await listMatches({ limit });
+      const expected = Array.from({ length: Math.min(limit, total) }, (_, i) => `m-${i + 1}`);
+      assert.deepEqual(out.map((m) => m.slug), expected);
+      // Mărimea paginii nu se schimbă între pagini: altfel offset-ul paginii 2 sare înapoi.
+      assert.equal(new Set(requests.map((r) => r.limit)).size, 1, JSON.stringify(requests));
+      assert.ok(requests.every((r) => r.limit <= MAX_PAGE_LIMIT));
+    } finally { globalThis.fetch = realFetch; }
+  });
+}
+
 test('fetchMatchBundle cere models + sursele opționale, și nu cade pe cele lipsă', async () => {
   const { fetchMatchBundle, limiter } = await import('../src/dataFetcher.js');
   limiter.blockedUntil = 0;
