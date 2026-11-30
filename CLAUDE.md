@@ -195,6 +195,15 @@ rulează doar pe lista scurtă de după motor (sita + legurile, max. 8 meciuri):
 Efectul e la fel de prudent ca la scores24 (`BET365_DRIFT`,
 `BET365_NOT_FAVOURED`).
 
+**PlayerElo** (`src/lib/playerElo.js`, `src/bot/playerEloCheck.js`,
+`scripts/playerElo.js`). Cheia e `PLAYERELO_API_KEY`. Cota e **500 de cereri pe
+LUNĂ**. `/v1/usage` e gratuit, iar bugetul zilei e (rămase − 20) / zile rămase,
+max. 8. Rulează tot doar pe lista scurtă. Predicția per meci se cere doar cu
+echipele anunțate sau pentru legurile pe goluri. E un model, nu o piață: estimarea
+provizorie dă doar note; doar lineup-based sub 40% dă `PLAYERELO_LINEUP_AGAINST`
+(downgrade). OpenAPI-ul nu publică schemele, deci normalizatorii acceptă mai
+multe nume de câmpuri și semnalează `format_warning` când nu recunosc nimic.
+
 ## Comenzi
 
 ```bash

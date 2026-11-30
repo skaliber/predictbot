@@ -6,28 +6,30 @@
  *
  *   node scripts/betslips.js --hours=48 --top=6 > /tmp/report.json
  *   node scripts/crossCheck.js --report=/tmp/report.json --external=data/external/scores24-2026-11-30.json \
- *     [--fivedollar=data/external/5dollar-2026-11-30.json] [--top=4] [--markdown]
- * Cel puțin una dintre --external și --fivedollar.
+ *     [--fivedollar=data/external/5dollar-2026-11-30.json] [--playerelo=data/external/playerelo-2026-11-30.json] [--top=4] [--markdown]
+ * Cel puțin una dintre --external, --fivedollar și --playerelo.
  */
 import { readFileSync } from 'node:fs';
 import { crossCheck } from '../src/bot/externalCheck.js';
 import { mergeFiveDollar } from '../src/bot/fiveDollarCheck.js';
+import { mergePlayerElo } from '../src/bot/playerEloCheck.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const [k, v] = s.slice(2).split('='); return [k, v ?? true]; }));
-if (!args.report || (!args.external && !args.fivedollar)) {
-  process.stderr.write('Folosire: node scripts/crossCheck.js --report=<betslips.json> [--external=<scores24.json>] [--fivedollar=<5dollar.json>] [--top=4] [--markdown]\n');
+if (!args.report || (!args.external && !args.fivedollar && !args.playerelo)) {
+  process.stderr.write('Folosire: node scripts/crossCheck.js --report=<betslips.json> [--external=<scores24.json>] [--fivedollar=<5dollar.json>] [--playerelo=<playerelo.json>] [--top=4] [--markdown]\n');
   process.exit(2);
 }
 
 const report = JSON.parse(readFileSync(args.report, 'utf8'));
 const scores24 = args.external ? JSON.parse(readFileSync(args.external, 'utf8')) : { source: 'scores24', matches: {} };
-const external = args.fivedollar ? mergeFiveDollar(scores24, JSON.parse(readFileSync(args.fivedollar, 'utf8'))) : scores24;
+const withFd = args.fivedollar ? mergeFiveDollar(scores24, JSON.parse(readFileSync(args.fivedollar, 'utf8'))) : scores24;
+const external = args.playerelo ? mergePlayerElo(withFd, JSON.parse(readFileSync(args.playerelo, 'utf8'))) : withFd;
 const res = crossCheck(report, external, { top: Number(args.top ?? 4) });
 
 function markdown() {
   const name = new Map((report.sieve?.play ?? []).map((p) => [p.slug, `${p.match.home} – ${p.match.away}`]));
-  const L = [`## A doua opinie — ${[args.external && 'scores24', args.fivedollar && 'Bet365 (5DollarFootballAPI)'].filter(Boolean).join(' + ')}`, ''];
+  const L = [`## A doua opinie — ${[args.external && 'scores24', args.fivedollar && 'Bet365 (5DollarFootballAPI)', args.playerelo && 'PlayerElo'].filter(Boolean).join(' + ')}`, ''];
   L.push('| Meci | Pick-ul nostru | Verdict | Pentru | Împotrivă |');
   L.push('|---|---|---|---|---|');
   for (const p of report.sieve?.play ?? []) {
@@ -53,6 +55,8 @@ function markdown() {
   if (warn.length) L.push('', '**De cântărit:**', ...[...new Set(warn)]);
   const bud = external.fivedollar_budget;
   if (bud) L.push('', `_Bet365 via 5DollarFootballAPI: ${bud.calls} cereri (${bud.cache_hits ?? 0} din cache), rămase în fereastra orară: ${bud.remaining ?? '?'}${bud.stopped ? ` — oprit: ${bud.stopped}` : ''}._`);
+  const peb = external.playerelo_budget;
+  if (peb) L.push('', `_PlayerElo: ${peb.calls} cereri (${peb.cache_hits ?? 0} din cache), buget azi ${peb.allowance_today ?? '?'}, cotă lunară rămasă: ${peb.usage?.remaining ?? '?'}${peb.stopped ? ` — oprit: ${peb.stopped}` : ''}._`);
   L.push('', '_Sursele externe nu sunt validate pe istoricul nostru: acordul lor nu urcă niciun pick, doar dezacordul cere prudență._');
   return L.join('\n');
 }

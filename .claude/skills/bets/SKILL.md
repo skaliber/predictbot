@@ -173,6 +173,39 @@ unde până acum aveam cote doar pe 1X2, plus mișcarea cotei de la deschidere p
 acum. Fișierul intră în cântărire la 3b, cu `--fivedollar`. Ca la scores24,
 pick-ul nu se schimbă.
 
+## Pasul 2c — PlayerElo, tot doar pe lista scurtă
+
+**Bugetul e și mai mic: 500 de cereri pe LUNĂ** (~16 pe zi). PlayerElo e un model
+independent, construit din Elo-ul jucătorilor (nu din rezultatele echipei). Dă
+probabilități 1X2 provizorii cu zile înainte și **lineup-based** după ce se
+anunță echipele (~20 min înainte de start).
+
+```bash
+NODE_USE_ENV_PROXY=1 node scripts/playerElo.js --report="$TMP/report.json" \
+  --out=data/external/playerelo-<YYYY-MM-DD>.json
+```
+
+- Cheia e `PLAYERELO_API_KEY`. Dacă lipsește, scriptul iese cu codul 3 și pasul
+  se sare. Spune asta în raport.
+- `/v1/usage` nu consumă din cotă. Scriptul îl citește întâi și își calculează
+  **bugetul zilei = (rămase − 20) / zile rămase din lună**, plafonat la
+  `--max-calls` (implicit 8). Rezumatul arată cota lunară rămasă.
+- Cost obișnuit: 1–3 cereri pentru meciurile zilei (`/v1/fixtures?date=`, cu
+  paginarea oprită când toți candidații zilei au fost găsiți), plus
+  `/v1/fixtures/{id}/prediction` **doar** unde aduce ceva: echipe deja anunțate
+  sau leguri pe goluri (scorurile exacte dau Over/BTTS). Cache 3h pe liste și
+  30 min pe predicții.
+- **Când îl rulezi contează.** Cu zile înainte primești doar estimarea
+  provizorie (notă). Rulat cu ~20 min înainte de start, primești predicția cu
+  echipele reale, singura care poate da `downgrade`. Dacă utilizatorul joacă
+  aproape de start, rulează-l atunci.
+- Dacă rezumatul spune „ATENȚIE: format necunoscut", câmpurile API-ului nu sunt
+  cele așteptate. `format_warning` din fișier conține cheile reale ale
+  primului rând. Spune-o în raport și nu folosi datele. Normalizatorul
+  (`src/bot/playerEloCheck.js`, `normFixture`) trebuie adaptat, cu test.
+
+Fișierul intră la 3b cu `--playerelo`. Pick-ul nu se schimbă.
+
 ## Pasul 3 — a doua opinie: scores24.live, FotMob și Forebet, într-un browser real
 
 **Scopul: cântărire, nu copiere.** Pick-urile rămân ale noastre. Nu înlocui o
@@ -464,11 +497,13 @@ echipa altfel decât ambele variante, adaugă `"side": "home"|"away"` pe el.
 
 ```bash
 node scripts/crossCheck.js --report="$TMP/report.json" --external=data/external/scores24-<data>.json \
-  --fivedollar=data/external/5dollar-<data>.json --top=4 --markdown
+  --fivedollar=data/external/5dollar-<data>.json --playerelo=data/external/playerelo-<data>.json \
+  --top=4 --markdown
 ```
 
-`--fivedollar` e opțional: dacă Pasul 2b s-a sărit, îl lași deoparte. Merge și
-doar cu `--fivedollar`, fără `--external`, când browserul n-a fost disponibil.
+`--fivedollar` și `--playerelo` sunt opționale: dacă pasul 2b sau 2c s-a sărit,
+le lași deoparte. Merge și fără `--external`, când browserul n-a fost
+disponibil, cu condiția să ai cel puțin una dintre cele trei surse.
 
 Scriptul (`src/bot/externalCheck.js`, testat) face cântărirea determinist:
 
@@ -488,6 +523,10 @@ Scriptul (`src/bot/externalCheck.js`, testat) face cântărirea determinist:
 | `BET365_MODEL_GAP` | note | modelul nostru e cu ≥10pp peste Bet365. Spune „probabil greșește modelul" (BACKTEST.md), nu „value" |
 | `BET365_PRICE` | note | probabilitatea Bet365 de acum și de la deschidere, ca reper |
 | `FIVEDOLLAR_NOT_COVERED` / `FIVEDOLLAR_NO_MARKET` | note | meci în afara planului / neverificat (buget) sau fără preț pe piața aleasă |
+| `PLAYERELO_LINEUP_AGAINST` | downgrade | cu echipele anunțate, PlayerElo dă pick-ului sub 40%. E informație de lot pe care motorul n-o vede |
+| `PLAYERELO_DISAGREES` | note | estimarea provizorie (înainte de echipe) dă pick-ului sub 40%. Spune „reverifică după anunțarea echipelor" |
+| `PLAYERELO_PRICE` / `PLAYERELO_ELO` | note | probabilitatea lor pe pick (provizorie sau lineup-based) și Team Elo-ul celor două echipe |
+| `PLAYERELO_NOT_FOUND` / `PLAYERELO_NO_MARKET` | note | meci negăsit / neverificat (buget) sau fără probabilitate pe piața aleasă |
 | `FOTMOB_LINEUP` | note | formații, rating pe linii, atacul părții noastre vs apărarea adversă; spune tipul de echipă (`lastStarting11` / `predicted` / `confirmed`). Nu mișcă tier-ul, nu e validat pe istoric |
 
 Absențele FotMob intră în aceleași reguli `EXTERNAL_KEY_ABSENCE` /

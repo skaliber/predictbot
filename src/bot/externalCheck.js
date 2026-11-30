@@ -16,6 +16,7 @@ import { flag } from './screening.js';
 import { devigProportional } from '../betting/odds.js';
 import { slipProbability } from './sieve.js';
 import { weighFiveDollar } from './fiveDollarCheck.js';
+import { weighPlayerElo } from './playerEloCheck.js';
 
 /** Prag de mișcare a pieței (pp, de-vigat) împotriva pick-ului ca să conteze. */
 export const MARKET_MOVE_PP = 5;
@@ -265,7 +266,9 @@ export function weighPick(ours, ext, { home, away, marketOdds = null, modelProb 
   const fb = ext?.forebet?.found ? orientForebet(ext.forebet) : null;
   // 5DollarFootballAPI (Bet365): intră doar pe lista scurtă, deci poate lipsi și când scores24 există
   const fd = ext?.fivedollar ?? null;
-  const out = { selection: ours, found: !!ext?.found || !!fm || !!fb || !!fd?.found, verdict: 'negăsit', pro: [], contra: [], flags: [], relations: [] };
+  // PlayerElo: tot doar pe lista scurtă (500 de cereri pe lună)
+  const pe = ext?.playerelo ?? null;
+  const out = { selection: ours, found: !!ext?.found || !!fm || !!fb || !!fd?.found || !!pe?.found, verdict: 'negăsit', pro: [], contra: [], flags: [], relations: [] };
   if (!ext?.found) {
     // `tried` = the pages the agent opened in Chrome; without them "not found" cannot be checked
     const tried = Array.isArray(ext?.tried) ? ext.tried.filter(Boolean) : [];
@@ -275,7 +278,7 @@ export function weighPick(ours, ext, { home, away, marketOdds = null, modelProb 
         : 'Meciul n-a fost găsit pe scores24 și nu e notat unde s-a căutat — fără a doua opinie; verifică manual.',
       { tried }));
     // FotMob may still have the match: continue only with its part
-    if (!fm && !fb && !fd) return out;
+    if (!fm && !fb && !fd && !pe) return out;
   }
   // The page was opened but has no "Latest news": different from "not found" and from "no absences"
   if (ext.found && ext.news_found === false) {
@@ -378,6 +381,11 @@ export function weighPick(ours, ext, { home, away, marketOdds = null, modelProb 
     const w = weighFiveDollar(ours, fd, { modelProb });
     out.flags.push(...w.flags); out.pro.push(...w.pro); out.contra.push(...w.contra);
     out.bet365 = { market_prob: w.market_prob, opening_prob: w.opening_prob, drift_pp: w.drift_pp };
+  }
+  if (pe) {
+    const w = weighPlayerElo(ours, pe);
+    out.flags.push(...w.flags); out.pro.push(...w.pro); out.contra.push(...w.contra);
+    out.playerelo = { prob: w.prob, lineup_based: !!pe.lineup?.lineup_based };
   }
 
   const ed = ext.editor_pick?.expert;
