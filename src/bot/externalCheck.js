@@ -129,6 +129,122 @@ export function sideOf(sel) {
   return null;
 }
 
+/* ---------- FotMob (a third source: lineups, formations, absences) ---------- */
+
+/** FotMob types that mean "does not play". */
+const FOTMOB_OUT = /injur|suspen|red card|international|ill|personal/i;
+
+/**
+ * Brings the FotMob block into OUR home/away orientation. The agent sets `swapped: true`
+ * when FotMob's home team is our away team (the order in the FotMob slug is not home–away).
+ */
+export function orientFotmob(fm) {
+  if (!fm?.swapped) return fm;
+  return { ...fm, swapped: false, home: fm.away, away: fm.home,
+    form_last5: fm.form_last5 ? { home: fm.form_last5.away, away: fm.form_last5.home } : fm.form_last5 };
+}
+
+/**
+ * FotMob's unavailable players → `absences[]` in the same vocabulary as scores24.
+ * `key` = market value at least the team's average starter value (FotMob lists no minutes for
+ * absent players, so value is the only objective importance proxy on the page).
+ */
+export function fotmobAbsences(fm) {
+  const out = [];
+  for (const team of ['home', 'away']) {
+    const t = fm?.[team];
+    if (!t?.unavailable?.length) continue;
+    const avgStarter = Number.isFinite(t.starters_market_value) ? t.starters_market_value / 11 : null;
+    for (const p of t.unavailable) {
+      const doubtful = /doubt|question|50/i.test(String(p.expected_return ?? '')) || /doubt/i.test(String(p.type ?? ''));
+      const status = doubtful ? 'doubtful' : FOTMOB_OUT.test(String(p.type ?? '')) ? 'out' : 'doubtful';
+      const key = avgStarter !== null && Number.isFinite(p.market_value) && p.market_value >= avgStarter;
+      out.push({ team, player: p.name, status, key, source: 'fotmob', reason: p.type ?? null });
+    }
+  }
+  return out;
+}
+
+const lastName = (s) => norm(s).split(' ').filter(Boolean).pop() ?? '';
+
+/** Joins the absences from two sources; the same player (team + last name) appears once, keeping the strictest form. */
+export function mergeAbsences(a = [], b = []) {
+  const rank = { out: 2, doubtful: 1, returned: 0 };
+  const byKey = new Map();
+  for (const x of [...a, ...b]) {
+    if (!x?.player) continue;
+    const k = `${x.team}|${lastName(x.player)}`;
+    const prev = byKey.get(k);
+    if (!prev) { byKey.set(k, { ...x }); continue; }
+    if ((rank[x.status] ?? 0) > (rank[prev.status] ?? 0)) prev.status = x.status;
+    prev.key = prev.key || !!x.key;
+    prev.source = [...new Set(String(`${prev.source ?? 'scores24'},${x.source ?? 'scores24'}`).split(','))].join(',');
+  }
+  return [...byKey.values()];
+}
+
+/**
+ * Lineup-strength note: the attack of the pick's side against the defence of the opponent
+ * (FotMob season ratings). Information only — not validated on our history, it moves no tier.
+ */
+export function fotmobLineupNote(fm, side) {
+  const h = fm?.home, a = fm?.away;
+  if (!h?.formation && !a?.formation) return null;
+  const kind = { lastStarting11: 'ultimul 11 de start (nu e o predicție)', predicted: 'echipă probabilă', confirmed: 'echipă confirmată' }[fm.lineup_type] ?? (fm.lineup_type || 'necunoscut');
+  const r = (x) => (Number.isFinite(x) ? x.toFixed(2) : '–');
+  const desc = (t) => `${t.name ?? '?'} ${t.formation ?? '?'} (rating ${r(t.avg_rating)}; atac ${r(t.by_line?.att?.avg_rating)}, ` +
+    `${t.by_line?.att?.goals ?? 0} goluri; apărare ${r(t.by_line?.def?.avg_rating)})`;
+  let message = `FotMob — ${kind}: ${desc(h ?? {})} vs ${desc(a ?? {})}.`;
+  const meta = { lineup_type: fm.lineup_type ?? null, home: h?.by_line ?? null, away: a?.by_line ?? null };
+  if (side) {
+    const mine = side === 'home' ? h : a, opp = side === 'home' ? a : h;
+    const att = mine?.by_line?.att?.avg_rating, def = opp?.by_line?.def?.avg_rating;
+    if (Number.isFinite(att) && Number.isFinite(def)) {
+      meta.attack_vs_defence = Math.round((att - def) * 100) / 100;
+      message += ` Atacul părții noastre vs apărarea adversă: ${r(att)} vs ${r(def)}.`;
+    }
+  }
+  if (fm.lineup_type === 'lastStarting11') message += ' Reverifică aproape de start, când apare echipa probabilă/confirmată.';
+  return { message, meta };
+}
+
+/* ---------- Forebet (its own 1X2 model, predicted score, average goals) ---------- */
+
+/** Same orientation rule as FotMob: `swapped: true` when Forebet's home team is our away team. */
+export function orientForebet(fb) {
+  if (!fb?.swapped) return fb;
+  const p = fb.probs_1x2, o = fb.odds_1x2;
+  const flip = { '1': '2', '2': '1', X: 'X' };
+  const sc = String(fb.predicted_score ?? '').match(/(\d+)\s*-\s*(\d+)/);
+  return { ...fb, swapped: false,
+    probs_1x2: Array.isArray(p) ? [p[2], p[1], p[0]] : p,
+    odds_1x2: Array.isArray(o) ? [o[2], o[1], o[0]] : o,
+    pick: flip[fb.pick] ?? fb.pick,
+    predicted_score: sc ? `${sc[2]} - ${sc[1]}` : fb.predicted_score };
+}
+
+/**
+ * Forebet next to our pick: agreement or contradiction of its 1X2 pick, its predicted score.
+ * Always `note` — Forebet is not measured on our history, so it moves no tier and no stake.
+ */
+export function weighForebet(ours, fb, out) {
+  const pr = Array.isArray(fb.probs_1x2) ? ` (${fb.probs_1x2.join('/')} %)` : '';
+  if (fb.pick && ['1', 'X', '2'].includes(fb.pick)) {
+    const rel = relation(ours, fb.pick);
+    if (rel === 'contradicts') {
+      out.contra.push(`Forebet alege „${fb.pick}"${pr} — incompatibil cu „${ours}"`);
+      out.flags.push(flag('FOREBET_DISAGREES', 'note',
+        `Modelul Forebet alege „${fb.pick}"${pr}, incompatibil cu „${ours}". Informativ: Forebet nu e validat pe istoricul nostru.`));
+    } else if (rel === 'agrees' || rel === 'agrees_weaker') out.pro.push(`Forebet alege „${fb.pick}"${pr} — aceeași direcție`);
+  }
+  const sc = String(fb.predicted_score ?? '').match(/(\d+)\s*-\s*(\d+)/);
+  const set = outcomeSet(ours);
+  if (sc && set) {
+    const [h, a] = [Number(sc[1]), Number(sc[2])];
+    (set(h, a) ? out.pro : out.contra).push(`scorul prezis de Forebet (${h}:${a}) ${set(h, a) ? 'face pick-ul câștigător' : 'pierde pick-ul'}`);
+  }
+}
+
 const IDX = { '1': 0, X: 1, '2': 2 };
 const pct = (x) => `${(x * 100).toFixed(0)}%`;
 
@@ -139,10 +255,24 @@ const pct = (x) => `${(x * 100).toFixed(0)}%`;
  * @param {object} ctx             { home, away, marketOdds: [o1,ox,o2] | null }
  */
 export function weighPick(ours, ext, { home, away, marketOdds = null } = {}) {
-  const out = { selection: ours, found: !!ext?.found, verdict: 'negăsit', pro: [], contra: [], flags: [], relations: [] };
+  const fm = ext?.fotmob?.ok ? orientFotmob(ext.fotmob) : null;
+  const fb = ext?.forebet?.found ? orientForebet(ext.forebet) : null;
+  const out = { selection: ours, found: !!ext?.found || !!fm || !!fb, verdict: 'negăsit', pro: [], contra: [], flags: [], relations: [] };
   if (!ext?.found) {
-    out.flags.push(flag('EXTERNAL_NOT_FOUND', 'note', 'Meciul n-a fost găsit pe scores24 — fără a doua opinie.'));
-    return out;
+    // `tried` = the pages the agent opened in Chrome; without them "not found" cannot be checked
+    const tried = Array.isArray(ext?.tried) ? ext.tried.filter(Boolean) : [];
+    out.flags.push(flag('EXTERNAL_NOT_FOUND', 'note',
+      tried.length
+        ? `Meciul n-a fost găsit pe scores24 (căutat în: ${tried.join(', ')}) — fără a doua opinie.`
+        : 'Meciul n-a fost găsit pe scores24 și nu e notat unde s-a căutat — fără a doua opinie; verifică manual.',
+      { tried }));
+    // FotMob may still have the match: continue only with its part
+    if (!fm && !fb) return out;
+  }
+  // The page was opened but has no "Latest news": different from "not found" and from "no absences"
+  if (ext.found && ext.news_found === false) {
+    out.flags.push(flag('EXTERNAL_NO_NEWS', 'note',
+      'Pagina scores24 a meciului nu are secțiunea „Latest news" — lotul nu e verificat din sursa asta.'));
   }
   const names = { home: [home, ext.teams?.home].filter(Boolean), away: [away, ext.teams?.away].filter(Boolean) };
   const theirs = [
@@ -183,7 +313,11 @@ export function weighPick(ours, ext, { home, away, marketOdds = null } = {}) {
   }
 
   // Absențe: le extrage agentul din „Latest news". Contează doar cele confirmate.
-  const abs = (ext.absences ?? []).filter((x) => x && (x.team === 'home' || x.team === 'away'));
+  // + FotMob's unavailable players (deterministic, see fotmobAbsences); duplicates by name are dropped.
+  const abs = mergeAbsences(
+    (ext.absences ?? []).filter((x) => x && (x.team === 'home' || x.team === 'away')),
+    fm ? fotmobAbsences(fm) : [],
+  );
   const side = sideOf(ours);
   const out_ = (t) => abs.filter((x) => x.team === t && x.status === 'out');
   const fmt = (xs) => xs.map((x) => `${x.player}${x.key ? ' (cheie)' : ''}`).join(', ');
@@ -224,6 +358,12 @@ export function weighPick(ours, ext, { home, away, marketOdds = null } = {}) {
     out.flags.push(flag('EXTERNAL_AGREES', 'note',
       'scores24 merge în aceeași direcție. Informativ — acordul lor nu e validat pe istoric, nu crește tier-ul.'));
   }
+
+  if (fm) {
+    const note = fotmobLineupNote(fm, sideOf(ours));
+    if (note) out.flags.push(flag('FOTMOB_LINEUP', 'note', note.message, note.meta));
+  }
+  if (fb) weighForebet(ours, fb, out);
 
   const ed = ext.editor_pick?.expert;
   if (ed && ed.won + ed.lost > 0) out.expert = { ...ed, hit_rate: ed.won / (ed.won + ed.lost) };

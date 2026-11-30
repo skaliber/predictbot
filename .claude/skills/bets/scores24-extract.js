@@ -47,19 +47,33 @@
     };
   }
 
-  // Știri pe echipe: blocul „Latest news" are câte un h3 per echipă
+  // News per team. The "Latest news" h2 and the team h3s sit in separate wrappers
+  // (seen 2026-11-30), so the h3s are taken in document order up to the next h2,
+  // not from h2.parentElement — that scope has none, and the split was lost.
   const news = [];
-  const nh = [...root.querySelectorAll('h2, h3')].find((h) => /^Latest news$/i.test(h.innerText.trim()));
-  if (nh) {
-    const scope = nh.parentElement;
-    for (const h of scope.querySelectorAll('h3')) {
-      let body = '';
-      for (let n = h.nextElementSibling; n && !/^H[23]$/.test(n.tagName); n = n.nextElementSibling) body += `${n.innerText}\n`;
-      if (body.trim()) news.push({ team: h.innerText.trim(), text: body.trim().slice(0, 2000) });
+  const heads = [...root.querySelectorAll('h2, h3')];
+  const ni = heads.findIndex((h) => h.tagName === 'H2' && /^Latest news$/i.test(h.innerText.trim()));
+  const block = ni >= 0 ? between('Latest news', ['Predicted Lineups', 'Total Goals Prediction', 'Corners Prediction']) : null;
+  if (ni >= 0) {
+    const teamHeads = [];
+    for (let i = ni + 1; i < heads.length && heads[i].tagName === 'H3'; i++) teamHeads.push(heads[i].innerText.trim());
+    // Split the block on the team names, in the order they appear
+    if (block && teamHeads.length) {
+      teamHeads.forEach((team, k) => {
+        const s = block.indexOf(team);
+        if (s < 0) return;
+        const next = teamHeads[k + 1] ? block.indexOf(teamHeads[k + 1], s + team.length) : -1;
+        const txt = block.slice(s + team.length, next > s ? next : undefined).trim();
+        if (txt) news.push({ team, text: txt.slice(0, 2000) });
+      });
     }
-    // Pe multe pagini echipele nu sunt h3 separate — textul vine într-un singur bloc.
-    if (!news.length) news.push({ team: null, text: between('Latest news', ['Predicted Lineups', 'Total Goals Prediction'])?.slice(0, 3000) ?? null });
+    if (!news.length && block) news.push({ team: null, text: block.slice(0, 3000) });
   }
+
+  // The real match date. The URL date (m-DD-MM-YYYY) is NOT the kick-off date — it is the date
+  // the article was created (Espanyol–Getafe: URL 28-11, match on 30/11). It comes from the title.
+  const td = (document.title + ' ' + (root.querySelector('h1')?.innerText ?? '')).match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  const urlDate = location.pathname.match(/\/m-(\d{2})-(\d{2})-(\d{4})-/);
 
   const ld = [...document.querySelectorAll('script[type="application/ld+json"]')]
     .map((s) => { try { return JSON.parse(s.textContent); } catch { return null; } })
@@ -68,6 +82,10 @@
   return {
     url: location.href.split('?')[0],
     title: root.querySelector('h1')?.innerText.trim() ?? document.title,
+    match_date: td ? `${td[3]}-${td[2]}-${td[1]}` : null,
+    url_date: urlDate ? `${urlDate[3]}-${urlDate[2]}-${urlDate[1]}` : null,
+    // false = the page was opened and has no "Latest news" section (not the same as "page not found")
+    news_found: news.some((n) => n.text),
     published_at: ld?.datePublished ?? null,
     odds_1x2: o ? [num(o[1]), num(o[2]), num(o[3])] : null,
     editor_pick: editor,

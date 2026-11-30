@@ -155,3 +155,90 @@ test('crossCheck: raport complet, sita originală păstrată alături', () => {
   assert.equal(r.weighed['s2|BTTS Yes'].verdict, 'prudență', 'BTTS Yes vs „Famalicao nu marchează"');
   assert.equal(r.stakes[0].suggested_stake_ron, 25);
 });
+
+test('weighPick: „negăsit" arată unde s-a căutat, iar pagina fără știri nu e „negăsit"', () => {
+  const ctx = { home: 'Espanyol', away: 'Getafe' };
+  const nf = weighPick('1', { found: false, tried: ['/en/predictions/soccer', '/en/predictions/soccer/spain/laliga'] }, ctx);
+  assert.equal(nf.flags[0].code, 'EXTERNAL_NOT_FOUND');
+  assert.match(nf.flags[0].message, /laliga/);
+  const silent = weighPick('1', { found: false }, ctx);
+  assert.match(silent.flags[0].message, /nu e notat unde s-a căutat/);
+
+  const noNews = weighPick('1', { found: true, news_found: false }, ctx);
+  assert.ok(noNews.flags.some((f) => f.code === 'EXTERNAL_NO_NEWS'));
+  assert.notEqual(noNews.verdict, 'negăsit');
+  const withNews = weighPick('1', { found: true, news_found: true, absences: [] }, ctx);
+  assert.ok(!withNews.flags.some((f) => f.code === 'EXTERNAL_NO_NEWS'));
+});
+
+const fotmobCraiova = {
+  ok: true, lineup_type: 'lastStarting11', swapped: false,
+  home: { name: 'Universitatea Craiova', formation: '3-4-3', avg_rating: 7.44, starters_market_value: 15630980,
+    by_line: { def: { avg_rating: 7.43 }, att: { avg_rating: 7.41, goals: 13 } },
+    unavailable: [{ name: 'Pavlo Isenko', type: 'injury', expected_return: 'Unknown', market_value: 1207425 },
+      { name: 'Ion Rezerva', type: 'injury', expected_return: 'Unknown', market_value: 200000 }] },
+  away: { name: 'Dinamo București', formation: '4-4-2', avg_rating: 7.35, starters_market_value: 11190346,
+    by_line: { def: { avg_rating: 7.26 }, att: { avg_rating: 7.43, goals: 10 } },
+    unavailable: [{ name: 'Alt Jucator', type: 'suspension', expected_return: 'Doubtful', market_value: 900000 }] },
+};
+
+test('fotmobAbsences: out/doubtful și „key" după valoarea de piață față de media titularilor', async () => {
+  const { fotmobAbsences } = await import('../src/bot/externalCheck.js');
+  const abs = fotmobAbsences(fotmobCraiova);
+  const isenko = abs.find((x) => x.player === 'Pavlo Isenko');
+  assert.deepEqual([isenko.team, isenko.status, isenko.key], ['home', 'out', false], '1.2 M < media 1.42 M');
+  assert.equal(abs.find((x) => x.player === 'Alt Jucator').status, 'doubtful');
+  const big = fotmobAbsences({ home: { starters_market_value: 1100000, unavailable: [{ name: 'Star', type: 'injury', market_value: 500000 }] } });
+  assert.equal(big[0].key, true);
+});
+
+test('orientFotmob: swapped inversează gazda/oaspetele în orientarea noastră', async () => {
+  const { orientFotmob } = await import('../src/bot/externalCheck.js');
+  const o = orientFotmob({ ...fotmobCraiova, swapped: true });
+  assert.equal(o.home.name, 'Dinamo București');
+  assert.equal(o.away.name, 'Universitatea Craiova');
+});
+
+test('mergeAbsences: același jucător din două surse apare o dată, cu forma cea mai strictă', async () => {
+  const { mergeAbsences } = await import('../src/bot/externalCheck.js');
+  const m = mergeAbsences([{ team: 'home', player: 'Isenko', status: 'doubtful', key: false }],
+    [{ team: 'home', player: 'Pavlo Isenko', status: 'out', key: true, source: 'fotmob' }]);
+  assert.equal(m.length, 1);
+  assert.deepEqual([m[0].status, m[0].key, m[0].source], ['out', true, 'scores24,fotmob']);
+});
+
+test('weighPick: FotMob singur (scores24 negăsit) dă notă de lot și absențe, nu „negăsit"', () => {
+  const r = weighPick('1', { found: false, tried: ['/en/predictions/soccer'], fotmob: fotmobCraiova },
+    { home: 'CS Universitatea Craiova', away: 'Dinamo Bucuresti' });
+  assert.equal(r.found, true);
+  assert.notEqual(r.verdict, 'negăsit');
+  assert.ok(r.flags.some((f) => f.code === 'EXTERNAL_NOT_FOUND'));
+  const lineup = r.flags.find((f) => f.code === 'FOTMOB_LINEUP');
+  assert.match(lineup.message, /3-4-3/);
+  assert.match(lineup.message, /ultimul 11 de start/);
+  assert.equal(lineup.meta.attack_vs_defence, 0.15, 'atac Craiova 7.41 − apărare Dinamo 7.26');
+  assert.ok(!r.flags.some((f) => f.severity === 'downgrade'), 'nicio absență cheie pe partea noastră');
+});
+
+test('weighPick: absență cheie din FotMob pe partea pick-ului → EXTERNAL_KEY_ABSENCE', () => {
+  const fm = { ok: true, lineup_type: 'predicted',
+    home: { name: 'A', formation: '4-3-3', starters_market_value: 1100000, unavailable: [{ name: 'Star Striker', type: 'injury', market_value: 600000 }] },
+    away: { name: 'B', formation: '4-4-2' } };
+  const r = weighPick('1', { found: true, news_found: true, fotmob: fm }, { home: 'A', away: 'B' });
+  assert.ok(r.flags.some((f) => f.code === 'EXTERNAL_KEY_ABSENCE'));
+  assert.equal(r.verdict, 'prudență');
+});
+
+test('Forebet: contrazicere = notă (nu downgrade), scorul prezis intră la pro/contra, swapped inversează', async () => {
+  const { orientForebet } = await import('../src/bot/externalCheck.js');
+  const ctx = { home: 'Espanyol', away: 'Getafe' };
+  const agree = weighPick('1', { found: false, tried: ['x'], forebet: { found: true, pick: '1', probs_1x2: [50, 27, 23], predicted_score: '2 - 0' } }, ctx);
+  assert.equal(agree.found, true);
+  assert.ok(agree.pro.some((p) => /Forebet alege „1"/.test(p)));
+  assert.ok(agree.pro.some((p) => /2:0/.test(p)));
+  const against = weighPick('1', { found: true, news_found: true, forebet: { found: true, pick: '2', probs_1x2: [25, 25, 50], predicted_score: '0 - 1' } }, ctx);
+  assert.ok(against.flags.some((f) => f.code === 'FOREBET_DISAGREES' && f.severity === 'note'));
+  assert.ok(!against.flags.some((f) => f.severity === 'downgrade'), 'Forebet nu e validat — nu coboară tier-ul');
+  const o = orientForebet({ found: true, swapped: true, pick: '1', probs_1x2: [60, 25, 15], odds_1x2: [1.5, 4, 6], predicted_score: '2 - 1' });
+  assert.deepEqual([o.pick, o.probs_1x2, o.odds_1x2, o.predicted_score], ['2', [15, 25, 60], [6, 4, 1.5], '1 - 2']);
+});
