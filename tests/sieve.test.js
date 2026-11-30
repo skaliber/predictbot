@@ -92,3 +92,23 @@ test('sieveSlate exclude rundele de calificare și meciurile fără semnal', asy
   const { play } = sieveSlate([c('ok'), c('calif', 'QUALIFYING_ROUND'), c('gol', 'NO_ENSEMBLE')]);
   assert.deepEqual(play.map((x) => x.slug), ['ok']);
 });
+
+test('sieveSlate: același slug nu intră de două ori în sită, iar slip2 nu devine p²', async () => {
+  const { sieveSlate } = await import('../src/bot/betslips.js');
+  const c = (slug, market) => ({ slug, flags: [], sieve: sieveScore({ market, model: null }), sieve_inputs: { market, model: null } });
+  // Cazul din 30 nov 2026: Benfica de două ori din paginare greșită
+  const benfica = [0.83, 0.11, 0.06];
+  const { play, slip2 } = sieveSlate([c('benfica', benfica), c('benfica', benfica), c('lecce', [0.15, 0.25, 0.75])]);
+  assert.deepEqual(play.map((m) => m.slug), ['benfica', 'lecce']);
+  assert.equal(new Set(play.map((m) => m.slug)).size, play.length);
+  const pb = play[0].sieve.prob, pl = play[1].sieve.prob;
+  close(slip2, pb * pl);
+  assert.ok(Math.abs(slip2 - pb * pb) > 1e-6, 'nu Benfica la pătrat');
+});
+
+test('uniqueBySlug păstrează prima apariție și ordinea', async () => {
+  const { uniqueBySlug } = await import('../src/bot/betslips.js');
+  const out = uniqueBySlug([{ slug: 'a', n: 1 }, { slug: 'b' }, { slug: 'a', n: 2 }, { slug: 'c' }]);
+  assert.deepEqual(out.map((x) => x.slug), ['a', 'b', 'c']);
+  assert.equal(out[0].n, 1);
+});

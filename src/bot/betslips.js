@@ -14,6 +14,21 @@ import {
 
 const SIDE_OF = { '1': 'home', X: 'draw', '2': 'away' };
 
+/**
+ * Păstrează prima apariție a fiecărui slug. Plasă de siguranță: un bug de
+ * paginare (30 nov 2026) a dublat Benfica în sită și a dat slip2 = p².
+ */
+export function uniqueBySlug(items) {
+  const seen = new Set();
+  return items.filter((x) => {
+    const k = x?.slug;
+    if (k === undefined || k === null) return true;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 /** Miza implicită: două bilete separate de 50 RON, nu unul de 100 (risc diversificat). */
 export const STAKE = { perSlip: 50, slips: 2, legsPerSlip: 3, bankrollCap: 300 };
 
@@ -152,7 +167,7 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
 
 /** Analizează tot slate-ul. */
 export async function analyseSlate({ hoursAhead = 48, hoursMin = 2, league, limit = 60, personalityId } = {}) {
-  const matches = await getUpcomingMatches({ hoursAhead, hoursMin, league, limit });
+  const matches = uniqueBySlug(await getUpcomingMatches({ hoursAhead, hoursMin, league, limit }));
   const results = [];
   for (const m of matches) {
     try {
@@ -222,7 +237,7 @@ export function buildSlips(candidates, { legsPerSlip = STAKE.legsPerSlip, maxSli
  * primele 2 împreună în 71.3%, primele 3 în 56.3% (scripts/sieveReport.js).
  */
 export function sieveSlate(candidates, { top = 4, minProb = 0.5 } = {}) {
-  const pool = candidates
+  const pool = uniqueBySlug(candidates)
     .filter((c) => c.sieve && !c.flags?.some((f) => f.code === 'QUALIFYING_ROUND' || f.code === 'NO_ENSEMBLE'))
     .map((c) => ({ ...c, market: c.sieve_inputs?.market ?? null, model: c.sieve_inputs?.model ?? null }));
   const { play, leave } = rankSlate(pool, { top, minProb });
@@ -233,4 +248,4 @@ export function sieveSlate(candidates, { top = 4, minProb = 0.5 } = {}) {
   };
 }
 
-export default { analyseMatch, analyseSlate, buildSlips, sieveSlate, STAKE };
+export default { analyseMatch, analyseSlate, buildSlips, sieveSlate, uniqueBySlug, STAKE };

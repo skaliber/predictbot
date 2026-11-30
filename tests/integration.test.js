@@ -68,7 +68,7 @@ function pagedFetch(total, requests) {
   };
 }
 
-for (const [limit, total] of [[60, 127], [127, 127], [100, 127], [50, 127], [60, 55], [7, 127]]) {
+for (const [limit, total] of [[60, 60], [60, 127], [127, 127], [100, 127], [50, 127], [60, 55], [7, 127]]) {
   test(`listMatches limit=${limit} din ${total}: fiecare meci o dată, în ordine, fără goluri`, async () => {
     const { listMatches, limiter, MAX_PAGE_LIMIT } = await import('../src/dataFetcher.js');
     limiter.blockedUntil = 0;
