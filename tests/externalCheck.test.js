@@ -242,3 +242,15 @@ test('Forebet: contrazicere = notă (nu downgrade), scorul prezis intră la pro/
   const o = orientForebet({ found: true, swapped: true, pick: '1', probs_1x2: [60, 25, 15], odds_1x2: [1.5, 4, 6], predicted_score: '2 - 1' });
   assert.deepEqual([o.pick, o.probs_1x2, o.odds_1x2, o.predicted_score], ['2', [15, 25, 60], [6, 4, 1.5], '1 - 2']);
 });
+
+test('weighPick: varianta „If the Match Takes a Different Turn" nu contrazice pick-ul (e hedging-ul lor)', () => {
+  const ctx = { home: 'Cagliari', away: 'Milan' };
+  const ext = { found: true, editor_pick: { raw: 'MILAN TO WIN', odds: 1.7 },
+    picks: [{ section: 'If the Match Takes a Different Turn', kind: 'alternative', raw: 'Cagliari to Win or Draw', odds: 2.17 }] };
+  const w = weighPick('2', ext, ctx);
+  assert.ok(!w.flags.some((f) => f.code === 'EXTERNAL_CONTRADICTS'));
+  assert.ok(w.contra.some((c) => c.includes('varianta lor de rezervă')), 'rămâne vizibil ca argument');
+  // Aceeași alegere ca pick principal contrazice
+  const main = weighPick('2', { found: true, picks: [{ section: 'Match Result Prediction', kind: 'main', raw: 'Cagliari to Win or Draw' }] }, ctx);
+  assert.ok(main.flags.some((f) => f.code === 'EXTERNAL_CONTRADICTS'));
+});

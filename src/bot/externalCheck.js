@@ -48,6 +48,9 @@ export function whichTeam(text, names) {
 
 const S = (side) => (side === 'home' ? '1' : '2');
 
+/** Secțiuni scores24 care sunt hedging, nu opinia lor principală: nu declanșează EXTERNAL_CONTRADICTS. */
+export const HEDGE_KINDS = new Set(['alternative', 'player_prop']);
+
 /**
  * Transformă textul unui pick extern în vocabularul nostru de selecții.
  * Întoarce null pentru piețe pe care nu le comparăm (cornere, cartonașe…).
@@ -55,6 +58,8 @@ const S = (side) => (side === 'home' ? '1' : '2');
 export function parseExternalPick(raw, names = {}, { side: forcedSide } = {}) {
   const t = norm(raw);
   if (!t || /corner|card|yellow|booking|foul|shot|offside|throw/.test(t)) return null;
+  // Piețele pe repriză nu se compară cu un pick pe tot meciul
+  if (/\b(first|second|1st|2nd) half\b|half[- ]?time|\bht\b/.test(t)) return null;
   const side = forcedSide ?? whichTeam(t, names);
   const line = (() => { const m = t.match(/\(?\s*([+-]?\d+(?:\.\d+)?)\s*\)?/g); return m ? Number(m.at(-1).replace(/[()\s]/g, '')) : null; })();
 
@@ -277,20 +282,22 @@ export function weighPick(ours, ext, { home, away, marketOdds = null } = {}) {
   const names = { home: [home, ext.teams?.home].filter(Boolean), away: [away, ext.teams?.away].filter(Boolean) };
   const theirs = [
     ...(ext.editor_pick?.raw ? [{ source: 'editor', raw: ext.editor_pick.raw, odds: ext.editor_pick.odds, side: ext.editor_pick.side }] : []),
-    ...(ext.picks ?? []).map((p) => ({ source: p.section ?? 'pick', raw: p.raw, odds: p.odds, side: p.side })),
+    ...(ext.picks ?? []).map((p) => ({ source: p.section ?? 'pick', kind: p.kind, raw: p.raw, odds: p.odds, side: p.side })),
   ];
   for (const p of theirs) {
     const sel = parseExternalPick(p.raw, names, { side: p.side });
     if (!sel) continue;
     const rel = relation(ours, sel);
-    out.relations.push({ ...p, selection: sel, relation: rel });
+    // „If the Match Takes a Different Turn" / pariu pe jucător = hedging-ul lor, nu opinia principală
+    const hedge = HEDGE_KINDS.has(p.kind);
+    out.relations.push({ ...p, selection: sel, relation: rel, ...(hedge ? { hedge: true } : {}) });
     const label = `scores24 (${p.source}): „${p.raw}"${p.odds ? ` @ ${p.odds}` : ''}`;
     if (rel === 'agrees') out.pro.push(`${label} — aceeași direcție`);
     else if (rel === 'agrees_weaker') out.pro.push(`${label} — aceeași direcție, dar aleg varianta mai sigură`);
-    else if (rel === 'contradicts') out.contra.push(`${label} — incompatibil cu „${ours}"`);
+    else if (rel === 'contradicts') out.contra.push(`${label} — incompatibil cu „${ours}"${hedge ? ' (doar varianta lor de rezervă)' : ''}`);
   }
 
-  const contradicted = out.relations.filter((r) => r.relation === 'contradicts');
+  const contradicted = out.relations.filter((r) => r.relation === 'contradicts' && !r.hedge);
   if (contradicted.length) {
     out.flags.push(flag('EXTERNAL_CONTRADICTS', 'downgrade',
       `scores24 recomandă ${contradicted.map((r) => `„${r.raw}"`).join(', ')} — incompatibil cu pick-ul nostru „${ours}". ` +
