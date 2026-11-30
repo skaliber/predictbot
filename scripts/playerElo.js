@@ -74,6 +74,8 @@ try {
     try {
       m.lineup = normPrediction(await client.fixturePrediction(m.fixture_id));
     } catch (err) {
+      // 404 „prediction not found": PlayerElo n-are încă predicție pe meci — nu oprește restul listei
+      if (err?.status === 404) { m.prediction_missing = err.message; continue; }
       if (!(err instanceof BudgetExhausted)) throw err;
       stopped = err.message;
       m.lineup_skipped = `buget: ${stopped}`;
