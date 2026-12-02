@@ -185,6 +185,11 @@ rămân ale noastre** — scores24 doar coboară în sită / înjumătățește 
 contrazice, are absențe pe partea noastră sau cota s-a mutat ≥5pp. Acordul lor
 nu promovează nimic până nu e măsurat pe istoric.
 
+Singura excepție de la „doar prudență" e **rotația**: un pick 1X2 pe o echipă
+care joacă cu rezervele (`rotation[]` în JSON, `level: heavy` sau ≥5 schimbări)
+primește `EXTERNAL_ROTATION` cu `severity: exclude`. Pick-ul iese din sită, iar
+biletul cu el primește `do_not_play`. Piețele de goluri nu sunt atinse.
+
 **Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,
 `src/bot/fiveDollarCheck.js`, `scripts/fiveDollarOdds.js`). Cheia e
 `FIVE_DOLAR_APIKEY` (cu un singur L, așa e setată în env). Planul Free are **60

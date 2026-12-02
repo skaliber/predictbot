@@ -254,3 +254,42 @@ test('weighPick: varianta „If the Match Takes a Different Turn" nu contrazice 
   const main = weighPick('2', { found: true, picks: [{ section: 'Match Result Prediction', kind: 'main', raw: 'Cagliari to Win or Draw' }] }, ctx);
   assert.ok(main.flags.some((f) => f.code === 'EXTERNAL_CONTRADICTS'));
 });
+
+test('rotație masivă pe partea pick-ului 1X2 → exclude (cazul Como–Cremonese)', () => {
+  const ctx = { home: 'Como 1907', away: 'US Cremonese' };
+  const ext = { found: true, news_found: true, rotation: [{ team: 'home', changes: 11, source: 'echipa de start' }] };
+  const w = weighPick('1', ext, ctx);
+  const f = w.flags.find((x) => x.code === 'EXTERNAL_ROTATION');
+  assert.equal(f?.severity, 'exclude');
+  assert.equal(w.verdict, 'exclus');
+  // `level: 'heavy'` fără număr de schimbări (rotație doar anunțată în presă) are același efect
+  assert.equal(weighPick('1', { found: true, rotation: [{ team: 'home', level: 'heavy' }] }, ctx).verdict, 'exclus');
+  // rotația adversarului nu exclude nimic: e argument pentru
+  const opp = weighPick('2', ext, ctx);
+  assert.ok(!opp.flags.some((x) => x.severity === 'exclude'));
+  assert.ok(opp.pro.some((p) => /rotație la adversar/.test(p)));
+});
+
+test('rotație: sub prag e doar notă, iar piețele de goluri nu se exclud', () => {
+  const ctx = { home: 'Rangers', away: 'Dundee United' };
+  const light = weighPick('1', { found: true, rotation: [{ team: 'home', changes: 3 }] }, ctx);
+  assert.ok(light.flags.some((x) => x.code === 'EXTERNAL_ROTATION_NOTE' && x.severity === 'note'));
+  assert.ok(!light.flags.some((x) => x.severity === 'exclude'));
+  const goals = weighPick('Over 1.5', { found: true, rotation: [{ team: 'home', changes: 11 }] }, ctx);
+  assert.ok(!goals.flags.some((x) => x.severity === 'exclude'), 'regula e doar pentru 1X2');
+});
+
+test('rotație: pick-ul exclus iese din sită, iar biletul cu el nu se joacă', () => {
+  const play = [{ slug: 'a', pick: '1', prob: 0.82 }, { slug: 'b', pick: '1', prob: 0.79 }, { slug: 'c', pick: '1', prob: 0.75 }];
+  const ex = { flags: [{ code: 'EXTERNAL_ROTATION', severity: 'exclude' }] };
+  const b = balanceSieve(play, { a: ex }, { top: 2 });
+  assert.deepEqual(b.play.map((p) => p.slug), ['b', 'c'], 'rezerva urcă în locul celui exclus');
+  assert.deepEqual(b.excluded, ['a']);
+  const slips = [{ id: 1, stake_ron: 50, legs: [
+    { slug: 'a', match: { home: 'Como', away: 'Cremonese' }, pick: { selection: '1' } },
+    { slug: 'b', match: { home: 'Dundee', away: 'Celtic' }, pick: { selection: 'Over 1.5' } }] }];
+  const [st] = stakePlan(slips, { 'a|1': ex });
+  assert.equal(st.suggested_stake_ron, 0);
+  assert.equal(st.do_not_play, true);
+  assert.deepEqual(st.excluded_legs, ['Como–Cremonese (1)']);
+});

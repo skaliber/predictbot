@@ -22,6 +22,20 @@ import { weighPlayerElo } from './playerEloCheck.js';
 export const MARKET_MOVE_PP = 5;
 /** Câte absențe confirmate pe partea pick-ului declanșează prudența, chiar fără „key". */
 export const ABSENCE_COUNT = 3;
+/** De la câte schimbări în primul 11 (față de echipa obișnuită) rotația e „masivă". */
+export const ROTATION_CHANGES = 5;
+
+/**
+ * Rotația anunțată, pe echipe. Agentul o scrie din știri sau din echipa de start:
+ * `rotation: [{ team: 'home'|'away', level: 'heavy'|'partial', changes, source }]`.
+ * „Masivă" = `level: 'heavy'` sau cel puțin ROTATION_CHANGES schimbări.
+ */
+export function rotationOf(ext, team) {
+  const r = (ext?.rotation ?? []).find((x) => x && x.team === team);
+  if (!r) return null;
+  const heavy = r.level === 'heavy' || (Number.isFinite(r.changes) && r.changes >= ROTATION_CHANGES);
+  return { ...r, heavy };
+}
 
 const GRID = 9; // scoruri 0..8 — suficient ca să decidă incluziunea/disjuncția seturilor
 
@@ -350,6 +364,23 @@ export function weighPick(ours, ext, { home, away, marketOdds = null, modelProb 
         `Absențe cheie raportate: ${fmt(all.filter((x) => x.key))} — pe o piață de goluri, verifică dacă sunt atacanți/fundași.`));
     }
   }
+  // Rotație: o echipă care joacă cu rezervele nu se pariază pe 1X2 (cazul Como–Cremonese, 2 dec 2026:
+  // 11 schimbări, cotă 1.23, pierdut). E singura regulă externă care scoate pick-ul, nu doar îl coboară.
+  if (side) {
+    const rot = rotationOf(ext, side);
+    const what = rot && `${Number.isFinite(rot.changes) ? `${rot.changes} schimbări` : 'rotație'} în primul 11${rot.source ? ` (${rot.source})` : ''}`;
+    if (rot?.heavy && ours in IDX) {
+      out.flags.push(flag('EXTERNAL_ROTATION', 'exclude',
+        `Echipa pe care mizează „${ours}" joacă cu rezervele: ${what}. Regulă: fără 1X2 pe o echipă rotită masiv.`, { rotation: rot }));
+      out.contra.push(`rotație masivă pe partea noastră: ${what}`);
+    } else if (rot) {
+      out.flags.push(flag('EXTERNAL_ROTATION_NOTE', 'note', `Rotație pe partea pick-ului: ${what}.`, { rotation: rot }));
+      out.contra.push(`rotație pe partea noastră: ${what}`);
+    }
+    const oppRot = rotationOf(ext, side === 'home' ? 'away' : 'home');
+    if (oppRot) out.pro.push(`rotație la adversar${Number.isFinite(oppRot.changes) ? ` (${oppRot.changes} schimbări)` : ''}`);
+  }
+
   const doubtful = abs.filter((x) => x.status === 'doubtful');
   if (doubtful.length) out.flags.push(flag('EXTERNAL_DOUBTFUL', 'note', `Incerți: ${fmt(doubtful)}.`));
 
@@ -392,11 +423,13 @@ export function weighPick(ours, ext, { home, away, marketOdds = null, modelProb 
   if (ed && ed.won + ed.lost > 0) out.expert = { ...ed, hit_rate: ed.won / (ed.won + ed.lost) };
 
   const hasDown = out.flags.some((f) => f.severity === 'downgrade');
-  out.verdict = hasDown ? 'prudență' : out.pro.length && !out.contra.length ? 'susținut' : out.contra.length ? 'mixt' : 'neutru';
+  const hasExclude = out.flags.some((f) => f.severity === 'exclude');
+  out.verdict = hasExclude ? 'exclus' : hasDown ? 'prudență' : out.pro.length && !out.contra.length ? 'susținut' : out.contra.length ? 'mixt' : 'neutru';
   return out;
 }
 
 const cautious = (w) => w?.flags?.some((f) => f.severity === 'downgrade');
+const excluded = (w) => !!w?.flags?.some((f) => f.severity === 'exclude');
 
 /**
  * Sita, recântărită. Pick-urile NU se schimbă și ordinea pieței se păstrează
@@ -404,13 +437,16 @@ const cautious = (w) => w?.flags?.some((f) => f.severity === 'downgrade');
  * necontestate. Lista originală rămâne în raport, alături.
  */
 export function balanceSieve(play, weighed, { top = 4 } = {}) {
-  const clean = play.filter((p) => !cautious(weighed[p.slug]));
-  const flagged = play.filter((p) => cautious(weighed[p.slug]));
+  const out = play.filter((p) => excluded(weighed[p.slug]));
+  const kept = play.filter((p) => !excluded(weighed[p.slug]));
+  const clean = kept.filter((p) => !cautious(weighed[p.slug]));
+  const flagged = kept.filter((p) => cautious(weighed[p.slug]));
   const ordered = [...clean, ...flagged].slice(0, top);
   const withSieve = ordered.map((p) => ({ ...p, sieve: { prob: p.prob } }));
   return {
     play: ordered.map((p) => ({ slug: p.slug, pick: p.pick, prob: p.prob, caution: cautious(weighed[p.slug]) })),
     moved_down: flagged.map((p) => p.slug),
+    excluded: out.map((p) => p.slug),
     slip2: withSieve.length >= 2 ? slipProbability(withSieve, 2) : null,
     slip3: withSieve.length >= 3 ? slipProbability(withSieve, 3) : null,
   };
@@ -422,11 +458,16 @@ export function balanceSieve(play, weighed, { top = 4 } = {}) {
  */
 export function stakePlan(slips, weighed, { min = 25 } = {}) {
   return slips.map((s) => {
-    const risky = s.legs.filter((l) => cautious(weighed[`${l.slug ?? l.match?.slug}|${l.pick?.selection}`]));
-    const stake = risky.length ? Math.max(min, Math.round(s.stake_ron / 2)) : s.stake_ron;
+    const key = (l) => `${l.slug ?? l.match?.slug}|${l.pick?.selection}`;
+    const name = (l) => `${l.match.home}–${l.match.away} (${l.pick.selection})`;
+    const dead = s.legs.filter((l) => excluded(weighed[key(l)]));
+    const risky = s.legs.filter((l) => !excluded(weighed[key(l)]) && cautious(weighed[key(l)]));
+    // un leg exclus scoate biletul: nu se joacă așa cum e
+    const stake = dead.length ? 0 : risky.length ? Math.max(min, Math.round(s.stake_ron / 2)) : s.stake_ron;
     return {
       id: s.id, stake_ron: s.stake_ron, suggested_stake_ron: stake,
-      reasons: risky.map((l) => `${l.match.home}–${l.match.away} (${l.pick.selection})`),
+      reasons: [...dead, ...risky].map(name),
+      ...(dead.length ? { do_not_play: true, excluded_legs: dead.map(name) } : {}),
     };
   });
 }
