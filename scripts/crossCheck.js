@@ -38,8 +38,13 @@ function markdown() {
   }
   L.push('');
   const b = res.sieve_balanced;
-  if (b.moved_down.length) {
-    L.push('**Sita recântărită** (aceleași pick-uri; cele cu prudență coboară):');
+  if (b.excluded?.length) {
+    L.push('**Scoase din sită** (echipa joacă cu rezervele, fără 1X2 pe ea):');
+    for (const slug of b.excluded) L.push(`- ${name.get(slug) ?? slug}`);
+    L.push('');
+  }
+  if (b.moved_down.length || b.excluded?.length) {
+    L.push('**Sita recântărită** (aceleași pick-uri; cele cu prudență coboară, cele excluse ies):');
     b.play.forEach((p, i) => L.push(`${i + 1}. ${name.get(p.slug) ?? p.slug} — **${p.pick}** ${(p.prob * 100).toFixed(0)}%${p.caution ? ' ⚠️' : ''}`));
     const parts = [];
     if (b.slip2) parts.push(`primele 2: **${(b.slip2 * 100).toFixed(0)}%**`);
@@ -49,9 +54,13 @@ function markdown() {
   const changed = res.stakes.filter((s) => s.suggested_stake_ron !== s.stake_ron);
   if (changed.length) {
     L.push('', '**Miză:**');
-    for (const s of changed) L.push(`- Tabel ${s.id}: ${s.stake_ron} → **${s.suggested_stake_ron} RON** (prudență pe ${s.reasons.join(', ')})`);
+    for (const s of changed) {
+      L.push(s.do_not_play
+        ? `- Tabel ${s.id}: **nu se joacă așa** — leg exclus: ${s.excluded_legs.join(', ')}`
+        : `- Tabel ${s.id}: ${s.stake_ron} → **${s.suggested_stake_ron} RON** (prudență pe ${s.reasons.join(', ')})`);
+    }
   }
-  const warn = Object.entries(res.weighed).flatMap(([, w]) => w.flags.filter((f) => f.severity === 'downgrade').map((f) => `- ${f.message}`));
+  const warn = Object.entries(res.weighed).flatMap(([, w]) => w.flags.filter((f) => f.severity === 'downgrade' || f.severity === 'exclude').map((f) => `- ${f.message}`));
   if (warn.length) L.push('', '**De cântărit:**', ...[...new Set(warn)]);
   const bud = external.fivedollar_budget;
   if (bud) L.push('', `_Bet365 via 5DollarFootballAPI: ${bud.calls} cereri (${bud.cache_hits ?? 0} din cache), rămase în fereastra orară: ${bud.remaining ?? '?'}${bud.stopped ? ` — oprit: ${bud.stopped}` : ''}._`);
