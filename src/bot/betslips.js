@@ -2,6 +2,7 @@
  * Construirea biletelor: analizează un slate de meciuri, aplică regulile de
  * screening, și propune bilete de 3 legs.
  */
+import { slipValue } from './slipValue.js';
 import { fetchMatchBundle, getUpcomingMatches, getGranularStats } from '../dataFetcher.js';
 import { runBot } from './botLogic.js';
 import { sieveScore, rankSlate, slipProbability } from './sieve.js';
@@ -228,6 +229,8 @@ export function buildSlips(candidates, { legsPerSlip = STAKE.legsPerSlip, maxSli
       combined_odds: combinedOdds,
       potential_return_ron: combinedOdds ? Math.round(combinedOdds * stake * 100) / 100 : null,
       all_legs_have_odds: withOdds.length === legs.length,
+      // aceeași măsură pentru toate biletele (src/bot/slipValue.js): EV pe probabilitatea pick-ului
+      value: withOdds.length === legs.length ? slipValue(legs.map((l) => ({ odds: l.pick.odds, prob: l.pick.prob_pct / 100 }))) : null,
     });
   }
 

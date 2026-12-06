@@ -231,43 +231,6 @@ export function fotmobLineupNote(fm, side) {
   return { message, meta };
 }
 
-/* ---------- Forebet (its own 1X2 model, predicted score, average goals) ---------- */
-
-/** Same orientation rule as FotMob: `swapped: true` when Forebet's home team is our away team. */
-export function orientForebet(fb) {
-  if (!fb?.swapped) return fb;
-  const p = fb.probs_1x2, o = fb.odds_1x2;
-  const flip = { '1': '2', '2': '1', X: 'X' };
-  const sc = String(fb.predicted_score ?? '').match(/(\d+)\s*-\s*(\d+)/);
-  return { ...fb, swapped: false,
-    probs_1x2: Array.isArray(p) ? [p[2], p[1], p[0]] : p,
-    odds_1x2: Array.isArray(o) ? [o[2], o[1], o[0]] : o,
-    pick: flip[fb.pick] ?? fb.pick,
-    predicted_score: sc ? `${sc[2]} - ${sc[1]}` : fb.predicted_score };
-}
-
-/**
- * Forebet next to our pick: agreement or contradiction of its 1X2 pick, its predicted score.
- * Always `note` — Forebet is not measured on our history, so it moves no tier and no stake.
- */
-export function weighForebet(ours, fb, out) {
-  const pr = Array.isArray(fb.probs_1x2) ? ` (${fb.probs_1x2.join('/')} %)` : '';
-  if (fb.pick && ['1', 'X', '2'].includes(fb.pick)) {
-    const rel = relation(ours, fb.pick);
-    if (rel === 'contradicts') {
-      out.contra.push(`Forebet alege „${fb.pick}"${pr} — incompatibil cu „${ours}"`);
-      out.flags.push(flag('FOREBET_DISAGREES', 'note',
-        `Modelul Forebet alege „${fb.pick}"${pr}, incompatibil cu „${ours}". Informativ: Forebet nu e validat pe istoricul nostru.`));
-    } else if (rel === 'agrees' || rel === 'agrees_weaker') out.pro.push(`Forebet alege „${fb.pick}"${pr} — aceeași direcție`);
-  }
-  const sc = String(fb.predicted_score ?? '').match(/(\d+)\s*-\s*(\d+)/);
-  const set = outcomeSet(ours);
-  if (sc && set) {
-    const [h, a] = [Number(sc[1]), Number(sc[2])];
-    (set(h, a) ? out.pro : out.contra).push(`scorul prezis de Forebet (${h}:${a}) ${set(h, a) ? 'face pick-ul câștigător' : 'pierde pick-ul'}`);
-  }
-}
-
 const IDX = { '1': 0, X: 1, '2': 2 };
 const pct = (x) => `${(x * 100).toFixed(0)}%`;
 
@@ -279,12 +242,11 @@ const pct = (x) => `${(x * 100).toFixed(0)}%`;
  */
 export function weighPick(ours, ext, { home, away, marketOdds = null, modelProb = null } = {}) {
   const fm = ext?.fotmob?.ok ? orientFotmob(ext.fotmob) : null;
-  const fb = ext?.forebet?.found ? orientForebet(ext.forebet) : null;
   // 5DollarFootballAPI (Bet365): intră doar pe lista scurtă, deci poate lipsi și când scores24 există
   const fd = ext?.fivedollar ?? null;
   // PlayerElo: tot doar pe lista scurtă (500 de cereri pe lună)
   const pe = ext?.playerelo ?? null;
-  const out = { selection: ours, found: !!ext?.found || !!fm || !!fb || !!fd?.found || !!pe?.found, verdict: 'negăsit', pro: [], contra: [], flags: [], relations: [] };
+  const out = { selection: ours, found: !!ext?.found || !!fm || !!fd?.found || !!pe?.found, verdict: 'negăsit', pro: [], contra: [], flags: [], relations: [] };
   if (!ext?.found) {
     // `tried` = the pages the agent opened in Chrome; without them "not found" cannot be checked
     const tried = Array.isArray(ext?.tried) ? ext.tried.filter(Boolean) : [];
@@ -294,7 +256,7 @@ export function weighPick(ours, ext, { home, away, marketOdds = null, modelProb 
         : 'Meciul n-a fost găsit pe scores24 și nu e notat unde s-a căutat — fără a doua opinie; verifică manual.',
       { tried }));
     // FotMob may still have the match: continue only with its part
-    if (!fm && !fb && !fd && !pe) return out;
+    if (!fm && !fd && !pe) return out;
   }
   // The page was opened but has no "Latest news": different from "not found" and from "no absences"
   if (ext.found && ext.news_found === false) {
@@ -409,7 +371,6 @@ export function weighPick(ours, ext, { home, away, marketOdds = null, modelProb 
     const note = fotmobLineupNote(fm, sideOf(ours));
     if (note) out.flags.push(flag('FOTMOB_LINEUP', 'note', note.message, note.meta));
   }
-  if (fb) weighForebet(ours, fb, out);
   if (fd) {
     const w = weighFiveDollar(ours, fd, { modelProb });
     out.flags.push(...w.flags); out.pro.push(...w.pro); out.contra.push(...w.contra);

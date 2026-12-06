@@ -67,6 +67,9 @@ export function ownProbFor(selection, own) {
   if (s.includes('over 2.5')) return own.over25;
   if (s.includes('under 2.5')) return own.under25;
   if (s.includes('over 1.5')) return own.over15;
+  if (s.includes('under 1.5')) return 1 - own.over15;
+  if (s.includes('over 3.5')) return own.over35;
+  if (s.includes('under 3.5')) return 1 - own.over35;
   if (s.includes('btts yes') || s === 'gg') return own.btts_yes;
   if (s.includes('btts no') || s === 'ng') return 1 - own.btts_yes;
   return null;
