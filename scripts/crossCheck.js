@@ -11,6 +11,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { crossCheck } from '../src/bot/externalCheck.js';
+import { decisionsMarkdown } from '../src/bot/decisions.js';
 import { mergeFiveDollar } from '../src/bot/fiveDollarCheck.js';
 import { mergePlayerElo } from '../src/bot/playerEloCheck.js';
 
@@ -66,6 +67,14 @@ function markdown() {
   if (bud) L.push('', `_Bet365 via 5DollarFootballAPI: ${bud.calls} cereri (${bud.cache_hits ?? 0} din cache), rămase în fereastra orară: ${bud.remaining ?? '?'}${bud.stopped ? ` — oprit: ${bud.stopped}` : ''}._`);
   const peb = external.playerelo_budget;
   if (peb) L.push('', `_PlayerElo: ${peb.calls} cereri (${peb.cache_hits ?? 0} din cache), buget azi ${peb.allowance_today ?? '?'}, cotă lunară rămasă: ${peb.usage?.remaining ?? '?'}${peb.stopped ? ` — oprit: ${peb.stopped}` : ''}._`);
+  if (res.unverified.length) {
+    const nm = new Map([...(report.candidates ?? []), ...(report.excluded ?? [])].map((c) => [c.slug, `${c.match.home} – ${c.match.away} (${c.match.league})`]));
+    L.push('', `**⚠️ NEVERIFICATE (${res.unverified.length} din ${res.verify_list.length} de pe lista obligatorie)** — deschide-le în browser înainte de răspuns:`);
+    for (const slug of res.unverified) L.push(`- ${nm.get(slug) ?? slug}`);
+  } else if (res.verify_list.length) {
+    L.push('', `_Toate cele ${res.verify_list.length} meciuri de pe lista obligatorie au a doua opinie._`);
+  }
+  L.push('', decisionsMarkdown(res.decisions));
   L.push('', '_Sursele externe nu sunt validate pe istoricul nostru: acordul lor nu urcă niciun pick, doar dezacordul cere prudență._');
   return L.join('\n');
 }

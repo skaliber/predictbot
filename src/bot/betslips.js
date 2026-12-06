@@ -168,8 +168,15 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
   };
 }
 
+/**
+ * Plafonul implicit de meciuri analizate. A fost 60 și tăia slate-ul în zilele
+ * aglomerate (6 dec 2026: 92 de meciuri, 32 rămase pe dinafară fără niciun semn).
+ * `listMatches` paginează, deci un plafon mare costă doar cereri.
+ */
+export const SLATE_LIMIT = 500;
+
 /** Analizează tot slate-ul. */
-export async function analyseSlate({ hoursAhead = 48, hoursMin = 2, league, limit = 60, personalityId } = {}) {
+export async function analyseSlate({ hoursAhead = 48, hoursMin = 2, league, limit = SLATE_LIMIT, personalityId } = {}) {
   const matches = uniqueBySlug(await getUpcomingMatches({ hoursAhead, hoursMin, league, limit }));
   const results = [];
   for (const m of matches) {

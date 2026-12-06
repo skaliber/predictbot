@@ -63,9 +63,52 @@ node scripts/betslips.js --hours=48 --legs=3 --slips=2 --stake=50
 ```
 
 Ieșirea e JSON pe stdout. Opțiuni: `--league=PL`, `--min-tier=SAFE`,
-`--top=4`, `--markdown` (tabele gata făcute, util pentru un răspuns rapid).
+`--top=4`, `--limit=500`, `--markdown` (tabele gata făcute, util pentru un răspuns rapid).
+
+**Slate-ul complet.** `--limit` e implicit 500 (a fost 60 și tăia zilele
+aglomerate: pe 6 dec 2026, 32 din 92 de meciuri au rămas pe dinafară fără
+niciun semn). Dacă raportul are `slate.truncated`, rulează din nou cu
+`--limit` mai mare. Pentru „azi", pune `--hours` cât să acopere toată ziua
+(până la miezul nopții, ora României).
 
 **Secțiunea `sieve` e rezultatul principal.** Prezint-o prima.
+
+Raportul mai are:
+- `decisions[]`: un rând pentru **fiecare** meci, cu decizia și motivele
+  (`src/bot/decisions.js`, testat);
+- `verify_list`: meciurile care **trebuie** verificate complet înainte de
+  răspuns (vezi „Regula: nimic pe dinafară").
+
+## Regula: nimic pe dinafară
+
+Regula vine de la utilizator (6 dec 2026): „verifică fiecare meci, nu lăsa
+nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
+
+1. **Lista obligatorie = `verify_list`.** Intră orice meci cu favorit de piață
+   ≥ 60% sau cu pick pe goluri ≥ 65% (`VERIFY` din `decisions.js`). **Nu** doar
+   primele 6 din sită. Fiecare meci de pe listă trece prin:
+   - **fișa completă** — `scripts/matchDetail.js` (H2H, formă, granular corectat,
+     colțuri și cartonașe, totaluri și handicap PredictCamp);
+   - **calculul propriu** — Poisson din mediile acasă/deplasare
+     (`src/bot/ownEstimate.js`). Dacă diferă cu ≥ 15pp de piață sau de model,
+     spune-o la pick, cu ambele cifre;
+   - **presa și lotul** — scores24 + FotMob + Forebet, în browser (Pasul 3).
+2. **Sub praguri**, meciul se respinge pe reguli, iar motivul din `decisions`
+   spune explicit „fără presă". Nu pretinde că l-ai verificat.
+3. **Bugetele mici rămân pe lista scurtă.** 5DollarFootballAPI (60/oră) și
+   PlayerElo (500/lună) rulează doar pe sită + leguri (max. 8 meciuri).
+   scores24, FotMob, Forebet și PredictCamp n-au buget mic: pe ele verifici
+   toată lista.
+4. **Nu răspunde cât timp `crossCheck` listează meciuri „NEVERIFICATE".**
+   Excepție: meciuri deja începute sau pagini care nu se deschid. Pentru ele
+   scrii în tabel motivul exact (ex. „scores24 negăsit, tried: …"). Nu-i oferi
+   utilizatorului „dacă vrei, verific și…" pentru un meci de pe listă —
+   verificarea face parte din pas, nu e un extra.
+
+```bash
+NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" \
+  --out="$TMP/detail.json" --markdown
+```
 
 ### Cum ordonează sita — validat
 
@@ -280,9 +323,12 @@ rețea, nu cu click pe „închide". Varianta completă, cu `route()`:
   nu a fost verificată". Nu scrie niciodată „nu am găsit știri" pentru un meci a
   cărui pagină nu ai deschis-o.
 
-**Fiecare candidat se deschide în browser, unul câte unul:** toate meciurile din
-`sieve.play`, din legurile din `slips` și rezervele 5–6. Nu te opri după primele
-găsite și nu deduce absența știrilor din lista de pe pagina principală.
+**Fiecare meci din `verify_list` se deschide în browser, unul câte unul:**
+sita, legurile din `slips`, rezervele **și toate celelalte meciuri de pe listă**.
+Nu te opri după primele găsite și nu deduce absența știrilor din lista de pe
+pagina principală. Ca să nu pierzi timp, ia linkurile pe ligă
+(`/en/soccer/l-<țară>-<ligă>/predictions` pe scores24,
+`/leagues/<id>/fixtures` pe FotMob), o dată pe ligă, apoi deschide meciurile.
 
 Pentru fiecare candidat:
 
@@ -570,6 +616,12 @@ promovează nimic** — scores24 nu e validat pe istoricul nostru.
 **Întâi sita** (tabelul `sieve.play`, șansele de bilet `slip2`/`slip3`, lista
 „lasă"). Abia apoi, dacă e relevant, biletele din `slips`.
 
+**Apoi tabelul cu toate meciurile**: `decisions` din ieșirea lui `crossCheck`
+(e deja în `--markdown`). Are un rând pe meci: favorit, model, formă, H2H, pick,
+decizie și motiv. Dacă e lung, trimite-l ca fișier, dar **trimite-l mereu**.
+Pentru meciurile respinse după verificare, adaugă în motiv argumentul concret
+(absență, H2H, dezacord model–piață, calculul propriu), cu cifre.
+
 
 - **Tabele separate, numerotate** (Tabel 1, Tabel 2) — nu un tabel combinat.
 - Coloane: Meci · Ligă · Ora · Pick · Cotă · Model % · Edge · Tier · Susținere.
@@ -631,6 +683,10 @@ date reale: marja se compune. Patru picioare la 90.9% fiecare dau 66.5% rată
 combinat, construiește-l, dar spune-i cifra.
 
 ## Ce să NU faci
+
+- **Nu lăsa pe dinafară un meci din `verify_list`** și nu-l oferi ca „pot să-l
+  verific dacă vrei". Regula vine de la utilizator (6 dec 2026).
+- **Nu răspunde fără tabelul cu toate meciurile** și motivul fiecărei respingeri.
 
 - **Nu propune niciodată 1X2 pe o echipă care joacă cu rezervele**, oricât de
   mică ar fi cota. Regula vine de la utilizator, după Como–Cremonese (2 dec

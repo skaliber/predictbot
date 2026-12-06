@@ -186,6 +186,11 @@ export async function getCornerCardTrends(slug) {
   return request(`/matches/${encodeURIComponent(slug)}/corner-card-trends`);
 }
 
+/** Modelele peste/sub (goluri, colțuri, șuturi pe poartă) și scara de handicap. */
+export async function getMatchTotals(slug) {
+  return request(`/matches/${encodeURIComponent(slug)}/totals`);
+}
+
 /** Statistici de meci (goluri, penalty shootout). */
 export async function getMatchStats(slug) {
   return request(`/matches/${encodeURIComponent(slug)}/stats`);
@@ -282,6 +287,6 @@ export async function getFootballDataFixtures({ competition, dateFrom, dateTo } 
 
 export default {
   toApiDate, listMatches, listMatchesPage, MAX_PAGE_LIMIT, getMatch,
-  getGranularStats, getCornerCardTrends, getMatchStats, limiter, DEFAULT_INCLUDE, extractOdds, getMatchModels, getMatchContext, getBotPredictions,
+  getGranularStats, getCornerCardTrends, getMatchStats, getMatchTotals, limiter, DEFAULT_INCLUDE, extractOdds, getMatchModels, getMatchContext, getBotPredictions,
   getMl1x2, listBots, getUpcomingMatches, fetchMatchBundle, getFootballDataFixtures, ApiError,
 };
