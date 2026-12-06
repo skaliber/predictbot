@@ -48,3 +48,10 @@ test('ownGap semnalează contradicția de la OWN_GAP_PP', () => {
   assert.equal(ownGap('1', m, m.home_win + 0.05).contradicts, false);
   assert.equal(ownGap('Corners', m, 0.5), null);
 });
+
+test('ownProbFor acoperă și liniile 1.5 / 3.5', () => {
+  const m = ownMarkets(1.2, 0.9);
+  assert.equal(ownProbFor('Under 1.5', m), 1 - m.over15);
+  assert.equal(ownProbFor('Over 3.5', m), m.over35);
+  assert.equal(ownProbFor('Under 3.5', m), 1 - m.over35);
+});

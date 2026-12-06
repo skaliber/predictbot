@@ -92,12 +92,12 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
    - **calculul propriu** — Poisson din mediile acasă/deplasare
      (`src/bot/ownEstimate.js`). Dacă diferă cu ≥ 15pp de piață sau de model,
      spune-o la pick, cu ambele cifre;
-   - **presa și lotul** — scores24 + FotMob + Forebet, în browser (Pasul 3).
+   - **presa și lotul** — scores24 + FotMob, în browser (Pasul 3).
 2. **Sub praguri**, meciul se respinge pe reguli, iar motivul din `decisions`
    spune explicit „fără presă". Nu pretinde că l-ai verificat.
 3. **Bugetele mici rămân pe lista scurtă.** 5DollarFootballAPI (60/oră) și
    PlayerElo (500/lună) rulează doar pe sită + leguri (max. 8 meciuri).
-   scores24, FotMob, Forebet și PredictCamp n-au buget mic: pe ele verifici
+   scores24, FotMob și PredictCamp n-au buget mic: pe ele verifici
    toată lista.
 4. **Nu răspunde cât timp `crossCheck` listează meciuri „NEVERIFICATE".**
    Excepție: meciuri deja începute sau pagini care nu se deschid. Pentru ele
@@ -249,7 +249,7 @@ NODE_USE_ENV_PROXY=1 node scripts/playerElo.js --report="$TMP/report.json" \
 
 Fișierul intră la 3b cu `--playerelo`. Pick-ul nu se schimbă.
 
-## Pasul 3 — a doua opinie: scores24.live, FotMob și Forebet, într-un browser real
+## Pasul 3 — a doua opinie: scores24.live și FotMob, într-un browser real
 
 **Scopul: cântărire, nu copiere.** Pick-urile rămân ale noastre. Nu înlocui o
 selecție cu ce recomandă scores24 și nu adăuga pe bilet piețele lor. Pagina lor
@@ -297,7 +297,7 @@ const data = await page.evaluate(src);   // fișierul e o expresie: întoarce ob
 await browser.close();
 ```
 
-Același browser servește scores24, FotMob și Forebet. Reclamele le blochezi din
+Același browser servește scores24 și FotMob. Reclamele le blochezi din
 rețea, nu cu click pe „închide". Varianta completă, cu `route()`:
   ```js
   // scripts locale de sandbox, NU în repo
@@ -314,12 +314,10 @@ rețea, nu cu click pe „închide". Varianta completă, cu `route()`:
   await page.waitForTimeout(5000);
   const data = await page.evaluate(readFileSync('.claude/skills/bets/scores24-extract.js', 'utf8'));
   ```
-  - Pe extractoarele care încep cu `await` (Forebet), `evaluate` primește textul
-    înfășurat: `page.evaluate(\`(async () => { return ${src.replace(/^\s*await\s*/m, '')} })()\`)`.
   - `uBlock Origin` nu se încarcă ușor în Chromium-ul lansat de Playwright.
     Pentru reclame, `route()` de mai sus e calea sigură.
 - Abia dacă nici Chromium nu pornește, **oprește pasul și spune-o exact așa**:
-  „Niciun browser nu pornește în sandbox (nici Chromium cu Playwright) — a doua opinie scores24 / FotMob / Forebet
+  „Niciun browser nu pornește în sandbox (nici Chromium cu Playwright) — a doua opinie scores24 / FotMob
   nu a fost verificată". Nu scrie niciodată „nu am găsit știri" pentru un meci a
   cărui pagină nu ai deschis-o.
 
@@ -485,38 +483,11 @@ unde scores24 n-are meciul sau n-are știri.
 Nici FotMob nu se citește cu `curl` sau WebFetch. Folosește doar browserul (Playwright sau Chrome), la fel
 ca la scores24.
 
-### 3a-ter. A patra sursă: Forebet, lista zilei, fără reclame
+### Forebet — scos din flux (6 dec 2026)
 
-Forebet n-are mod pentru agenți. Am verificat pe 2026-11-30: niciun
-`llms.txt`, `/.well-known/*`, WebMCP sau formular cu `toolname`. Datele stau
-însă în DOM, deci **nu dai click pe nimic din pagină** (reclamele se deschid din
-click-uri) și citești totul cu un script.
-
-1. Deschide în browser lista zilei:
-   `https://www.forebet.com/en/football-tips-and-predictions-for-today`. Pentru
-   meciurile de mâine folosești `…-for-tomorrow`.
-2. Rulează în pagină `.claude/skills/bets/forebet-extract.js`. Scriptul:
-   - apasă singur butonul „More" (un apel AJAX, nu un link), fiindcă lista se
-     încarcă pe bucăți: 44 → 107 rânduri pe 2026-11-30;
-   - scoate din pagină iframe-urile de reclamă și overlay-urile;
-   - întoarce un rând per meci: `probs_1x2` (procentele modelului Forebet),
-     `pick`, `predicted_score`, `avg_goals`, `odds_1x2`, `url`.
-
-   În Chromium-ul Playwright, reclamele se blochează în plus din rețea, cu
-   `route()`-ul de la 3a.
-3. Potrivește după **ambele echipe + dată**:
-   - `date_local` e în fusul browserului (Chrome-ul utilizatorului:
-     Europe/Bucharest).
-   - Atenție la echipele de tineret cu același nume: pe aceeași listă apar
-     „Benfica U23 – Famalicão U23" și „SL Benfica – FC Famalicão". Alegi
-     rândul fără U19/U21/U23/II/B.
-   - Dacă gazda Forebet e oaspetele nostru, pune `"swapped": true`.
-4. Scrie rândul găsit sub cheia `forebet` a meciului, cu `"found": true`. Dacă
-   meciul nu e pe listă, scrii `"forebet": { "found": false }`.
-
-Forebet e un model, nu știri de lot. Motorul îl pune doar la pro/contra și,
-când alege altceva decât noi, adaugă nota `FOREBET_DISAGREES`. Nu e validat pe
-istoricul nostru, deci nu mută tier-ul și nici miza.
+Forebet servește din sandbox doar pagina de challenge Cloudflare. Nu se poate
+citi, așa că nu-l mai încerca și nu-l trece la „neverificat". `externalCheck`
+nu mai are cântărire Forebet. Nu ocoli challenge-ul (User-Agent fals etc.).
 
 ### 3b. Scrie JSON-ul și cântărește
 
@@ -540,9 +511,7 @@ să putem măsura mai târziu dacă a doua opinie ajută):
                 "kickoff_utc": "2026-12-01T17:00:00Z", "date_confirmed": true, "lineup_type": "predicted",
                 "home": { "name": "…", "formation": "4-3-3", "avg_rating": 7.2, "by_line": { "att": { "avg_rating": 7.3, "goals": 12 }, "def": { "avg_rating": 7.0 } },
                           "starters_market_value": 15600000, "unavailable": [ { "name": "…", "type": "injury", "expected_return": "Unknown", "market_value": 1200000 } ] },
-                "away": { "…": "la fel" }, "form_last5": { "home": "WWDLW", "away": "LDDLL" } },
-    "forebet": { "found": true, "swapped": false, "url": "https://www.forebet.com/en/football/matches/…",
-                 "probs_1x2": [50, 27, 23], "pick": "1", "predicted_score": "2 - 0", "avg_goals": 2.05, "odds_1x2": [1.95, 3.3, 4.33] }
+                "away": { "…": "la fel" }, "form_last5": { "home": "WWDLW", "away": "LDDLL" } }
   } } }
 ```
 
@@ -576,7 +545,6 @@ Scriptul (`src/bot/externalCheck.js`, testat) face cântărirea determinist:
 | `EXTERNAL_ABSENCES` / `EXTERNAL_DOUBTFUL` | note | absențe pe piețe fără parte / jucători incerți |
 | `EXTERNAL_NOT_FOUND` | note | meciul n-a fost găsit (mesajul listează `tried`; fără `tried` cere verificare manuală) |
 | `EXTERNAL_NO_NEWS` | note | pagina găsită, dar fără „Latest news" — lotul nu e verificat din sursa asta |
-| `FOREBET_DISAGREES` | note | modelul Forebet alege un rezultat incompatibil cu pick-ul nostru (procentele lui în mesaj); nu mută tier-ul |
 | `BET365_DRIFT` | downgrade | Bet365 a coborât șansa pick-ului cu ≥5pp de la prima cotă (de-vigat) |
 | `BET365_NOT_FAVOURED` | downgrade | pentru Bet365, pick-ul are sub 50%. Contează mai ales la legurile pe goluri/BTTS, unde până acum nu aveam piață |
 | `BET365_MODEL_GAP` | note | modelul nostru e cu ≥10pp peste Bet365. Spune „probabil greșește modelul" (BACKTEST.md), nu „value" |
@@ -611,6 +579,59 @@ promovează nimic** — scores24 nu e validat pe istoricul nostru.
   contra modelului, știrile de pe scores24 sunt primul loc de verificat. Dacă
   n-ai găsit nimic relevant, spune explicit.
 
+## Piețele de goluri (Sub / Peste) — cum le alegi
+
+Pe 6 dec 2026, Lokomotiv Plovdiv – Levski Sub 2.5 @1.55 a fost cel mai bun
+bilet al zilei. Avea cea mai mare șansă, aproximativ 65%, și singurul EV ≈ 0;
+s-a terminat 1–1. Piețele de goluri au cote corecte mai des decât favoriții de
+1.15–1.25, deci caută-le activ, nu doar ca rezervă la 1X2.
+
+Un pick Sub/Peste intră în discuție doar dacă **toate** sursele de mai jos merg
+în aceeași direcție:
+
+| Sursă | Ce verifici | Unde |
+|---|---|---|
+| Motorul | pick ≥ 65% | `pick.prob_pct` |
+| Granular | nu există `GRANULAR_CONTRADICTS`; frecvența corectată e de aceeași parte | `matchDetail` → `granular` |
+| Calculul propriu | sub 10pp față de motor (`ownProbFor` acoperă 1.5 / 2.5 / 3.5) | `matchDetail` → `own` |
+| Totaluri PredictCamp | linia 2.5 de aceeași parte | `matchDetail` → `totals_goals` |
+| H2H | `over25_pct` nu contrazice pick-ul (cu n ≥ 4) | `matchDetail` → `h2h` |
+| scores24 | piețe înrudite în aceeași direcție | `picks` |
+| Echipe de start | așezarea susține sau e neutră | `goalsShapeSignal` (`src/bot/lineupCheck.js`) |
+
+Piețele înrudite de pe scores24 confirmă direcția fără să fie aceeași piață:
+
+| Pick-ul nostru | Confirmă | Contrazice |
+|---|---|---|
+| Sub 2.5 | total pe echipă sub 1.5, BTTS Nu, handicap +1.5 pe outsider | Peste 2.5, BTTS Da, total pe echipă peste |
+| Peste 2.5 | BTTS Da, total pe echipă peste 1.5 | Sub, BTTS Nu, editorul cu Sub |
+
+Așezarea se verifică abia când apar echipele. 5 fundași sau un singur vârf
+susțin Sub (Loko 5-3-2 contra Levski 4-2-3-1). 3 fundași sau 3 vârfuri îl
+slăbesc.
+
+**Cota:** prag minim `minOdds(prob)` din `src/bot/slipValue.js`, adică pe zero
+plus 3pp siguranță. Același prag se aplică și 1X2-urilor (vezi mai jos). Un
+simplu pe goluri la cotă corectă e de preferat unui bilet de trei favoriți mici.
+
+## Aceeași măsură de valoare pentru TOATE biletele
+
+Greșeala din 6 dec 2026: am cerut cotă ≥ 1.62 doar simplului pe goluri, dar am
+recomandat fără prag un bilet de trei favoriți. Calculat la fel, simplul la
+1.55 ieșea pe zero (1.55 × 0.65 ≈ 1.01). Biletul de trei ieșea pe −18%
+(1.70 × 0.48 ≈ 0.82), pentru că marja casei se înmulțește cu fiecare leg.
+
+- Pentru fiecare bilet propus **și** pentru fiecare bilet pus de utilizator,
+  arată `slipValue(legs)`: cotă, șansă, EV și „din 100 lei, în medie". Ca
+  `prob` folosești probabilitatea de-vigată a pieței sau estimarea verificată;
+  pe goluri, valoarea cea mai prudentă dintre motor și calculul propriu.
+- Ordinea recomandării e `rankSlips`: după valoare, apoi după șansă.
+- Dacă utilizatorul are o cotă mai bună la casa lui (ex. Pafos 1.30 față de
+  1.22 în piață), recalculează. Verifică și dacă diferența vine dintr-o știre de
+  lot: dacă media pieței e stabilă, e doar o casă mai generoasă.
+- Când utilizatorul joacă mai multe bilete, arată scenariile combinate (intră
+  amândouă / doar unul / niciunul) cu șansă și rezultat în lei.
+
 ## Pasul 4 — prezintă
 
 **Întâi sita** (tabelul `sieve.play`, șansele de bilet `slip2`/`slip3`, lista
@@ -625,10 +646,39 @@ Pentru meciurile respinse după verificare, adaugă în motiv argumentul concret
 
 - **Tabele separate, numerotate** (Tabel 1, Tabel 2) — nu un tabel combinat.
 - Coloane: Meci · Ligă · Ora · Pick · Cotă · Model % · Edge · Tier · Susținere.
-- **Ligă mereu vizibilă** — pentru găsit pe Betano și validat pe Forebet.
+- **Ligă mereu vizibilă** — pentru găsit pe Betano.
 - Sub fiecare tabel: probabilitate combinată, cotă combinată, retur potențial.
 - Secțiune de avertismente per bilet, din flag-urile `exclude`/`downgrade`.
 - Concis, potrivit pentru ecran de telefon. Fără preambul.
+
+## Pasul 5 — după ce biletul e pus: reverificare până la fluier
+
+Analiza de dimineață vede doar ultimul XI (`lineup_type: lastStarting11`).
+Echipa oficială apare cu ~1h înainte de start, și abia atunci se confirmă
+rotația. Regula utilizatorului (6 dec 2026): **programează singur
+reverificările și anunță-l la fiecare**, ca să nu trebuiască să-și amintească.
+
+1. **Programează** câte o verificare la **start − 55 min** pentru fiecare leg
+   (`send_later`, ora României). Meciurile apropiate (≤ 30 min) le pui în aceeași
+   verificare. Dacă la ora verificării echipa nu e publicată încă, mută verificarea
+   în următoarea sau adaugă una la start − 25 min. Nu raporta „verificat" fără XI.
+2. **La fiecare verificare:**
+   - echipa oficială de pe FotMob (`fotmob-extract.js`, aceeași pagină ca
+     dimineața) → `rotationCheck(ultimulXI, XIoficial)`. `heavy` (≥ 5 schimbări)
+     pe o echipă cu 1X2 înseamnă că legul nu mai e valabil (regula de rotație);
+   - pe piețele de goluri: `goalsShapeSignal(side, formațieGazdă, formațieOaspete)`;
+   - cota: media pieței (PredictCamp `market_odds`, scores24 `odds_1x2`) față de
+     dimineață. ≥ 5pp spre adversar e semnal de alarmă; doar o casă mai generoasă,
+     nu;
+   - scorul legurilor deja jucate (`getMatch(slug).score_display`). Dacă un leg a
+     pierdut, biletul e pierdut: spune-o scurt și nu mai verifica restul.
+3. **Cash out doar cu motiv concret**: rotație `heavy`, jucător-cheie scos din
+   echipă, cotă mutată ≥ 5pp. Altfel, păstrează: cash out-ul include și el marja
+   casei.
+4. **Anunță la fiecare verificare**, pe toate canalele cerute de utilizator: aici
+   în chat, un email în același fir și o notificare de o linie cu verdictul (ex.
+   „Loko–Levski Sub 2.5: echipe confirmate, rămâne valabil"). Ultima verificare
+   include rezultatele finale ale tuturor biletelor.
 
 ## Miză și bankroll
 
@@ -687,6 +737,9 @@ combinat, construiește-l, dar spune-i cifra.
 - **Nu lăsa pe dinafară un meci din `verify_list`** și nu-l oferi ca „pot să-l
   verific dacă vrei". Regula vine de la utilizator (6 dec 2026).
 - **Nu răspunde fără tabelul cu toate meciurile** și motivul fiecărei respingeri.
+- **Nu pune prag de cotă doar unui bilet.** Toate biletele trec prin `slipValue`.
+- **Nu lăsa biletul pus nesupravegheat**: reverificările din Pasul 5 se
+  programează imediat ce utilizatorul confirmă că a pariat.
 
 - **Nu propune niciodată 1X2 pe o echipă care joacă cu rezervele**, oricât de
   mică ar fi cota. Regula vine de la utilizator, după Como–Cremonese (2 dec

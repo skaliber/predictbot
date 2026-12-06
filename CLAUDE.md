@@ -182,6 +182,14 @@ Flag-uri cu `severity: exclude` scot pick-ul; `downgrade` îl coboară din SAFE;
 `note` doar se raportează. Dacă adaugi o regulă nouă, adaug-o în
 `src/bot/screening.js` cu test, nu în SKILL.md.
 
+**Valoare și reverificare** (`src/bot/slipValue.js`, `src/bot/lineupCheck.js`).
+Toate biletele primesc aceeași măsură: `slipValue` (cotă × șansă − 1), iar
+pragul de cotă `minOdds` se aplică la fel și 1X2-urilor, și golurilor. După ce
+utilizatorul pune biletul, agentul programează reverificări la start − 55 min:
+`rotationCheck` (ultimul XI vs echipa oficială, ≥5 schimbări = fără 1X2) și
+`goalsShapeSignal` pe Sub/Peste. Anunță la fiecare verificare. Forebet e scos
+din flux: din sandbox dă doar challenge Cloudflare.
+
 **A doua opinie (scores24.live).** Agentul navighează cu browserul (Cloudflare
 dă 403 la `curl`), extrage pagina meciului cu
 `.claude/skills/bets/scores24-extract.js` și scrie

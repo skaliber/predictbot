@@ -229,20 +229,6 @@ test('weighPick: absență cheie din FotMob pe partea pick-ului → EXTERNAL_KEY
   assert.equal(r.verdict, 'prudență');
 });
 
-test('Forebet: contrazicere = notă (nu downgrade), scorul prezis intră la pro/contra, swapped inversează', async () => {
-  const { orientForebet } = await import('../src/bot/externalCheck.js');
-  const ctx = { home: 'Espanyol', away: 'Getafe' };
-  const agree = weighPick('1', { found: false, tried: ['x'], forebet: { found: true, pick: '1', probs_1x2: [50, 27, 23], predicted_score: '2 - 0' } }, ctx);
-  assert.equal(agree.found, true);
-  assert.ok(agree.pro.some((p) => /Forebet alege „1"/.test(p)));
-  assert.ok(agree.pro.some((p) => /2:0/.test(p)));
-  const against = weighPick('1', { found: true, news_found: true, forebet: { found: true, pick: '2', probs_1x2: [25, 25, 50], predicted_score: '0 - 1' } }, ctx);
-  assert.ok(against.flags.some((f) => f.code === 'FOREBET_DISAGREES' && f.severity === 'note'));
-  assert.ok(!against.flags.some((f) => f.severity === 'downgrade'), 'Forebet nu e validat — nu coboară tier-ul');
-  const o = orientForebet({ found: true, swapped: true, pick: '1', probs_1x2: [60, 25, 15], odds_1x2: [1.5, 4, 6], predicted_score: '2 - 1' });
-  assert.deepEqual([o.pick, o.probs_1x2, o.odds_1x2, o.predicted_score], ['2', [15, 25, 60], [6, 4, 1.5], '1 - 2']);
-});
-
 test('weighPick: varianta „If the Match Takes a Different Turn" nu contrazice pick-ul (e hedging-ul lor)', () => {
   const ctx = { home: 'Cagliari', away: 'Milan' };
   const ext = { found: true, editor_pick: { raw: 'MILAN TO WIN', odds: 1.7 },
