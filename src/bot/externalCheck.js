@@ -19,6 +19,8 @@ import { weighFiveDollar } from './fiveDollarCheck.js';
 import { weighPlayerElo } from './playerEloCheck.js';
 
 /** Prag de mișcare a pieței (pp, de-vigat) împotriva pick-ului ca să conteze. */
+import { VERIFY, favourite, verifyList, decideAll, decisionSummary } from './decisions.js';
+
 export const MARKET_MOVE_PP = 5;
 /** Câte absențe confirmate pe partea pick-ului declanșează prudența, chiar fără „key". */
 export const ABSENCE_COUNT = 3;
@@ -494,7 +496,37 @@ export function crossCheck(report, external, { top = 4 } = {}) {
     sieve_original: report.sieve?.play?.map((p) => ({ slug: p.slug, pick: p.pick, prob: p.prob })) ?? [],
     sieve_balanced: balanceSieve(report.sieve?.play ?? [], weighed, { top }),
     stakes: stakePlan(report.slips ?? [], weighed),
+    ...verification(report, matches, weighed, ctxOf),
   };
+}
+
+/**
+ * Verificarea completă: fiecare meci din `verify_list` (favorit ≥ 60% sau pick pe
+ * goluri ≥ 65%, vezi decisions.js) trebuie să aibă intrare în fișierul extern.
+ * Cele fără intrare apar în `unverified` — agentul nu răspunde până nu le verifică.
+ * Pe cele verificate le cântărim pe selecția care le-ar pune pe bilet.
+ */
+function verification(report, matches, weighed, ctxOf) {
+  const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
+  const list = report.verify_list ?? verifyList(report.candidates ?? []);
+  const verified = new Map();
+  const unverified = [];
+  for (const slug of list) {
+    if (!matches[slug]) { unverified.push(slug); continue; }
+    const c = all.find((x) => x.slug === slug);
+    const fav = c ? favourite(c) : null;
+    const sel = fav && fav.prob >= VERIFY.favMin ? fav.side : (c?.pick?.selection ?? fav?.side);
+    verified.set(slug, weighed[slug] ?? weighPick(sel, matches[slug], ctxOf(slug)));
+  }
+  // Și meciurile din fișier care nu erau pe listă (verificate în plus) contează ca verificate.
+  for (const slug of Object.keys(matches)) {
+    if (verified.has(slug)) continue;
+    const c = all.find((x) => x.slug === slug);
+    if (!c) continue;
+    verified.set(slug, weighed[slug] ?? weighPick(c.pick?.selection ?? favourite(c)?.side, matches[slug], ctxOf(slug)));
+  }
+  const decisions = decideAll(report, { verified });
+  return { verify_list: list, unverified, verified: Object.fromEntries(verified), decisions, decision_summary: decisionSummary(decisions) };
 }
 
 export default { parseExternalPick, outcomeSet, relation, weighPick, balanceSieve, stakePlan, crossCheck };

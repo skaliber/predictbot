@@ -4,9 +4,13 @@
  * propune bilete. Ieșirea e JSON pe stdout (log-urile merg pe stderr).
  *
  *   node scripts/betslips.js --hours=48 [--league=PL] [--legs=3] [--slips=2]
- *                            [--stake=50] [--min-tier=MODERATE] [--markdown]
+ *                            [--stake=50] [--min-tier=MODERATE] [--limit=500] [--markdown]
+ *
+ * Raportul conține și `decisions` (un rând per meci, cu motivul) și `verify_list`
+ * (meciurile care trebuie verificate complet înainte de răspuns — vezi src/bot/decisions.js).
  */
-import { analyseSlate, buildSlips, sieveSlate, STAKE } from '../src/bot/betslips.js';
+import { analyseSlate, buildSlips, sieveSlate, STAKE, SLATE_LIMIT } from '../src/bot/betslips.js';
+import { decideAll, decisionSummary, decisionsMarkdown, verifyList } from '../src/bot/decisions.js';
 
 function parseArgs() {
   const a = { _: [] };
@@ -111,10 +115,12 @@ function markdown(report) {
     }
     L.push('');
   }
+  if (report.slate.truncated) L.push(`> ⚠️ ${report.slate.truncated}`, '');
+  L.push(decisionsMarkdown(report.decisions));
   return L.join('\n');
 }
 
-const candidates = await analyseSlate({ hoursAhead, league: args.league, limit: Number(args.limit ?? 60) });
+const candidates = await analyseSlate({ hoursAhead, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT) });
 const build = buildSlips(candidates, { legsPerSlip, maxSlips, stake, minTier });
 const sieve = sieveSlate(candidates, { top: Number(args.top ?? 4) });
 
@@ -127,6 +133,10 @@ const report = {
     eligible: candidates.filter((c) => c.pick && !c.excluded).length,
     excluded: candidates.filter((c) => c.excluded).length,
     no_bet: candidates.filter((c) => !c.excluded && !c.pick).length,
+    // Slate-ul se oprește la `limit`: dacă l-am atins, probabil au rămas meciuri pe dinafară.
+    truncated: candidates.length >= Number(args.limit ?? SLATE_LIMIT)
+      ? `slate-ul a atins limita de ${Number(args.limit ?? SLATE_LIMIT)} meciuri — rulează cu --limit mai mare, altfel rămân meciuri neanalizate`
+      : null,
   },
   stake_policy: { ...STAKE, per_slip_ron: stake, legs_per_slip: legsPerSlip, min_tier: minTier },
   sieve: {
@@ -139,5 +149,8 @@ const report = {
   candidates: candidates.filter((c) => !c.excluded),
   excluded: candidates.filter((c) => c.excluded),
 };
+report.verify_list = verifyList(report.candidates);
+report.decisions = decideAll(report);
+report.decision_summary = decisionSummary(report.decisions);
 
 process.stdout.write(args.markdown ? `${markdown(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);

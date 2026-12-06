@@ -172,6 +172,12 @@ reguli de excludere, scoring, compunerea biletelor), **skill-ul spune agentului
 cum să interpreteze** flag-urile și cum să prezinte. Regulile de screening sunt
 testate (`tests/screening.test.js`) — nu le muta în prompt.
 
+**Nimic pe dinafară** (`src/bot/decisions.js`, `src/bot/ownEstimate.js`,
+`scripts/matchDetail.js`). Raportul are `decisions[]`, un rând cu motivul pe
+fiecare meci, și `verify_list`, meciurile cu favorit ≥ 60% sau pick pe goluri
+≥ 65%. Lista se verifică integral (fișă, calcul propriu, presă), iar
+`crossCheck` listează ce a rămas neverificat. `--limit` e implicit 500, nu 60.
+
 Flag-uri cu `severity: exclude` scot pick-ul; `downgrade` îl coboară din SAFE;
 `note` doar se raportează. Dacă adaugi o regulă nouă, adaug-o în
 `src/bot/screening.js` cu test, nu în SKILL.md.
