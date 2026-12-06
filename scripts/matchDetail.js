@@ -85,8 +85,10 @@ if (args.markdown) {
     const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : ''}` : '—';
     const gr = d.granular.map((x) => `${x.market} ${x.shrunk_pct}%`).join(', ') || '—';
     const tg = d.totals_goals?.lines ? `P2.5 ${d.totals_goals.lines['2.5']}%` : '—';
-    const hc = d.handicap?.find((l) => l.line === -1.5);
-    const fh = d.favourite?.side === '2' ? `${hc?.away ?? '—'}% / ${d.own?.away_minus_1_5 ?? '—'}%` : `${hc?.home ?? '—'}% / ${d.own?.home_minus_1_5 ?? '—'}%`;
+    // Liniile PredictCamp sunt din perspectiva gazdei: oaspetele −1.5 = `away` pe linia +1.5.
+    const fh = d.favourite?.side === '2'
+      ? `${d.handicap?.find((l) => l.line === 1.5)?.away ?? '—'}% / ${d.own?.away_minus_1_5 ?? '—'}%`
+      : `${d.handicap?.find((l) => l.line === -1.5)?.home ?? '—'}% / ${d.own?.home_minus_1_5 ?? '—'}%`;
     L.push(`| ${d.match.home} – ${d.match.away} | ${f} | ${ov} | ${d.h2h ? `${d.h2h.record} (n=${d.h2h.n}, P2.5 ${d.h2h.over25_pct}%)` : '—'} | ${d.form?.home ?? '?'} / ${d.form?.away ?? '?'} | ${gr} | ${tg} | ${fh} |`);
   }
   process.stdout.write(`${L.join('\n')}\n`);
