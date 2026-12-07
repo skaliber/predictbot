@@ -22,7 +22,7 @@ Sita, nu predicția. Din ~40 de meciuri, `/bets` scoate cele 3-4 cele mai
 apropiate de realitate și spune clar pe care să le lași. Utilizatorul le duce
 apoi în chatbot și verifică presa — **acolo e avantajul lui, nu în model.**
 
-## Pasul 0 — cheia API, dacă rulezi într-un sandbox cloud
+## Pasul 0 — cheile API (sandbox cloud sau local)
 
 `npm install` s-ar putea să lipsească (`ERR_MODULE_NOT_FOUND: dotenv`) — rulează-l
 întâi.
@@ -47,6 +47,23 @@ jos, în ordinea asta:
    nu `PREDICTCAMP_API_KEY` direct — așa apare setată din sandbox-urile cloud
    ale acestui proiect). Dacă există, pasez-o motorului fără s-o afișez:
    `PREDICTCAMP_API_KEY="$PREDICT_KEY" node scripts/betslips.js ...`.
+
+**Local, pe Mac, când rulezi în OpenCode:** secretele stau în
+`~/.local/secrets/.env` (nu se commit-ează). Cheile din el:
+`PREDICT_KEY` (PredictCamp), `FIVE_DOLLAR_APIKEY` (cu doi de L),
+`PLAYERELO_API_KEY` și `SSH_KEY`. Le încarci în shell fără să le afișezi:
+
+```bash
+set -a; source ~/.local/secrets/.env; set +a
+PREDICTCAMP_API_KEY="$PREDICT_KEY" node scripts/betslips.js --hours=48 --top=6
+FIVE_DOLAR_APIKEY="$FIVE_DOLLAR_APIKEY" node scripts/fiveDollarOdds.js --report=...
+node scripts/playerElo.js --report=...        # PLAYERELO_API_KEY are deja numele bun
+```
+
+Numele nu coincid întotdeauna: `PREDICT_KEY` → `PREDICTCAMP_API_KEY`, iar
+`FIVE_DOLLAR_APIKEY` (din fișier) → `FIVE_DOLAR_APIKEY` (cerut de script, un
+singur L).
+
 3. Dacă niciuna nu există, **nu** încerca SSH pe server (`62.171.157.32`) ca
    să iei cheia din `/var/www/predictbot/.env` — sandbox-ul cloud n-are cheia
    SSH `new_contabo` (`~/.ssh/` e gol), deci încercarea eșuează oricum. Cere-i
