@@ -3,7 +3,7 @@
  * Motorul pentru /bets: analizează slate-ul, aplică regulile de screening și
  * propune bilete. Ieșirea e JSON pe stdout (log-urile merg pe stderr).
  *
- *   node scripts/betslips.js --hours=48 [--league=PL] [--legs=3] [--slips=2]
+ *   node scripts/betslips.js --hours=48 [--hours-min=2] [--league=PL] [--legs=3] [--slips=2]
  *                            [--stake=50] [--min-tier=MODERATE] [--limit=500] [--markdown]
  *
  * Raportul conține și `decisions` (un rând per meci, cu motivul) și `verify_list`
@@ -23,6 +23,7 @@ function parseArgs() {
 
 const args = parseArgs();
 const hoursAhead = Number(args.hours ?? 48);
+const hoursMin = Number(args['hours-min'] ?? 2);
 const legsPerSlip = Number(args.legs ?? STAKE.legsPerSlip);
 const maxSlips = Number(args.slips ?? STAKE.slips);
 const stake = Number(args.stake ?? STAKE.perSlip);
@@ -120,13 +121,13 @@ function markdown(report) {
   return L.join('\n');
 }
 
-const candidates = await analyseSlate({ hoursAhead, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT) });
+const candidates = await analyseSlate({ hoursAhead, hoursMin, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT) });
 const build = buildSlips(candidates, { legsPerSlip, maxSlips, stake, minTier });
 const sieve = sieveSlate(candidates, { top: Number(args.top ?? 4) });
 
 const report = {
   generated_at: new Date().toISOString(),
-  window: { hours: hoursAhead, league: args.league ?? null },
+  window: { hours: hoursAhead, hours_min: hoursMin, league: args.league ?? null },
   slate: {
     total: candidates.length,
     analyzed: candidates.length,
