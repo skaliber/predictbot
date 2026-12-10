@@ -215,7 +215,7 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
       // pick-ului e utilizabilă dacă există, e pe ambele echipe și are n ≥ 10.
       const sheet = granular ? granularSheet(granular, { home: match?.home_team, away: match?.away_team }) : null;
       const ck = sheet?.ok && Number.isFinite(analysis.confidence)
-        ? granularCheck(sheet, { selection: analysis.selection, prob: analysis.confidence / 100 }) : null;
+        ? granularCheck(sheet, { selection: analysis.selection, prob: analysis.confidence / 100, aligned: Boolean(aligned) }) : null;
       const line = ck?.entry;
       const lineUsable = Boolean(line && !line.one_sided && (line.n ?? 0) >= CHECK.minN);
       if (!contra && !aligned) {
@@ -230,9 +230,8 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
       if (lineUsable) {
         const data = { entry: line, gap_pp: ck.gap_pp };
         for (const x of ck.signals) {
-          if (x.code === 'GRANULAR_LINE_AGAINST') {
-            flags.push(flag(x.code, line.calibrated && !aligned ? 'exclude' : 'downgrade', x.message, data));
-          } else if (x.code === 'GRANULAR_LINE_LOWER') flags.push(flag(x.code, 'downgrade', x.message, data));
+          if (x.code === 'GRANULAR_LINE_AGAINST') flags.push(flag(x.code, x.severity, x.message, data));
+          else if (x.code === 'GRANULAR_LINE_LOWER') flags.push(flag(x.code, 'downgrade', x.message, data));
         }
       }
     }

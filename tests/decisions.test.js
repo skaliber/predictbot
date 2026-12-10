@@ -191,3 +191,9 @@ test('decideMatch: rândul granular citește flag.meta, iar la Sub arată comple
   const [b] = decideAll({ candidates: [], excluded: [against] });
   assert.ok(b.reasons.some((r) => /granularul doar 48\.5% \(n=20\)/.test(r)), b.reasons.join(' | '));
 });
+
+test('needsVerification: preliminariile (QUALIFYING_ROUND) nu cer verificare, decât dacă sunt obligatorii', () => {
+  const q = { ...cand('q', [0.75, 0.15, 0.1], null), excluded: true, flags: [{ code: 'QUALIFYING_ROUND', severity: 'exclude', message: 'x' }] };
+  assert.equal(needsVerification(q), false);
+  assert.equal(needsVerification(q, { mandatory: new Set(['q']) }), true);
+});

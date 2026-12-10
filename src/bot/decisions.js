@@ -58,6 +58,8 @@ export function needsVerification(c, opts = {}) {
   if (opts.mandatory?.has?.(c.slug)) return true;
   // Un favorit ≥60% se verifică și când motorul a exclus pick-ul (ex. NO_ENSEMBLE):
   // poate ajunge leg în builderele sigure din cota pieței.
+  // Preliminariile ies oricum din sită (betslips): nu cer verificare în presă.
+  if ((c.flags ?? []).some((f) => f.code === 'QUALIFYING_ROUND')) return false;
   const fav = favourite(c);
   if (fav && fav.prob >= o.favMin) return true;
   if (c.excluded) return false;

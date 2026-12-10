@@ -844,6 +844,7 @@ test('granularGate: legurile pe goluri fără granular utilizabil nu intră în 
   assert.ok(!isGoalsSelection('1') && !isGoalsSelection('1X'));
   assert.ok(isGoalsSelection('O2.5') && isGoalsSelection('U 3.5'));
   assert.ok(!isGoalsSelection('Corners Over 9.5') && !isGoalsSelection('Cards Over 3.5'));
+  assert.ok(isGoalsSelection('Over2.5') && isGoalsSelection('Ambele marchează') && isGoalsSelection('Both teams to score'));
   const legs = [
     { slug: 'a', selection: '1', prob: 0.85, odds: 1.2 },
     { slug: 'b', selection: 'Over 1.5', prob: 0.86, odds: 1.2 },

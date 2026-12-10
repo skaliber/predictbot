@@ -184,7 +184,8 @@ Motorul citește doar Peste 2.5 și BTTS. Fișa citește tot răspunsul
    echipă: nu o cita ca frecvență pe meci.
 5. **Pick-ul motorului vs linia lui** (`granular_check`):
    - `LINE_AGAINST`: granularul e sub 50% când noi suntem peste. Exclude pe o
-     linie calibrată cu n ≥ 10 (și în motor), altfel downgrade.
+     linie calibrată cu n ≥ 10, când rezumatul nu confirmă pick-ul (la fel ca
+     în motor), altfel downgrade.
    - `LINE_LOWER`: granularul e cu ≥15pp sub estimarea noastră. Downgrade.
    - `LINE_AGREES`: apropiate. Spune „consistent cu tendința", nu „validat".
    - `ONE_SIDED`: linie dintr-o singură echipă, nu contează.

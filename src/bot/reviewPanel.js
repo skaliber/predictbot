@@ -404,7 +404,7 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
 /** Selecție pe goluri (linii, BTTS, totaluri pe echipă) — are nevoie de granular-ul de goluri. */
 // Colțurile și cartonașele au sursele lor (corner-card-trends), nu fișa de goluri.
 export const isGoalsSelection = (sel) => !/corner|card|colț|colt|cartona/i.test(String(sel ?? ''))
-  && /\b(over|under|btts|peste|sub|gg|ng)\b|\b[ou]\s?\d+\.5\b/i.test(String(sel ?? ''));
+  && /\b(over|under|btts|peste|sub|gg|ng)\b|\b(over|under|[ou])\s?\d+\.5\b|ambele (echipe )?marc|both teams/i.test(String(sel ?? ''));
 
 /**
  * Un leg pe goluri intră în builderele sigure doar dacă meciul are granular

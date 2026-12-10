@@ -107,7 +107,7 @@ function digest(c, raw) {
       form: sheet.form, table: sheet.table, who_scores_first: sheet.context.who_scores_first,
       markets: sheet.markets,
     } : null,
-    granular_check: sheet && goalsPick ? granularCheck(sheet, { selection: c.pick.selection, prob: c.pick.prob_pct / 100 }) : null,
+    granular_check: sheet && goalsPick ? granularCheck(sheet, { selection: c.pick.selection, prob: c.pick.prob_pct / 100, aligned: Boolean(c.support?.granular_aligned) }) : null,
     granular_safe: sheet ? safeCandidates(sheet) : [],
     splits: lam ? { ...lam, source: lamSrc === g ? 'predictcamp' : 'scores24' } : null,
     corners: t?.eligible ? { home: side(t.home_team?.corners), away: side(t.away_team?.corners) } : null,

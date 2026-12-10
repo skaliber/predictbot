@@ -770,7 +770,7 @@ export function unverifiedReason(ext, w = null) {
  */
 function verification(report, matches, weighed, ctxOf) {
   const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
-  const list = report.verify_list ?? verifyList(report.candidates ?? []);
+  const list = report.verify_list ?? verifyList(all);
   const verified = new Map();
   const unverified = [];
   const reasons = new Map();

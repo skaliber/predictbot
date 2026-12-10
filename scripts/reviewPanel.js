@@ -195,7 +195,9 @@ if (!args.markdown) {
     if (out.value_bets.length) {
       for (const v of out.value_bets) L.push(`- ${cell(v.label)} @${v.odds} — șansă ${pct(v.prob)}, EV +${v.ev_pct}%`);
     } else {
-      L.push(stage === 'decided' ? '_niciun pick de valoare confirmat_' : `_decizie provizorie (${stage})_`);
+      L.push(stage !== 'decided' ? `_decizie provizorie (${stage})_`
+        : gateDropped.size ? `_niciun pick de valoare care să treacă de granular (${gateDropped.size} reținute — vezi mai jos, la Sigure)_`
+          : '_niciun pick de valoare confirmat_');
     }
     L.push('', '### Sigure — buildere de 2–3 (leguri ≥ 80%, confirmate de panel)');
     if (goalsUnchecked.length) L.push(`_⚠️ fără --detail: legurile pe goluri (${goalsUnchecked.map((l) => cell(l.label ?? l.selection)).join(', ')}) nu intră nici în buildere, nici la valoare, până nu rulezi cu --detail=<matchDetail.json>_`);

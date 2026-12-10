@@ -285,7 +285,8 @@ export function granularSheet(g, { home = null, away = null } = {}) {
   return {
     // Liniile de goluri pe meci decid dacă fișa e utilizabilă; o altă familie
     // unilaterală (ex. colțurile) nu aruncă golurile calibrate.
-    goals_usable: Boolean(markets['Over 2.5'] && !markets['Over 2.5'].one_sided),
+    // Aceeași regulă ca în motor (lineUsable): pe ambele echipe și n ≥ 10.
+    goals_usable: Boolean(markets['Over 2.5'] && !markets['Over 2.5'].one_sided && (markets['Over 2.5'].n ?? 0) >= CHECK.minN),
     ok: Object.keys(markets).length > 0, source, one_sided: oneSided.length > 0,
     warnings, markets, venue, will_score: willScore, form, table, context,
   };
@@ -318,7 +319,7 @@ export const CHECK = {
  * @param {object} sheet  granularSheet(...)
  * @param {{ selection: string, prob: number }} pick  prob = fracție (0–1), estimarea noastră
  */
-export function granularCheck(sheet, { selection, prob }) {
+export function granularCheck(sheet, { selection, prob, aligned = false }) {
   const key = sheetKey(selection);
   const e = sheet?.markets?.[key];
   const out = { selection: key, entry: e ?? null, signals: [] };
@@ -337,8 +338,9 @@ export function granularCheck(sheet, { selection, prob }) {
     const gap = r1(e.freq_pct - ours);
     out.gap_pp = gap;
     if (e.freq_pct < 50 && ours >= 50) {
-      // Ca în motor: exclude doar pe linie calibrată cu n ≥ 10; brut / eșantion mic doar coboară.
-      sig('GRANULAR_LINE_AGAINST', e.calibrated && (e.n ?? 0) >= CHECK.minN ? 'exclude' : 'downgrade', `granular dă „${key}" sub 50% (${e.freq_pct}%) față de estimarea noastră ${r1(ours)}%`);
+      // Ca în motor: exclude doar pe linie calibrată cu n ≥ 10, când rezumatul
+      // (prediction_summary) nu confirmă pick-ul; altfel doar coboară.
+      sig('GRANULAR_LINE_AGAINST', e.calibrated && (e.n ?? 0) >= CHECK.minN && !aligned ? 'exclude' : 'downgrade', `granular dă „${key}" sub 50% (${e.freq_pct}%) față de estimarea noastră ${r1(ours)}%`);
     } else if (gap <= -CHECK.gapPp) {
       sig('GRANULAR_LINE_LOWER', 'downgrade', `granular dă „${key}" cu ${-gap}pp sub estimarea noastră (${e.freq_pct}% vs ${r1(ours)}%)`);
     } else if (gap >= CHECK.gapPp) {

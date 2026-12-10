@@ -224,3 +224,11 @@ test('ora de start schimbată fără ora veche: fără „?", cu data schimbări
   const w = s.warnings.find((x) => /ora de start/.test(x));
   assert.ok(w && !/\(\? →/.test(w) && /2026-12-08T10:00:00Z/.test(w), w);
 });
+
+test('granularCheck: LINE_AGAINST exclude doar fără confirmare din rezumat', () => {
+  // Under 2.5 calibrat 47.1%, n=20; noi 60%
+  const a = granularCheck(S, { selection: 'Under 2.5', prob: 0.6 });
+  assert.equal(a.signals.find((x) => x.code === 'GRANULAR_LINE_AGAINST')?.severity, 'exclude');
+  const b = granularCheck(S, { selection: 'Under 2.5', prob: 0.6, aligned: true });
+  assert.equal(b.signals.find((x) => x.code === 'GRANULAR_LINE_AGAINST')?.severity, 'downgrade');
+});
