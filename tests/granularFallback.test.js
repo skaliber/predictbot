@@ -190,3 +190,49 @@ test('formForMatch: „II" și „B" sunt același lot de rezerve', () => {
   assert.equal(formForMatch(f, { home: 'Real Sociedad II', away: 'Leganés', kickoff: k }).ok, true);
   assert.equal(formForMatch(f, { home: 'Real Sociedad', away: 'Leganés', kickoff: k }).ok, false);
 });
+
+import { squadInfo } from '../src/bot/granularFallback.js';
+
+test('squadInfo: variantele de scriere ale lotului se reduc la aceeași clasă', () => {
+  assert.equal(squadInfo('Real Madrid U-19').marks, 'u19');
+  assert.equal(squadInfo('Real Madrid U 19').marks, 'u19');
+  assert.equal(squadInfo('Flamengo Sub-20').marks, 'u20');
+  assert.equal(squadInfo('Inter Under 19').marks, 'u19');
+  assert.equal(squadInfo('America Femenil').marks, 'w');
+  assert.equal(squadInfo('Barcelona W').marks, squadInfo('Barcelona Women').marks);
+  assert.equal(squadInfo('Jong Ajax').marks, squadInfo('Ajax II').marks);
+  assert.equal(squadInfo('Real Madrid Castilla').marks, squadInfo('Real Madrid B').marks);
+  assert.equal(squadInfo('Real Madrid Castilla').base, 'real madrid');
+  assert.equal(squadInfo('Real Madrid').marks, '');
+});
+
+test('formForMatch: tineret / feminin scris altfel → respins; același lot scris altfel → acceptat', () => {
+  const k = '2026-12-13T17:30:00.000Z';
+  const pg = (h, a) => ({ ...FORM, kickoff_utc: k, home: { slug: 'x', name: h }, away: { slug: 'y', name: a } });
+  const our = (h, a) => ({ home: h, away: a, kickoff: k });
+  for (const [h, a, oh, oa] of [
+    ['Real Madrid U-19', 'Manchester City U-19', 'Real Madrid', 'Manchester City'],
+    ['Real Madrid U 19', 'Manchester City U 19', 'Real Madrid', 'Manchester City'],
+    ['Flamengo Sub-20', 'Palmeiras Sub-20', 'Flamengo', 'Palmeiras'],
+    ['America Femenil', 'Chivas Femenil', 'America', 'Chivas'],
+  ]) assert.equal(formForMatch(pg(h, a), our(oh, oa)).ok, false, `${h} vs ${oh}`);
+  for (const [h, a, oh, oa] of [
+    ['Barcelona W', 'Chelsea W', 'Barcelona Women', 'Chelsea Women'],
+    ['Inter U19', 'Milan U19', 'Inter U-19', 'Milan U-19'],
+    ['Jong Ajax', 'Jong PSV', 'Ajax II', 'PSV II'],
+    ['Real Madrid Castilla', 'Celta B', 'Real Madrid B', 'Celta de Vigo B'],
+    ['Manchester United', 'Manchester City', 'Manchester United FC', 'Manchester City FC'],
+  ]) assert.equal(formForMatch(pg(h, a), our(oh, oa)).ok, true, `${h} vs ${oh}`);
+});
+
+test('fallbackGranular: meciuri după start sau mai vechi de 400 de zile nu intră', () => {
+  const home = { slug: 'h' }, away = { slug: 'a' };
+  const mk = (t, i, date) => ev({ slug: `${t}${i}`, date, home_slug: t, away_slug: 'z', ft: [1, 0] });
+  const list = (t) => [
+    ...[0, 1, 2, 3, 4].map((i) => mk(t, i, `2026-11-1${i}T12:00:00Z`)),
+    mk(t, 8, '2024-05-01T12:00:00Z'),   // H2H vechi
+    mk(t, 9, '2026-12-20T12:00:00Z'),   // după meciul nostru
+  ];
+  const g = fallbackGranular({ home, away, kickoff_utc: '2026-12-13T17:30:00Z', home_matches: list('h'), away_matches: list('a') });
+  assert.deepEqual(g.sample_matches, { home: 5, away: 5 });
+});

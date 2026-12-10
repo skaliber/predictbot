@@ -222,6 +222,8 @@ export function granularMarkets(granular, { minSample = 10, minDelta = 10, onUnk
     const freq = granularFreq(m);
     if (!Number.isFinite(freq) || !Number.isFinite(m.league_baseline_pct)) continue;
     if ((m.sample_size ?? 0) < minSample) continue;
+    // Rând dintr-o singură echipă (cealaltă fără istoric): nu confirmă, nu contrazice.
+    if (m.sample_matches && (m.sample_matches.home === 0 || m.sample_matches.away === 0)) continue;
     const delta = freq - m.league_baseline_pct;
     if (Math.abs(delta) < minDelta) continue;
     // frecvența e a evenimentului „over"/„btts"; sub baseline ⇒ partea opusă.

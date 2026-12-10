@@ -513,3 +513,10 @@ test('granularMarkets ignoră cheile necunoscute (nu le etichetează BTTS)', () 
   assert.deepEqual(out, []);
   assert.deepEqual(unknown, ['over_3_5', 'corners_over_9_5']);
 });
+
+test('granularMarkets: un rând unilateral (o echipă fără istoric) nu confirmă și nu contrazice', async () => {
+  const { granularMarkets } = await import('../src/bot/screening.js');
+  const row = { market: 'over_2_5', shrunk_pct: 80, league_baseline_pct: 50, sample_size: 11, sample_matches: { home: 0, away: 10 } };
+  assert.deepEqual(granularMarkets({ prediction_summary: { markets: [row] } }), []);
+  assert.equal(granularMarkets({ prediction_summary: { markets: [{ ...row, sample_matches: { home: 10, away: 10 }, sample_size: 20 }] } }).length, 1);
+});

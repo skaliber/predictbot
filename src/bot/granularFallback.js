@@ -25,11 +25,33 @@ import { wilson } from './granularSheet.js';
 import { nameSimilarity, normalizeName } from '../lib/teamMatch.js';
 
 // Echipe de tineret / rezerve / feminine: același nume de club, alt meci.
-const SQUAD_MARK = /^(u\d{2}|b|ii|iii|w|women|womens|fem|femenino|feminino|femminile|frauen|ladies|reserves?|youth|academy|juniors?|jong|primavera|castilla|atletic)$/;
-// „II" și „B" sunt același lot de rezerve (Real Sociedad II = Real Sociedad B).
-const SQUAD_ALIAS = { ii: 'b' };
-const squadMarks = (name) => normalizeName(name).split(' ').filter((t) => SQUAD_MARK.test(t))
-  .map((t) => SQUAD_ALIAS[t] ?? t).sort().join(' ');
+// Fiecare variantă de scriere se reduce la o clasă: uNN (vârstă), youth, w, b, c.
+const SQUAD_CLASS = {
+  b: 'b', ii: 'b', jong: 'b', castilla: 'b', atletic: 'b', reserves: 'b', reserve: 'b',
+  iii: 'c',
+  w: 'w', women: 'w', womens: 'w', fem: 'w', femenino: 'w', feminino: 'w', femenil: 'w',
+  feminin: 'w', femminile: 'w', frauen: 'w', ladies: 'w', damen: 'w',
+  youth: 'youth', academy: 'youth', junior: 'youth', juniors: 'youth', primavera: 'youth',
+};
+/**
+ * Numele fără marcajele de lot + clasa lotului. „U-19", „U 19", „Sub-20",
+ * „Under 19" devin „u19" / „u20" înainte de orice comparație.
+ */
+export function squadInfo(name) {
+  const t = normalizeName(name)
+    .replace(/\b(?:u|sub|under)\s?(\d{2})\b/g, 'u$1')
+    .split(' ').filter(Boolean);
+  const marks = [], base = [];
+  for (const x of t) {
+    if (/^u\d{2}$/.test(x)) marks.push(x);
+    else if (SQUAD_CLASS[x]) marks.push(SQUAD_CLASS[x]);
+    else base.push(x);
+  }
+  return { base: base.join(' '), marks: [...new Set(marks)].sort().join(' ') };
+}
+// Sufixe de formă juridică: nu schimbă clubul („Manchester United FC" = „Manchester United").
+const LEGAL = new Set(['fc', 'cf', 'afc', 'sc', 'ac', 'cd', 'ud', 'sd', 'fk', 'sk', 'nk', 'club', 'de']);
+const strictKey = (base) => base.split(' ').filter((x) => x && !LEGAL.has(x)).join(' ');
 
 const r1 = (x) => Math.round(x * 10) / 10;
 const GOAL_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
@@ -117,8 +139,16 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
   if (!form?.home?.slug || !form?.away?.slug) return null;
   const warnings = [];
   const rowsFor = (list, slug, who) => {
+    // Doar meciuri dinaintea startului și din ultimele 400 de zile (fără H2H vechi
+    // care ar umple „ultimele 10" când cererea /rapi a picat).
+    const ko = Date.parse(form.kickoff_utc ?? '');
+    const recent = (e) => {
+      const d = Date.parse(e.date ?? '');
+      if (!Number.isFinite(ko) || !Number.isFinite(d)) return true;
+      return d < ko && ko - d <= 400 * 864e5;
+    };
     const all = (Array.isArray(list) ? list : [])
-      .filter((e) => e && e.finished !== false && e.slug !== form.match_slug)
+      .filter((e) => e && e.finished !== false && e.slug !== form.match_slug && recent(e))
       .map((e) => perspective(e, slug)).filter(Boolean);
     // dubluri (același meci de două ori) și cel mult n, cele mai noi
     const seen = new Set();
@@ -235,22 +265,25 @@ export function formForMatch(form, match) {
   if (!form || !match) return { ok: false, reason: 'lipsește extragerea sau meciul' };
   if (form.ok === false) return { ok: false, reason: `extragerea a eșuat: ${form.error ?? (form.warnings ?? []).join('; ')}` };
   const fh = form.home?.name ?? form.home?.slug, fa = form.away?.name ?? form.away?.slug;
-  const straight = Math.min(nameSimilarity(fh, match.home), nameSimilarity(fa, match.away));
-  const crossed = Math.min(nameSimilarity(fh, match.away), nameSimilarity(fa, match.home));
+  // Comparăm cluburile fără marcajele de lot; lotul se compară separat.
+  const [H, A, OH, OA] = [fh, fa, match.home, match.away].map(squadInfo);
+  const sim = (a, b) => nameSimilarity(a.base, b.base);
+  const straight = Math.min(sim(H, OH), sim(A, OA));
+  const crossed = Math.min(sim(H, OA), sim(A, OH));
   const refuse = { ok: false, reason: `echipele nu se potrivesc: scores24 „${fh} – ${fa}" vs „${match.home} – ${match.away}"` };
   if (Math.max(straight, crossed) < FORM_MATCH.minSim) return refuse;
   let swapped = crossed > straight;
   if (straight === crossed) {
     // Derby cu nume care diferă doar prin cuvinte-zgomot („Manchester United" /
-    // „Manchester City"): decide potrivirea exactă a numelor, altfel nu ghicim.
-    const eq = (a, b) => normalizeName(a) === normalizeName(b);
-    if (eq(fh, match.home) && eq(fa, match.away)) swapped = false;
-    else if (eq(fh, match.away) && eq(fa, match.home)) swapped = true;
+    // „Manchester City"): decide potrivirea exactă a numelor (fără FC/CF…), altfel nu ghicim.
+    const eq = (a, b) => strictKey(a.base) === strictKey(b.base);
+    if (eq(H, OH) && eq(A, OA)) swapped = false;
+    else if (eq(H, OA) && eq(A, OH)) swapped = true;
     else return refuse;
   }
-  // „Real Madrid U19" nu e „Real Madrid": marcajele de lot trebuie să fie aceleași.
-  const [oh, oa] = swapped ? [match.away, match.home] : [match.home, match.away];
-  if (squadMarks(fh) !== squadMarks(oh) || squadMarks(fa) !== squadMarks(oa)) {
+  // „Real Madrid U19" nu e „Real Madrid": clasa lotului trebuie să fie aceeași.
+  const [oh, oa] = swapped ? [OA, OH] : [OH, OA];
+  if (H.marks !== oh.marks || A.marks !== oa.marks) {
     return { ok: false, reason: `alt lot (tineret / rezerve / feminin): scores24 „${fh} – ${fa}" vs „${match.home} – ${match.away}"` };
   }
   const k1 = Date.parse(form.kickoff_utc ?? ''), k2 = Date.parse(match.kickoff ?? match.match_date ?? '');

@@ -154,7 +154,9 @@ export function granularSheet(g, { home = null, away = null } = {}) {
       const c = Array.isArray(conceded) ? conceded.find((x) => num(x?.line) === line) : null;
       const parts = [num(s.pct), num(c?.pct)].filter((x) => x !== null);
       const n = (num(s.sample_size) ?? 0) + (c ? num(c.sample_size) ?? 0 : 0);
-      const hits = (num(s.hits) ?? 0) + (c ? num(c.hits) ?? 0 : 0);
+      // `hits` lipsă: din procent × n, nu 0 (altfel intervalul ar ieși [0, x]).
+      const hitsOf = (x) => num(x?.hits) ?? (num(x?.pct) !== null && num(x?.sample_size) ? Math.round((x.pct / 100) * x.sample_size) : 0);
+      const hits = hitsOf(s) + (c ? hitsOf(c) : 0);
       const label = side === 'home' ? 'Home' : 'Away';
       const e = entry({
         raw: parts.reduce((a, b) => a + b, 0) / parts.length, n, ci: n ? wilson(hits, n) : null,
@@ -240,7 +242,8 @@ export function granularSheet(g, { home = null, away = null } = {}) {
 
   const oneSided = Object.entries(markets).filter(([, e]) => e.one_sided).map(([k]) => k);
   if (oneSided.length) {
-    warnings.push(`${oneSided.length} linii calculate din meciurile unei singure echipe (cealaltă nu are istoric în bază) — nu sunt frecvențe pe meci; cere sursa de rezervă (scores24)`);
+    const ask = (g.source ?? 'predictcamp') === 'predictcamp' ? '; cere sursa de rezervă (scores24)' : '';
+    warnings.push(`${oneSided.length} linii calculate din meciurile unei singure echipe (cealaltă nu are istoric în sursă) — nu sunt frecvențe pe meci${ask}`);
   }
   if (g.cards?.cards_kind === 'yellow_only') warnings.push('cartonașe = doar galbene (roșiile nu intră în statistica sursei)');
   const source = g.source ?? 'predictcamp';
@@ -248,6 +251,9 @@ export function granularSheet(g, { home = null, away = null } = {}) {
   for (const w of Array.isArray(g.warnings) ? g.warnings : []) warnings.push(`${source}: ${w}`);
   if (!Object.keys(markets).length) warnings.push('nicio piață citibilă în granular-stats');
   return {
+    // Liniile de goluri pe meci decid dacă fișa e utilizabilă; o altă familie
+    // unilaterală (ex. colțurile) nu aruncă golurile calibrate.
+    goals_usable: Boolean(markets['Over 2.5'] && !markets['Over 2.5'].one_sided),
     ok: Object.keys(markets).length > 0, source, one_sided: oneSided.length > 0,
     warnings, markets, venue, will_score: willScore, form, table, context,
   };

@@ -65,7 +65,7 @@
       // Mirandés–Leganés: FT 4:4, OT 5:4, la fel ca FotMob. Deci golurile din FT
       // rămân valabile; statisticile (colțuri, galbene) pot acoperi 120 de minute.
       const extra = Object.keys(byType).some((k) => /^(ET|AET|OT|PEN|AP|PSO)$/.test(k))
-        || ['110', '120'].includes(String(status?.code)) || /AET|pen/i.test(String(status?.name ?? ''));
+        || ['110', '120'].includes(String(status?.code)) || /^(AET|AP|PEN|AFTER PEN.*)$/i.test(String(status?.name ?? '').trim());
       // Bloc de statistici gol: 0 galbene în `statistic`, dar ≥ 2 în lista
       // `cards[]` a aceluiași meci (Eibar–Almería: 0-0, iar colțurile 1-0, față
       // de 3-3 și 5-3 la FotMob). Atunci nu ne bazăm pe bloc deloc.
@@ -84,7 +84,8 @@
         home: teams[0]?.name ?? null,
         away: teams[1]?.name ?? null,
         finished,
-        ft: byType.FT ?? P.parseScore(P.pick(raw, 'resultScore')),
+        // `resultScore` e scorul final, cu prelungiri: doar fără prelungiri ține loc de FT.
+        ft: byType.FT ?? (extra ? null : P.parseScore(P.pick(raw, 'resultScore'))),
         ht: byType.HT ?? null,
         extra_time: extra,
         corners: statsSuspect ? null : stats.corner_kicks ?? null,
@@ -95,6 +96,19 @@
       };
     },
 
+    /**
+     * Două copii ale aceluiași meci (starea paginii + /rapi): păstrăm datele cele
+     * mai complete, dar un bloc de statistici suspect rămâne suspect — altfel o
+     * copie fără `cards[]` ar aduce înapoi colțurile / galbenele greșite.
+     */
+    merge(a, b) {
+      if (!a) return b;
+      if (!b) return a;
+      const suspect = Boolean(a.stats_suspect || b.stats_suspect);
+      const base = (!a.corners && b.corners) || (!a.yellow && b.yellow) ? b : a;
+      return suspect ? { ...base, corners: null, yellow: null, stats_suspect: true } : base;
+    },
+
     /** Toate meciurile dintr-un arbore oarecare (stare React Query, URQL, răspuns /rapi). */
     collect(root) {
       const out = new Map();
@@ -103,11 +117,7 @@
         if (!o || typeof o !== 'object' || depth > 40 || seen.has(o)) return;
         seen.add(o);
         const e = P.normEvent(o);
-        if (e) {
-          const prev = out.get(e.slug);
-          // Păstrăm varianta cu statistici, dacă apare de două ori.
-          if (!prev || (!prev.corners && e.corners) || (!prev.yellow && e.yellow)) out.set(e.slug, e);
-        }
+        if (e) out.set(e.slug, P.merge(out.get(e.slug), e));
         for (const v of Object.values(o)) walk(v, depth + 1);
       };
       walk(root, 0);
@@ -161,10 +171,7 @@
     }
     // dubluri între stare și /rapi: o singură intrare pe slug, cea cu statistici
     const bySlug = new Map();
-    for (const e of events) {
-      const prev = bySlug.get(e.slug);
-      if (!prev || (!prev.corners && e.corners)) bySlug.set(e.slug, e);
-    }
+    for (const e of events) bySlug.set(e.slug, P.merge(bySlug.get(e.slug), e));
     events = [...bySlug.values()];
     const home = P.teamMatches(events, target.home_slug, { exclude: matchSlug });
     const away = P.teamMatches(events, target.away_slug, { exclude: matchSlug });

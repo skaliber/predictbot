@@ -53,18 +53,19 @@ function digest(c, raw) {
   // PredictCamp întâi; scores24 doar unde PredictCamp lipsește, e gol sau unilateral.
   const names = { home: c.match?.home ?? null, away: c.match?.away ?? null };
   const pcSheet = g ? granularSheet(g, names) : null;
-  const pcUsable = Boolean(pcSheet?.ok && !pcSheet.one_sided);
+  const pcUsable = Boolean(pcSheet?.ok && pcSheet.goals_usable);
   // Extragerea trebuie să fie chiar meciul nostru (echipe + dată), altfel o ignorăm.
   const fit = !pcUsable && raw.s24form ? formForMatch(raw.s24form, c.match) : null;
   const form = fit?.ok ? fit.form : null;
   const fb = form ? fallbackGranular(form) : null;
   const fbSheet = fb ? granularSheet(fb, names) : null;
-  const sheet = pcUsable ? pcSheet : (fbSheet?.ok ? fbSheet : pcSheet);
-  const granularSource = pcUsable ? 'predictcamp' : fbSheet?.ok ? 'scores24' : pcSheet?.ok ? 'predictcamp_one_sided' : 'none';
-  const needsFallback = !pcUsable && !fbSheet?.ok;
+  const fbUsable = Boolean(fbSheet?.ok && fbSheet.goals_usable);
+  const sheet = pcUsable ? pcSheet : (fbUsable ? fbSheet : pcSheet);
+  const granularSource = pcUsable ? 'predictcamp' : fbUsable ? 'scores24' : pcSheet?.ok ? 'predictcamp_one_sided' : 'none';
+  const needsFallback = !pcUsable && !fbUsable;
   const fallbackNote = !pcUsable
     ? (fit && !fit.ok ? `scores24 respins: ${fit.reason}`
-      : form ? (fbSheet?.ok ? (fit.swapped ? 'scores24: gazda/oaspetele inversate după nume' : null) : `scores24: ${(fb?.warnings ?? ['extragere fără date']).join('; ')}`)
+      : form ? (fbUsable ? (fit.swapped ? 'scores24: gazda/oaspetele inversate după nume' : null) : `scores24: ${(fb?.warnings ?? ['extragere fără date']).join('; ')}`)
         : 'lipsește extragerea scores24 pentru meci')
     : null;
   // Calculul propriu pe aceeași sursă ca fișa (unilateralul PredictCamp n-are oaspetele).
@@ -147,7 +148,9 @@ if (args.markdown) {
       continue;
     }
     const f = d.favourite ? `${d.favourite.side} ${Math.round(d.favourite.prob * 100)}%` : '—';
-    const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : ''}`
+    // Calculul propriu din scores24 (eșantion pe teren, adesea 4–6 meciuri) se marchează.
+    const ownSrc = d.splits?.source === 'scores24' ? ` (scores24, n=${d.splits.sample?.home ?? '?'}/${d.splits.sample?.away ?? '?'})` : '';
+    const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : ''}${ownSrc}`
       : (errCell(d, 'granular') ?? '—');
     const gr = errCell(d, 'granular') ?? (d.granular.map((x) => {
       const raw = Number.isFinite(x.raw_pct) && x.raw_pct !== x.freq_pct ? ` (brut ${x.raw_pct}%)` : '';

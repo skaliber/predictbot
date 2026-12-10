@@ -167,3 +167,23 @@ test('safeCandidates: eșantion sub minN nu intră', () => {
   const s = granularSheet({ over_under_btts: { over: [{ line: 0.5, shrunk_pct: 97, avg_pct: 100, sample_size: 8, wilson_ci_95_pct: [67.6, 100] }] } });
   assert.deepEqual(safeCandidates(s), []);
 });
+
+test('granularSheet: o familie unilaterală (colțuri) nu face golurile calibrate inutilizabile', () => {
+  const g = JSON.parse(JSON.stringify(G));
+  for (const l of g.corners.full_time.over_lines) l.away_pct = null;
+  const s = granularSheet(g);
+  assert.equal(s.one_sided, true);
+  assert.equal(s.goals_usable, true);
+  assert.equal(s.markets['Over 2.5'].calibrated, true);
+  assert.equal(s.markets['Corners Over 9.5'].one_sided, true);
+  assert.equal(granularSheet(JSON.parse(readFileSync(new URL('./fixtures/granular-one-sided-mirandes.json', import.meta.url), 'utf8'))).goals_usable, false);
+});
+
+test('granularSheet: hits lipsă la totalul pe echipă → din procent, nu 0', () => {
+  const g = JSON.parse(JSON.stringify(G));
+  for (const side of ['home', 'away']) {
+    for (const l of g.goals_scored[side].full_time.over_lines) delete l.hits;
+    for (const l of g.goals_conceded[side].full_time.over_lines) delete l.hits;
+  }
+  assert.deepEqual(granularSheet(g).markets['Home Over 0.5'].ci, S.markets['Home Over 0.5'].ci);
+});

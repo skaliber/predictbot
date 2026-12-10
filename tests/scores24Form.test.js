@@ -103,3 +103,22 @@ test('normEvent: lista cards[] mai lungă decât statistica NU invalidează stat
   assert.equal(ok.stats_suspect, false);
   assert.deepEqual(ok.yellow, [2, 3]);
 });
+
+test('merge: o copie fără cards[] nu readuce statisticile suspecte', () => {
+  const noCards = { ...EDGE.empty_stats, cards: [] };
+  for (const order of [[noCards, EDGE.empty_stats], [EDGE.empty_stats, noCards]]) {
+    const [e] = P.collect({ a: order[0], b: order[1] });
+    assert.equal(e.stats_suspect, true);
+    assert.equal(e.corners, null);
+    assert.equal(e.yellow, null);
+  }
+});
+
+test('normEvent: după prelungiri fără FT, resultScore (120 de minute) nu ține loc de FT', () => {
+  const e = P.normEvent({ slug: 's', teams: [{ slug: 'a' }, { slug: 'b' }], resultScore: '3:2', resultScores: [{ type: 'OT', value: '3:2' }], status: { code: '110', name: 'AET' } });
+  assert.equal(e.extra_time, true);
+  assert.equal(e.ft, null);
+  // „Suspended" nu e prelungire
+  const s = P.normEvent({ slug: 't', teams: [{ slug: 'a' }, { slug: 'b' }], resultScores: [{ type: 'FT', value: '1:0' }], status: { code: '60', name: 'Suspended' } });
+  assert.equal(s.extra_time, false);
+});
