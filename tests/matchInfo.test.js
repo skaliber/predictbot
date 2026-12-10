@@ -41,6 +41,7 @@ test('matchCells: ora, liga, numele; fără index → numele din etichetă, apoi
   assert.equal(x.league, '—');
   assert.equal(matchCells('nu-e', idx).name, 'nu-e');
   assert.equal(matchCells('nu-e', null, 'Under 4.5').name, 'nu-e', 'eticheta fără „:" nu e un nume de meci');
+  assert.equal(matchCells('nu-e', null, 'Celje – Olympiacos: Scor 2:1').name, 'Celje – Olympiacos', 'selecția cu „:" nu intră în nume');
 });
 
 test('byKickoff: cronologic, fără oră la final', () => {
@@ -54,4 +55,12 @@ test('resolveApiKey: PREDICT_KEY (numele din env-ul proiectului), apoi PREDICTCA
   assert.equal(resolveApiKey({ PREDICT_KEY: 'p', PREDICTCAMP_API_KEY: 'c' }), 'p');
   assert.equal(resolveApiKey({ PREDICT_KEY: '  ', PREDICTCAMP_API_KEY: ' c ' }), 'c');
   assert.equal(resolveApiKey({}), undefined);
+  // Ambele setate, diferite: avertisment fără valori; egale sau doar una: tăcere.
+  const w = [];
+  assert.equal(resolveApiKey({ PREDICT_KEY: 'secret-p', PREDICTCAMP_API_KEY: 'secret-c' }, (m) => w.push(m)), 'secret-p');
+  resolveApiKey({ PREDICT_KEY: 'k', PREDICTCAMP_API_KEY: ' k ' }, (m) => w.push(m));
+  resolveApiKey({ PREDICTCAMP_API_KEY: 'k' }, (m) => w.push(m));
+  assert.equal(w.length, 1);
+  assert.match(w[0], /valori diferite/);
+  assert.ok(!/secret/.test(w[0]), 'avertismentul nu conține cheile');
 });

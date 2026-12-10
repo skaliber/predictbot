@@ -341,7 +341,8 @@ if (!args.markdown) {
     if (out.value_bets.length) {
       L.push('', '| Ora (RO) | Liga | Meci | Pick | Cotă | Șansă | EV |', '|---|---|---|---|---|---|---|');
       for (const v of sorted(out.value_bets)) L.push(`| ${head3(v.slug, v.label)} | ${cell(sel(v))} | ${v.odds} | ${pct(v.prob)} | +${v.ev_pct}% |`);
-      for (const h of out.value_held_by_gate) L.push('', `- _reținut de granular: ${cell(h.label ?? h.selection)} — confirmat cu EV > 0, dar fără granular utilizabil (vezi la Sigure)_`);
+      if (out.value_held_by_gate.length) L.push('');
+      for (const h of out.value_held_by_gate) L.push(`- _reținut de granular: ${cell(h.label ?? h.selection)} — confirmat cu EV > 0, dar fără granular utilizabil (vezi la Sigure)_`);
       const both = out.value_also_in_builders;
       if (both.length) L.push('', `_⚠️ și leg în builderele sigure: ${both.map((v) => `${cell(mc(v.slug).name)} (${cell(v.selection)})`).join(', ')} — miza pe același rezultat se adună; spune-o utilizatorului_`);
     } else {

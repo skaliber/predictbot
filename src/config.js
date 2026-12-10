@@ -5,12 +5,15 @@ import 'dotenv/config';
  * proiectului / sandbox-ul cloud); `PREDICTCAMP_API_KEY` rămâne acceptat pentru
  * `.env`-urile existente (VPS). Prima valoare nevidă câștigă.
  */
-export function resolveApiKey(env = process.env) {
-  for (const name of ['PREDICT_KEY', 'PREDICTCAMP_API_KEY']) {
-    const v = env[name]?.trim();
-    if (v) return v;
+export function resolveApiKey(env = process.env, warn = (m) => process.stderr.write(`${m}\n`)) {
+  const canon = env.PREDICT_KEY?.trim();
+  const legacy = env.PREDICTCAMP_API_KEY?.trim();
+  // Pe VPS cheia admin (cu market_odds) e în .env ca PREDICTCAMP_API_KEY; un
+  // PREDICT_KEY moștenit din shell/PM2 ar înlocui-o pe tăcute. Avertizăm, fără valori.
+  if (canon && legacy && canon !== legacy) {
+    warn('config: PREDICT_KEY și PREDICTCAMP_API_KEY sunt setate cu valori diferite — se folosește PREDICT_KEY');
   }
-  return undefined;
+  return canon || legacy || undefined;
 }
 
 const num = (v, d) => (v === undefined || v === '' || Number.isNaN(Number(v)) ? d : Number(v));

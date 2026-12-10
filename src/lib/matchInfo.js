@@ -59,7 +59,10 @@ const add = (idx, slug, m) => {
   });
 };
 
-/** slug → { home, away, league, kickoff } din toate sursele date. Sursele ulterioare completează. */
+/**
+ * slug → { home, away, league, kickoff } din toate sursele date. O sursă
+ * ulterioară suprascrie câmpurile pe care le are și le păstrează pe celelalte.
+ */
 export function matchIndex(...sources) {
   const idx = new Map();
   for (const s of sources) {
@@ -78,7 +81,9 @@ export function matchIndex(...sources) {
  */
 export function matchCells(slug, index, label) {
   const m = index?.get?.(slug);
-  const fromLabel = typeof label === 'string' && label.includes(':') ? label.slice(0, label.lastIndexOf(':')).trim() : null;
+  // Primul „: " separă meciul de selecție; selecția poate conține „:" (scor corect 2:1).
+  const cut = typeof label === 'string' ? label.indexOf(': ') : -1;
+  const fromLabel = cut > 0 ? label.slice(0, cut).trim() : null;
   const name = m?.home && m?.away ? `${m.home} – ${m.away}` : fromLabel || slug || '—';
   return { when: kickoffRo(m?.kickoff), league: leagueLabel(m?.league), name, kickoff: m?.kickoff ?? null };
 }

@@ -174,7 +174,8 @@ if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2));
 
 if (args.markdown) {
   // Ora (RO) și liga în față, la fiecare rând: utilizatorul caută meciul la casă după ele.
-  const when = (d) => `${kickoffRo(d.match?.kickoff)} | ${leagueLabel(d.match?.league)}`;
+  // Un „|" în numele ligii ar rupe coloanele.
+  const when = (d) => `${kickoffRo(d.match?.kickoff)} | ${leagueLabel(d.match?.league).replace(/\|/g, '/')}`;
   const L = ['| Ora (RO) | Liga | Meci | Favorit | Calcul propriu | H2H | Formă G / O | Granular | Totaluri | Handicap −1.5 (PC / al meu) |', '|---|---|---|---|---|---|---|---|---|---|'];
   // Un endpoint eșuat nu e „fără date": îl scriem explicit, ca „eroare: <endpoint> <cod>".
   const errCell = (d, ...keys) => {
