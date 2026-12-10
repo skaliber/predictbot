@@ -1301,10 +1301,15 @@ reverificările și anunță-l la fiecare**, ca să nu trebuiască să-și amint
 3. **Cash out doar cu motiv concret**: rotație `heavy`, jucător-cheie scos din
    echipă, cotă mutată ≥ 5pp. Altfel, păstrează: cash out-ul include și el marja
    casei.
-4. **Anunță la fiecare verificare**, pe toate canalele cerute de utilizator: aici
-   în chat, un email în același fir și o notificare de o linie cu verdictul (ex.
-   „Loko–Levski Sub 2.5: echipe confirmate, rămâne valabil"). Ultima verificare
-   include rezultatele finale ale tuturor biletelor.
+4. **Anunță fiecare verificare pe email, nu în chat** (cerința utilizatorului,
+   10 dec 2026). Trimite cu Gmail (`send_message`) la adresa utilizatorului,
+   cu subiect `[PredictBot] Reverificare HH:MM RO — <verdict scurt>` și un tabel
+   HTML `Ora (RO) | Liga | Meci | Leg | Verdict | Cifre`, câte un rând pe leg
+   (ex. „Loko–Levski Sub 2.5: echipe confirmate, rămâne valabil"). În chat scrii
+   doar o linie: că emailul a plecat. Ultima verificare trimite rezultatele
+   finale ale tuturor biletelor (scor, câștigat / pierdut, câștig, bilanțul
+   zilei). Prompt-ul fiecărei verificări programate spune explicit „anunță pe
+   email", ca să nu se piardă regula între sesiuni. Adresa nu se scrie în repo.
 
 ## Miză și bankroll
 
