@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+/**
+ * Panelul de review pentru /bets: dosarul validat (etapa 1), voturile oarbe
+ * (etapa 2) și decizia (etapa 3), plus biletul „sigur" din ce a trecut.
+ *
+ *   node scripts/reviewPanel.js --date=2026-12-10 [--dir=data/external] [--detail=<matchDetail.json>[,<alt.json>]] [--markdown]
+ *
+ * Citește din --dir:
+ *   picks-<data>.json              [{ slug, selection, prob, odds, label }] — pick-urile motorului
+ *   review-<data>-v*.json          validatorii (etapa 1)
+ *   review-<data>-resolutions.json disputele rezolvate din sursa primară (opțional)
+ *   vote-<data>-a*.json            votanții (etapa 2)
+ * Fără fișiere de vot, raportează doar starea dosarului.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { validateDossier, reconcile, buildSafeBuilders, granularGate, isGoalsSelection } from '../src/bot/reviewPanel.js';
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => {
+  // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
+  const s = a.replace(/^--/, '');
+  const i = s.indexOf('=');
+  return i < 0 ? [s, true] : [s.slice(0, i), s.slice(i + 1)];
+}));
+const date = args.date;
+if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD [--dir=data/external] [--markdown]');
+  process.exit(2);
+}
+if (args.dir !== undefined && (typeof args.dir !== 'string' || !args.dir)) {
+  console.error('--dir cere o cale: --dir=data/external');
+  process.exit(2);
+}
+const dir = args.dir ?? 'data/external';
+const read = (f) => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+  } catch (err) {
+    console.error(`nu pot citi ${path.join(dir, f)}: ${err.message}`);
+    process.exit(1);
+  }
+};
+const readList = (f) => {
+  const x = read(f);
+  if (!Array.isArray(x)) {
+    console.error(`${path.join(dir, f)} trebuie să fie o listă JSON ([...]), nu ${typeof x}`);
+    process.exit(1);
+  }
+  return x;
+};
+const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+// Ordinea contează: la reluări câștigă ultimul fișier, deci v10 trebuie să vină
+// după v9, nu între v1 și v2 (sortarea lexicografică le amestecă).
+const fileNo = (f) => Number(/(\d+)\.json$/.exec(f)?.[1] ?? 0);
+// Un fișier fără nume (sau care nu e obiect) s-ar comasa sub `undefined` și ar
+// număra ca agent în plus la `stage`: îl refuzăm explicit.
+const pickFiles = (re, nameKey, listKey, skip = []) => files.filter((f) => re.test(f) && !skip.includes(f)).sort((a, b) => fileNo(a) - fileNo(b)).map((f) => {
+  const x = read(f);
+  if (!x || typeof x !== 'object' || Array.isArray(x) || typeof x[nameKey] !== 'string' || !x[nameKey]) {
+    console.error(`${path.join(dir, f)} trebuie să fie un obiect JSON cu "${nameKey}" (ex. { "${nameKey}": "..." })`);
+    process.exit(1);
+  }
+  // O listă care nu e array (ex. "predictions": { ... }) s-ar pierde tacit.
+  if (x[listKey] !== undefined && !Array.isArray(x[listKey])) {
+    console.error(`${path.join(dir, f)}: "${listKey}" trebuie să fie o listă JSON ([...])`);
+    process.exit(1);
+  }
+  return x;
+});
+
+const picks = files.includes(`picks-${date}.json`) ? readList(`picks-${date}.json`) : [];
+// Fără slug sau selecție, pick-ul n-ar intra niciodată în dosar / grilă: stadiul
+// ar rămâne blocat pe awaiting_validation / awaiting_votes, cu motivul greșit.
+const nonEmpty = (s) => typeof s === 'string' && s.trim() !== '';
+const badPick = picks.findIndex((p) => !p || typeof p !== 'object' || Array.isArray(p) || !nonEmpty(p.slug) || !nonEmpty(p.selection));
+if (badPick >= 0) {
+  console.error(`${path.join(dir, `picks-${date}.json`)}: intrarea ${badPick} trebuie să fie un obiect { slug, selection, prob, odds }, cu slug și selection nevide`);
+  process.exit(1);
+}
+const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`), 'validator', 'matches');
+const resolutions = files.includes(`review-${date}-resolutions.json`) ? readList(`review-${date}-resolutions.json`) : [];
+// Un vot dat înainte de ultima validare / rezolvare a fost dat pe date care
+// între timp s-au schimbat: nu se numără, votantul votează din nou.
+const mtime = (f) => fs.statSync(path.join(dir, f)).mtimeMs;
+const dataFiles = files.filter((f) => new RegExp(`^review-${date}-(v\\d+|resolutions)\\.json$`).test(f));
+const dataTime = dataFiles.length ? Math.max(...dataFiles.map(mtime)) : 0;
+const voteRe = new RegExp(`^vote-${date}-a\\d+\\.json$`);
+const staleVotes = files.filter((f) => voteRe.test(f) && mtime(f) < dataTime);
+const votes = pickFiles(voteRe, 'voter', 'predictions', staleVotes);
+
+const slugs = [...new Set([...picks.map((p) => p.slug), ...validators.flatMap((v) => (v.matches ?? []).filter((m) => m && typeof m === 'object').map((m) => m.slug))])];
+const dossier = validateDossier(slugs, validators, { resolutions });
+// Reconcilierea rulează și fără voturi: un pick invalid se vede (awaiting_picks)
+// înainte de a lansa votanții, nu abia după ce au votat.
+const reconciled = reconcile(picks, votes, { dossier });
+const decision = votes.length ? reconciled : { rows: [], panel_suggestions: [] };
+
+// Legurile pe goluri fără granular utilizabil (matchDetail --detail) nu intră în buildere.
+let detail = null;
+if (args.detail !== undefined) {
+  // Mai multe fișiere (pick-uri pe zile diferite): --detail=a.json,b.json — se comasează.
+  detail = { matches: {} };
+  const detailFiles = typeof args.detail === 'string' ? args.detail.split(',').filter(Boolean) : [];
+  if (!detailFiles.length) {
+    console.error('--detail cere cel puțin un fișier: --detail=detail.json[,alt.json]');
+    process.exit(2);
+  }
+  for (const f of detailFiles) {
+    try { Object.assign(detail.matches, JSON.parse(fs.readFileSync(f, 'utf8')).matches ?? {}); } catch (err) {
+      console.error(`nu pot citi --detail=${f}: ${err.message}`);
+      process.exit(1);
+    }
+  }
+}
+// Sigurele se judecă pe șansă (≥ 80% în buildSafeBuilders), nu pe pragul cotei:
+// un leg de 85% la cota 1.14 (EV negativ) iese „dropped" / „half_stake" la valoare,
+// dar intră în builder cu nota de marjă. Doar voturile complete contează, iar
+// în afară de „confirmed" cere și majoritatea votanților ≥ 80%: mediana cu noi
+// plus un singur votant mare n-ajunge.
+const SAFE_VERDICTS = new Set(['confirmed', 'half_stake', 'dropped']);
+const SAFE_MIN = 0.8;
+const votersSafe = (r) => {
+  const v = (r.votes ?? []).filter((b) => Number.isFinite(b.prob));
+  return v.length > 0 && v.filter((b) => b.prob >= SAFE_MIN).length * 2 > v.length;
+};
+const gate = granularGate(decision.rows
+  .filter((r) => SAFE_VERDICTS.has(r.verdict) && Number.isFinite(r.odds) && r.final_prob !== null
+    && (r.verdict === 'confirmed' || votersSafe(r)))
+  .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, odds: r.odds })), detail);
+// Fără --detail, legurile pe goluri n-au fost verificate pe granular: builderele
+// nu se compun cu ele (1X2 trec). Cu --detail, cele scoase nu intră nici la valoare.
+const goalsUnchecked = gate.unchecked ? gate.kept.filter((l) => isGoalsSelection(l.selection)) : [];
+const safeLegs = gate.unchecked ? gate.kept.filter((l) => !isGoalsSelection(l.selection)) : gate.kept;
+const gateDropped = new Set([...gate.dropped, ...goalsUnchecked].map((d) => `${d.slug}|${d.selection}`));
+// Votanții rulează în paralel: până nu au scris toți trei, decizia e provizorie.
+// Se numără votanții care au votat efectiv fiecare meci validat din pick-uri,
+// nu doar numele de fișiere: un fișier gol sau parțial nu încheie votul.
+const votersOn = (slug) => new Set(votes
+  .filter((v) => (v.predictions ?? []).some((p) => p && typeof p === 'object' && p.slug === slug))
+  .map((v) => v.voter)).size;
+const pickSlugs = [...new Set(picks.map((p) => p.slug))];
+// Un pick pe un meci încă disputed / stale_pick / incomplete așteaptă rezolvarea
+// și revalidarea: decizia nu e finală până nu trece și el (sau nu e scos din picks).
+const unvalidated = pickSlugs.filter((s) => dossier[s]?.status !== 'validated');
+// `insufficient_votes` nu e o decizie: o grilă fără linia pick-ului cere un vot refăcut.
+const pendingSlugs = [...new Set([
+  ...pickSlugs.filter((s) => dossier[s]?.status === 'validated' && votersOn(s) < 3),
+  ...decision.rows.filter((r) => r.verdict === 'insufficient_votes').map((r) => r.slug),
+])];
+// `invalid_pick` cere corectarea picks-<data>.json: biletul sigur s-ar compune
+// altfel fără un leg care, corectat, poate intra în el.
+const invalidPicks = reconciled.rows.filter((r) => r.verdict === 'invalid_pick');
+// Fără picks-<data>.json (sau cu o listă goală) nu există ce decide: „decided"
+// cu zero rânduri ar ascunde un fișier uitat (biletul sigur n-ar avea din ce să
+// se compună).
+const hasPicks = picks.length > 0;
+const stage = new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators'
+  : unvalidated.length ? 'awaiting_validation'
+    : !hasPicks || invalidPicks.length ? 'awaiting_picks'
+      : new Set(votes.map((v) => v.voter)).size < 3 || pendingSlugs.length ? 'awaiting_votes' : 'decided';
+// Biletul sigur se compune doar din decizia finală, nu din una provizorie.
+const safe = stage === 'decided'
+  ? buildSafeBuilders(safeLegs)
+  : { builders: [], leftover: [], reason: `decizie provizorie (${stage}) — builderele sigure se compun după validarea tuturor meciurilor și toți votanții` };
+// Valoarea are prioritate: pick-urile confirmate cu EV > 0, după EV.
+// Valoare reținută de gate: confirmate cu EV > 0, dar fără granular utilizabil.
+const valueHeld = decision.rows.filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0
+  && gateDropped.has(`${r.slug}|${r.selection}`)).length;
+const valueBets = decision.rows
+  .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0 && !gateDropped.has(`${r.slug}|${r.selection}`))
+  .sort((a, b) => b.ev - a.ev)
+  .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, odds: r.odds, prob: r.final_prob, ev_pct: Math.round(r.ev * 1000) / 10 }));
+
+const out = {
+  date,
+  stage,
+  counts: {
+    picks: picks.length,
+    validators: new Set(validators.map((v) => v.validator)).size,
+    votes: new Set(votes.map((v) => v.voter)).size,
+    validator_files: validators.length,
+    vote_files: votes.length,
+  },
+  // Înainte de vot decizia e goală: pick-urile invalide se listează separat,
+  // ca `awaiting_picks` să spună și ce intrare trebuie corectată.
+  // Voturi date înainte de ultima validare/rezolvare: ignorate, se votează din nou.
+  stale_votes: staleVotes,
+  invalid_picks: invalidPicks.map((r) => ({ slug: r.slug, selection: r.selection, reason: r.reason })),
+  dossier, decision,
+  value_bets: stage === 'decided' ? valueBets : [],
+  safe_builders: safe,
+  granular_gate: { unchecked: gate.unchecked, dropped: gate.dropped, goals_unchecked: goalsUnchecked.map((l) => ({ slug: l.slug, selection: l.selection, label: l.label })) },
+};
+
+if (!args.markdown) {
+  process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
+} else {
+  const pct = (x) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`);
+  const cell = (x) => String(x ?? '—').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  const L = [`## Panel de review — ${date} (${out.stage})`, ''];
+  L.push(`Validatori: ${out.counts.validators} · votanți: ${out.counts.votes} · pick-uri: ${picks.length}`, '');
+  if (out.stale_votes.length) L.push(`**Voturi ignorate** (date înainte de ultima validare/rezolvare — se votează din nou): ${out.stale_votes.join(', ')}`, '');
+  L.push('### Etapa 1 — dosarul de date', '', '| Meci | Stare | Detaliu |', '|---|---|---|');
+  for (const [slug, d] of Object.entries(dossier)) L.push(`| ${cell(slug)} | ${d.status} | ${cell(d.reason)} |`);
+  if (out.invalid_picks.length) {
+    L.push('', '**Pick-uri invalide** (corectează picks-<data>.json):');
+    for (const r of out.invalid_picks) L.push(`- ${r.slug}: ${r.selection} — ${r.reason}`);
+  }
+  if (votes.length) {
+    L.push('', '### Etapa 2–3 — vot orb și decizie', '', '| Meci | Pick | Cotă | Noi | Votanți | Final | EV | Verdict |', '|---|---|---|---|---|---|---|---|');
+    for (const r of decision.rows) {
+      L.push(`| ${cell(r.slug)} | ${cell(r.label)} | ${r.odds ?? '—'} | ${pct(r.our_prob)} | ${r.votes.map((b) => `${cell(b.voter)} ${pct(b.prob)}`).join(', ')} | ${pct(r.final_prob)} | ${r.ev === null ? '—' : `${(r.ev * 100).toFixed(1)}%`} | **${r.verdict}** — ${cell(r.reason)} |`);
+    }
+    if (decision.panel_suggestions.length) {
+      L.push('', '**Găsite de votanți, nu de noi** (trec întâi prin motor și pragul de cotă):');
+      for (const s of decision.panel_suggestions) L.push(`- ${s.slug}: ${s.selection} — ${s.voters.join(', ')}, median ${pct(s.median_prob)}`);
+    }
+    L.push('', '### Valoare — prioritate (confirmate de panel, EV > 0)');
+    if (out.value_bets.length) {
+      for (const v of out.value_bets) L.push(`- ${cell(v.label)} @${v.odds} — șansă ${pct(v.prob)}, EV +${v.ev_pct}%`);
+    } else {
+      L.push(stage !== 'decided' ? `_decizie provizorie (${stage})_`
+        : valueHeld ? `_niciun pick de valoare care să treacă de granular (${valueHeld} reținute — vezi mai jos, la Sigure)_`
+          : '_niciun pick de valoare confirmat_');
+    }
+    L.push('', '### Sigure — buildere de 2–3 (leguri ≥ 80%, majoritatea votanților ≥ 80%; EV negativ doar notat)');
+    if (goalsUnchecked.length) L.push(`_⚠️ fără --detail: legurile pe goluri (${goalsUnchecked.map((l) => cell(l.label ?? l.selection)).join(', ')}) nu intră nici în buildere, nici la valoare, până nu rulezi cu --detail=<matchDetail.json>_`);
+    else if (gate.unchecked) L.push('_fără --detail: niciun leg pe goluri de verificat_');
+    for (const d of gate.dropped) L.push(`- scos (fără granular utilizabil): ${cell(d.label ?? d.selection)} — ${d.reason}`);
+    if (safe.builders.length) {
+      for (const b of safe.builders) {
+        L.push(`- **Builder ${b.id}**: ${b.legs.map((l) => `${cell(l.label)} @${l.odds} (${pct(l.prob)})`).join(' + ')} → cotă ${b.odds}, șansă ${pct(b.prob)}` +
+          (b.margin_note ? ` — _${b.margin_note}_` : `, EV +${b.ev_pct}%`));
+      }
+      if (safe.leftover.length) L.push(`- rămase în afara builderelor: ${safe.leftover.map((l) => `${cell(l.label)} @${l.odds}`).join(', ')}`);
+    } else {
+      L.push(`_${safe.reason}_`);
+    }
+  }
+  process.stdout.write(`${L.join('\n')}\n`);
+}

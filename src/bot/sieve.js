@@ -19,6 +19,8 @@
  */
 
 const OUT = ['1', 'X', '2'];
+/** Diferența model–piață de la care spunem „dezacord" (aceeași ca în decisions). */
+export const MODEL_GAP_PP = 8;
 const argmax = (a) => a.indexOf(Math.max(...a));
 
 /** Penalizarea când lipsesc cotele: probabilitatea din model e mai puțin precisă. */
@@ -43,7 +45,9 @@ export function sieveScore({ market, model }) {
     // Informație pentru pasul următor, NU influențează ordonarea.
     const mk = argmax(model);
     if (mk !== pick) notes.push(`modelul ar alege „${OUT[mk]}" — verifică presa`);
-    else notes.push(`model de acord (${(model[pick] * 100).toFixed(0)}%)`);
+    else if (Math.abs(model[pick] - p[pick]) * 100 >= MODEL_GAP_PP) {
+      notes.push(`modelul alege tot „${OUT[pick]}", dar cu ${(model[pick] * 100).toFixed(0)}% vs piață ${(p[pick] * 100).toFixed(0)}% — dezacord pe mărime`);
+    } else notes.push(`model de acord (${(model[pick] * 100).toFixed(0)}%)`);
   }
 
   return {

@@ -9,7 +9,12 @@
  * Cache pe disc: o rulare repetată în aceeași zi nu mai consumă cotă.
  *
  *   NODE_USE_ENV_PROXY=1 node scripts/playerElo.js --report=$TMP/report.json \
- *     --out=data/external/playerelo-2026-11-30.json [--max=8] [--max-calls=8] [--reserve=20]
+ *     --out=data/external/playerelo-2026-11-30.json [--max=8] [--max-calls=8] [--reserve=20] [--fresh]
+ *
+ * `--fresh` = reverificarea de la start − 55 min: ocolește cache-ul (fixtures 3h, predicții 30 min),
+ * ca `lineup_available` și predicția lineup-based să fie cele de acum. Consumă din bugetul zilei.
+ * Și fără `--fresh`, o predicție provizorie din cache e cerută din nou când fixture-ul spune deja
+ * că echipele sunt anunțate.
  *
  * Ieșirea se dă lui crossCheck.js cu --playerelo=<fișier>.
  */
@@ -31,7 +36,7 @@ if (!key) { process.stderr.write('Lipsește PLAYERELO_API_KEY — pasul PlayerEl
 const report = JSON.parse(readFileSync(args.report, 'utf8'));
 const items = shortlist(report, { max: Number(args.max ?? 8) });
 // PLAYERELO_BASE_URL: doar pentru teste cu server local
-const client = createClient({ key, baseUrl: process.env.PLAYERELO_BASE_URL || undefined, maxCalls: Number(args['max-calls'] ?? 8), reserve: Number(args.reserve ?? 20) });
+const client = createClient({ key, baseUrl: process.env.PLAYERELO_BASE_URL || undefined, maxCalls: Number(args['max-calls'] ?? 8), reserve: Number(args.reserve ?? 20), fresh: !!args.fresh });
 const matches = {};
 let stopped = null;
 let formatWarning = null;
@@ -72,7 +77,9 @@ try {
     const m = matches[it.slug];
     if (!m.found || !(m.lineup_available || it.selections.some((s) => isGoals(s.selection)))) continue;
     try {
-      m.lineup = normPrediction(await client.fixturePrediction(m.fixture_id));
+      // Echipele sunt anunțate → un răspuns provizoriu din cache nu e bun; se cere din nou.
+      const accept = m.lineup_available ? (b) => normPrediction(b).lineup_based : null;
+      m.lineup = normPrediction(await client.fixturePrediction(m.fixture_id, { accept }));
     } catch (err) {
       // 404 „prediction not found": PlayerElo n-are încă predicție pe meci — nu oprește restul listei
       if (err?.status === 404) { m.prediction_missing = err.message; continue; }

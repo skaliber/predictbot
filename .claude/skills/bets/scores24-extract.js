@@ -101,19 +101,51 @@
       return null;
     },
 
+    /**
+     * Pick-ul editorului scris în text, când pagina n-are blocul „\nODDS\n" (format văzut pe
+     * 2026-12-09). Variante:
+     *   „Correct score prediction: 2:2. Editor's prediction: Both Teams to Score - Yes."
+     *   „The editor's main prediction is Southampton Team Total Goals - Over 1.5. The predicted score is 2:0."
+     *   „The main prediction is Total Goals - Under 2.5. Correct score prediction: 1:1."
+     *   „The bet is Total Goals - Under 3.5. Predicted score: 1:1."
+     * Se ia ULTIMA apariție (concluzia textului). Propoziția se termină la un punct care nu e zecimală.
+     */
+    parseEditorText(text) {
+      const re = /(?:Editor'?s\s+(?:main\s+)?prediction\s*(?::|is)|(?:main|editor'?s)\s+(?:prediction|pick|bet)\s+is|\b(?:The|Our)\s+(?:main\s+)?(?:bet|pick)\s+is)\s*:?\s*((?:[^.\n]|\.(?=\d))+)/gi;
+      let last = null;
+      for (const m of String(text ?? '').matchAll(re)) last = m;
+      if (!last) return null;
+      let raw = last[1].trim();
+      // cota, dacă e în aceeași propoziție: „… at odds of 1.85*" / „(odds: 1.78)"
+      const om = raw.match(new RegExp(`,?\\s*(?:\\(?odds:?\\s*|at\\s+(?:odds\\s+of\\s+)?@?)${ODD}\\)?\\*?$`, 'i'));
+      const odds = om ? P.parseOdd(om[1]) : null;
+      if (om) raw = raw.slice(0, om.index).trim();
+      return raw ? { raw, odds } : null;
+    },
+
+    /** Scorul prezis, în oricare formulare: „Predicted score: 1:3", „Correct score prediction: 2:2", „The predicted score is 2:0". */
+    parseScore(text) {
+      const m = String(text ?? '').match(/(?:Predicted score|Correct score prediction|predicted score is)\s*:?\s*(?:is\s+)?(\d+)\s*[:\-–]\s*(\d+)/i);
+      return m ? [Number(m[1]), Number(m[2])] : null;
+    },
+
     /** Editor's Pick / Editor's Prediction / Editorial Prediction. */
     parseEditor(block) {
       if (!block) return null;
       const ed = `\n${block}`;
+      // Formatul vechi: titlul pick-ului pe un rând, apoi „ODDS" și cota. Altfel, pick-ul din text.
       const pm = ed.match(new RegExp(`\\n([^\\n]+)\\nODDS\\n${ODD}(?=\\n|$)`));
-      const sc = ed.match(/Predicted score:\s*(\d+)\s*[:\-]\s*(\d+)/i);
+      const tp = pm ? null : P.parseEditorText(ed.split(/\nPublished:/i)[0]);
+      const sc = P.parseScore(ed);
       const st = ed.match(/\n(\d+)\n(\d+)\n(\d+)\n(\d+) predictions/);
       const author = ed.match(/Published:[^\n]*\n([^\n]+)\n([^\n]*expert[^\n]*)/i);
       const first = ed.split('\n').map((l) => l.trim()).find(Boolean) ?? '';
       return {
-        raw: pm ? pm[1].trim() : null,
-        odds: pm ? P.parseOdd(pm[2]) : null,
-        predicted_score: sc ? [Number(sc[1]), Number(sc[2])] : null,
+        raw: pm ? pm[1].trim() : tp?.raw ?? null,
+        odds: pm ? P.parseOdd(pm[2]) : tp?.odds ?? null,
+        // 'odds_block' = rândul de deasupra „ODDS"; 'text' = propoziția editorului (format nou)
+        raw_source: pm ? 'odds_block' : tp ? 'text' : null,
+        predicted_score: sc,
         // Ordinea pe pagină: câștigate · returnate · pierdute · total
         expert: st ? { name: author?.[1]?.trim() ?? null, won: +st[1], void: +st[2], lost: +st[3], total: +st[4] } : null,
         summary: first.slice(0, 600),

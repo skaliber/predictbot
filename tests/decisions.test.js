@@ -28,14 +28,16 @@ test('favourite ia favoritul pieței; fără cote, al modelului', () => {
   assert.equal(favourite({ sieve_inputs: {} }), null);
 });
 
-test('needsVerification: favorit ≥ 60% sau pick pe goluri ≥ 65%; excluse nu', () => {
+test('needsVerification: favorit ≥ 60% (și exclus) sau pick pe goluri ≥ 65% (doar neexclus)', () => {
   assert.equal(needsVerification(cand('a', [0.62, 0.2, 0.18], null)), true);
   assert.equal(needsVerification(cand('b', [0.58, 0.22, 0.2], null)), false);
   const goal = cand('c', [0.4, 0.3, 0.3], null, { pick: { market: 'over_under', selection: 'Under 2.5', prob_pct: 70 } });
   assert.equal(needsVerification(goal), true);
   const lowGoal = cand('d', [0.4, 0.3, 0.3], null, { pick: { market: 'btts', selection: 'BTTS Yes', prob_pct: 60 } });
   assert.equal(needsVerification(lowGoal), false);
-  assert.equal(needsVerification({ ...cand('e', [0.8, 0.1, 0.1], null), excluded: true }), false);
+  // exclus de motor (ex. NO_ENSEMBLE), dar favoritul de 80% poate fi leg sigur: se verifică
+  assert.equal(needsVerification({ ...cand('e', [0.8, 0.1, 0.1], null), excluded: true }), true);
+  assert.equal(needsVerification({ ...goal, excluded: true }), false);
   // pragul e configurabil
   assert.equal(needsVerification(cand('f', [0.58, 0.22, 0.2], null), { favMin: 0.55 }), true);
 });
@@ -104,18 +106,110 @@ test('crossCheck raportează meciurile de pe lista obligatorie fără a doua opi
   };
   report.verify_list = verifyList(report.candidates);
   assert.deepEqual(report.verify_list, ['a', 'b']);
-  const res = crossCheck(report, { matches: { a: { found: false, tried: ['x'] } } });
+  const res = crossCheck(report, { matches: { a: { found: true, news_found: true } } });
   assert.deepEqual(res.unverified, ['b']);
   const byslug = Object.fromEntries(res.decisions.map((d) => [d.slug, d.decision]));
   assert.equal(byslug.a, 'în sită');
   assert.equal(byslug.b, 'de verificat');
   assert.equal(byslug.c, 'respins pe reguli');
-  const done = crossCheck(report, { matches: { a: { found: false }, b: { found: false } } });
+  // „căutat, negăsit" pe scores24, fără FotMob: presa și lotul n-au fost citite → tot neverificat, cu motiv
+  const tried = crossCheck(report, { matches: { a: { found: true }, b: { found: false, tried: ['/en/predictions/soccer'] } } });
+  assert.deepEqual(tried.unverified, ['b']);
+  assert.match(tried.unverified_reasons.b, /negăsit pe scores24/);
+  // pagina scores24 găsită (sau FotMob valid) = verificat
+  const done = crossCheck(report, { matches: { a: { found: true }, b: { found: false, fotmob: { ok: true, home: { name: 'H-b' }, away: { name: 'A-b' } } } } });
   assert.deepEqual(done.unverified, []);
   assert.equal(done.decisions.find((d) => d.slug === 'b').decision, 'respins după verificare');
+});
+
+test('poarta de verificare: o intrare creată doar de 5Dollar / PlayerElo nu e verificare', async () => {
+  const { mergeFiveDollar } = await import('../src/bot/fiveDollarCheck.js');
+  const { mergePlayerElo } = await import('../src/bot/playerEloCheck.js');
+  const report = { candidates: [cand('a', [0.7, 0.18, 0.12], null), cand('b', [0.7, 0.18, 0.12], null), cand('c', [0.7, 0.18, 0.12], null)], sieve: { play: [] }, slips: [] };
+  report.verify_list = ['a', 'b', 'c'];
+  const s24 = { source: 'scores24', matches: { a: { found: true, news_found: true } } };
+  const ext = mergePlayerElo(mergeFiveDollar(s24, { matches: { b: { found: false, reason: 'buget oprit: 429' } } }),
+    { matches: { c: { found: true, prediction: null } } });
+  const r = crossCheck(report, ext);
+  assert.deepEqual(r.unverified, ['b', 'c']);
+  assert.match(r.unverified_reasons.b, /scores24 nedeschis/);
+  assert.match(r.unverified_reasons.b, /Bet365/);
+  assert.match(r.unverified_reasons.c, /PlayerElo/);
+  const row = (slug) => r.decisions.find((d) => d.slug === slug);
+  assert.equal(row('a').decision, 'respins după verificare');
+  for (const slug of ['b', 'c']) {
+    assert.equal(row(slug).decision, 'de verificat');
+    assert.equal(row(slug).verified, false);
+    assert.ok(!row(slug).reasons.some((x) => /a doua opinie/.test(x)), 'nu pretinde o opinie care n-a fost citită');
+    assert.ok(row(slug).reasons.some((x) => /NEVERIFICAT/.test(x)));
+  }
+  const md = decisionsMarkdown(r.decisions);
+  assert.match(md, /2 meciuri peste pragurile de verificare n-au încă a doua opinie/);
+  // decideMatch respinge și o intrare marcată explicit neverificată, chiar dacă ajunge în hartă
+  const d = decideMatch(report.candidates[1], { verified: new Map([['b', { verified: false, verdict: 'neutru' }]]) });
+  assert.equal(d.decision, 'de verificat');
 });
 
 test('pragurile implicite sunt cele documentate în SKILL.md', () => {
   assert.equal(VERIFY.favMin, 0.60);
   assert.equal(VERIFY.goalMin, 65);
+});
+
+test('sita: un meci exclus de motor dar #1 în sită se verifică și apare „în sită", nu „exclus"', () => {
+  const c = {
+    slug: 'cvm', excluded: true, tier: 'EXCLUDED',
+    match: { home: 'A', away: 'B', kickoff: '2026-12-10T18:00:00Z' },
+    pick: { selection: '2', market: '1x2', prob_pct: 55 },
+    flags: [{ code: 'CONSENSUS_VS_MARKET', severity: 'exclude', message: 'x' }],
+    sieve_inputs: { market: [0.74, 0.16, 0.10], model: [0.3, 0.25, 0.45] },
+  };
+  assert.equal(needsVerification(c), true, 'favoritul de piață 74% se verifică și fără lista obligatorie');
+  assert.equal(needsVerification({ ...c, sieve_inputs: { market: [0.5, 0.3, 0.2], model: [0.3, 0.25, 0.45] } }), false);
+  assert.equal(needsVerification(c, { mandatory: new Set(['cvm']) }), true);
+  const [row] = decideAll({ candidates: [], excluded: [c], sieve: { play: [{ slug: 'cvm' }] }, verify_mandatory: ['cvm'] });
+  assert.equal(row.decision, 'în sită');
+  assert.equal(row.verify, true);
+  assert.ok(row.reasons.some((r) => /NEVERIFICAT/.test(r)));
+});
+
+test('decideMatch: favorit ≥60% exclus de motor → „de verificat", cu NEVERIFICAT', () => {
+  const c = { ...cand('ex', [0.72, 0.18, 0.1], null, { pick: { market: 'over_under', selection: 'Over 2.5', prob_pct: 70 } }),
+    excluded: true, tier: 'EXCLUDED', flags: [{ code: 'NO_GRANULAR', severity: 'exclude', message: 'x' }] };
+  const [row] = decideAll({ candidates: [], excluded: [c], verify_mandatory: [] });
+  assert.equal(row.verify, true);
+  assert.equal(row.decision, 'de verificat');
+  assert.ok(row.reasons.some((r) => /NEVERIFICAT/.test(r)));
+});
+
+test('decideMatch: rândul granular citește flag.meta, iar la Sub arată complementul', () => {
+  const neutral = { ...cand('lv', [0.4, 0.3, 0.3], null, { pick: { market: 'over_under', selection: 'Under 2.5', prob_pct: 62 } }),
+    flags: [{ code: 'GRANULAR_NEUTRAL', severity: 'downgrade', message: 'x', meta: { market: 'over_2_5', freq_pct: 49.3, league_baseline_pct: 52 } }] };
+  const [a] = decideAll({ candidates: [neutral], excluded: [] });
+  assert.ok(a.reasons.some((r) => /granularul 50\.7% e la media ligii \(48%\)/.test(r)), a.reasons.join(' | '));
+  const against = { ...cand('ag', [0.4, 0.3, 0.3], null, { pick: { market: 'over_under', selection: 'Over 2.5', prob_pct: 71 } }),
+    excluded: true, flags: [{ code: 'GRANULAR_LINE_AGAINST', severity: 'exclude', message: 'x', meta: { entry: { freq_pct: 48.5, n: 20 } } }] };
+  const [b] = decideAll({ candidates: [], excluded: [against] });
+  assert.ok(b.reasons.some((r) => /granularul doar 48\.5% \(n=20\)/.test(r)), b.reasons.join(' | '));
+});
+
+test('needsVerification: preliminariile (QUALIFYING_ROUND) nu cer verificare, decât dacă sunt obligatorii', () => {
+  const q = { ...cand('q', [0.75, 0.15, 0.1], null), excluded: true, flags: [{ code: 'QUALIFYING_ROUND', severity: 'exclude', message: 'x' }] };
+  assert.equal(needsVerification(q), false);
+  assert.equal(needsVerification(q, { mandatory: new Set(['q']) }), true);
+});
+
+test('decideMatch: forma slabă a favoritului pieței (din sită) apare în motive', () => {
+  const c = { ...cand('rs', [0.83, 0.11, 0.06], null, { pick: { market: 'over_under', selection: 'Over 2.5', prob_pct: 66 } }),
+    sieve: { pick: '1', notes: ['favoritul pieței: Echipa aleasă are 0 victorii în ultimele 5 (LLLLL) — verifică presa'] } };
+  const [row] = decideAll({ candidates: [c], excluded: [] });
+  assert.ok(row.reasons.some((r) => /favoritul pieței: .*LLLLL/.test(r)), row.reasons.join(' | '));
+});
+
+test('decideMatch: forma favoritului din sită rămâne când pick-ul nostru 1X2 e pe partea cealaltă', () => {
+  const c = { ...cand('op', [0.7, 0.18, 0.12], null, { pick: { market: '1x2', selection: '2', prob_pct: 40 } }),
+    flags: [{ code: 'POOR_FORM_PICK', severity: 'downgrade', message: 'x' }],
+    sieve: { pick: '1', notes: ['favoritul pieței: Echipa aleasă are 1 victorii în ultimele 5 (LDLWL) — verifică presa'] } };
+  const [row] = decideAll({ candidates: [c], excluded: [] });
+  assert.ok(row.reasons.some((r) => /favoritul pieței: .*LDLWL/.test(r)));
+  assert.ok(row.reasons.some((r) => /echipa pick-ului nostru are 0–1 victorii/.test(r)));
 });

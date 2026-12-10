@@ -78,6 +78,32 @@ test('parseEditor: cotă americană și zecimală, scor prezis, bilanț', () => 
   assert.equal(parseExternalPick(cp.raw, { home: ['Casa Pia'], away: ['Braga'] }), '1 Under 0.5');
 });
 
+test('parseEditor: formatul fără blocul ODDS (2026-12-09) — pick și scor din text', () => {
+  // Betis–Como, pagina reală din 9 dec 2026
+  const betis = P.parseEditor("The meeting in Seville ... will not give up points easily. Correct score prediction: 2:2. Editor's prediction: Both Teams to Score - Yes.\nPublished: 08.12\nYaroslav Tkachev\nfootball expert\n38\n1\n28\n67 predictions");
+  assert.deepEqual([betis.raw, betis.odds, betis.predicted_score, betis.raw_source], ['Both Teams to Score - Yes', null, [2, 2], 'text']);
+  assert.equal(parseExternalPick(betis.raw, { home: ['Real Betis'], away: ['Como'] }), 'BTTS Yes');
+  assert.deepEqual(betis.expert, { name: 'Yaroslav Tkachev', won: 38, void: 1, lost: 28, total: 67 });
+  const cases = [
+    ["The editor's main prediction is Southampton Team Total Goals - Over 1.5. The predicted score is 2:0.", 'Southampton Team Total Goals - Over 1.5', [2, 0]],
+    ['The main prediction is Total Goals - Under 2.5. Correct score prediction: 1:1.', 'Total Goals - Under 2.5', [1, 1]],
+    ['The risk is an early goal. The bet is Total Goals - Under 3.5. Predicted score: 1:1.', 'Total Goals - Under 3.5', [1, 1]],
+    ["Correct score prediction: 1:3. Editor's prediction: Atletico Madrid Team Total Goals - Over 1.5.", 'Atletico Madrid Team Total Goals - Over 1.5', [1, 3]],
+  ];
+  for (const [txt, raw, sc] of cases) {
+    const r = P.parseEditor(txt);
+    assert.deepEqual([r.raw, r.predicted_score, r.raw_source], [raw, sc, 'text'], txt);
+  }
+  const withOdds = P.parseEditor("Editor's prediction: Over 2.5 at odds of 1.85*.");
+  assert.deepEqual([withOdds.raw, withOdds.odds], ['Over 2.5', 1.85]);
+  // fără pick în text: raw null, scorul tot se citește
+  const none = P.parseEditor('Expect the Zhytomyr side to seize the initiative. Predicted score: 0-2');
+  assert.deepEqual([none.raw, none.raw_source, none.predicted_score], [null, null, [0, 2]]);
+  // blocul ODDS are prioritate față de text
+  const both = P.parseEditor('Our main bet is Milan to win. Predicted score: 1:3.\nMILAN TO WIN\nODDS\n-143');
+  assert.deepEqual([both.raw, both.raw_source], ['MILAN TO WIN', 'odds_block']);
+});
+
 test('sectionKind: toate variantele de Editor și secțiunile de hedging', () => {
   for (const t of ["⭐️ Editor's Pick", "⭐ Editor's Prediction", 'Editorial Prediction']) assert.equal(P.sectionKind(t), 'editor', t);
   assert.equal(P.sectionKind('If the Match Takes a Different Turn'), 'alternative');

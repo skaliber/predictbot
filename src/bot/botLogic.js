@@ -109,25 +109,28 @@ export function mlSource(ml) {
 export function trendMarkets(trends) {
   if (!trends?.eligible) return null;
   const h = trends.home_team, a = trends.away_team;
-  if (!h?.corners || !a?.corners) return null;
 
-  const totalCornersLine = (h.corners.line ?? 0) + (a.corners.line ?? 0);
-  const totalCornersAvg = (h.corners.avg ?? 0) + (a.corners.avg ?? 0);
-  const totalCardsLine = (h.cards?.line ?? 0) + (a.cards?.line ?? 0);
-  const totalCardsAvg = (h.cards?.avg ?? 0) + (a.cards?.avg ?? 0);
-  const sample = Math.min(h.corners.sample_size ?? 0, a.corners.sample_size ?? 0);
+  // Total pe meci doar când AMBELE echipe au linia: o linie lipsă nu e 0
+  // (ar coborî linia totală și ar împinge tacit spre „over").
+  const total = (kind) => {
+    const x = h?.[kind], y = a?.[kind];
+    if (!Number.isFinite(x?.line) || !Number.isFinite(y?.line)) return null;
+    if (!Number.isFinite(x?.avg) || !Number.isFinite(y?.avg)) return null;
+    const line = x.line + y.line;
+    const avg = x.avg + y.avg;
+    return {
+      line, avg,
+      side: avg > line ? 'over' : 'under',
+      sample_size: Math.min(x.sample_size ?? 0, y.sample_size ?? 0),
+    };
+  };
+  const corners = total('corners');
+  const cards = total('cards');
+  if (!corners && !cards) return null;
 
   return {
-    corners: {
-      line: totalCornersLine, avg: totalCornersAvg,
-      side: totalCornersAvg > totalCornersLine ? 'over' : 'under',
-      sample_size: sample,
-    },
-    cards: {
-      line: totalCardsLine, avg: totalCardsAvg,
-      side: totalCardsAvg > totalCardsLine ? 'over' : 'under',
-      sample_size: sample,
-    },
+    corners,
+    cards,
     league_coverage_pct: trends.league_coverage?.coverage_pct ?? null,
   };
 }

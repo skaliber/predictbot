@@ -35,7 +35,9 @@ function markdown() {
   L.push('|---|---|---|---|---|');
   for (const p of report.sieve?.play ?? []) {
     const w = res.weighed[p.slug];
-    L.push(`| ${name.get(p.slug)} | **${p.pick}** | ${w.verdict} | ${w.pro.join('; ') || '—'} | ${w.contra.join('; ') || '—'} |`);
+    // Fără scores24 / FotMob citite, verdictul nu poate fi „verificat": o spunem pe rând
+    const verdict = w.verified ? w.verdict : `${w.verdict} — **neverificat** (presa / lotul n-au fost citite)`;
+    L.push(`| ${name.get(p.slug)} | **${p.pick}** | ${verdict} | ${w.pro.join('; ') || '—'} | ${w.contra.join('; ') || '—'} |`);
   }
   L.push('');
   const b = res.sieve_balanced;
@@ -70,9 +72,9 @@ function markdown() {
   if (res.unverified.length) {
     const nm = new Map([...(report.candidates ?? []), ...(report.excluded ?? [])].map((c) => [c.slug, `${c.match.home} – ${c.match.away} (${c.match.league})`]));
     L.push('', `**⚠️ NEVERIFICATE (${res.unverified.length} din ${res.verify_list.length} de pe lista obligatorie)** — deschide-le în browser înainte de răspuns:`);
-    for (const slug of res.unverified) L.push(`- ${nm.get(slug) ?? slug}`);
+    for (const slug of res.unverified) L.push(`- ${nm.get(slug) ?? slug}${res.unverified_reasons?.[slug] ? ` — ${res.unverified_reasons[slug]}` : ''}`);
   } else if (res.verify_list.length) {
-    L.push('', `_Toate cele ${res.verify_list.length} meciuri de pe lista obligatorie au a doua opinie._`);
+    L.push('', `_Toate cele ${res.verify_list.length} meciuri de pe lista obligatorie au fost citite (scores24 și/sau FotMob)._`);
   }
   L.push('', decisionsMarkdown(res.decisions));
   L.push('', '_Sursele externe nu sunt validate pe istoricul nostru: acordul lor nu urcă niciun pick, doar dezacordul cere prudență._');

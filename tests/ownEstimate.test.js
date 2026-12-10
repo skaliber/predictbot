@@ -55,3 +55,13 @@ test('ownProbFor acoperă și liniile 1.5 / 3.5', () => {
   assert.equal(ownProbFor('Over 3.5', m), m.over35);
   assert.equal(ownProbFor('Under 3.5', m), 1 - m.over35);
 });
+
+test('ownProbFor potrivește exact: colțuri / cartonașe nu primesc probabilitatea de goluri', () => {
+  const m = ownMarkets(1.6, 1.1);
+  assert.equal(ownProbFor('Cards Over 3.5', m), null);
+  assert.equal(ownProbFor('Corners Over 9.5', m), null);
+  assert.equal(ownProbFor('Team Over 2.5', m), null);
+  assert.equal(ownProbFor('Over 3.5', m), m.over35);
+  assert.equal(ownProbFor(' over  2.5 ', m), m.over25, 'spațiile și literele mari nu contează');
+  assert.equal(ownProbFor('GG', m), m.btts_yes);
+});

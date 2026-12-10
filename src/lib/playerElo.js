@@ -7,7 +7,11 @@
  *     `maxCalls` (implicit 8) și fără să atingă `reserve` (implicit 20);
  *   - răspunsurile stau în cache pe disc (data/cache/), deci o a doua rulare în
  *     aceeași zi nu mai costă nimic pe aceleași meciuri;
- *   - pe 429 sau buget atins aruncă `BudgetExhausted`; apelantul păstrează ce are.
+ *   - pe 429 sau buget atins aruncă `BudgetExhausted`; apelantul păstrează ce are;
+ *   - reverificarea de la start − 55 min NU are voie să primească predicția provizorie din
+ *     cache după ce echipele au apărut: `fresh: true` (pe client sau pe cerere) ocolește citirea
+ *     din cache, iar `accept(body)` pe cerere refuză un răspuns din cache care nu mai e bun
+ *     (ex. provizoriu când `lineup_available` e deja true). Ambele trec prin bugetul zilei.
  *
  * Cheia: `PLAYERELO_API_KEY`. În sandbox-ul cloud: `NODE_USE_ENV_PROXY=1`.
  */
@@ -45,9 +49,9 @@ export function parseUsage(body) {
   return { cap, used, remaining };
 }
 
-export function createClient({ key, maxCalls = 8, reserve = 20, fetchImpl = globalThis.fetch, useCache = true, baseUrl, now = new Date() } = {}) {
+export function createClient({ key, maxCalls = 8, reserve = 20, fetchImpl = globalThis.fetch, useCache = true, fresh = false, baseUrl, now = new Date() } = {}) {
   if (!key) throw new Error('PlayerElo: lipsește cheia (PLAYERELO_API_KEY).');
-  const state = { calls: 0, cacheHits: 0, usage: null, allowance: maxCalls, stopped: null };
+  const state = { calls: 0, cacheHits: 0, cacheRejected: 0, usage: null, allowance: maxCalls, stopped: null };
 
   async function http(path, query = {}) {
     const url = new URL((baseUrl || BASE_URL) + path);
@@ -66,7 +70,16 @@ export function createClient({ key, maxCalls = 8, reserve = 20, fetchImpl = glob
     return body;
   }
 
-  async function get(path, query = {}, { ttlMs = 3 * 3600 * 1000 } = {}) {
+  // ttl negativ = intrarea din cache e mereu „expirată" → se cere din nou și se rescrie (cache.js: `now - saved_at < ttl`)
+  const FORCE_REFRESH = -1;
+
+  /**
+   * @param {object} [o]
+   * @param {number} [o.ttlMs]
+   * @param {boolean} [o.fresh]       ocolește citirea din cache (răspunsul nou se scrie în cache)
+   * @param {Function} [o.accept]     (body) => bool; un răspuns din cache respins se cere din nou
+   */
+  async function get(path, query = {}, { ttlMs = 3 * 3600 * 1000, fresh: freshCall = false, accept = null } = {}) {
     const fetchCounted = async () => {
       if (state.stopped) throw new BudgetExhausted(state.stopped, { state });
       if (state.calls >= state.allowance) {
@@ -79,8 +92,15 @@ export function createClient({ key, maxCalls = 8, reserve = 20, fetchImpl = glob
       return body;
     };
     if (!useCache) return fetchCounted();
+    const parts = ['playerelo', path, ...Object.entries(query).flat()];
     let hit = true;
-    const data = await cached(['playerelo', path, ...Object.entries(query).flat()], async () => { hit = false; return fetchCounted(); }, { ttlMs });
+    const produce = async () => { hit = false; return fetchCounted(); };
+    let data = await cached(parts, produce, { ttlMs: fresh || freshCall ? FORCE_REFRESH : ttlMs });
+    if (hit && accept && !accept(data)) {
+      state.cacheRejected++;
+      hit = true;
+      data = await cached(parts, produce, { ttlMs: FORCE_REFRESH });
+    }
     if (hit) state.cacheHits++;
     return data;
   }
@@ -100,12 +120,17 @@ export function createClient({ key, maxCalls = 8, reserve = 20, fetchImpl = glob
       return state.usage;
     },
     /** O pagină (100 de rânduri) din meciurile unei zile (UTC). 1 cerere; apelantul decide dacă mai cere. */
-    async fixturesPage(date, page = 0) {
-      return listRows(await get('/fixtures', { date, limit: 100, offset: page * 100 }, { ttlMs: 3 * 3600 * 1000 }));
+    async fixturesPage(date, page = 0, { fresh: f = false } = {}) {
+      // `lineup_available` din rânduri îmbătrânește în 3h: la reverificare se cere cu `fresh`.
+      return listRows(await get('/fixtures', { date, limit: 100, offset: page * 100 }, { ttlMs: 3 * 3600 * 1000, fresh: f }));
     },
-    /** Predicția unui meci (1X2 + cotele pe scor exact). Lineup-based după anunțarea echipelor. */
-    async fixturePrediction(id) {
-      return get(`/fixtures/${id}/prediction`, {}, { ttlMs: 30 * 60 * 1000 });
+    /**
+     * Predicția unui meci (1X2 + cotele pe scor exact). Lineup-based după anunțarea echipelor.
+     * `accept`: ex. „doar lineup-based" când fixture-ul spune deja `lineup_available` — altfel
+     * cache-ul de 30 min ar da predicția provizorie de dinainte de echipe.
+     */
+    async fixturePrediction(id, { fresh: f = false, accept = null } = {}) {
+      return get(`/fixtures/${id}/prediction`, {}, { ttlMs: 30 * 60 * 1000, fresh: f, accept });
     },
   };
 }

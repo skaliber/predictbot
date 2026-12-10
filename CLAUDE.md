@@ -32,7 +32,7 @@ locale: `X-Locale: ro` · rate limit: 120 req/min pe endpoint-urile de date.
 
 | Endpoint | Ce întoarce | Capcane |
 |---|---|---|
-| `GET /matches` | listă + `consensus`, `ensemble_prediction`, `bot_agreement_pct` | **`limit` max 50** (peste → 400); `from`/`to` doar `YYYY-MM-DD`. `listMatches` paginează automat |
+| `GET /matches` | listă + `consensus`, `ensemble_prediction`, `bot_agreement_pct` | **`limit` max 50** (peste → 400); `from`/`to` doar `YYYY-MM-DD`. `listMatches` paginează doar cu `limit` > 50 (implicit întoarce o pagină, 50 de rânduri) |
 | `GET /matches/{slug}/models` | `poisson`, `elitul.dixon_coles`, `elitul.monte_carlo`, `elo`, `glicko2`, `ensemble`, `models_consensus` | **doar înainte de start**; după meci → `422 MODELS_NOT_AVAILABLE` |
 | `GET /matches/{slug}/context` | H2H (ultimele 10), formă (ultimele 5/echipă), statistici sezon | cache 1h; `form_order: newest_first` |
 | `GET /matches/{slug}/bots` | predicțiile boților PredictCamp | **nu** `/bot-predictions` — calea aia nu există (500) |
@@ -78,7 +78,8 @@ Atenție: limitarea per cheie a fost reparată în spec 087. Înainte, limiterul
 rula *înaintea* autentificării, deci „120/min/cheie" era de fapt 120/min/IP.
 
 `limit` la `/matches` e plafonat la **50** pe chei normale și **500** pe conturi
-admin — `listMatches` paginează automat oricum.
+admin. `listMatches` / `listMatchesWithMeta` paginează singure când primesc
+`limit` > 50; fără `limit` întorc doar prima pagină (50).
 
 **Probabilitățile din API sunt procente (0–100).** Intern lucrăm cu fracții (0–1);
 conversia se face o singură dată, în `buildModelSources`.
@@ -203,6 +204,41 @@ Singura excepție de la „doar prudență" e **rotația**: un pick 1X2 pe o ech
 care joacă cu rezervele (`rotation[]` în JSON, `level: heavy` sau ≥5 schimbări)
 primește `EXTERNAL_ROTATION` cu `severity: exclude`. Pick-ul iese din sită, iar
 biletul cu el primește `do_not_play`. Piețele de goluri nu sunt atinse.
+
+**Panelul de review** (`src/bot/reviewPanel.js`, `scripts/reviewPanel.js`,
+Pasul 3d în SKILL.md). Are trei etape, cu agenți separați:
+
+1. Trei validatori reiau datele din **toate** sursele (`REQUIRED_SOURCES`).
+   Un meci trece mai departe doar `validated`: acoperire completă la toți și
+   nicio dispută blocantă nerezolvată.
+2. Trei votanți primesc dosarul validat și votează orb, fără pick-urile
+   noastre și fără voturile celorlalți.
+3. `reconcile` ia decizia: mediana dintre noi și ei, majoritate față de pragul
+   cotei.
+
+Două secțiuni în decizie: **valoarea** (confirmate, EV > 0) are prioritate,
+apoi **builderele sigure** (`buildSafeBuilders`: leguri confirmate ≥ 80%, câte
+2–3 pe builder). Sigurele nu se exclud pentru marjă sau cotă mică; EV-ul se
+arată ca notă. Un vot dat înainte de ultima validare/rezolvare nu se numără. Rezultatele pe cifre se reglează doar
+din `/matches/{slug}/stats` (`settleCount`).
+
+**Fișa granular completă** (`src/bot/granularSheet.js`,
+`src/bot/granularFallback.js`, `.claude/skills/bets/scores24-form-extract.js`,
+Pasul 1b). `matchDetail` citește tot `/granular-stats`: liniile de goluri,
+reprizele, totalurile pe echipă, colțurile, cartonașele, terenul și forma.
+Doar golurile pe meci și BTTS sunt calibrate; restul e frecvență brută și nu
+confirmă singur. Când PredictCamp n-are granular sau e unilateral (o echipă
+fără istoric, tipic în cupe), rezerva vine de pe scores24: ultimele 10 meciuri
+ale fiecărei echipe, în forma răspunsului PredictCamp. Extragerea se
+folosește doar dacă echipele și data se potrivesc cu meciul nostru.
+`GRANULAR_NEUTRAL` înseamnă că frecvența e la media ligii, nu că lipsesc
+datele. Un pick pe goluri **fără granular utilizabil** (lipsă, unilateral,
+eroare, nici în rezumat, nici în fișa completă) sau cu linia calibrată sub 50%
+(n ≥ 10) e `exclude` în motor. În builderele
+sigure și la valoare, `reviewPanel --detail=<matchDetail.json>` lasă un leg pe
+goluri doar cu `granular_source` predictcamp sau scores24; fără `--detail` nu
+intră niciunul. `verify_list` include și
+favoriții ≥60% excluși de motor.
 
 **Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,
 `src/bot/fiveDollarCheck.js`, `scripts/fiveDollarOdds.js`). Cheia e

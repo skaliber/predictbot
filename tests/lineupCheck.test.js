@@ -34,3 +34,21 @@ test('shape și goalsShapeSignal: 5 fundași / un vârf susțin Sub', () => {
   assert.equal(goalsShapeSignal('under', '3-4-3', '4-3-3'), 'slăbește');
   assert.equal(goalsShapeSignal('under', '4-4-2', '4-4-2'), 'neutru');
 });
+
+test('rotationCheck: omonimii (Iñaki și Nico Williams) nu se contopesc — 5 schimbări rămân 5', () => {
+  const ath = ['Unai Simón', 'Óscar de Marcos', 'Dani Vivian', 'Aitor Paredes', 'Yuri Berchiche', 'Mikel Vesga',
+    'Oihan Sancet', 'Iñaki Williams', 'Nico Williams', 'Gorka Guruzeta', 'Alex Berenguer'];
+  // ies Iñaki Williams + alți 4; Nico Williams rămâne
+  const now = ['Unai Simón', 'Óscar de Marcos', 'Dani Vivian', 'Aitor Paredes', 'Yuri Berchiche', 'Mikel Jauregizar',
+    'Unai Gómez', 'Álex Padilla', 'Nico Williams', 'Maroan Sannadi', 'Robert Navarro'];
+  const r = rotationCheck(ath, now);
+  assert.equal(r.changes, 5);
+  assert.equal(r.no_1x2, true);
+  assert.ok(r.out.includes('Iñaki Williams') && !r.out.includes('Nico Williams'));
+  // numele de familie rămâne rezervă când e unic: „M. Vesga" = „Mikel Vesga"
+  const short = rotationCheck(ath, ath.map((n) => (n === 'Mikel Vesga' ? 'M. Vesga' : n)));
+  assert.equal(short.changes, 0);
+  // dar nu când e dublu: „Williams" singur nu se poate atribui
+  const amb = rotationCheck(ath, ath.map((n) => (n === 'Iñaki Williams' ? 'I. Williams' : n)));
+  assert.equal(amb.changes, 1);
+});

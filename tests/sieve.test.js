@@ -112,3 +112,12 @@ test('uniqueBySlug păstrează prima apariție și ordinea', async () => {
   assert.deepEqual(out.map((x) => x.slug), ['a', 'b', 'c']);
   assert.equal(out[0].n, 1);
 });
+
+test('sieveScore: același favorit, dar ≥8pp diferență → „dezacord pe mărime", nu „de acord"', async () => {
+  const { sieveScore, MODEL_GAP_PP } = await import('../src/bot/sieve.js');
+  assert.equal(MODEL_GAP_PP, 8);
+  const a = sieveScore({ market: [0.83, 0.11, 0.06], model: [0.67, 0.2, 0.13] });
+  assert.ok(a.notes.some((n) => /dezacord pe mărime/.test(n)), a.notes.join('|'));
+  const b = sieveScore({ market: [0.83, 0.11, 0.06], model: [0.79, 0.13, 0.08] });
+  assert.ok(b.notes.some((n) => /model de acord \(79%\)/.test(n)));
+});

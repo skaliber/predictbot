@@ -8,21 +8,39 @@
  *   node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--slugs=a,b] [--markdown]
  *
  * Costă 5 cereri PredictCamp per meci (models, context, granular, trends, totals).
+ *
+ * `granular_sheet` e fișa granular-stats completă (src/bot/granularSheet.js):
+ * toate liniile de goluri, reprizele, totalurile pe echipă, colțurile,
+ * cartonașele, împărțirea pe teren, forma și clasamentul. `granular_check`
+ * compară pick-ul motorului cu linia lui, iar `granular_safe` dă liniile
+ * frecvente (candidați pentru builderele sigure, nu pick-uri).
+ *
+ * Unde PredictCamp n-are granular (eroare, gol sau liniile vin dintr-o singură
+ * echipă), meciul intră în `granular_needs_fallback`. Agentul extrage ultimele
+ * meciuri de pe scores24 (.claude/skills/bets/scores24-form-extract.js), le
+ * pune în `data/external/scores24-form-<data>.json` ({ <slug>: extragerea }) și
+ * rulează din nou cu `--scores24-form=<fișier>`: fișa se face din ele, cu
+ * `granular_source: "scores24"` (brut, necalibrat).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals } from '../src/dataFetcher.js';
 import { verifyList, favourite } from '../src/bot/decisions.js';
 import { splitLambdas, ownMarkets, ownGap } from '../src/bot/ownEstimate.js';
+import { granularFreq } from '../src/bot/screening.js';
+import { granularSheet, granularCheck, safeCandidates } from '../src/bot/granularSheet.js';
+import { fallbackGranular, formForMatch } from '../src/bot/granularFallback.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
-  .map((s) => { const [k, v] = s.slice(2).split('='); return [k, v ?? true]; }));
+  // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
+  .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
 if (!args.report) {
-  process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--slugs=a,b] [--markdown]\n');
+  process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--slugs=a,b] [--scores24-form=<fișier.json>] [--markdown]\n');
   process.exit(2);
 }
 const report = JSON.parse(readFileSync(args.report, 'utf8'));
 const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
-const slugs = args.slugs ? String(args.slugs).split(',') : (report.verify_list ?? verifyList(report.candidates ?? []));
+const s24form = args['scores24-form'] ? JSON.parse(readFileSync(args['scores24-form'], 'utf8')) : {};
+const slugs = args.slugs ? String(args.slugs).split(',') : (report.verify_list ?? verifyList(all));
 
 const safe = async (fn) => { try { return await fn(); } catch (e) { return { error: e.code ?? e.status ?? e.message }; } };
 const data = (x) => (x && !x.error ? (x.data ?? x) : null);
@@ -33,14 +51,37 @@ function digest(c, raw) {
   const fav = favourite(c);
   const h = ctx?.h2h;
   const fm = (a) => (a ?? []).map((x) => `${x.result}${x.goals_for}-${x.goals_against}`).join(' ');
-  const lam = g ? splitLambdas(g) : null;
+  // PredictCamp întâi; scores24 doar unde PredictCamp lipsește, e gol sau unilateral.
+  const names = { home: c.match?.home ?? null, away: c.match?.away ?? null };
+  const pcSheet = g ? granularSheet(g, names) : null;
+  const pcUsable = Boolean(pcSheet?.ok && pcSheet.goals_usable);
+  // Extragerea trebuie să fie chiar meciul nostru (echipe + dată), altfel o ignorăm.
+  const fit = !pcUsable && raw.s24form ? formForMatch(raw.s24form, c.match) : null;
+  const form = fit?.ok ? fit.form : null;
+  const fb = form ? fallbackGranular(form) : null;
+  const fbSheet = fb ? granularSheet(fb, names) : null;
+  const fbUsable = Boolean(fbSheet?.ok && fbSheet.goals_usable);
+  const sheet = pcUsable ? pcSheet : (fbUsable ? fbSheet : pcSheet);
+  const granularSource = pcUsable ? 'predictcamp' : fbUsable ? 'scores24' : pcSheet?.ok ? 'predictcamp_one_sided' : 'none';
+  const needsFallback = !pcUsable && !fbUsable;
+  const fallbackNote = !pcUsable
+    ? (fit && !fit.ok ? (/^scores24 negăsit/.test(fit.reason) ? fit.reason : `scores24 respins: ${fit.reason}`)
+      : form ? (fbUsable ? (fit.swapped ? 'scores24: gazda/oaspetele inversate după nume' : null) : `scores24: ${(fb?.warnings ?? ['extragere fără date']).join('; ')}`)
+        : 'lipsește extragerea scores24 pentru meci')
+    : null;
+  // Calculul propriu pe aceeași sursă ca fișa (unilateralul PredictCamp n-are oaspetele).
+  const lamSrc = pcUsable ? g : fb?.ok ? fb : g;
+  const lam = lamSrc ? splitLambdas(lamSrc) : null;
   const own = lam ? ownMarkets(lam.home, lam.away) : null;
   const gl = tot?.totals?.goals;
+
+  // 1X2 nu e o piață granular: acolo nu există linie de comparat.
+  const goalsPick = c.pick && !/^[1X2]$|^1X$|^X2$|^12$/i.test(String(c.pick.selection).trim());
   const side = (x) => (x ? { avg: x.avg, line: x.line, side: x.side, conf_pct: x.confidence_pct } : null);
   return {
     slug: c.slug,
     match: c.match,
-    errors: Object.fromEntries(Object.entries(raw).filter(([, v]) => v?.error).map(([k, v]) => [k, v.error])),
+    errors: Object.fromEntries(Object.entries(raw).filter(([k, v]) => k !== 's24form' && v?.error).map(([k, v]) => [k, v.error])),
     favourite: fav,
     engine_pick: c.pick ? { selection: c.pick.selection, prob_pct: c.pick.prob_pct, tier: c.tier } : null,
     ensemble: m?.ensemble ? { prediction: m.ensemble.prediction, confidence: m.ensemble.confidence, single_source: m.ensemble.single_source ?? false } : null,
@@ -50,8 +91,32 @@ function digest(c, raw) {
       last: (h.matches ?? []).slice(0, 5).map((x) => `${x.date.slice(0, 7)} ${x.home_team} ${x.score_home}-${x.score_away} ${x.away_team}`),
     } : null,
     form: ctx ? { home: fm(ctx.home_form), away: fm(ctx.away_form) } : null,
-    granular: (g?.prediction_summary?.markets ?? []).map((x) => ({ market: x.market, freq_pct: x.value_pct, shrunk_pct: x.shrunk_pct, league_pct: x.league_baseline_pct })),
-    splits: lam,
+    form_fallback: granularSource === 'scores24' ? { home_ppg: fbSheet.form?.home_ppg ?? null, away_ppg: fbSheet.form?.away_ppg ?? null } : null,
+    // Aceeași frecvență ca motorul (screening.granularFreq): corectată, cu brutul alături.
+    // Cu rezerva scores24 folosită, prima tabelă arată tot sursa aleasă, nu PredictCamp unilateral.
+    granular: granularSource === 'scores24'
+      ? [['over_2_5', 'Over 2.5'], ['btts', 'BTTS Yes']].filter(([, k]) => fbSheet.markets[k]).map(([market, k]) => ({
+        market: `${market} (scores24, n=${fbSheet.markets[k].n ?? '?'})`, freq_pct: fbSheet.markets[k].freq_pct, raw_pct: fbSheet.markets[k].raw_pct,
+        shrunk_pct: null, league_pct: null, one_sided: fbSheet.markets[k].one_sided,
+      }))
+      : (g?.prediction_summary?.markets ?? []).map((x) => ({
+        market: x.market, freq_pct: granularFreq(x) ?? null, raw_pct: x.value_pct ?? null,
+        shrunk_pct: x.shrunk_pct ?? null, league_pct: x.league_baseline_pct ?? null,
+        one_sided: Boolean(x.sample_matches && (x.sample_matches.home === 0 || x.sample_matches.away === 0)),
+      })),
+    granular_source: granularSource,
+    granular_needs_fallback: needsFallback,
+    granular_fallback_note: fallbackNote,
+    granular_sheet: sheet ? {
+      source: sheet.source, one_sided: sheet.one_sided,
+      warnings: sheet.warnings, venue_avg_goals: sheet.venue.venue_avg_goals ?? null,
+      home_at_home: sheet.venue.home_at_home, away_away: sheet.venue.away_away,
+      form: sheet.form, table: sheet.table, who_scores_first: sheet.context.who_scores_first,
+      markets: sheet.markets,
+    } : null,
+    granular_check: sheet && goalsPick ? granularCheck(sheet, { selection: c.pick.selection, prob: c.pick.prob_pct / 100, aligned: Boolean(c.support?.granular_aligned) }) : null,
+    granular_safe: sheet ? safeCandidates(sheet) : [],
+    splits: lam ? { ...lam, source: lamSrc === g ? 'predictcamp' : 'scores24' } : null,
     corners: t?.eligible ? { home: side(t.home_team?.corners), away: side(t.away_team?.corners) } : null,
     cards: t?.eligible ? { home: side(t.home_team?.cards), away: side(t.away_team?.cards) } : null,
     totals_goals: gl?.available ? { expected: gl.expected, lines: Object.fromEntries(gl.lines.map((l) => [l.line, l.over_pct])) } : { unavailable: gl?.reason ?? 'n/a' },
@@ -66,31 +131,91 @@ function digest(c, raw) {
 }
 
 const out = { generated_at: new Date().toISOString(), matches: {} };
-for (const slug of slugs) {
+for (const [i, slug] of slugs.entries()) {
+  process.stderr.write(`matchDetail: ${i + 1}/${slugs.length} ${slug}\n`);
   const c = all.find((x) => x.slug === slug);
-  if (!c) { out.matches[slug] = { error: 'nu e în raport' }; continue; }
+  if (!c) { out.matches[slug] = { slug, error: 'nu e în raport' }; continue; }
   const [models, context, granular, trends, totals] = await Promise.all([
     safe(() => getMatchModels(slug)), safe(() => getMatchContext(slug)), safe(() => getGranularStats(slug)),
     safe(() => getCornerCardTrends(slug)), safe(() => getMatchTotals(slug)),
   ]);
-  out.matches[slug] = digest(c, { models, context, granular, trends, totals });
+  out.matches[slug] = digest(c, { models, context, granular, trends, totals, s24form: s24form[slug] ?? null });
 }
+out.granular_needs_fallback = Object.values(out.matches).filter((d) => d.granular_needs_fallback).map((d) => d.slug);
 if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2));
 
 if (args.markdown) {
   const L = ['| Meci | Favorit | Calcul propriu | H2H | Formă G / O | Granular | Totaluri | Handicap −1.5 (PC / al meu) |', '|---|---|---|---|---|---|---|---|'];
-  for (const d of Object.values(out.matches)) {
-    if (d.error) { L.push(`| ${d.slug ?? '?'} | eroare: ${d.error} | | | | | | |`); continue; }
+  // Un endpoint eșuat nu e „fără date": îl scriem explicit, ca „eroare: <endpoint> <cod>".
+  const errCell = (d, ...keys) => {
+    const e = keys.filter((k) => d.errors?.[k] !== undefined).map((k) => `eroare: ${k} ${d.errors[k]}`);
+    return e.length ? e.join('; ') : null;
+  };
+  for (const [slug, d] of Object.entries(out.matches)) {
+    if (d.error) {
+      const name = d.match ? `${d.match.home} – ${d.match.away}` : slug;
+      L.push(`| ${name} | eroare: ${d.error} | | | | | | |`);
+      continue;
+    }
     const f = d.favourite ? `${d.favourite.side} ${Math.round(d.favourite.prob * 100)}%` : '—';
-    const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : ''}` : '—';
-    const gr = d.granular.map((x) => `${x.market} ${x.shrunk_pct}%`).join(', ') || '—';
-    const tg = d.totals_goals?.lines ? `P2.5 ${d.totals_goals.lines['2.5']}%` : '—';
+    // Calculul propriu din scores24 (eșantion pe teren, adesea 4–6 meciuri) se marchează.
+    const ownSrc = d.splits?.source === 'scores24' ? ` (scores24, n=${d.splits.sample?.home ?? '?'}/${d.splits.sample?.away ?? '?'})` : '';
+    const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : ''}${ownSrc}`
+      : (errCell(d, 'granular') ?? '—');
+    // Cu rezerva scores24 aleasă, eroarea PredictCamp nu ascunde cifrele rezervei.
+    const gr = (d.granular_source === 'scores24' ? null : errCell(d, 'granular')) ?? (d.granular.map((x) => {
+      const raw = Number.isFinite(x.raw_pct) && x.raw_pct !== x.freq_pct ? ` (brut ${x.raw_pct}%)` : '';
+      return `${x.one_sided ? '⚠️ unilateral ' : ''}${x.market} ${x.freq_pct ?? '?'}%${raw}`;
+    }).join(', ') || '—');
+    const tg = d.totals_goals?.lines ? `P2.5 ${d.totals_goals.lines['2.5']}%` : (errCell(d, 'totals') ?? '—');
     // Liniile PredictCamp sunt din perspectiva gazdei: oaspetele −1.5 = `away` pe linia +1.5.
+    const pc = (v) => (v != null ? `${v}%` : errCell(d, 'totals') ?? '—');
+    const mine = (v) => (v != null ? `${v}%` : errCell(d, 'granular') ?? '—');
     const fh = d.favourite?.side === '2'
-      ? `${d.handicap?.find((l) => l.line === 1.5)?.away ?? '—'}% / ${d.own?.away_minus_1_5 ?? '—'}%`
-      : `${d.handicap?.find((l) => l.line === -1.5)?.home ?? '—'}% / ${d.own?.home_minus_1_5 ?? '—'}%`;
-    L.push(`| ${d.match.home} – ${d.match.away} | ${f} | ${ov} | ${d.h2h ? `${d.h2h.record} (n=${d.h2h.n}, P2.5 ${d.h2h.over25_pct}%)` : '—'} | ${d.form?.home ?? '?'} / ${d.form?.away ?? '?'} | ${gr} | ${tg} | ${fh} |`);
+      ? `${pc(d.handicap?.find((l) => l.line === 1.5)?.away)} / ${mine(d.own?.away_minus_1_5)}`
+      : `${pc(d.handicap?.find((l) => l.line === -1.5)?.home)} / ${mine(d.own?.home_minus_1_5)}`;
+    const h2h = d.h2h ? `${d.h2h.record} (n=${d.h2h.n}, P2.5 ${d.h2h.over25_pct}%)` : (errCell(d, 'context') ?? '—');
+    const form = (d.form ? `${d.form.home} / ${d.form.away}` : (errCell(d, 'context') ?? '? / ?'))
+      + (d.form_fallback ? ` (scores24 ppg ${d.form_fallback.home_ppg ?? '?'} / ${d.form_fallback.away_ppg ?? '?'})` : '');
+    L.push(`| ${d.match.home} – ${d.match.away} | ${f} | ${ov} | ${h2h} | ${form} | ${gr} | ${tg} | ${fh} |`);
+    const other = errCell(d, 'models', 'trends');
+    if (other) L.push(`| ↳ ${d.match.home} – ${d.match.away} | ${other} | | | | | | |`);
   }
+  // A doua tabelă: fișa granular completă, pe meci.
+  L.push('', '### Granular complet', '',
+    '| Meci | Sursă | Pe teren (G acasă / O deplasare) | Formă ppg | Clasament | Pick motor vs granular | Linii frecvente (≥85%, Wilson ≥65) | Atenție |',
+    '|---|---|---|---|---|---|---|---|');
+  for (const d of Object.values(out.matches)) {
+    if (d.error || !d.match) continue;
+    const gs = d.granular_sheet;
+    const src = { predictcamp: 'PredictCamp', scores24: 'scores24 (brut)', predictcamp_one_sided: '⚠️ PredictCamp unilateral', none: '⚠️ lipsă' }[d.granular_source] ?? d.granular_source;
+    if (!gs || !gs.markets || !Object.keys(gs.markets).length) {
+      L.push(`| ${d.match.home} – ${d.match.away} | ${src} | ${errCell(d, 'granular') ?? 'fără granular'}${d.granular_fallback_note ? ` — ${d.granular_fallback_note}` : ''} | | | | | |`);
+      continue;
+    }
+    const v = (x) => (x && Number.isFinite(x.scored_per_match) && Number.isFinite(x.conceded_per_match)
+      ? `${x.scored_per_match}–${x.conceded_per_match} (${x.avg_goals} g/meci, n=${x.sample_size})` : '—');
+    const ppg = `${gs.form.home_ppg ?? '?'} / ${gs.form.away_ppg ?? '?'}`;
+    // Cu nume: rândurile clasamentului nu vin în ordinea gazdă / oaspete.
+    const tbl = !gs.table ? '—' : gs.table.home
+      ? `${gs.table.home.position}. / ${gs.table.away.position}. din ${gs.table.size}`
+      : `${gs.table.teams.map((t) => `${t.team} ${t.position}.`).join(', ')} din ${gs.table.size}`;
+    const ck = d.granular_check;
+    const iv = (e) => (e?.ci ? ` [${e.ci[0]}–${e.ci[1]}]` : '');
+    const pick = !ck ? (d.engine_pick ? `${d.engine_pick.selection}: n/a (1X2)` : '—')
+      : `${ck.selection} ${ck.entry ? `${ck.entry.freq_pct}%${ck.entry.calibrated ? '' : ' brut'}${iv(ck.entry)}, n=${ck.entry.n ?? '?'}` : 'lipsă'} vs ${d.engine_pick.prob_pct}% → ${ck.signals.map((x) => x.code.replace('GRANULAR_', '')).join(', ')}`;
+    const safeL = d.granular_safe.map((x) => `${x.selection} ${x.freq_pct}%${x.calibrated ? '' : '*'} (≥${x.ci_low}, n=${x.n})`).join(', ') || '—';
+    const warn = [...gs.warnings, ...(d.granular_fallback_note ? [d.granular_fallback_note] : [])];
+    L.push(`| ${d.match.home} – ${d.match.away} | ${src} | ${v(gs.home_at_home)} / ${v(gs.away_away)} | ${ppg} | ${tbl} | ${pick} | ${safeL} | ${warn.join('; ') || '—'} |`);
+  }
+  if (out.granular_needs_fallback.length) {
+    // Cele deja căutate (found:false) se reiau la start − 55 min; restul cer extragerea.
+    const tried = out.granular_needs_fallback.filter((s) => /^scores24 negăsit/.test(out.matches[s]?.granular_fallback_note ?? ''));
+    const todo = out.granular_needs_fallback.filter((s) => !tried.includes(s));
+    if (todo.length) L.push('', `**Fără granular utilizabil (cere extragerea scores24):** ${todo.join(', ')}`);
+    if (tried.length) L.push('', `**Negăsite pe scores24 (reîncearcă la start − 55 min):** ${tried.join(', ')}`);
+  }
+  L.push('', '`*` = frecvență brută (necalibrată). Liniile frecvente NU sunt pick-uri: trec prin calculul propriu, cotă (`minOdds`) și panel.');
   process.stdout.write(`${L.join('\n')}\n`);
 } else if (!args.out) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
 process.stderr.write(`matchDetail: ${slugs.length} meciuri, ${Object.values(out.matches).filter((d) => d.errors && Object.keys(d.errors).length).length} cu erori parțiale\n`);

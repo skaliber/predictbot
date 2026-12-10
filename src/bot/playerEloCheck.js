@@ -59,28 +59,64 @@ export function normFixture(row) {
   };
 }
 
-/** Scoruri exacte → [[h, a, p], …] normalizat. Acceptă probabilități sau cote zecimale. */
-export function normScorelines(x) {
-  if (!x) return [];
+const ODDS_FIELDS = ['odds', 'fair_odds', 'decimal_odds', 'price'];
+const PROB_FIELDS = ['probability', 'prob', 'p', 'pct', 'percent', 'percentage'];
+
+/** Tipul valorilor după numele câmpului/cheii: „scoreline_odds" → odds, „*_prob*"/„*pct*" → prob, altfel null. */
+export function kindFromName(name) {
+  const n = String(name ?? '').toLowerCase();
+  if (/odds|price/.test(n)) return 'odds';
+  if (/prob|pct|percent/.test(n)) return 'prob';
+  return null;
+}
+
+/**
+ * Scoruri exacte → { rows: [[h, a, p], …] normalizat, format_warning }.
+ *
+ * Cote sau probabilități se decide DUPĂ NUMELE CÂMPULUI, nu după sumă: 9 cote care însumează
+ * 96 arată exact ca niște procente. Ordinea:
+ *   1. câmpul rândului: odds / fair_odds / price → cote; probability / prob / p / pct → probabilități
+ *      (procent sau fracție — normalizarea pe sumă le face egale);
+ *   2. pentru dicționare `{ "1-0": 7 }` / câmpul generic `value`: `kind` (din numele cheii-sursă,
+ *      ex. „scoreline_odds");
+ *   3. fără niciun nume: doar valori toate ≤ 1 sunt sigur probabilități (o cotă e > 1);
+ *      altfel nu ghicim → rows [] și format_warning.
+ */
+export function parseScorelines(x, { kind = null } = {}) {
+  if (!x) return { rows: [], format_warning: null };
   const rows = Array.isArray(x) ? x : Object.entries(x).map(([k, v]) => ({ score: k, value: v }));
   const out = [];
+  let ambiguous = 0;
+  const pending = [];
   for (const r of rows) {
     const sc = String(first(r, 'score', 'scoreline', 'result') ?? '').match(/(\d+)\s*[-:]\s*(\d+)/)
       ?? (Number.isFinite(num(r?.home)) && Number.isFinite(num(r?.away)) ? [null, r.home, r.away] : null);
     if (!sc) continue;
-    const odds = num(first(r, 'odds', 'fair_odds', 'price'));
-    const p = num(first(r, 'probability', 'prob', 'p', 'value'));
-    if (p !== null) out.push([Number(sc[1]), Number(sc[2]), p]);
-    else if (odds > 1) out.push([Number(sc[1]), Number(sc[2]), 1 / odds]);
+    const [h, a] = [Number(sc[1]), Number(sc[2])];
+    const odds = num(first(r, ...ODDS_FIELDS));
+    const prob = num(first(r, ...PROB_FIELDS));
+    if (odds !== null) { if (odds > 1) out.push([h, a, 1 / odds]); continue; }
+    if (prob !== null) { if (prob >= 0) out.push([h, a, prob]); continue; }
+    const v = num(r?.value);
+    if (v === null) continue;
+    if (kind === 'odds') { if (v > 1) out.push([h, a, 1 / v]); } else if (kind === 'prob') { if (v >= 0) out.push([h, a, v]); } else pending.push([h, a, v]);
   }
-  if (!out.length) return [];
-  // O valoare > 1 poate fi procent sau cotă: decide pe tot setul.
-  // Suma ≈ 100 → procente (normalizarea de mai jos le rezolvă); toate > 1 altfel → cote zecimale.
-  const raw = out.reduce((a, r) => a + r[2], 0);
-  if (out.every((r) => r[2] > 1) && !(raw > 80 && raw < 120)) for (const r of out) r[2] = 1 / r[2];
-  // procente / cote → fracții care însumează 1
-  const s = out.reduce((a, r) => a + r[2], 0);
-  return out.map(([h, a, p]) => [h, a, p / s]);
+  if (pending.length) {
+    // Fără nume de câmp: doar setul cu toate valorile ≤ 1 e sigur probabilitate.
+    if (pending.every(([, , v]) => v >= 0 && v <= 1)) out.push(...pending);
+    else ambiguous = pending.length;
+  }
+  const warning = ambiguous
+    ? `scoruri exacte fără nume de câmp (${ambiguous} valori > 1): nu se știe dacă sunt cote sau procente — ignorate`
+    : null;
+  const s = out.reduce((acc, r) => acc + r[2], 0);
+  if (!out.length || !(s > 0)) return { rows: [], format_warning: warning };
+  return { rows: out.map(([h, a, p]) => [h, a, p / s]), format_warning: warning };
+}
+
+/** Scoruri exacte → [[h, a, p], …] normalizat (vezi parseScorelines pentru regula cote/probabilități). */
+export function normScorelines(x, opts = {}) {
+  return parseScorelines(x, opts).rows;
 }
 
 /** Răspunsul /v1/fixtures/{id}/prediction → probabilități + scoruri. */
@@ -88,10 +124,14 @@ export function normPrediction(body) {
   const d = body?.data ?? body ?? {};
   const probs = normProbs(first(d, 'prediction.probabilities', 'prediction', 'probabilities', 'lineup', 'provisional'));
   const basis = String(first(d, 'basis', 'source', 'type', 'prediction.basis') ?? '');
+  const slKey = ['scorelines', 'scoreline_odds', 'scoreline_probabilities', 'scores', 'correct_score', 'correct_score_odds', 'prediction.scorelines']
+    .find((k) => first(d, k) !== null);
+  const sl = parseScorelines(slKey ? first(d, slKey) : null, { kind: kindFromName(slKey) });
   return {
     probs,
     lineup_based: !!(first(d, 'lineup_based', 'lineup_prediction', 'lineups_confirmed') || /lineup/i.test(basis)),
-    scorelines: normScorelines(first(d, 'scorelines', 'scoreline_odds', 'scores', 'correct_score', 'prediction.scorelines')),
+    scorelines: sl.rows,
+    ...(sl.format_warning ? { format_warning: sl.format_warning } : {}),
   };
 }
 
@@ -170,4 +210,4 @@ export function mergePlayerElo(external, pe) {
   return { ...external, matches, playerelo_budget: pe?.budget ?? null };
 }
 
-export default { normProbs, normFixture, normScorelines, normPrediction, goalMarkets, playerEloProb, pairPlayerElo, weighPlayerElo, mergePlayerElo, AGAINST_PROB };
+export default { normProbs, normFixture, normScorelines, parseScorelines, kindFromName, normPrediction, goalMarkets, playerEloProb, pairPlayerElo, weighPlayerElo, mergePlayerElo, AGAINST_PROB };

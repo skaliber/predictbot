@@ -69,11 +69,11 @@ export function buildReasoning({ analysis, pick, personality, context, reasonNoB
     );
   }
   if (d.trends) {
-    bullets.push(
-      `Tendințe istorice: colțuri ${d.trends.corners.avg.toFixed(1)} vs linia ${d.trends.corners.line} (${d.trends.corners.side}), ` +
-      `cartonașe ${d.trends.cards.avg.toFixed(1)} vs ${d.trends.cards.line} (${d.trends.cards.side}), ` +
-      `eșantion ${d.trends.corners.sample_size} meciuri`
-    );
+    // corners / cards pot lipsi independent (linie lipsă la o echipă).
+    const part = (t, name) => (t ? `${name} ${t.avg.toFixed(1)} vs linia ${t.line} (${t.side})` : null);
+    const parts = [part(d.trends.corners, 'colțuri'), part(d.trends.cards, 'cartonașe')].filter(Boolean);
+    const n = d.trends.corners?.sample_size ?? d.trends.cards?.sample_size;
+    bullets.push(`Tendințe istorice: ${parts.join(', ')}, eșantion ${n} meciuri`);
   }
 
   const c = analysis.models_consensus;

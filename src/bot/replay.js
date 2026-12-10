@@ -130,7 +130,8 @@ export function replayMatch({ history, target, personalityId = 'ai-analyst', sim
   if (minSample < THRESHOLDS.SMALL_SAMPLE) {
     flags.push(flag('SMALL_SAMPLE', 'downgrade', `Eșantion mic (${minSample} meciuri).`, { sample: minSample }));
   }
-  if (!target.odds) flags.push(flag('NO_ODDS', 'note', 'Fără cote pre-kickoff.'));
+  // Replay-ul e doar 1X2: ca în producție, fără cote nu poate fi SAFE.
+  if (!target.odds) flags.push(flag('NO_ODDS', 'downgrade', 'Fără cote pre-kickoff — 1X2 doar pe model, nu poate fi SAFE.'));
 
   const tier = tierFor({ flags, probPct, edgePct });
   const score = safetyScore({ probPct, edgePct, consensus, flags });

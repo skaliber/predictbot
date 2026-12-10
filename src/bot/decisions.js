@@ -1,3 +1,5 @@
+import { MODEL_GAP_PP } from './sieve.js';
+
 /**
  * Decizia pe FIECARE meci din slate, cu motivul ei — nu doar sita.
  *
@@ -24,7 +26,7 @@ export const VERIFY = {
   /** Prag sub care un leg 1X2 nu e „de siguranță" (cota ~1.30). */
   safeLeg: 0.75,
   /** Diferența model–piață care se raportează ca dezacord. */
-  gapPp: 8,
+  gapPp: MODEL_GAP_PP,
 };
 
 const OUT = ['1', 'X', '2'];
@@ -53,9 +55,16 @@ const isGoalPick = (c) => Boolean(c.pick && c.pick.market && c.pick.market !== '
 /** Trebuie verificat complet înainte să-l respingi sau să-l pui pe bilet? */
 export function needsVerification(c, opts = {}) {
   const o = { ...VERIFY, ...opts };
-  if (c.excluded) return false;
+  // Sita, legurile și rezervele se verifică mereu, chiar dacă motorul a exclus
+  // pick-ul lui de model: sita ordonează pe piață (report.verify_mandatory).
+  if (opts.mandatory?.has?.(c.slug)) return true;
+  // Un favorit ≥60% se verifică și când motorul a exclus pick-ul (ex. NO_ENSEMBLE):
+  // poate ajunge leg în builderele sigure din cota pieței.
+  // Preliminariile ies oricum din sită (betslips): nu cer verificare în presă.
+  if ((c.flags ?? []).some((f) => f.code === 'QUALIFYING_ROUND')) return false;
   const fav = favourite(c);
   if (fav && fav.prob >= o.favMin) return true;
+  if (c.excluded) return false;
   if (isGoalPick(c) && c.pick.prob_pct >= o.goalMin) return true;
   return false;
 }
@@ -82,13 +91,29 @@ export function ruleReasons(c, opts = {}) {
   if (fav?.model_prob != null && fav.source === 'piață' && Math.abs(fav.model_prob - fav.prob) * 100 >= o.gapPp) {
     r.push(`modelul dă ${pct(fav.model_prob)}% vs piață ${pct(fav.prob)}% — dezacord`);
   }
-  if (fl.includes('POOR_FORM_PICK')) r.push('favoritul are 0–1 victorii în ultimele 5');
+  if (fl.includes('POOR_FORM_PICK')) r.push('echipa pick-ului nostru are 0–1 victorii în ultimele 5');
+  // Forma favoritului pieței (sita), când pick-ul nostru e pe altă piață.
+  // Duplicat doar când pick-ul nostru e chiar favoritul sitei (același 1X2).
+  const sameSide = c.pick?.market === '1x2' && c.pick?.selection === c.sieve?.pick;
+  for (const n of c.sieve?.notes ?? []) if (/^favoritul (pieței|modelului):/.test(n) && !(sameSide && fl.includes('POOR_FORM_PICK'))) r.push(n);
   if (fl.includes('BAD_MARKET_SEGMENT')) r.push('segment slab pe istoric (cupă / ligă cu marjă mare)');
   if (fl.includes('HIGH_MARGIN')) r.push('marja casei e mare');
   if (fl.includes('CONSENSUS_VS_MARKET')) r.push('consensul modelelor contrazice piața (piața câștigă de regulă)');
   if (isGoalPick(c)) {
     const sel = `${c.pick.selection} ${Math.round(c.pick.prob_pct)}%`;
     if (fl.includes('GRANULAR_CONTRADICTS')) r.push(`pick-ul pe goluri (${sel}) e contrazis de tendința istorică`);
+    else if (fl.includes('GRANULAR_LINE_AGAINST') || fl.includes('GRANULAR_LINE_LOWER')) {
+      // flag() pune datele în `meta`; intrarea fișei e deja pe partea pick-ului.
+      const e = (c.flags ?? []).find((f) => f.code === 'GRANULAR_LINE_AGAINST' || f.code === 'GRANULAR_LINE_LOWER')?.meta?.entry;
+      r.push(`modelul dă ${sel}, granularul doar ${e?.freq_pct ?? '?'}% (n=${e?.n ?? '?'}) — ${fl.includes('GRANULAR_LINE_AGAINST') ? 'sub 50%, contrazice' : 'mult sub'}`);
+    } else if (fl.includes('GRANULAR_NEUTRAL')) {
+      const d = (c.flags ?? []).find((f) => f.code === 'GRANULAR_NEUTRAL')?.meta;
+      // Rândul granular e pe Peste / BTTS Da: pentru Sub / BTTS Nu arătăm complementul.
+      const flip = /^under\b|\bno$/i.test(String(c.pick.selection).trim());
+      const side = (x) => (Number.isFinite(x) ? Math.round((flip ? 100 - x : x) * 10) / 10 : '?');
+      r.push(`modelul dă ${sel}; granularul ${side(d?.freq_pct)}% e la media ligii (${side(d?.league_baseline_pct)}%) — nu confirmă`);
+    } else if (fl.includes('GRANULAR_ONE_SIDED')) r.push(`modelul dă ${sel}; granularul vine dintr-o singură echipă — nu confirmă`);
+    else if (fl.includes('GRANULAR_SMALL_SAMPLE') || fl.includes('GRANULAR_NO_BASELINE')) r.push(`modelul dă ${sel}; granularul are eșantion mic sau fără media ligii — nu confirmă`);
     else if (fl.includes('NO_GRANULAR') || fl.includes('NO_GRANULAR_FOR_MARKET')) r.push(`pick-ul pe goluri (${sel}) nu are confirmare granulară`);
     else if (c.pick.prob_pct < o.goalMin) r.push(`pick-ul pe goluri (${sel}) e sub ${o.goalMin}% și fără cotă`);
     else r.push(`pick-ul pe goluri (${sel}) e plauzibil, dar fără cotă de piață`);
@@ -103,26 +128,31 @@ export function ruleReasons(c, opts = {}) {
 /**
  * Decizia pe un meci.
  * @param {object} c candidat din raportul /bets
- * @param {{ onSlip?: Set<string>, inSieve?: Set<string>, verified?: Map<string, object>|null }} ctx
+ * @param {{ onSlip?: Set<string>, inSieve?: Set<string>, verified?: Map<string, object>|null, unverified?: Map<string, string>|null }} ctx
  *   `verified`: slug → verdictul celei de-a doua opinii (din crossCheck), dacă există.
+ *   `unverified`: slug → de ce n-a putut fi verificat (pagină nedeschisă, alt meci, doar cote…).
  */
-export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verified = null } = {}, opts = {}) {
+export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verified = null, unverified = null } = {}, opts = {}) {
   const fav = favourite(c);
   const reasons = ruleReasons(c, opts);
   const verify = needsVerification(c, opts);
-  const v = verified?.get(c.slug) ?? null;
+  // O intrare marcată explicit `verified: false` (doar 5Dollar / PlayerElo, pagină respinsă)
+  // nu e o verificare: presa și lotul n-au fost citite.
+  const raw = verified?.get(c.slug) ?? null;
+  const v = raw && raw.verified !== false ? raw : null;
+  const why = unverified?.get?.(c.slug) ?? null;
   let decision;
-  if (c.excluded) decision = 'exclus';
-  else if (onSlip.has(c.slug)) decision = 'pe bilet';
+  if (onSlip.has(c.slug)) decision = 'pe bilet';
   else if (inSieve.has(c.slug)) decision = 'în sită';
   else if (verify && !v) decision = 'de verificat';
+  else if (c.excluded) decision = 'exclus';
   else if (verify) decision = 'respins după verificare';
   else decision = 'respins pe reguli';
   if (v) {
     if (v.verdict) reasons.push(`a doua opinie: ${v.verdict}`);
     for (const x of (v.contra ?? []).slice(0, 2)) reasons.push(`contra: ${x}`);
-  } else if (verify && !c.excluded) {
-    reasons.push('NEVERIFICAT încă în presă / lot — obligatoriu înainte de răspuns');
+  } else if (verify) {
+    reasons.push(`NEVERIFICAT încă în presă / lot${why ? ` (${why})` : ''} — obligatoriu înainte de răspuns`);
   } else if (!c.excluded) {
     reasons.push('sub pragurile de verificare: respins pe date, fără presă');
   }
@@ -145,14 +175,15 @@ export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verifi
 }
 
 /** Câte un rând pentru fiecare meci din raport (candidați + excluși), după ora de start. */
-export function decideAll(report, { verified = null } = {}, opts = {}) {
+export function decideAll(report, { verified = null, unverified = null } = {}, opts = {}) {
   const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
   const onSlip = new Set((report.slips ?? []).flatMap((s) => s.legs.map((l) => l.slug)));
   const inSieve = new Set((report.sieve?.play ?? []).map((p) => p.slug));
+  const mandatory = new Set(report.verify_mandatory ?? []);
   return all
     .slice()
     .sort((a, b) => String(a.match?.kickoff).localeCompare(String(b.match?.kickoff)))
-    .map((c) => decideMatch(c, { onSlip, inSieve, verified }, opts));
+    .map((c) => decideMatch(c, { onSlip, inSieve, verified, unverified }, { ...opts, mandatory }));
 }
 
 /** Rezumatul: câte pe fiecare decizie + ce a rămas neverificat. */

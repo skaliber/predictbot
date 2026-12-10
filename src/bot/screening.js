@@ -29,7 +29,7 @@ export function flag(code, severity, message, meta) {
  * Clasifică fallback-ul Dixon-Coles. Cele trei cauze au implicații diferite —
  * nu se tratează la fel (vezi secțiunea 3 din instrucțiunile de analiză).
  */
-export function classifyFallback(models, { pickedSide } = {}) {
+export function classifyFallback(models, { pickedSide, market } = {}) {
   const ds = models?.elitul?.dixon_coles?.data_sufficiency;
   const flags = [];
   if (!ds) return flags;
@@ -37,9 +37,15 @@ export function classifyFallback(models, { pickedSide } = {}) {
   const { homeIsFallback, awayIsFallback, homeHighLambdaLegitimate, awayHighLambdaLegitimate, sampleSize } = ds;
 
   if (homeIsFallback && awayIsFallback) {
+    // Exclude doar 1X2. Pe un pick de goluri, forțele DC sunt tot fallback, deci
+    // pick-ul nu poate fi SAFE, dar nu se aruncă (SKILL.md). Fără `market` (apel
+    // vechi) rămâne exclude — prudent.
+    const goals = market && market !== '1x2';
     flags.push(flag(
-      'DOUBLE_FALLBACK', 'exclude',
-      'Fallback pe ambele echipe — 1X2 exclus. Piața de goluri poate rămâne validă dacă Poisson e neafectat.'
+      'DOUBLE_FALLBACK', goals ? 'downgrade' : 'exclude',
+      goals
+        ? 'Fallback pe ambele echipe — 1X2 ar fi exclus; pick-ul pe goluri rămâne, dar neconfirmat de forțele Dixon-Coles.'
+        : 'Fallback pe ambele echipe — 1X2 exclus. Piața de goluri poate rămâne validă dacă Poisson e neafectat.'
     ));
   } else if (homeIsFallback || awayIsFallback) {
     const side = homeIsFallback ? 'home' : 'away';
@@ -190,24 +196,44 @@ export function consensusVsMarket(consensus, marketFairProbs, { singleSource = f
  * Îl păstrăm ca filtru conservator (cere confirmare înainte de a paria pe o
  * piață alternativă), dar NU e un predictor. Nu-l prezenta ca validare.
  */
-export function granularMarkets(granular, { minSample = 10, minDelta = 10 } = {}) {
+/** Cheile granular-stats cunoscute → piața și selecțiile (partea „peste" / partea opusă). */
+export const GRANULAR_KEYS = {
+  over_2_5: { market: 'over_under', over: 'Over 2.5', under: 'Under 2.5' },
+  btts: { market: 'btts', over: 'BTTS Yes', under: 'BTTS No' },
+};
+
+/**
+ * Frecvența pe care judecăm: cea corectată (`shrunk_pct`, trasă spre media
+ * ligii pe eșantioane mici), cu `value_pct` brut doar ca rezervă. Aceeași
+ * valoare în motor și în fișa meciului (scripts/matchDetail.js).
+ */
+export const granularFreq = (m) => (Number.isFinite(m?.shrunk_pct) ? m.shrunk_pct : m?.value_pct);
+
+export function granularMarkets(granular, { minSample = 10, minDelta = 10, onUnknown } = {}) {
   const out = [];
   const summary = granular?.prediction_summary?.markets ?? [];
   for (const m of summary) {
-    if (!Number.isFinite(m.value_pct) || !Number.isFinite(m.league_baseline_pct)) continue;
+    const key = GRANULAR_KEYS[m?.market];
+    if (!key) {
+      // O cheie nouă nu se ghicește (înainte, orice necunoscut devenea „BTTS").
+      onUnknown?.(m?.market);
+      continue;
+    }
+    const freq = granularFreq(m);
+    if (!Number.isFinite(freq) || !Number.isFinite(m.league_baseline_pct)) continue;
     if ((m.sample_size ?? 0) < minSample) continue;
-    const delta = m.value_pct - m.league_baseline_pct;
+    // Rând dintr-o singură echipă (cealaltă fără istoric): nu confirmă, nu contrazice.
+    if (m.sample_matches && (m.sample_matches.home === 0 || m.sample_matches.away === 0)) continue;
+    const delta = freq - m.league_baseline_pct;
     if (Math.abs(delta) < minDelta) continue;
-    // value_pct e probabilitatea evenimentului „over"/„btts"; sub baseline ⇒ partea opusă.
+    // frecvența e a evenimentului „over"/„btts"; sub baseline ⇒ partea opusă.
     const over = delta > 0;
-    const market = m.market === 'over_2_5' ? 'over_under' : m.market === 'btts' ? 'btts' : m.market;
-    const selection = m.market === 'over_2_5'
-      ? (over ? 'Over 2.5' : 'Under 2.5')
-      : (over ? 'BTTS Yes' : 'BTTS No');
     out.push({
-      market,
-      selection,
-      granular_pct: over ? m.value_pct : 100 - m.value_pct,
+      market: key.market,
+      selection: over ? key.over : key.under,
+      granular_pct: over ? freq : 100 - freq,
+      raw_pct: Number.isFinite(m.value_pct) ? (over ? m.value_pct : 100 - m.value_pct) : null,
+      freq_source: Number.isFinite(m.shrunk_pct) ? 'shrunk_pct' : 'value_pct',
       league_baseline_pct: over ? m.league_baseline_pct : 100 - m.league_baseline_pct,
       delta_vs_baseline: Math.round(Math.abs(delta) * 10) / 10,
       sample_size: m.sample_size,
@@ -286,5 +312,5 @@ export function safetyScore({ probPct, edgePct, consensus, flags, granularDelta 
 export const THRESHOLDS = { SMALL_SAMPLE, POOR_FORM_MAX_WINS };
 export default {
   classifyFallback, formSummary, formVeto, competitionFilter,
-  consensusVsMarket, isSingleSource, granularMarkets, marketRealityCheck, tierFor, safetyScore, flag, THRESHOLDS,
+  consensusVsMarket, isSingleSource, granularMarkets, granularFreq, GRANULAR_KEYS, marketRealityCheck, tierFor, safetyScore, flag, THRESHOLDS,
 };

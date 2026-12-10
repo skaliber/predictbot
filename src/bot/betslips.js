@@ -3,17 +3,57 @@
  * screening, și propune bilete de 3 legs.
  */
 import { slipValue } from './slipValue.js';
-import { fetchMatchBundle, getUpcomingMatches, getGranularStats } from '../dataFetcher.js';
+import { fetchMatchBundle, getUpcomingMatchesWithMeta, getGranularStats, extractOdds } from '../dataFetcher.js';
 import { runBot } from './botLogic.js';
 import { sieveScore, rankSlate, slipProbability } from './sieve.js';
 import { devig } from '../betting/odds.js';
 import log from '../lib/log.js';
+import { granularSheet, granularCheck, CHECK } from './granularSheet.js';
 import {
   classifyFallback, formSummary, formVeto, competitionFilter,
-  consensusVsMarket, isSingleSource, granularMarkets, marketRealityCheck, tierFor, safetyScore, flag,
+  consensusVsMarket, isSingleSource, granularMarkets, granularFreq, GRANULAR_KEYS, marketRealityCheck, tierFor, safetyScore, flag,
 } from './screening.js';
 
 const SIDE_OF = { '1': 'home', X: 'draw', '2': 'away' };
+
+// Fără granular utilizabil (nici în rezumat, nici în fișa completă), un pick pe
+// goluri e exclus: nu intră pe biletele motorului. Meciul rămâne în sită (sita e pe 1X2).
+export const UNUSABLE_GRANULAR = new Set(['NO_GRANULAR', 'NO_GRANULAR_FOR_MARKET', 'GRANULAR_ONE_SIDED']);
+
+/**
+ * De ce granular nu confirmă pick-ul de goluri. Primele trei sunt „fără granular
+ * utilizabil” (exclude, dacă nici fișa completă n-are linia), restul downgrade;
+ * motivul trebuie să fie adevărat:
+ *  - NO_GRANULAR / NO_GRANULAR_FOR_MARKET — piața chiar lipsește;
+ *  - GRANULAR_ONE_SIDED — rândul vine din meciurile unei singure echipe;
+ *  - GRANULAR_SMALL_SAMPLE — n < 10 (granularMarkets îl ignoră, oricât s-ar abate);
+ *  - GRANULAR_NO_BASELINE — fără media ligii, abaterea nu se poate măsura;
+ *  - GRANULAR_NEUTRAL — frecvența e la sub 10pp de media ligii.
+ */
+export function granularUnconfirmed(granular, market, altMarkets = []) {
+  const row = (granular?.prediction_summary?.markets ?? []).find((m) => GRANULAR_KEYS[m?.market]?.market === market);
+  const freq = row ? granularFreq(row) : null;
+  if (!Number.isFinite(freq)) {
+    return altMarkets.length
+      ? { code: 'NO_GRANULAR_FOR_MARKET', message: `granular-stats nu are piața „${market}" (are doar: ${altMarkets.map((m) => m.market).join(', ')}) — pick-ul rămâne neconfirmat.` }
+      : { code: 'NO_GRANULAR', message: 'granular-stats nu are date pentru piața aleasă — probabilitățile de model nu sunt confirmate.' };
+  }
+  const kind = Number.isFinite(row.shrunk_pct) ? 'corectat' : 'brut';
+  const n = row.sample_size ?? null;
+  const base = Number.isFinite(row.league_baseline_pct) ? row.league_baseline_pct : null;
+  const data = { market: row.market, freq_pct: freq, freq_kind: kind, league_baseline_pct: base, sample_size: n, sample_matches: row.sample_matches ?? null };
+  const sm = row.sample_matches;
+  if (sm && (sm.home === 0 || sm.away === 0)) {
+    return { code: 'GRANULAR_ONE_SIDED', data, message: `granular pe „${row.market}" (${freq}%, n=${n ?? '?'}) vine din meciurile unei singure echipe — nu confirmă și nu contrazice.` };
+  }
+  if (!(n >= 10)) {
+    return { code: 'GRANULAR_SMALL_SAMPLE', data, message: `granular pe „${row.market}": ${freq}% (${kind}) pe doar n=${n ?? '?'} — eșantion prea mic ca să confirme sau să contrazică.` };
+  }
+  if (base === null) {
+    return { code: 'GRANULAR_NO_BASELINE', data, message: `granular pe „${row.market}": ${freq}% (${kind}), n=${n}, fără media ligii — abaterea nu se poate măsura.` };
+  }
+  return { code: 'GRANULAR_NEUTRAL', data, message: `granular-stats are date pe „${row.market}": ${freq}% (${kind}), media ligii ${base}%, n=${n} — nu se abate de la medie, deci nu confirmă și nu contrazice pick-ul.` };
+}
 
 /**
  * Păstrează prima apariție a fiecărui slug. Plasă de siguranță: un bug de
@@ -33,25 +73,65 @@ export function uniqueBySlug(items) {
 /** Miza implicită: două bilete separate de 50 RON, nu unul de 100 (risc diversificat). */
 export const STAKE = { perSlip: 50, slips: 2, legsPerSlip: 3, bankrollCap: 300 };
 
+/**
+ * Forma comună a lui `match` în raport — aceeași pe toate căile (normală,
+ * excludere timpurie, analiză eșuată), ca decisions/markdown să nu afișeze
+ * „undefined – undefined".
+ */
+export function matchShape(m) {
+  return {
+    home: m?.home_team ?? null, away: m?.away_team ?? null,
+    league: m?.league_name ?? null, league_code: m?.league_code ?? null,
+    kickoff: m?.match_date ?? null,
+  };
+}
+
+/** Cotele 1X2 și probabilitățile de-vigate din obiectul listei /matches, dacă există. */
+function listingMarket(m) {
+  const odds = extractOdds(m)?.odds?.['1x2'] ?? null;
+  return { odds, fair: odds ? devig(odds, { method: 'shin' }).fair_probabilities : null };
+}
+
+/** Candidatul exclus înainte de analiza completă — păstrează meciul și cotele din listă. */
+export function earlyExcluded(m, flags) {
+  const { odds, fair } = listingMarket(m);
+  return {
+    slug: m.slug, match: matchShape(m), excluded: true, tier: 'EXCLUDED', score: 0, flags,
+    // Doar piața (din listă): decisions.favourite() o folosește ca să nu spună „fără cote".
+    sieve_inputs: { market: fair, model: null },
+    market_odds: odds,
+  };
+}
+
+/**
+ * Surse care au voie să lipsească fără să fie semnalate: ml-1x2 dă 404 în
+ * afara celor 5 ligi mari (sau când modelul e oprit) — comportament documentat.
+ */
+const EXPECTED_FAILURE = (p) => p.source === 'ml_1x2' && p.status === 404;
+
 /** Analizează un meci: modele + screening. Întoarce candidatul sau motivul excluderii. */
 export async function analyseMatch(match, { personalityId = 'ai-analyst', simulations = 10000 } = {}) {
   const compFlags = competitionFilter(match);
   if (compFlags.some((f) => f.severity === 'exclude')) {
-    return { slug: match.slug, match, excluded: true, flags: compFlags };
+    return earlyExcluded(match, compFlags);
   }
 
   if (!match.ensemble_prediction) {
-    return {
-      slug: match.slug, match, excluded: true,
-      flags: [flag('NO_ENSEMBLE', 'exclude', 'ensemble_prediction lipsește — meci fără semnal utilizabil.')],
-    };
+    return earlyExcluded(match,
+      [flag('NO_ENSEMBLE', 'exclude', 'ensemble_prediction lipsește — meci fără semnal utilizabil.')]);
   }
 
-  const bundle = await fetchMatchBundle(match.slug);
-  // granular-stats e obligatoriu pentru piețele alternative; nu blochează dacă lipsește.
+  // Lista /matches are deja cotele; dacă /matches/{slug} pică, nu le pierdem.
+  const bundle = await fetchMatchBundle(match.slug, { fallbackMatch: match });
+  // granular-stats e obligatoriu pentru piețele alternative; nu blochează dacă lipsește,
+  // dar lipsa lui se vede (GRANULAR_FETCH_FAILED), nu doar în log-ul de debug.
   let granular = null;
+  let granularError = null;
   try { granular = await getGranularStats(match.slug); }
-  catch (err) { log.debug('granular_missing', { slug: match.slug, error: err.message }); }
+  catch (err) {
+    granularError = { code: err.code ?? null, status: err.status ?? null, error: err.message };
+    log.warn('granular_fetch_failed', { slug: match.slug, ...granularError });
+  }
 
   const analysis = runBot(bundle, { personalityId, simulations, match });
   const pickedSide = SIDE_OF[analysis.selection] ?? null;
@@ -67,12 +147,33 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
 
   const flags = [
     ...compFlags,
-    ...classifyFallback(bundle.models, { pickedSide }),
+    ...classifyFallback(bundle.models, { pickedSide, market: analysis.market }),
     ...(analysis.market === '1x2' ? formVeto(bundle.context, pickedSide) : []),
     ...consensusVsMarket(analysis.models_consensus, marketFair, { singleSource }),
   ];
+  // Surse eșuate: o cerere picată nu e totuna cu „nu există date".
+  const failed = (bundle.partial ?? []).filter((p) => !EXPECTED_FAILURE(p));
+  const matchFailed = failed.some((p) => p.source === 'match');
+  if (failed.length) {
+    const list = failed.map((p) => `${p.source} (${p.code ?? p.status ?? p.error ?? 'eroare'})`).join(', ');
+    const oddsNote = !matchFailed ? ''
+      : bundle.market_odds ? ' Cotele vin din lista /matches (cererea per meci a eșuat).'
+        : ' Cotele NU au putut fi citite — nu înseamnă că nu există; edge-ul lipsește din cauza erorii.';
+    flags.push(flag('SOURCE_FAILED', 'downgrade',
+      `Cereri eșuate către PredictCamp: ${list}.${oddsNote} Analiza rulează pe date incomplete.`,
+      { failed, odds_from_listing: Boolean(bundle.market_odds_meta?.from_listing) }));
+  }
   if (!bundle.market_odds) {
-    flags.push(flag('NO_ODDS', 'note', 'Fără cote de piață pentru acest meci — edge-ul nu poate fi calculat.'));
+    if (!matchFailed) {
+      // Un 1X2 fără piață stă doar pe model, iar sursele „în acord" ale motorului
+      // (DC, MC, Poisson, PredictCamp) vin din același model de goluri —
+      // PredictCamp însuși le numără ca o singură familie (`goal_family`).
+      // Sita e validată pe piață, nu pe model: fără cote, 1X2 nu poate fi SAFE.
+      const is1x2 = analysis.market === '1x2';
+      flags.push(flag('NO_ODDS', is1x2 ? 'downgrade' : 'note', is1x2
+        ? 'Fără cote de piață — 1X2 ales doar pe model (surse din aceeași familie), deci nu poate fi SAFE până apar cotele.'
+        : 'Fără cote de piață pentru acest meci — edge-ul nu poate fi calculat.'));
+    }
   } else if (analysis.pick_unpriced) {
     flags.push(flag('NO_ODDS', 'note',
       `Fără cotă pentru „${analysis.selection}" (API-ul dă cote doar pe 1X2) — edge-ul nu poate fi calculat; ales doar pe încredere de model.`));
@@ -86,25 +187,52 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
     }));
   }
 
-  const altMarkets = granularMarkets(granular);
+  if (granularError) {
+    const goals = Boolean(analysis.market && analysis.market !== '1x2');
+    flags.push(flag('GRANULAR_FETCH_FAILED', goals ? 'exclude' : 'note',
+      `granular-stats a eșuat (${granularError.code ?? granularError.status ?? granularError.error}) — ` +
+      (goals ? 'pick-ul pe goluri nu poate fi confirmat din cauza erorii (nu a lipsei de semnal) — scos până la o nouă rulare.'
+        : 'piețele alternative n-au putut fi cântărite.'),
+      granularError));
+  }
+
+  const altMarkets = granularMarkets(granular, {
+    onUnknown: (key) => log.info('granular_unknown_market', { slug: match.slug, market: key }),
+  });
   // Alinierea granular-stats cu pick-ul ales, când pick-ul e pe o piață de goluri.
   const aligned = altMarkets.find((m) => m.selection === analysis.selection);
   if (analysis.market && analysis.market !== '1x2') {
-    if (!altMarkets.length) {
-      flags.push(flag('NO_GRANULAR', 'downgrade',
-        'Piață alternativă fără confirmare din granular-stats — probabilitățile brute de model nu sunt suficiente.'));
-    } else if (!aligned) {
-      const contra = altMarkets.find((m) => m.market === analysis.market);
+    if (granularError) {
+      // deja semnalat ca GRANULAR_FETCH_FAILED (exclude) — nu dublăm
+    } else {
+      const contra = !aligned ? altMarkets.find((m) => m.market === analysis.market) : null;
       if (contra) {
         flags.push(flag('GRANULAR_CONTRADICTS', 'downgrade',
           `granular-stats indică „${contra.selection}" (${contra.granular_pct}% vs baseline ${contra.league_baseline_pct}%), ` +
           `nu „${analysis.selection}".`, contra));
-      } else {
-        // granular-stats are date, dar nu pentru piața aleasă — la fel de
-        // neconfirmat ca lipsa totală de date.
-        flags.push(flag('NO_GRANULAR_FOR_MARKET', 'downgrade',
-          `granular-stats nu are semnal peste baseline pentru piața „${analysis.market}" ` +
-          `(are doar: ${altMarkets.map((m) => m.market).join(', ')}) — pick-ul rămâne neconfirmat.`));
+      }
+      // Fișa completă (toate secțiunile, nu doar prediction_summary): linia
+      // pick-ului e utilizabilă dacă există, e pe ambele echipe și are n ≥ 10.
+      const sheet = granular ? granularSheet(granular, { home: match?.home_team, away: match?.away_team }) : null;
+      const ck = sheet?.ok && Number.isFinite(analysis.confidence)
+        ? granularCheck(sheet, { selection: analysis.selection, prob: analysis.confidence / 100, aligned: Boolean(aligned) }) : null;
+      const line = ck?.entry;
+      const lineUsable = Boolean(line && !line.one_sided && (line.n ?? 0) >= CHECK.minN);
+      if (!contra && !aligned) {
+        const f = granularUnconfirmed(granular, analysis.market, altMarkets);
+        // Exclude doar dacă nici fișa completă n-are linia utilizabilă
+        // (prediction_summary poate lipsi când over_under_btts există).
+        flags.push(flag(f.code, UNUSABLE_GRANULAR.has(f.code) && !lineUsable ? 'exclude' : 'downgrade', f.message, f.data));
+      }
+      // Linia sub 50% când noi suntem peste scoate pick-ul — doar pe o linie
+      // calibrată, cu eșantion suficient și fără confirmare din rezumat;
+      // altfel (brut / confirmat) doar coboară. Cu ≥15pp sub: downgrade.
+      if (lineUsable) {
+        const data = { entry: line, gap_pp: ck.gap_pp };
+        for (const x of ck.signals) {
+          if (x.code === 'GRANULAR_LINE_AGAINST') flags.push(flag(x.code, x.severity, x.message, data));
+          else if (x.code === 'GRANULAR_LINE_LOWER') flags.push(flag(x.code, 'downgrade', x.message, data));
+        }
       }
     }
   }
@@ -114,6 +242,12 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
   const pr = analysis.probabilities;
   const model = pr ? [pr.home_win_pct / 100, pr.draw_pct / 100, pr.away_win_pct / 100] : null;
   const sieve = sieveScore({ market, model });
+  // Sita e pe favoritul pieței, nu pe pick-ul modelului: forma lui se spune
+  // separat (POOR_FORM_PICK prinde doar pick-ul nostru, care poate fi pe goluri).
+  if (sieve) {
+    const favForm = formVeto(bundle.context, SIDE_OF[sieve.pick]).find((f) => f.code === 'POOR_FORM_PICK' || f.code === 'WEAK_FORM_PICK');
+    if (favForm) sieve.notes.push(`favoritul ${sieve.source === 'piață' ? 'pieței' : 'modelului'}: ${favForm.message} — verifică presa`);
+  }
 
   const probPct = analysis.confidence;
   const edgePct = analysis.edge_pct;
@@ -123,13 +257,10 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
     granularDelta: aligned?.delta_vs_baseline,
   });
 
+  const pickCand = analysis.candidates?.find((c) => c.selection === analysis.selection);
   return {
     slug: match.slug,
-    match: {
-      home: match.home_team, away: match.away_team,
-      league: match.league_name, league_code: match.league_code,
-      kickoff: match.match_date,
-    },
+    match: matchShape(match),
     excluded: tier === 'EXCLUDED',
     tier,
     score,
@@ -138,7 +269,9 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
       selection: analysis.selection,
       label: analysis.pick_label ?? analysis.prediction,
       prob_pct: probPct,
-      odds: analysis.candidates?.find((c) => c.selection === analysis.selection)?.book_odds ?? null,
+      odds: pickCand?.book_odds ?? null,
+      // probabilitatea pieței de-vigată pentru aceeași selecție (null fără cotă)
+      market_prob_pct: Number.isFinite(pickCand?.market_fair_prob) ? Math.round(pickCand.market_fair_prob * 1000) / 10 : null,
       edge_pct: edgePct,
       ev_pct: analysis.ev_percent,
       kelly_stake: analysis.kelly_stake,
@@ -159,6 +292,8 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
       granular_aligned: aligned ?? null,
       trends: analysis.trends ?? null,
       odds_source: analysis.odds_source,
+      odds_from_listing: Boolean(bundle.market_odds_meta?.from_listing),
+      partial: bundle.partial ?? null,
     },
     flags,
     reasoning: analysis.reasoning,
@@ -176,24 +311,41 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
  */
 export const SLATE_LIMIT = 500;
 
-/** Analizează tot slate-ul. */
-export async function analyseSlate({ hoursAhead = 48, hoursMin = 2, league, limit = SLATE_LIMIT, personalityId } = {}) {
-  const matches = uniqueBySlug(await getUpcomingMatches({ hoursAhead, hoursMin, league, limit }));
+/**
+ * Analizează tot slate-ul și spune dacă lista a fost tăiată de `limit`
+ * (`listing.truncated`, calculat pe paginarea API-ului, nu pe numărul de după
+ * filtrul pe ore).
+ */
+export async function analyseSlateReport({ hoursAhead = 48, hoursMin = 2, league, limit = SLATE_LIMIT, personalityId } = {}) {
+  const { matches: raw, meta } = await getUpcomingMatchesWithMeta({ hoursAhead, hoursMin, league, limit });
+  const matches = uniqueBySlug(raw);
   const results = [];
-  for (const m of matches) {
+  // Un slate de ~250 de meciuri ține 15–20 de minute (rate limit): progres pe stderr.
+  log.info('slate_start', { matches: matches.length });
+  for (const [i, m] of matches.entries()) {
+    if (i && i % 25 === 0) log.info('slate_progress', { done: i, total: matches.length });
     try {
       results.push(await analyseMatch(m, { personalityId }));
     } catch (err) {
       log.warn('match_analysis_failed', { slug: m.slug, error: err.message, code: err.code });
-      results.push({
-        slug: m.slug,
-        match: { home: m.home_team, away: m.away_team, league: m.league_name, kickoff: m.match_date },
-        excluded: true, tier: 'EXCLUDED', score: 0,
-        flags: [flag('ANALYSIS_FAILED', 'exclude', err.message, { code: err.code })],
-      });
+      results.push(earlyExcluded(m, [flag('ANALYSIS_FAILED', 'exclude', err.message, { code: err.code })]));
     }
   }
-  return results;
+  return { candidates: results, listing: meta };
+}
+
+/** Analizează tot slate-ul (doar candidații — forma veche). */
+export async function analyseSlate(opts = {}) {
+  return (await analyseSlateReport(opts)).candidates;
+}
+
+/** Textul de avertizare când lista /matches a fost tăiată de `limit`, sau null. */
+export function truncationNotice(listing) {
+  if (!listing?.truncated) return null;
+  const left = Number.isFinite(listing.unread) ? `${listing.unread} meciuri necitite` : 'au rămas meciuri necitite';
+  const total = Number.isFinite(listing.total) ? ` din ${listing.total}` : '';
+  return `lista /matches a fost tăiată la ${listing.limit} meciuri${total} (${left}, înainte de filtrul pe ore) — ` +
+    'rulează cu --limit mai mare, altfel rămân meciuri neanalizate';
 }
 
 /**
@@ -201,6 +353,28 @@ export async function analyseSlate({ hoursAhead = 48, hoursMin = 2, league, limi
  * Preferă două bilete separate de 50 RON — structural mai sigur decât unul de 100.
  * Nu forțează un bilet incomplet doar ca să ajungă la un număr.
  */
+/**
+ * Probabilitatea folosită pentru un leg pe bilet: cea mai prudentă dintre
+ * piața de-vigată pentru selecția aleasă și model. Modelul singur umfla
+ * valoarea (Arsenal 1 @2.28: model 54.9% → +25%, piață 43.2% → −1.5%).
+ * Fără cotă (piețe de goluri), rămâne modelul, dar etichetat.
+ */
+export function legProbability(c) {
+  const p = c?.pick;
+  const model = Number.isFinite(p?.prob_pct) ? p.prob_pct / 100 : null;
+  let market = Number.isFinite(p?.market_prob_pct) ? p.market_prob_pct / 100 : null;
+  if (market === null && p?.market === '1x2') {
+    const i = { '1': 0, X: 1, '2': 2 }[p.selection];
+    const m = c.sieve_inputs?.market?.[i];
+    if (Number.isFinite(m)) market = m;
+  }
+  if (market === null) {
+    return { prob: model, prob_source: p?.market === '1x2' ? 'model (fără cote)' : 'model (fără cotă pe piața aleasă)' };
+  }
+  if (model === null || market <= model) return { prob: market, prob_source: 'piață (de-vig)' };
+  return { prob: model, prob_source: 'model' };
+}
+
 export function buildSlips(candidates, { legsPerSlip = STAKE.legsPerSlip, maxSlips = STAKE.slips, stake = STAKE.perSlip, minTier = 'MODERATE' } = {}) {
   const order = { SAFE: 0, MODERATE: 1, RISKY: 2 };
   const eligible = candidates
@@ -214,23 +388,28 @@ export function buildSlips(candidates, { legsPerSlip = STAKE.legsPerSlip, maxSli
   const slips = [];
   for (let i = 0; i + legsPerSlip <= pool.length && slips.length < maxSlips; i += legsPerSlip) {
     const legs = pool.slice(i, i + legsPerSlip);
-    const combinedProb = legs.reduce((p, l) => p * (l.pick.prob_pct / 100), 1);
+    const legProbs = legs.map((l) => ({ slug: l.slug, ...legProbability(l) }));
+    const combinedProb = legProbs.reduce((p, l) => p * (l.prob ?? 0), 1);
     const withOdds = legs.filter((l) => Number.isFinite(l.pick.odds));
     // Rotunjim cota o singură dată, apoi calculăm returul din valoarea rotunjită:
     // altfel „cotă × miză" afișate pe bilet nu dau returul afișat.
     const combinedOdds = withOdds.length === legs.length
       ? Math.round(legs.reduce((o, l) => o * l.pick.odds, 1) * 100) / 100
       : null;
+    const sources = [...new Set(legProbs.map((l) => l.prob_source))];
     slips.push({
       id: slips.length + 1,
       stake_ron: stake,
       legs,
+      // per leg: probabilitatea folosită și de unde vine (min(piață, model))
+      leg_probs: legProbs.map((l) => ({ slug: l.slug, prob_pct: l.prob === null ? null : Math.round(l.prob * 1000) / 10, prob_source: l.prob_source })),
       combined_prob_pct: Math.round(combinedProb * 1000) / 10,
+      prob_source: sources.length === 1 ? sources[0] : 'mixt',
       combined_odds: combinedOdds,
       potential_return_ron: combinedOdds ? Math.round(combinedOdds * stake * 100) / 100 : null,
       all_legs_have_odds: withOdds.length === legs.length,
-      // aceeași măsură pentru toate biletele (src/bot/slipValue.js): EV pe probabilitatea pick-ului
-      value: withOdds.length === legs.length ? slipValue(legs.map((l) => ({ odds: l.pick.odds, prob: l.pick.prob_pct / 100 }))) : null,
+      // aceeași măsură pentru toate biletele (src/bot/slipValue.js), pe probabilitatea prudentă de mai sus
+      value: withOdds.length === legs.length ? slipValue(legs.map((l, j) => ({ odds: l.pick.odds, prob: legProbs[j].prob }))) : null,
     });
   }
 
@@ -238,6 +417,8 @@ export function buildSlips(candidates, { legsPerSlip = STAKE.legsPerSlip, maxSli
   return {
     slips,
     unused_candidates: leftover,
+    // rezervele: eligibile care n-au intrat pe bilet (în ordinea scorului)
+    reserves: pool.slice(slips.length * legsPerSlip).map((c) => c.slug),
     incomplete: slips.length < maxSlips
       ? `Doar ${pool.length} candidați eligibili — ${slips.length} bilet(e) complet(e) din ${maxSlips} cerute. Nu forțez leguri slabe.`
       : null,
@@ -261,4 +442,29 @@ export function sieveSlate(candidates, { top = 4, minProb = 0.5 } = {}) {
   };
 }
 
-export default { analyseMatch, analyseSlate, buildSlips, sieveSlate, uniqueBySlug, STAKE };
+/**
+ * Slug-urile care TREBUIE verificate oricum: tot ce e în sită, pe bilet sau
+ * rezervă — chiar dacă motorul a exclus meciul (excl.mjs: un meci cu
+ * CONSENSUS_VS_MARKET era #1 în sită, dar lipsea din `verify_list`).
+ * Ordinea: sita, legurile, rezervele; fără dubluri.
+ */
+export function mandatoryVerifySlugs({ sieve, slips, reserves } = {}) {
+  const out = [];
+  const add = (s) => { if (s && !out.includes(s)) out.push(s); };
+  for (const c of sieve?.play ?? []) add(c.slug);
+  for (const s of slips ?? []) for (const l of s.legs ?? []) add(l.slug);
+  for (const r of reserves ?? []) add(typeof r === 'string' ? r : r?.slug);
+  return out;
+}
+
+/** `verify_list` complet: lista pe praguri (decisions.verifyList) + slug-urile obligatorii. */
+export function mergeVerifyList(base, mandatory) {
+  const out = [...(base ?? [])];
+  for (const s of mandatory ?? []) if (!out.includes(s)) out.push(s);
+  return out;
+}
+
+export default {
+  analyseMatch, analyseSlate, analyseSlateReport, buildSlips, sieveSlate, uniqueBySlug, STAKE,
+  matchShape, earlyExcluded, legProbability, truncationNotice, mandatoryVerifySlugs, mergeVerifyList,
+};

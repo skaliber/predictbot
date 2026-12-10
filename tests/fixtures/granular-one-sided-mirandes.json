@@ -1,0 +1,337 @@
+{
+ "over_under_btts": {
+  "over": [
+   {
+    "kind": "historical_frequency",
+    "sample_size": 11,
+    "hits": 9,
+    "wilson_ci_95_pct": [
+     59.6,
+     98.2
+    ],
+    "sample_matches": {
+     "home": 0,
+     "away": 10
+    },
+    "league_baseline_pct": 95.8,
+    "shrunk_pct": 95.7,
+    "shrink_prior_strength": 400,
+    "shrink_baseline_source": "league",
+    "line": 0.5,
+    "home_pct": null,
+    "away_pct": 90,
+    "avg_pct": 90
+   },
+   {
+    "kind": "historical_frequency",
+    "sample_size": 11,
+    "hits": 8,
+    "wilson_ci_95_pct": [
+     49,
+     94.3
+    ],
+    "sample_matches": {
+     "home": 0,
+     "away": 10
+    },
+    "league_baseline_pct": 85.4,
+    "shrunk_pct": 85,
+    "shrink_prior_strength": 120,
+    "shrink_baseline_source": "league",
+    "line": 1.5,
+    "home_pct": null,
+    "away_pct": 80,
+    "avg_pct": 80
+   },
+   {
+    "kind": "historical_frequency",
+    "sample_size": 11,
+    "hits": 6,
+    "wilson_ci_95_pct": [
+     31.3,
+     83.2
+    ],
+    "sample_matches": {
+     "home": 0,
+     "away": 10
+    },
+    "league_baseline_pct": 62.5,
+    "shrunk_pct": 62.1,
+    "shrink_prior_strength": 60,
+    "shrink_baseline_source": "league",
+    "line": 2.5,
+    "home_pct": null,
+    "away_pct": 60,
+    "avg_pct": 60
+   }
+  ],
+  "under": [
+   {
+    "kind": "historical_frequency",
+    "sample_size": 11,
+    "hits": 1,
+    "wilson_ci_95_pct": [
+     1.8,
+     40.4
+    ],
+    "sample_matches": {
+     "home": 0,
+     "away": 10
+    },
+    "league_baseline_pct": 4.200000000000003,
+    "shrunk_pct": 4.3,
+    "shrink_prior_strength": 400,
+    "shrink_baseline_source": "league",
+    "line": 0.5,
+    "home_pct": null,
+    "away_pct": 10,
+    "avg_pct": 10
+   },
+   {
+    "kind": "historical_frequency",
+    "sample_size": 11,
+    "hits": 2,
+    "wilson_ci_95_pct": [
+     5.7,
+     51
+    ],
+    "sample_matches": {
+     "home": 0,
+     "away": 10
+    },
+    "league_baseline_pct": 14.599999999999994,
+    "shrunk_pct": 15,
+    "shrink_prior_strength": 120,
+    "shrink_baseline_source": "league",
+    "line": 1.5,
+    "home_pct": null,
+    "away_pct": 20,
+    "avg_pct": 20
+   },
+   {
+    "kind": "historical_frequency",
+    "sample_size": 11,
+    "hits": 4,
+    "wilson_ci_95_pct": [
+     16.8,
+     68.7
+    ],
+    "sample_matches": {
+     "home": 0,
+     "away": 10
+    },
+    "league_baseline_pct": 37.5,
+    "shrunk_pct": 37.9,
+    "shrink_prior_strength": 60,
+    "shrink_baseline_source": "league",
+    "line": 2.5,
+    "home_pct": null,
+    "away_pct": 40,
+    "avg_pct": 40
+   }
+  ]
+ },
+ "prediction_summary": {
+  "markets": [
+   {
+    "kind": "historical_frequency",
+    "sample_matches": {
+     "home": 0,
+     "away": 10
+    },
+    "hits": 6,
+    "wilson_ci_95_pct": [
+     31.3,
+     83.2
+    ],
+    "shrunk_pct": 62.1,
+    "shrink_prior_strength": 60,
+    "shrink_baseline_source": "league",
+    "market": "over_2_5",
+    "value_pct": 60,
+    "league_baseline_pct": 62.5,
+    "sample_size": 11
+   },
+   {
+    "kind": "historical_frequency",
+    "sample_matches": {
+     "home": 0,
+     "away": 10
+    },
+    "hits": 8,
+    "wilson_ci_95_pct": [
+     49,
+     94.3
+    ],
+    "shrunk_pct": 56.2,
+    "shrink_prior_strength": 120,
+    "shrink_baseline_source": "league",
+    "market": "btts",
+    "value_pct": 80,
+    "league_baseline_pct": 54.2,
+    "sample_size": 11
+   }
+  ],
+  "frequency_note": "Share of the last N matches of each team (all competitions): a historical frequency, not a validated probability. Use shrunk_pct as the calibrated estimate. Frequencies of different markets must never be multiplied to price a combined bet."
+ },
+ "goals_scored": {
+  "sample_scope": "fixture",
+  "insight": null,
+  "home": {
+   "full_time": null,
+   "half": null
+  },
+  "away": {
+   "full_time": {
+    "avg_per_match": 1.44,
+    "over_lines": [
+     {
+      "line": 0.5,
+      "pct": 77.8,
+      "kind": "historical_frequency",
+      "sample_size": 9,
+      "hits": 7,
+      "wilson_ci_95_pct": [
+       45.3,
+       93.7
+      ]
+     },
+     {
+      "line": 1.5,
+      "pct": 44.4,
+      "kind": "historical_frequency",
+      "sample_size": 9,
+      "hits": 4,
+      "wilson_ci_95_pct": [
+       18.9,
+       73.3
+      ]
+     },
+     {
+      "line": 2.5,
+      "pct": 22.2,
+      "kind": "historical_frequency",
+      "sample_size": 9,
+      "hits": 2,
+      "wilson_ci_95_pct": [
+       6.3,
+       54.7
+      ]
+     },
+     {
+      "line": 3.5,
+      "pct": 0,
+      "kind": "historical_frequency",
+      "sample_size": 9,
+      "hits": 0,
+      "wilson_ci_95_pct": [
+       0,
+       29.9
+      ]
+     },
+     {
+      "line": 4.5,
+      "pct": 0,
+      "kind": "historical_frequency",
+      "sample_size": 9,
+      "hits": 0,
+      "wilson_ci_95_pct": [
+       0,
+       29.9
+      ]
+     }
+    ],
+    "failed_to_score_pct": 22.2,
+    "clean_sheet_pct": null,
+    "sample_size": 9
+   },
+   "half": {
+    "sample_size_ht": 9,
+    "scored_avg1h": 0.78,
+    "scored_avg2h": 0.67,
+    "failed_to_score_pct1h": 44.4,
+    "failed_to_score_pct2h": 55.6
+   }
+  }
+ },
+ "goals_conceded": {
+  "sample_scope": "fixture",
+  "insight": null,
+  "home": {
+   "full_time": null,
+   "half": null
+  },
+  "away": {
+   "full_time": {
+    "avg_per_match": 1.56,
+    "over_lines": [
+     {
+      "line": 0.5,
+      "pct": 88.9,
+      "kind": "historical_frequency",
+      "sample_size": 9,
+      "hits": 8,
+      "wilson_ci_95_pct": [
+       56.5,
+       98
+      ]
+     },
+     {
+      "line": 1.5,
+      "pct": 44.4,
+      "kind": "historical_frequency",
+      "sample_size": 9,
+      "hits": 4,
+      "wilson_ci_95_pct": [
+       18.9,
+       73.3
+      ]
+     },
+     {
+      "line": 2.5,
+      "pct": 22.2,
+      "kind": "historical_frequency",
+      "sample_size": 9,
+      "hits": 2,
+      "wilson_ci_95_pct": [
+       6.3,
+       54.7
+      ]
+     },
+     {
+      "line": 3.5,
+      "pct": 0,
+      "kind": "historical_frequency",
+      "sample_size": 9,
+      "hits": 0,
+      "wilson_ci_95_pct": [
+       0,
+       29.9
+      ]
+     },
+     {
+      "line": 4.5,
+      "pct": 0,
+      "kind": "historical_frequency",
+      "sample_size": 9,
+      "hits": 0,
+      "wilson_ci_95_pct": [
+       0,
+       29.9
+      ]
+     }
+    ],
+    "failed_to_score_pct": null,
+    "clean_sheet_pct": 11.1,
+    "sample_size": 9
+   },
+   "half": {
+    "sample_size_ht": 9,
+    "conceded_avg1h": 0.89,
+    "conceded_avg2h": 0.67,
+    "clean_sheet_pct1h": 33.3,
+    "clean_sheet_pct2h": 44.4
+   }
+  }
+ }
+}
