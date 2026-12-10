@@ -93,7 +93,8 @@ test('decideAll: un rând pentru FIECARE meci, inclusiv excluse, ordonat după o
   assert.match(rows[1].reasons[0], /NO_ENSEMBLE/);
   const s = decisionSummary(rows);
   assert.equal(s.total, 4);
-  assert.deepEqual(s.unverified, []);
+  // și cele din sită / de pe bilet care așteaptă a doua opinie se numără la neverificate
+  assert.deepEqual(s.unverified, ['slip', 'late']);
   const md = decisionsMarkdown(rows);
   assert.equal(md.split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| Ora') && !l.startsWith('|---')).length, 4);
 });
@@ -219,4 +220,11 @@ test('ruleReasons: pragul de leg sigur e 80%, ca în buildSafeBuilders', async (
   assert.equal(VERIFY.safeLeg, 0.8);
   const r = ruleReasons(cand('s', [0.76, 0.14, 0.1], null));
   assert.ok(r.some((x) => /sub pragul de leg sigur \(80%\)/.test(x)), r.join(' | '));
+});
+
+test('decideMatch: fără pick, „contra" spune că e față de favorit', () => {
+  const report = { candidates: [{ ...cand('k', [0.65, 0.2, 0.15], null, { kickoff: '2026-12-06T19:00:00.000Z' }), pick: null }], excluded: [] };
+  const verified = new Map([['k', { verified: true, verdict: 'contrazice', selection: '1', contra: ['scores24 (editor): „a draw"'] }]]);
+  const [row] = decideAll(report, { verified });
+  assert.ok(row.reasons.some((x) => /^contra față de favorit \(„1"\): scores24/.test(x)), row.reasons.join(' | '));
 });

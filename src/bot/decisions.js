@@ -97,7 +97,7 @@ export function ruleReasons(c, opts = {}) {
   // Duplicat doar când pick-ul nostru e chiar favoritul sitei (același 1X2).
   const sameSide = c.pick?.market === '1x2' && c.pick?.selection === c.sieve?.pick;
   for (const n of c.sieve?.notes ?? []) if (/^favoritul (pieței|modelului):/.test(n) && !(sameSide && fl.includes('POOR_FORM_PICK'))) r.push(n);
-  if (fl.includes('DOUBLE_FALLBACK')) r.push(isGoalPick(c) ? 'ambele echipe pe forțe de rezervă (fallback) — pick-ul pe goluri rămâne, dar neconfirmat de Dixon-Coles' : 'ambele echipe pe forțe de rezervă (fallback) — 1X2 nu e de încredere');
+  if (fl.includes('DOUBLE_FALLBACK')) r.push(isGoalPick(c) ? 'ambele echipe cu forțe estimate din prea puține meciuri (Dixon-Coles pe fallback) — pick-ul pe goluri rămâne, dar neconfirmat de Dixon-Coles' : 'ambele echipe cu forțe estimate din prea puține meciuri (Dixon-Coles pe fallback) — 1X2 nu e de încredere');
   if (fl.includes('BAD_MARKET_SEGMENT')) r.push('segment slab pe istoric (cupă / ligă cu marjă mare)');
   if (fl.includes('HIGH_MARGIN')) r.push('marja casei e mare');
   if (fl.includes('CONSENSUS_VS_MARKET')) r.push('consensul modelelor contrazice piața (piața câștigă de regulă)');
@@ -152,7 +152,9 @@ export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verifi
   else decision = 'respins pe reguli';
   if (v) {
     if (v.verdict) reasons.push(`a doua opinie: ${v.verdict}`);
-    for (const x of (v.contra ?? []).slice(0, 2)) reasons.push(`contra: ${x}`);
+    // Fără pick, a doua opinie e cântărită față de favorit — o spunem, altfel „contra" pare îndreptat spre un pick inexistent
+    const vs = c.pick ? 'contra' : `contra față de favorit${v.selection ? ` („${v.selection}")` : ''}`;
+    for (const x of (v.contra ?? []).slice(0, 2)) reasons.push(`${vs}: ${x}`);
   } else if (verify) {
     reasons.push(`NEVERIFICAT încă în presă / lot${why ? ` (${why})` : ''} — obligatoriu înainte de răspuns`);
   } else if (!c.excluded) {
@@ -192,7 +194,10 @@ export function decideAll(report, { verified = null, unverified = null } = {}, o
 export function decisionSummary(rows) {
   const counts = {};
   for (const r of rows) counts[r.decision] = (counts[r.decision] ?? 0) + 1;
-  return { total: rows.length, counts, unverified: rows.filter((r) => r.decision === 'de verificat').map((r) => r.slug) };
+  return {
+    total: rows.length, counts,
+    // Orice rând încă NEVERIFICAT, nu doar „de verificat": și meciurile din sită / de pe bilet pot aștepta a doua opinie
+    unverified: rows.filter((r) => r.decision === 'de verificat' || (r.reasons ?? []).some((x) => String(x).startsWith('NEVERIFICAT'))).map((r) => r.slug) };
 }
 
 const ro = (d) => new Date(d).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Bucharest', hour: '2-digit', minute: '2-digit' });

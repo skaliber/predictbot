@@ -223,3 +223,5 @@ if (args.markdown) {
 } else if (!args.out) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
 const vals = Object.values(out.matches);
 process.stderr.write(`matchDetail: ${slugs.length} meciuri, ${vals.filter((d) => d.error).length} cu eroare, ${vals.filter((d) => !d.error && d.errors && Object.keys(d.errors).length).length} cu erori parțiale\n`);
+// Un meci care n-a putut fi citit deloc e un eșec: codul de ieșire o spune (scripturile din amonte se pot opri).
+if (vals.some((d) => d.error)) process.exitCode = 1;

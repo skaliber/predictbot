@@ -76,7 +76,7 @@ valoarea) înainte să întrebi utilizatorul.
 ## Pasul 1 — rulează motorul
 
 ```bash
-node scripts/betslips.js --hours=48 --legs=3 --slips=2 --stake=50
+NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY=dummy node scripts/betslips.js --hours=48 --legs=3 --slips=2 --stake=50
 ```
 
 Ieșirea e JSON pe stdout. Opțiuni: `--league=PL`, `--min-tier=SAFE`,
@@ -467,7 +467,7 @@ editorului, cota la zi — și le folosești ca să spui cât de mult să te în
 în pick-ul nostru și cât să pui pe el.
 
 Rulează motorul cu rezervă, ca sita recântărită să aibă cu ce înlocui:
-`TMP=$(mktemp -d); node scripts/betslips.js --hours=48 --top=6 > "$TMP/report.json"` (prezinți
+`TMP=$(mktemp -d); NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY=dummy node scripts/betslips.js --hours=48 --top=6 > "$TMP/report.json"` (prezinți
 tot primele 4; 5-6 sunt doar rezervă).
 
 ### 3a. Navighează cu un browser real, pagina fiecărui candidat
@@ -563,6 +563,9 @@ Pentru fiecare candidat:
      `l-italy-serie-a`), sau direct analizele ei, `/en/soccer/l-<țară>-<ligă>/predictions`.
      Linkurile ligilor sunt pe pagina principală:
      `[...document.querySelectorAll('a[href*="/soccer/l-"]')].map(a => a.getAttribute('href'))`.
+     Dacă nici acolo nu e (cupe, ligi mici), mergi pe **pagina echipei**, ca la
+     Pasul 1b: o deschizi din linkul echipei de pe o pagină de meci sau din
+     clasamentul ligii, apoi intri pe meciul următor. Slug-ul echipei nu se ghicește.
      Abia apoi folosește căutarea site-ului.
    - **Liga II România nu e acoperită de scores24**: acolo `found: false` e
      normal, nu o eroare de căutare. Spune-o așa în raport.
@@ -711,6 +714,17 @@ unde scores24 n-are meciul sau n-are știri.
    `absences[]`. Motorul le convertește determinist: out/doubtful din motiv, iar
    `key` = valoare de piață cel puțin egală cu media titularilor. Apoi le unește
    cu cele din scores24, fără dubluri.
+
+**Forma pe FotMob e de la cel mai vechi la cel mai nou** (`form_order:
+oldest_first`), iar pe PredictCamp invers (`newest_first`). Ex.: FotMob
+`LLWWW` = PredictCamp `WWWLL`. Întoarce una dintre ele înainte să compari.
+
+**O absență raportată de o singură sursă** (ex. FotMob n-are în `unavailable`
+un jucător pe care scores24 îl dă suspendat) intră în `absences[]`. Sursa care
+tace nu infirmă: listele de indisponibili sunt incomplete. Notează sursa în
+câmpul `source` și spune în raport că e confirmată de o singură sursă. Doar o
+infirmare explicită (jucătorul e în XI-ul anunțat sau știrea spune că revine)
+o scoate.
 
 Nici FotMob nu se citește cu `curl` sau WebFetch. Folosește doar browserul (Playwright sau Chrome), la fel
 ca la scores24.
@@ -926,9 +940,6 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
   și nu se numără (apare la „Voturi ignorate"). Votantul votează din nou. Nu
   copia directorul panelului cu `cp -r` fără `-p`: ora nouă face voturile
   „vechi".
-- **Forma pe FotMob e de la cel mai vechi la cel mai nou** (`form_order:
-  oldest_first`), iar pe PredictCamp invers (`newest_first`). OFI: FotMob
-  `LLWWW` = PredictCamp `WWWLL`. Întoarce una dintre ele înainte să compari.
 - Builderele sigure se compun din șansă, nu din pragul cotei: un leg cu șansa
   finală ≥ 80% intră și când la valoare a ieșit `half_stake` / `dropped` pentru
   EV negativ (ex. 85% la 1.14), cu `margin_note`. Trebuie validat, votat de

@@ -76,8 +76,12 @@ function sieveMarkdown(sv, total) {
   if (parts.length) L.push(`**Șanse pentru biletele de azi** — ${parts.join(' · ')}`);
   L.push('');
   const fromModel = sv.play.filter((c) => c.source === 'model').length;
-  L.push('_Reper istoric, pe zile de weekend cu favoriți puternici (~36 meciuri): top 4 ies 80.5%, ' +
-    'bilet de 2 → 71%, bilet de 3 → 56%. Cifrele de mai sus sunt ale meciurilor de azi — contează ele._');
+  // Reperul a fost măsurat pe zile de weekend; în timpul săptămânii (cupe, ligi mici) o spunem.
+  const day = new Date().toLocaleDateString('en-GB', { timeZone: 'Europe/Bucharest', weekday: 'short' });
+  const weekday = !['Sat', 'Sun'].includes(day);
+  L.push('_Reper istoric, măsurat pe zile de weekend cu favoriți puternici (~36 meciuri): top 4 ies 80.5%, ' +
+    'bilet de 2 → 71%, bilet de 3 → 56%.' + (weekday ? ' Azi nu e weekend: reperul e doar orientativ.' : '') +
+    ' Cifrele de mai sus sunt ale meciurilor de azi — contează ele._');
   if (fromModel) {
     L.push(`_${fromModel} din ${sv.play.length} pick-uri n-au cote: probabilitatea e doar din model, validat mai slab (77% vs 80.5%)._`);
   }

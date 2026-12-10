@@ -229,7 +229,7 @@ if (!args.markdown) {
     for (const d of gate.dropped) L.push(`- scos (fără granular utilizabil): ${cell(d.label ?? d.selection)} — ${d.reason}`);
     if (safe.builders.length) {
       for (const b of safe.builders) {
-        L.push(`- **Builder ${b.id}**: ${b.legs.map((l) => `${cell(l.label)} @${l.odds} (${pct(l.prob)})`).join(' + ')} → cotă ${b.odds}, șansă ${pct(b.prob)}` +
+        L.push(`- **Builder ${b.id}**: ${b.legs.map((l) => `${cell(l.label)} @${l.odds} (${pct(l.prob)}${l.margin_note ? `, EV ${l.ev_pct}%` : ''})`).join(' + ')} → cotă ${b.odds}, șansă ${pct(b.prob)}` +
           (b.margin_note ? ` — _${b.margin_note}_` : `, EV +${b.ev_pct}%`));
       }
       if (safe.leftover.length) L.push(`- rămase în afara builderelor: ${safe.leftover.map((l) => `${cell(l.label)} @${l.odds}`).join(', ')}`);

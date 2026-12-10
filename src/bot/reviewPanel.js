@@ -463,7 +463,12 @@ export function buildSafeBuilders(legs, {
     const size = left > per && left - per < minLegsPerBuilder && left <= per + 1 && per > minLegsPerBuilder
       ? Math.ceil(left / 2)
       : Math.min(per, left);
-    const chosen = pool.slice(i, i + size);
+    // Fiecare leg cu EV < 0 își poartă propria notă de marjă: suma builderului poate ieși pozitivă
+    // și ar ascunde-o, iar SKILL.md promite „cu margin_note" pe legurile sub preț.
+    const chosen = pool.slice(i, i + size).map((l) => {
+      const legEv = Math.round((l.odds * l.prob - 1) * 1000) / 10;
+      return { ...l, ev_pct: legEv, margin_note: legEv < 0 ? `marja casei: EV ${legEv}% pe leg — sigur (${Math.round(l.prob * 100)}%), nu valoare` : null };
+    });
     i += size;
     const odds = chosen.reduce((o, l) => o * l.odds, 1);
     const prob = chosen.reduce((p, l) => p * l.prob, 1);

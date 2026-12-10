@@ -741,6 +741,18 @@ test('buildSafeBuilders: un leg sigur la 1.20 nu se exclude pentru marjă; marja
   assert.equal(builders[0].odds, 1.73);
   assert.ok(builders[0].ev_pct < 0);
   assert.match(builders[0].margin_note, /marja casei/);
+  // și pe fiecare leg sub preț (a: 0.984, b: 0.996); c (1.008) e pe plus, fără notă
+  assert.deepEqual(builders[0].legs.filter((l) => /marja casei: EV -\d/.test(l.margin_note ?? '')).map((l) => l.slug).sort(), ['a', 'b']);
+});
+
+test('buildSafeBuilders: nota de marjă pe leg rămâne chiar când builderul iese pe plus', () => {
+  // 0.95 × 1.2 = 1.14 (plus), 0.82 × 1.2 = 0.984 (minus) → builder pe plus, leg-ul b tot cu notă
+  const { builders } = buildSafeBuilders([sleg('a', 0.95, 1.2), sleg('b', 0.82, 1.2)]);
+  assert.ok(builders[0].ev_pct > 0);
+  assert.equal(builders[0].margin_note, null);
+  const b = builders[0].legs.find((l) => l.slug === 'b');
+  assert.match(b.margin_note, /marja casei/);
+  assert.equal(builders[0].legs.find((l) => l.slug === 'a').margin_note, null);
 });
 
 test('buildSafeBuilders: biletul din 9 dec — legurile ≥ 80% intră toate, oricât de mică e cota', () => {
