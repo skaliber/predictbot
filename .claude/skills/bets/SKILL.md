@@ -674,6 +674,14 @@ voturile celorlalți și nu știu că mai votează și alții. Fiecare scrie
 Grila e aceeași pentru toți, ca voturile să se poată compara. `picks` sunt
 alegerile lor proprii, inclusiv pe piețe pe care noi nu le-am ales.
 
+Grila trebuie să acopere **fiecare linie** din `picks-<data>.json`: un pick
+pe o linie lipsă din grilă (ex. `Under 4.5`, `Corners Over 8.5`) nu primește
+vot și iese `insufficient_votes`, deci nu poate intra în biletul sigur.
+Dă tuturor votanților, pe toate meciurile, aceeași listă de chei: liniile
+standard (`Over 0.5`–`Over 4.5`, `Corners Over 8.5`–`10.5`, `Cards Over
+3.5`–`4.5`) plus orice altă linie din pick-uri. Așa nu afli din grilă ce am
+ales noi. Sub se deduce din Peste doar pe liniile .5.
+
 ### Etapa 3 — decizia (tu, cu `reviewPanel`)
 
 `node scripts/reviewPanel.js --date=<data> --markdown`:

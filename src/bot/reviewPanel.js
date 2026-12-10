@@ -221,7 +221,9 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 2 } = {}
   const votes = mergeByName(rawVotes, 'voter', 'predictions');
   // picks-<data>.json e scris de agent: o cotă sau o șansă scrisă ca text
   // ("1.81") ar trece altfel tacit pe pragul de 50% și ar ieși din biletul sigur.
-  const num = (x) => (x === null || x === undefined || x === '' ? NaN : Number(x));
+  // Virgula zecimală („1,81") se citește ca punct, nu cade tacit pe 50%.
+  const num = (x) => (x === null || x === undefined || x === '' ? NaN
+    : Number(typeof x === 'string' ? x.trim().replace(',', '.') : x));
   const rows = picks.map((raw) => {
     const pick = { ...raw, odds: Number.isFinite(num(raw.odds)) ? num(raw.odds) : undefined, prob: num(raw.prob) };
     const d = dossier?.[pick.slug];
@@ -276,7 +278,9 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 2 } = {}
   for (const v of votes) {
     for (const p of v.predictions ?? []) {
       if (dossier && dossier[p.slug]?.status !== 'validated') continue;
-      for (const sel of new Set(p.picks ?? [])) {
+      // `picks` e scris de agent: un șir singur ar fi iterat literă cu literă.
+      const own = [].concat(p.picks ?? []).filter((x) => typeof x === 'string' && x);
+      for (const sel of new Set(own)) {
         const key = `${p.slug}|${sel}`;
         if (ourKeys.has(key)) continue;
         const t = tally.get(key) ?? { slug: p.slug, selection: sel, voters: [], probs: [] };
@@ -312,20 +316,46 @@ export function buildSafeSlip(legs, {
   minLegProb = 0.8, minLegOdds = 1.1, targetOdds = [1.6, 2.3], maxLegs = 5, evTolerance = 0.02,
 } = {}) {
   const seen = new Set();
-  const pool = legs
+  const eligible = legs
     .map((l) => ({ ...l, prob: asFraction(l.prob) }))
     .filter((l) => l.prob !== null && Number.isFinite(l.odds))
     .filter((l) => l.prob >= minLegProb && l.odds >= minLegOdds && l.prob * l.odds >= 1 - evTolerance)
-    .sort((a, b) => b.prob * b.odds - a.prob * a.odds || b.prob - a.prob)
-    .filter((l) => (seen.has(l.slug) ? false : seen.add(l.slug)));
+    .sort((a, b) => b.prob * b.odds - a.prob * a.odds || b.prob - a.prob);
+  const pool = eligible.filter((l) => (seen.has(l.slug) ? false : seen.add(l.slug)));
 
-  const chosen = [];
+  let chosen = [];
   let odds = 1;
   for (const l of pool) {
     if (chosen.length >= maxLegs || odds >= targetOdds[0]) break;
     if (odds * l.odds > targetOdds[1]) continue;
     chosen.push(l);
     odds *= l.odds;
+  }
+  if (odds < targetOdds[0]) {
+    // Lacomul poate rata o combinație validă (ia un leg care blochează plafonul,
+    // sau a aruncat varianta a doua de pe același meci). Căutare completă, pe
+    // un bazin mic, cu toate legurile eligibile, câte unul per meci: cea mai
+    // mare șansă combinată, la egalitate cele mai puține leguri.
+    const cand = eligible.slice(0, 30);
+    let best = null;
+    const dfs = (i, cur, o, p, slugs) => {
+      if (o >= targetOdds[0]) {
+        if (!best || p > best.p + 1e-12 || (Math.abs(p - best.p) <= 1e-12 && cur.length < best.legs.length)) {
+          best = { legs: [...cur], o, p };
+        }
+        return;
+      }
+      if (cur.length >= maxLegs) return;
+      for (let j = i; j < cand.length; j++) {
+        const l = cand[j];
+        if (slugs.has(l.slug) || o * l.odds > targetOdds[1]) continue;
+        cur.push(l); slugs.add(l.slug);
+        dfs(j + 1, cur, o * l.odds, p * l.prob, slugs);
+        cur.pop(); slugs.delete(l.slug);
+      }
+    };
+    dfs(0, [], 1, 1, new Set());
+    if (best) { chosen = best.legs; odds = best.o; }
   }
   if (odds < targetOdds[0]) {
     return {

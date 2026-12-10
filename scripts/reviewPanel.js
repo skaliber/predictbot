@@ -52,12 +52,21 @@ const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
 // Ordinea contează: la reluări câștigă ultimul fișier, deci v10 trebuie să vină
 // după v9, nu între v1 și v2 (sortarea lexicografică le amestecă).
 const fileNo = (f) => Number(/(\d+)\.json$/.exec(f)?.[1] ?? 0);
-const pickFiles = (re) => files.filter((f) => re.test(f)).sort((a, b) => fileNo(a) - fileNo(b)).map(read);
+// Un fișier fără nume (sau care nu e obiect) s-ar comasa sub `undefined` și ar
+// număra ca agent în plus la `stage`: îl refuzăm explicit.
+const pickFiles = (re, nameKey) => files.filter((f) => re.test(f)).sort((a, b) => fileNo(a) - fileNo(b)).map((f) => {
+  const x = read(f);
+  if (!x || typeof x !== 'object' || Array.isArray(x) || typeof x[nameKey] !== 'string' || !x[nameKey]) {
+    console.error(`${path.join(dir, f)} trebuie să fie un obiect JSON cu "${nameKey}" (ex. { "${nameKey}": "..." })`);
+    process.exit(1);
+  }
+  return x;
+});
 
 const picks = files.includes(`picks-${date}.json`) ? readList(`picks-${date}.json`) : [];
-const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`));
+const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`), 'validator');
 const resolutions = files.includes(`review-${date}-resolutions.json`) ? readList(`review-${date}-resolutions.json`) : [];
-const votes = pickFiles(new RegExp(`^vote-${date}-a\\d+\\.json$`));
+const votes = pickFiles(new RegExp(`^vote-${date}-a\\d+\\.json$`), 'voter');
 
 const slugs = [...new Set([...picks.map((p) => p.slug), ...validators.flatMap((v) => (v.matches ?? []).map((m) => m.slug))])];
 const dossier = validateDossier(slugs, validators, { resolutions });
@@ -66,13 +75,17 @@ const decision = votes.length ? reconcile(picks, votes, { dossier }) : { rows: [
 const safeLegs = decision.rows
   .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.odds) && r.final_prob !== null)
   .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, odds: r.odds }));
-const safe = buildSafeSlip(safeLegs);
+// Votanții rulează în paralel: până nu au scris toți trei, decizia e provizorie.
+const stage = new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators'
+  : new Set(votes.map((v) => v.voter)).size < 3 ? 'awaiting_votes' : 'decided';
+// Biletul sigur se compune doar din decizia finală, nu din una provizorie.
+const safe = stage === 'decided'
+  ? buildSafeSlip(safeLegs)
+  : { slip: null, reason: `decizie provizorie (${stage}) — biletul sigur se compune după toți votanții` };
 
 const out = {
   date,
-  // Votanții rulează în paralel: până nu au scris toți trei, decizia e provizorie.
-  stage: new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators'
-    : new Set(votes.map((v) => v.voter)).size < 3 ? 'awaiting_votes' : 'decided',
+  stage,
   counts: {
     picks: picks.length,
     validators: new Set(validators.map((v) => v.validator)).size,

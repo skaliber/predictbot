@@ -305,3 +305,78 @@ test('settleCount: linie asiatică (x.25 / x.75) → nerezolvat, nu won/lost', (
   assert.equal(settleCount({ official: 9, line: 8.75, side: 'Over' }).verdict, 'unresolved');
   assert.equal(settleCount({ official: 9, line: 9.25, side: 'Under' }).verdict, 'unresolved');
 });
+
+test('buildSafeSlip: când lacomul blochează plafonul, căutarea completă găsește combinația validă', () => {
+  // lacomul ia a @1.5 (EV mai mare), apoi 1.5 × 1.6 = 2.4 > 2.3 → ar rămâne la 1.5
+  const { slip } = buildSafeSlip([
+    { slug: 'a', selection: 'Over 1.5', prob: 0.9, odds: 1.5 },
+    { slug: 'b', selection: '1X', prob: 0.81, odds: 1.6 },
+  ]);
+  assert.ok(slip);
+  assert.equal(slip.odds, 1.6);
+  assert.deepEqual(slip.legs.map((l) => l.slug), ['b']);
+});
+
+test('buildSafeSlip: varianta a doua de pe același meci rămâne disponibilă în căutare', () => {
+  // a @1.5 + b @1.6 = 2.4 (prea mult); b mai are Under 4.5 @1.3 → 1.95
+  const { slip } = buildSafeSlip([
+    { slug: 'a', selection: 'Over 1.5', prob: 0.9, odds: 1.5 },
+    { slug: 'b', selection: 'Over 2.5', prob: 0.62, odds: 1.6 }, // sub 80%, nu intră
+    { slug: 'b', selection: 'Under 4.5', prob: 0.82, odds: 1.25 },
+    { slug: 'b', selection: '1X', prob: 0.8, odds: 1.6 },
+  ]);
+  assert.ok(slip);
+  assert.ok(slip.odds >= 1.6 && slip.odds <= 2.3);
+  assert.equal(new Set(slip.legs.map((l) => l.slug)).size, slip.legs.length);
+});
+
+test('reconcile: `picks` scris ca șir nu se sparge în litere', () => {
+  const { panel_suggestions: s } = reconcile([], [
+    { voter: 'a1', predictions: [{ slug: 'a', probs: { 'Over 1.5': 0.8 }, picks: 'Over 1.5' }] },
+    { voter: 'a2', predictions: [{ slug: 'a', probs: { 'Over 1.5': 0.82 }, picks: 'Over 1.5' }] },
+  ], { dossier: okDossier() });
+  assert.deepEqual(s.map((x) => x.selection), ['Over 1.5']);
+});
+
+test('reconcile: cota cu virgulă zecimală („1,81") se citește ca 1.81', () => {
+  const { rows } = reconcile([{ ...pick, odds: '1,81' }], [
+    vote('a1', { 'Corners Over 9.5': 0.54 }), vote('a2', { 'Corners Over 9.5': 0.53 }), vote('a3', { 'Corners Over 9.5': 0.52 }),
+  ], { dossier: okDossier() });
+  assert.equal(rows[0].odds, 1.81);
+  assert.equal(rows[0].verdict, 'dropped');
+});
+
+test('scripts/reviewPanel: fișier de vot fără nume → eroare; cu 2 votanți biletul sigur e provizoriu', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const date = '2026-12-10';
+  const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
+  const setup = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+    const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+    write(`picks-${date}.json`, [{ slug: 'a', selection: 'Over 1.5', prob: 0.9, odds: 1.7 }]);
+    for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
+    write(`vote-${date}-a1.json`, vote('a1', { 'Over 1.5': 0.9 }));
+    write(`vote-${date}-a2.json`, vote('a2', { 'Over 1.5': 0.88 }));
+    return { dir, write };
+  };
+  const run = (dir) => spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+
+  const a = setup();
+  a.write(`vote-${date}-a3.json`, { predictions: [] });
+  const bad = run(a.dir);
+  fs.rmSync(a.dir, { recursive: true, force: true });
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /"voter"/);
+
+  const b = setup();
+  const prov = run(b.dir);
+  fs.rmSync(b.dir, { recursive: true, force: true });
+  assert.equal(prov.status, 0, prov.stderr);
+  const out = JSON.parse(prov.stdout);
+  assert.equal(out.stage, 'awaiting_votes');
+  assert.equal(out.safe_slip.slip, null);
+  assert.match(out.safe_slip.reason, /provizorie/);
+});
