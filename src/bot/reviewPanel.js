@@ -402,87 +402,66 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
 }
 
 /**
- * Pârghia „sigur": un bilet din leguri cu șansă mare (≥ 80% implicit), fiecare
- * la cotă cel puțin corectă, cu cota totală în țintă (1.6–2.3) și cea mai mare
- * șansă combinată posibilă. Exemplul de pe
- * 9 dec 2026: Kolos Sub 3.5 @1.33, Slovan Sub 4.5 @1.21, LASK Peste 1.5 @1.15,
- * PSV Peste 1.5 @1.15 → 2.13, toate peste 80%, a intrat.
+ * Pârghia „sigur": buildere de 2–3 leguri cu șansă mare (≥ 80% implicit),
+ * validate de panel. Cerința utilizatorului (10 dec 2026): un pariu sigur se
+ * propune chiar la cota 1.20 și chiar dacă marja casei îl duce sub zero.
+ * Biletul din 9 dec (Kolos Sub 3.5 @1.33, Slovan Sub 4.5 @1.21, LASK Peste 1.5
+ * @1.15, PSV Peste 1.5 @1.15, toate peste 80%) a intrat.
  *
- * Marja casei se înmulțește pe fiecare leg, deci legul trebuie să fie cel puțin
- * pe zero (prob × cotă ≥ 1 − toleranță). Un leg sub prag nu intră, oricât de
- * „sigur" ar părea.
+ * Deci: nu se exclude nimic pentru marjă sau cotă mică. EV-ul se calculează și
+ * se arată onest (`margin_note`), ca informație, nu ca filtru. Valoarea are
+ * prioritate în prezentare; sigurele au secțiunea lor.
+ *
+ * Compunere: câte un leg per meci (cel mai sigur), legurile ordonate după
+ * șansă, împărțite în buildere de `legsPerBuilder`. Un rest de un singur leg
+ * nu face builder: e raportat în `leftover`.
  *
  * @param {{ slug, selection, prob, odds, label? }[]} legs  prob = fracție, deja împăcată cu panelul
  */
-export function buildSafeSlip(legs, {
-  minLegProb = 0.8, minLegOdds = 1.1, targetOdds = [1.6, 2.3], maxLegs = 5, evTolerance = 0.02,
+export function buildSafeBuilders(legs, {
+  minLegProb = 0.8, legsPerBuilder = 3, minLegsPerBuilder = 2, maxBuilders = 3,
 } = {}) {
-  const seen = new Set();
-  const eligible = legs
-    .map((l) => ({ ...l, prob: asFraction(l.prob), odds: parseNum(l.odds) }))
-    .filter((l) => l.prob !== null && Number.isFinite(l.odds))
-    .filter((l) => l.prob >= minLegProb && l.odds >= minLegOdds && l.prob * l.odds >= 1 - evTolerance)
-    .sort((a, b) => b.prob * b.odds - a.prob * a.odds || b.prob - a.prob);
-  const pool = eligible.filter((l) => (seen.has(l.slug) ? false : seen.add(l.slug)));
+  const per = Math.max(minLegsPerBuilder, Math.floor(legsPerBuilder));
+  const bySlug = new Map();
+  for (const raw of Array.isArray(legs) ? legs : []) {
+    if (!raw || typeof raw !== 'object') continue;
+    const l = { ...raw, prob: asFraction(raw.prob), odds: parseNum(raw.odds) };
+    if (l.prob === null || !(l.odds > 1) || l.prob < minLegProb) continue;
+    const prev = bySlug.get(l.slug);
+    if (!prev || l.prob > prev.prob || (l.prob === prev.prob && l.odds > prev.odds)) bySlug.set(l.slug, l);
+  }
+  const pool = [...bySlug.values()].sort((a, b) => b.prob - a.prob || b.odds - a.odds);
 
-  // Căutare completă (câte un leg per meci, max. maxLegs, cota în țintă):
-  // cea mai mare șansă combinată, la egalitate cele mai puține leguri. Pârghia
-  // „sigur" urmărește șansa; valoarea are pârghia ei. Bazinul e plafonat la 30.
-  // Plafonul taie după șansă, nu după EV: altfel, cu peste 30 de leguri
-  // eligibile, cele mai sigure ar ieși din căutare înainte de a fi încercate.
-  // Plafonul se umple pe rânduri (cel mai sigur leg al fiecărui meci, apoi al
-  // doilea...): altfel câteva meciuri cu multe linii ar ocupa toate cele 30 de
-  // locuri, iar biletul n-ar mai avea destule meciuri distincte.
-  const byProb = (a, b) => b.prob - a.prob || b.prob * b.odds - a.prob * a.odds;
-  const groups = new Map();
-  for (const l of [...eligible].sort(byProb)) groups.set(l.slug, [...(groups.get(l.slug) ?? []), l]);
-  const cand = [];
-  for (let r = 0; cand.length < 30; r++) {
-    const row = [...groups.values()].map((g) => g[r]).filter(Boolean);
-    if (!row.length) break;
-    cand.push(...row.slice(0, 30 - cand.length));
-  }
-  cand.sort(byProb);
-  let best = null;
-  let reach = 1; // cea mai mare cotă atinsă sub țintă, pentru motivul refuzului
-  const dfs = (i, cur, o, p, slugs) => {
-    if (o >= targetOdds[0]) {
-      if (!best || p > best.p + 1e-12 || (Math.abs(p - best.p) <= 1e-12 && cur.length < best.legs.length)) {
-        best = { legs: [...cur], o, p };
-      }
-      return;
-    }
-    if (o > reach) reach = o;
-    if (cur.length >= maxLegs) return;
-    for (let j = i; j < cand.length; j++) {
-      const l = cand[j];
-      if (slugs.has(l.slug) || o * l.odds > targetOdds[1]) continue;
-      // Șansa doar scade cu fiecare leg: o ramură sub cel mai bun găsit nu mai poate câștiga.
-      if (best && p * l.prob < best.p - 1e-12) continue;
-      cur.push(l); slugs.add(l.slug);
-      dfs(j + 1, cur, o * l.odds, p * l.prob, slugs);
-      cur.pop(); slugs.delete(l.slug);
-    }
-  };
-  dfs(0, [], 1, 1, new Set());
-  const chosen = best?.legs ?? [];
-  const odds = best?.o ?? reach;
-  if (odds < targetOdds[0]) {
-    return {
-      slip: null,
-      reason: `${pool.length} leguri ≥ ${Math.round(minLegProb * 100)}% la cotă corectă; combinate (max. ${maxLegs}, ` +
-        `fără a trece de ${targetOdds[1]}) ajung doar la ${Math.round(odds * 100) / 100}, sub ${targetOdds[0]}. Nu forțez.`,
-    };
-  }
-  const prob = chosen.reduce((p, l) => p * l.prob, 1);
-  return {
-    slip: {
+  const builders = [];
+  let i = 0;
+  while (builders.length < maxBuilders && pool.length - i >= minLegsPerBuilder) {
+    // Dacă după acest builder ar rămâne un singur leg, îl ia și pe el (3 → 2+2 nu, 4 → 2+2).
+    const left = pool.length - i;
+    const size = left > per && left - per < minLegsPerBuilder && left <= per + 1 && per > minLegsPerBuilder
+      ? Math.ceil(left / 2)
+      : Math.min(per, left);
+    const chosen = pool.slice(i, i + size);
+    i += size;
+    const odds = chosen.reduce((o, l) => o * l.odds, 1);
+    const prob = chosen.reduce((p, l) => p * l.prob, 1);
+    const ev = Math.round((odds * prob - 1) * 1000) / 10;
+    builders.push({
+      id: builders.length + 1,
       legs: chosen,
       odds: Math.round(odds * 100) / 100,
       prob: round3(prob),
-      ev_pct: Math.round((odds * prob - 1) * 1000) / 10,
-    },
-    reason: null,
+      ev_pct: ev,
+      margin_note: ev < 0
+        ? `marja casei: EV ${ev}% — pus pentru siguranță (șansă ${Math.round(prob * 100)}%), nu pentru valoare`
+        : null,
+    });
+  }
+  const leftover = pool.slice(i);
+  return {
+    builders,
+    leftover,
+    reason: builders.length ? null
+      : `${pool.length} leg(uri) ≥ ${Math.round(minLegProb * 100)}% validate — un builder cere cel puțin ${minLegsPerBuilder}.`,
   };
 }
 
@@ -528,4 +507,4 @@ export function settleCount({ official: rawOfficial, others: rawOthers = [], lin
   };
 }
 
-export default { validateDossier, reconcile, mergeByName, buildSafeSlip, probFor, median, asFraction, parseNum, coverageGaps, settleCount, REQUIRED_SOURCES };
+export default { validateDossier, reconcile, mergeByName, buildSafeBuilders, probFor, median, asFraction, parseNum, coverageGaps, settleCount, REQUIRED_SOURCES };

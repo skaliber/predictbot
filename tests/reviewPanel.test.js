@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validateDossier, reconcile, buildSafeSlip, probFor, median, asFraction, parseNum, coverageGaps, settleCount, REQUIRED_SOURCES,
+  validateDossier, reconcile, buildSafeBuilders, probFor, median, asFraction, parseNum, coverageGaps, settleCount, REQUIRED_SOURCES,
 } from '../src/bot/reviewPanel.js';
 
 const ALL = [...REQUIRED_SOURCES];
@@ -125,40 +125,6 @@ test('reconcile: sugestiile votanților cer ≥2 voturi, meci validat, și nu du
   assert.equal(s[0].selection, 'Under 4.5');
   assert.deepEqual(s[0].voters, ['a1', 'a2']);
   assert.equal(s[0].median_prob, 0.87);
-});
-
-test('buildSafeSlip: din legurile de pe 9 dec, cel sub 80% iese, iar biletul se oprește la prima cotă ≥ 1.6', () => {
-  const legs = [
-    { slug: 'kolos', selection: 'Under 3.5', prob: 0.78, odds: 1.33 }, // sub 80% → nu intră
-    { slug: 'slovan', selection: 'Under 4.5', prob: 0.87, odds: 1.21 },
-    { slug: 'lask', selection: 'Over 1.5', prob: 0.88, odds: 1.15 },
-    { slug: 'psv', selection: 'Over 1.5', prob: 0.89, odds: 1.15 },
-    { slug: 'x', selection: 'Over 1.5', prob: 0.85, odds: 1.12 },
-  ];
-  const { slip } = buildSafeSlip(legs);
-  assert.ok(slip);
-  assert.ok(!slip.legs.some((l) => l.slug === 'kolos'));
-  assert.ok(slip.odds >= 1.6 && slip.odds <= 2.3);
-  const prob = slip.legs.reduce((p, l) => p * l.prob, 1);
-  assert.equal(slip.prob, Math.round(prob * 1000) / 1000);
-});
-
-test('buildSafeSlip: un leg sub cota corectă nu intră, oricât de „sigur"', () => {
-  const { slip, reason } = buildSafeSlip([
-    { slug: 'a', selection: 'Over 0.5', prob: 0.93, odds: 1.03 }, // sub minLegOdds
-    { slug: 'b', selection: '1', prob: 0.82, odds: 1.15 },        // 0.943 < 0.98
-  ]);
-  assert.equal(slip, null);
-  assert.match(reason, /Nu forțez/);
-});
-
-test('buildSafeSlip: un singur leg per meci', () => {
-  const { slip } = buildSafeSlip([
-    { slug: 'a', selection: 'Over 1.5', prob: 0.85, odds: 1.25 },
-    { slug: 'a', selection: 'Under 4.5', prob: 0.85, odds: 1.25 },
-    { slug: 'b', selection: 'Over 1.5', prob: 0.85, odds: 1.3 },
-  ]);
-  assert.equal(new Set(slip.legs.map((l) => l.slug)).size, slip.legs.length);
 });
 
 test('settleCount: Betis–Como 9 dec — oficial 11 cornere, FotMob 6 → câștigat, cu diferența raportată', () => {
@@ -335,30 +301,6 @@ test('settleCount: linie asiatică (x.25 / x.75) → nerezolvat, nu won/lost', (
   assert.equal(settleCount({ official: 9, line: 9.25, side: 'Under' }).verdict, 'unresolved');
 });
 
-test('buildSafeSlip: când lacomul blochează plafonul, căutarea completă găsește combinația validă', () => {
-  // lacomul ia a @1.5 (EV mai mare), apoi 1.5 × 1.6 = 2.4 > 2.3 → ar rămâne la 1.5
-  const { slip } = buildSafeSlip([
-    { slug: 'a', selection: 'Over 1.5', prob: 0.9, odds: 1.5 },
-    { slug: 'b', selection: '1X', prob: 0.81, odds: 1.6 },
-  ]);
-  assert.ok(slip);
-  assert.equal(slip.odds, 1.6);
-  assert.deepEqual(slip.legs.map((l) => l.slug), ['b']);
-});
-
-test('buildSafeSlip: varianta a doua de pe același meci rămâne disponibilă în căutare', () => {
-  // a @1.5 + b @1.6 = 2.4 (prea mult); b mai are Under 4.5 @1.3 → 1.95
-  const { slip } = buildSafeSlip([
-    { slug: 'a', selection: 'Over 1.5', prob: 0.9, odds: 1.5 },
-    { slug: 'b', selection: 'Over 2.5', prob: 0.62, odds: 1.6 }, // sub 80%, nu intră
-    { slug: 'b', selection: 'Under 4.5', prob: 0.82, odds: 1.25 },
-    { slug: 'b', selection: '1X', prob: 0.8, odds: 1.6 },
-  ]);
-  assert.ok(slip);
-  assert.ok(slip.odds >= 1.6 && slip.odds <= 2.3);
-  assert.equal(new Set(slip.legs.map((l) => l.slug)).size, slip.legs.length);
-});
-
 test('reconcile: `picks` scris ca șir nu se sparge în litere', () => {
   const { panel_suggestions: s } = reconcile([], [
     { voter: 'a1', predictions: [{ slug: 'a', probs: { 'Over 1.5': 0.8 }, picks: 'Over 1.5' }] },
@@ -406,30 +348,8 @@ test('scripts/reviewPanel: fișier de vot fără nume → eroare; cu 2 votanți 
   assert.equal(prov.status, 0, prov.stderr);
   const out = JSON.parse(prov.stdout);
   assert.equal(out.stage, 'awaiting_votes');
-  assert.equal(out.safe_slip.slip, null);
-  assert.match(out.safe_slip.reason, /provizorie/);
-});
-
-test('buildSafeSlip: alege combinația cu șansa cea mai mare în țintă, nu ordinea după EV', () => {
-  const { slip } = buildSafeSlip([
-    { slug: 'A', selection: 'Over 1.5', prob: 0.82, odds: 1.3 },
-    { slug: 'C', selection: 'Over 1.5', prob: 0.95, odds: 1.1 },
-    { slug: 'B', selection: 'Over 1.5', prob: 0.81, odds: 1.28 },
-  ]);
-  // A+B: 1.664, șansă 0.664 > A+C+B: 1.83, șansă 0.631
-  assert.deepEqual(slip.legs.map((l) => l.slug).sort(), ['A', 'B']);
-  assert.equal(slip.prob, 0.664);
-});
-
-test('buildSafeSlip: cu peste 30 de leguri eligibile, plafonul păstrează legurile cele mai sigure', () => {
-  // 30 de leguri cu EV mare, dar șansă mică, plus două foarte sigure cu EV mai mic.
-  const filler = Array.from({ length: 30 }, (_, i) => ({ slug: `f${i}`, selection: 'Over 1.5', prob: 0.81, odds: 1.6 }));
-  const { slip } = buildSafeSlip([
-    ...filler,
-    { slug: 'S1', selection: 'Over 0.5', prob: 0.97, odds: 1.27 },
-    { slug: 'S2', selection: 'Over 0.5', prob: 0.97, odds: 1.27 },
-  ]);
-  assert.deepEqual(slip.legs.map((l) => l.slug).sort(), ['S1', 'S2']);
+  assert.equal(out.safe_builders.builders.length, 0);
+  assert.match(out.safe_builders.reason, /provizorie/);
 });
 
 test('reconcile: pick-uri null se ignoră; EV doar unde există decizie', () => {
@@ -476,7 +396,7 @@ test('scripts/reviewPanel: un votant fără meciul pick-ului nu încheie votul; 
   const out = JSON.parse(r.stdout);
   assert.equal(out.dossier.a.status, 'validated');
   assert.equal(out.stage, 'awaiting_votes');
-  assert.equal(out.safe_slip.slip, null);
+  assert.equal(out.safe_builders.builders.length, 0);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /intrarea 0/);
 });
@@ -495,16 +415,6 @@ test('reconcile: voturile scrise ca text („0.78", „0,78") se numără', () =
   ], { dossier: okDossier() });
   assert.deepEqual(rows[0].votes.map((b) => b.prob), [0.78, 0.8, 0.82]);
   assert.equal(rows[0].verdict, 'confirmed');
-});
-
-test('buildSafeSlip: meciurile cu multe linii nu ocupă tot plafonul de 30', () => {
-  const legs = [];
-  for (const s of ['a', 'b', 'c']) for (let i = 0; i < 10; i++) legs.push({ slug: s, selection: `L${i}`, prob: 0.95, odds: 1.1 });
-  for (const s of ['d', 'e']) legs.push({ slug: s, selection: 'Over 1.5', prob: 0.85, odds: 1.2 });
-  const r = buildSafeSlip(legs);
-  assert.ok(r.slip, r.reason);
-  assert.deepEqual(new Set(r.slip.legs.map((l) => l.slug)).size, r.slip.legs.length);
-  assert.ok(r.slip.odds >= 1.6 && r.slip.odds <= 2.3);
 });
 
 test('settleCount: virgula zecimală în linie se citește ca punct', () => {
@@ -565,14 +475,6 @@ test('validateDossier: disputa fără câmp nu se închide cu o rezolvare fără
   const d = validateDossier(['a'], [validator('v1', { checks: [{ found: 'amânat', severity: 'blocking' }] }), validator('v2'), validator('v3')],
     { resolutions: [{ slug: 'a', found: 'amânat', resolved_value: 'se joacă' }] });
   assert.equal(d.a.status, 'disputed');
-});
-
-test('buildSafeSlip: cota scrisă ca text se citește ca număr', () => {
-  const r = buildSafeSlip([
-    { slug: 'a', prob: 0.9, odds: '1,3' }, { slug: 'b', prob: 0.9, odds: '1.3' },
-  ]);
-  assert.ok(r.slip);
-  assert.equal(r.slip.legs.length, 2);
 });
 
 test('validateDossier: rezolvarea care dă dreptate validatorului cere recalcularea pick-ului', () => {
@@ -651,7 +553,7 @@ test('scripts/reviewPanel: un pick pe meci disputat sau fără vot pe linie țin
     for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, { voter: a, predictions: [{ slug: 'a', probs: { 'Over 1.5': 0.9 } }, { slug: 'b', probs: { 'Over 1.5': 0.9 } }] });
   });
   assert.equal(disputed.stage, 'awaiting_validation');
-  assert.equal(disputed.safe_slip.slip, null);
+  assert.equal(disputed.safe_builders.builders.length, 0);
   const noLine = run((write) => {
     write(`picks-${date}.json`, [{ slug: 'a', selection: 'Under 4.5', prob: 0.9, odds: 1.3 }]);
     for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, { validator: v, matches: [both('a')] });
@@ -701,7 +603,7 @@ test('scripts/reviewPanel: pick fără selecție → eroare; invalid_pick ține 
   assert.equal(inv.status, 0, inv.stderr);
   const out = JSON.parse(inv.stdout);
   assert.equal(out.stage, 'awaiting_picks');
-  assert.equal(out.safe_slip.slip, null);
+  assert.equal(out.safe_builders.builders.length, 0);
 });
 
 test('coverageGaps: sources_checked care nu e listă (obiect, număr, șir) = nimic verificat, fără TypeError', () => {
@@ -827,4 +729,102 @@ test('scripts/reviewPanel: listă de pick-uri goală → awaiting_picks; pick-ul
   assert.equal(early.stage, 'awaiting_picks');
   assert.equal(early.invalid_picks.length, 1);
   assert.equal(early.invalid_picks[0].slug, 'a');
+});
+
+const sleg = (slug, prob, odds) => ({ slug, selection: 'Over 1.5', prob, odds, label: slug });
+
+test('buildSafeBuilders: un leg sigur la 1.20 nu se exclude pentru marjă; marja se arată ca notă', () => {
+  // 0.82 × 1.20 = 0.984 pe leg: sub zero, dar sigur → intră, cu notă
+  const { builders } = buildSafeBuilders([sleg('a', 0.82, 1.2), sleg('b', 0.83, 1.2), sleg('c', 0.84, 1.2)]);
+  assert.equal(builders.length, 1);
+  assert.equal(builders[0].legs.length, 3);
+  assert.equal(builders[0].odds, 1.73);
+  assert.ok(builders[0].ev_pct < 0);
+  assert.match(builders[0].margin_note, /marja casei/);
+});
+
+test('buildSafeBuilders: biletul din 9 dec — legurile ≥ 80% intră toate, oricât de mică e cota', () => {
+  const { builders, leftover } = buildSafeBuilders([
+    sleg('kolos', 0.78, 1.33), sleg('slovan', 0.87, 1.21), sleg('lask', 0.88, 1.15), sleg('psv', 0.89, 1.15),
+  ]);
+  assert.deepEqual(builders.flatMap((b) => b.legs.map((l) => l.slug)).sort(), ['lask', 'psv', 'slovan']);
+  assert.equal(leftover.length, 0);
+});
+
+test('buildSafeBuilders: împarte în 2–3 leguri, fără un leg rămas singur', () => {
+  const legs = (n) => Array.from({ length: n }, (_, k) => sleg(`m${k}`, 0.95 - k * 0.01, 1.2));
+  const sizes = (n) => buildSafeBuilders(legs(n)).builders.map((b) => b.legs.length);
+  assert.deepEqual(sizes(2), [2]);
+  assert.deepEqual(sizes(3), [3]);
+  assert.deepEqual(sizes(4), [2, 2]);
+  assert.deepEqual(sizes(5), [3, 2]);
+  assert.deepEqual(sizes(7), [3, 2, 2]);
+  assert.equal(buildSafeBuilders(legs(1)).builders.length, 0);
+});
+
+test('buildSafeBuilders: cele mai sigure leguri în primul builder, un singur leg per meci', () => {
+  const { builders } = buildSafeBuilders([
+    sleg('a', 0.85, 1.2), { ...sleg('a', 0.93, 1.1), selection: 'Under 4.5' }, sleg('b', 0.9, 1.15), sleg('c', 0.81, 1.25),
+  ]);
+  const b1 = builders[0].legs;
+  assert.equal(new Set(b1.map((l) => l.slug)).size, b1.length);
+  assert.equal(b1[0].selection, 'Under 4.5');
+  assert.equal(b1[0].prob, 0.93);
+});
+
+test('scripts/reviewPanel: un vot dat înainte de ultima rezolvare nu se numără', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../scripts/reviewPanel.js', import.meta.url));
+  const date = '2026-12-09';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  write(`picks-${date}.json`, [{ slug: 'a', selection: 'Over 1.5', prob: 0.9, odds: 1.2 }]);
+  for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
+  for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, vote(a, { 'Over 1.5': 0.9 }));
+  const old = new Date(Date.now() - 60000);
+  for (const a of ['a1', 'a2', 'a3']) fs.utimesSync(path.join(dir, `vote-${date}-${a}.json`), old, old);
+  write(`review-${date}-resolutions.json`, []);
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.stage, 'awaiting_votes');
+  assert.equal(out.stale_votes.length, 3);
+});
+
+test('scripts/reviewPanel: decizia finală are secțiunea de valoare și builderele sigure', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../scripts/reviewPanel.js', import.meta.url));
+  const date = '2026-12-09';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  const slugs = ['a', 'b', 'c'];
+  write(`picks-${date}.json`, [
+    { slug: 'a', selection: 'Corners Over 9.5', prob: 0.64, odds: 1.82, label: 'A cornere' },
+    { slug: 'b', selection: 'Over 1.5', prob: 0.88, odds: 1.15, label: 'B Peste 1.5' },
+    { slug: 'c', selection: 'Under 4.5', prob: 0.87, odds: 1.21, label: 'C Sub 4.5' },
+  ]);
+  for (const v of ['v1', 'v2', 'v3']) {
+    write(`review-${date}-${v}.json`, { validator: v, matches: slugs.map((slug) => ({ slug, sources_checked: ALL, data_checks: [] })) });
+  }
+  const probs = { 'Corners Over 9.5': 0.63, 'Over 1.5': 0.9, 'Over 4.5': 0.1 };
+  for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, { voter: a, predictions: slugs.map((slug) => ({ slug, probs })) });
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.stage, 'decided');
+  const evs = out.value_bets.map((v) => v.ev_pct);
+  assert.deepEqual(evs, [...evs].sort((x, y) => y - x), 'valoarea e ordonată după EV');
+  assert.ok(out.value_bets.some((v) => v.slug === 'a'));
+  assert.equal(out.safe_builders.builders.length, 1);
+  assert.deepEqual(out.safe_builders.builders[0].legs.map((l) => l.slug).sort(), ['b', 'c']);
 });

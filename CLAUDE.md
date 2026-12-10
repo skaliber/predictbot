@@ -215,8 +215,10 @@ Pasul 3d în SKILL.md). Are trei etape, cu agenți separați:
 3. `reconcile` ia decizia: mediana dintre noi și ei, majoritate față de pragul
    cotei.
 
-Biletul sigur (`buildSafeSlip`: leguri ≥ 80% la cotă ≥ 1.10, fiecare cel puțin pe zero (șansă × cotă ≥ 0.98), cota
-1.6–2.3) e o pârghie egală cu valoarea. Rezultatele pe cifre se reglează doar
+Două secțiuni în decizie: **valoarea** (confirmate, EV > 0) are prioritate,
+apoi **builderele sigure** (`buildSafeBuilders`: leguri confirmate ≥ 80%, câte
+2–3 pe builder). Sigurele nu se exclud pentru marjă sau cotă mică; EV-ul se
+arată ca notă. Un vot dat înainte de ultima validare/rezolvare nu se numără. Rezultatele pe cifre se reglează doar
 din `/matches/{slug}/stats` (`settleCount`).
 
 **Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,

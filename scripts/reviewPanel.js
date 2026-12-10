@@ -14,7 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { validateDossier, reconcile, buildSafeSlip } from '../src/bot/reviewPanel.js';
+import { validateDossier, reconcile, buildSafeBuilders } from '../src/bot/reviewPanel.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -54,7 +54,7 @@ const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
 const fileNo = (f) => Number(/(\d+)\.json$/.exec(f)?.[1] ?? 0);
 // Un fișier fără nume (sau care nu e obiect) s-ar comasa sub `undefined` și ar
 // număra ca agent în plus la `stage`: îl refuzăm explicit.
-const pickFiles = (re, nameKey, listKey) => files.filter((f) => re.test(f)).sort((a, b) => fileNo(a) - fileNo(b)).map((f) => {
+const pickFiles = (re, nameKey, listKey, skip = []) => files.filter((f) => re.test(f) && !skip.includes(f)).sort((a, b) => fileNo(a) - fileNo(b)).map((f) => {
   const x = read(f);
   if (!x || typeof x !== 'object' || Array.isArray(x) || typeof x[nameKey] !== 'string' || !x[nameKey]) {
     console.error(`${path.join(dir, f)} trebuie să fie un obiect JSON cu "${nameKey}" (ex. { "${nameKey}": "..." })`);
@@ -79,7 +79,14 @@ if (badPick >= 0) {
 }
 const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`), 'validator', 'matches');
 const resolutions = files.includes(`review-${date}-resolutions.json`) ? readList(`review-${date}-resolutions.json`) : [];
-const votes = pickFiles(new RegExp(`^vote-${date}-a\\d+\\.json$`), 'voter', 'predictions');
+// Un vot dat înainte de ultima validare / rezolvare a fost dat pe date care
+// între timp s-au schimbat: nu se numără, votantul votează din nou.
+const mtime = (f) => fs.statSync(path.join(dir, f)).mtimeMs;
+const dataFiles = files.filter((f) => new RegExp(`^review-${date}-(v\\d+|resolutions)\\.json$`).test(f));
+const dataTime = dataFiles.length ? Math.max(...dataFiles.map(mtime)) : 0;
+const voteRe = new RegExp(`^vote-${date}-a\\d+\\.json$`);
+const staleVotes = files.filter((f) => voteRe.test(f) && mtime(f) < dataTime);
+const votes = pickFiles(voteRe, 'voter', 'predictions', staleVotes);
 
 const slugs = [...new Set([...picks.map((p) => p.slug), ...validators.flatMap((v) => (v.matches ?? []).filter((m) => m && typeof m === 'object').map((m) => m.slug))])];
 const dossier = validateDossier(slugs, validators, { resolutions });
@@ -119,8 +126,13 @@ const stage = new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_v
       : new Set(votes.map((v) => v.voter)).size < 3 || pendingSlugs.length ? 'awaiting_votes' : 'decided';
 // Biletul sigur se compune doar din decizia finală, nu din una provizorie.
 const safe = stage === 'decided'
-  ? buildSafeSlip(safeLegs)
-  : { slip: null, reason: `decizie provizorie (${stage}) — biletul sigur se compune după validarea tuturor meciurilor și toți votanții` };
+  ? buildSafeBuilders(safeLegs)
+  : { builders: [], leftover: [], reason: `decizie provizorie (${stage}) — builderele sigure se compun după validarea tuturor meciurilor și toți votanții` };
+// Valoarea are prioritate: pick-urile confirmate cu EV > 0, după EV.
+const valueBets = decision.rows
+  .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0)
+  .sort((a, b) => b.ev - a.ev)
+  .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, odds: r.odds, prob: r.final_prob, ev_pct: Math.round(r.ev * 1000) / 10 }));
 
 const out = {
   date,
@@ -134,8 +146,12 @@ const out = {
   },
   // Înainte de vot decizia e goală: pick-urile invalide se listează separat,
   // ca `awaiting_picks` să spună și ce intrare trebuie corectată.
+  // Voturi date înainte de ultima validare/rezolvare: ignorate, se votează din nou.
+  stale_votes: staleVotes,
   invalid_picks: invalidPicks.map((r) => ({ slug: r.slug, selection: r.selection, reason: r.reason })),
-  dossier, decision, safe_slip: safe,
+  dossier, decision,
+  value_bets: stage === 'decided' ? valueBets : [],
+  safe_builders: safe,
 };
 
 if (!args.markdown) {
@@ -145,6 +161,7 @@ if (!args.markdown) {
   const cell = (x) => String(x ?? '—').replace(/\|/g, '\\|').replace(/\n/g, ' ');
   const L = [`## Panel de review — ${date} (${out.stage})`, ''];
   L.push(`Validatori: ${out.counts.validators} · votanți: ${out.counts.votes} · pick-uri: ${picks.length}`, '');
+  if (out.stale_votes.length) L.push(`**Voturi ignorate** (date înainte de ultima validare/rezolvare — se votează din nou): ${out.stale_votes.join(', ')}`, '');
   L.push('### Etapa 1 — dosarul de date', '', '| Meci | Stare | Detaliu |', '|---|---|---|');
   for (const [slug, d] of Object.entries(dossier)) L.push(`| ${cell(slug)} | ${d.status} | ${cell(d.reason)} |`);
   if (out.invalid_picks.length) {
@@ -160,10 +177,22 @@ if (!args.markdown) {
       L.push('', '**Găsite de votanți, nu de noi** (trec întâi prin motor și pragul de cotă):');
       for (const s of decision.panel_suggestions) L.push(`- ${s.slug}: ${s.selection} — ${s.voters.join(', ')}, median ${pct(s.median_prob)}`);
     }
-    L.push('', '### Biletul sigur (leguri ≥ 80%, fiecare la cotă corectă)');
-    L.push(safe.slip
-      ? `${safe.slip.legs.map((l) => `${l.label} @${l.odds}`).join(' + ')} → cotă ${safe.slip.odds}, șansă ${pct(safe.slip.prob)}, EV ${safe.slip.ev_pct}%`
-      : `_${safe.reason}_`);
+    L.push('', '### Valoare — prioritate (confirmate de panel, EV > 0)');
+    if (out.value_bets.length) {
+      for (const v of out.value_bets) L.push(`- ${cell(v.label)} @${v.odds} — șansă ${pct(v.prob)}, EV +${v.ev_pct}%`);
+    } else {
+      L.push(stage === 'decided' ? '_niciun pick de valoare confirmat_' : `_decizie provizorie (${stage})_`);
+    }
+    L.push('', '### Sigure — buildere de 2–3 (leguri ≥ 80%, confirmate de panel)');
+    if (safe.builders.length) {
+      for (const b of safe.builders) {
+        L.push(`- **Builder ${b.id}**: ${b.legs.map((l) => `${cell(l.label)} @${l.odds} (${pct(l.prob)})`).join(' + ')} → cotă ${b.odds}, șansă ${pct(b.prob)}` +
+          (b.margin_note ? ` — _${b.margin_note}_` : `, EV +${b.ev_pct}%`));
+      }
+      if (safe.leftover.length) L.push(`- rămase în afara builderelor: ${safe.leftover.map((l) => `${cell(l.label)} @${l.odds}`).join(', ')}`);
+    } else {
+      L.push(`_${safe.reason}_`);
+    }
   }
   process.stdout.write(`${L.join('\n')}\n`);
 }

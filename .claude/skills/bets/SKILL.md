@@ -610,7 +610,7 @@ Regulile de împăcare sunt cod testat (`src/bot/reviewPanel.js`,
 - pick-urile de valoare din sită, cu probabilitatea verificată (pe goluri, cea
   mai prudentă dintre motor și calculul propriu);
 - candidații siguri: liniile cu șansă ≥ 80% pe meciurile verificate (Peste 1.5,
-  Sub 3.5/4.5, dublă șansă), cu cota reală. Fără ei, biletul sigur nu are din
+  Sub 3.5/4.5, dublă șansă), cu cota reală. Fără ei, builderele sigure nu au din
   ce să se compună.
 
 Selecțiile se scriu ca în motor: `1`, `X`, `2`, `1X`, `X2`, `Over 2.5`,
@@ -689,7 +689,7 @@ alegerile lor proprii, inclusiv pe piețe pe care noi nu le-am ales.
 
 Grila trebuie să acopere **fiecare linie** din `picks-<data>.json`: un pick
 pe o linie lipsă din grilă (ex. `Under 4.5`, `Corners Over 8.5`) nu primește
-vot și iese `insufficient_votes`, deci nu poate intra în biletul sigur.
+vot și iese `insufficient_votes`, deci nu poate intra în builderele sigure.
 Dă tuturor votanților, pe toate meciurile, aceeași listă de chei: liniile
 standard (`Over 0.5`–`Over 4.5`, `Corners Over 8.5`–`10.5`, `Cards Over
 3.5`–`4.5`) plus orice altă linie din pick-uri. Așa nu afli din grilă ce am
@@ -706,7 +706,7 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
   `picks-<data>.json`, lista e goală sau un pick e `invalid_pick`: îl scrii /
   corectezi; apare și înainte de vot, cu intrările în `invalid_picks`) →
   `awaiting_votes` →
-  `decided`. Doar la `decided` prezinți decizia și biletul sigur ca finale.
+  `decided`. Doar la `decided` prezinți decizia, valoarea și builderele sigure ca finale.
 - `confirmed`: majoritatea votanților dă peste pragul cotei (1/cotă) **și**
   probabilitatea finală, **mediana** dintre noi și ei, rămâne peste prag. Pe ea
   se recalculează EV-ul; dacă mediana cade sub prag, verdictul e `half_stake`.
@@ -729,14 +729,20 @@ intrat: Kolos Sub 3.5 @1.33, Slovan Sub 4.5 @1.21, LASK Peste 1.5 @1.15 și
 PSV Peste 1.5 @1.15, adică 2.13, fiecare leg peste 80%. Nu-l descuraja doar
 pentru că legurile au cote mici.
 
-- **Valoare**: simple sau duble pe pick-uri cu edge. Nu se grupează forțat în
-  bilete.
-- **Sigur**: `buildSafeSlip`, leguri `confirmed` cu șansă finală ≥ 80%, câte
-  unul per meci, cu cota legului ≥ 1.10, compuse până la cota 1.6–2.3. Fiecare leg trebuie să fie cel
-  puțin pe zero (șansă × cotă ≥ 0.98): marja casei se înmulțește pe fiecare
-  leg, deci un leg sub cota corectă nu intră, oricât de „sigur” ar părea.
-  Arată șansa combinată și EV-ul, onest. Dacă nu ajunge la 1.6, spune-o: nu
-  forța.
+Ordinea în răspuns: **întâi valoarea, apoi sigurele, fiecare cu secțiunea
+lui** (`value_bets` și `safe_builders` din `reviewPanel`).
+
+- **Valoare (prioritate)**: pick-urile `confirmed` de panel cu EV > 0, după EV.
+  Simple sau duble. Nu se grupează forțat în bilete.
+- **Sigure — buildere de 2–3** (`buildSafeBuilders`): leguri `confirmed` cu
+  șansa finală ≥ 80%, câte unul per meci (cel mai sigur), ordonate după șansă
+  și împărțite în buildere de 3 (sau 2, ca să nu rămână un leg singur), max.
+  3 buildere. **Cerința utilizatorului (10 dec 2026): nu le exclude pentru
+  marjă sau cotă mică.** Un pariu sigur la 1.20 se propune. EV-ul se arată
+  onest: când e negativ, `margin_note` spune „pus pentru siguranță, nu pentru
+  valoare", dar builderul rămâne în listă.
+- Sigur înseamnă validat: legurile trec prin aceleași trei etape (date
+  validate, 3 voturi, mediana ≥ 80%). Fără panel, nu există builder sigur.
 - La cash out: un bilet sigur pe drumul bun se păstrează. Cash out doar cu
   motiv concret (Pasul 5).
 
@@ -782,6 +788,8 @@ recomandat fără prag un bilet de trei favoriți. Calculat la fel, simplul la
 1.55 ieșea pe zero (1.55 × 0.65 ≈ 1.01). Biletul de trei ieșea pe −18%
 (1.70 × 0.48 ≈ 0.82), pentru că marja casei se înmulțește cu fiecare leg.
 
+- Măsura e aceeași, dar decide doar la valoare. Builderele sigure se propun
+  oricum (vezi „Două pârghii"); EV-ul lor se arată, nu le exclude.
 - Pentru fiecare bilet propus **și** pentru fiecare bilet pus de utilizator,
   arată `slipValue(legs)`: cotă, șansă, EV și „din 100 lei, în medie". Ca
   `prob` folosești probabilitatea de-vigată a pieței sau estimarea verificată;
