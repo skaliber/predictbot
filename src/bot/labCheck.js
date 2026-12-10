@@ -31,7 +31,10 @@ export const LAB_LEAGUE_NAMES = {
 };
 
 export const LAB_TTL_MS = 60 * 60 * 1000;
+export const FROZEN_TTL_MS = 6 * 60 * 60 * 1000;
+export const AFTER_START_TTL_MS = 5 * 60 * 1000;
 
+const r3 = (x) => (x === null ? null : Math.round(x * 1000) / 1000);
 const num = (x) => (Number.isFinite(Number(x)) && x !== null && x !== '' ? Number(x) : null);
 const data = (x) => (x && typeof x === 'object' && 'data' in x && !('models' in x) ? x.data : x);
 
@@ -70,8 +73,8 @@ function normalizePrediction(p, model) {
     calibrator_version: p.calibrator_version ?? model?.calibrator_version ?? null,
     p1: v(pr['1'], p.p1), px: v(pr.X, pr.x, p.px), p2: v(pr['2'], p.p2),
     p1x: v(dc['1X'], p.p1x), p12: v(dc['12'], p.p12), px2: v(dc.X2, p.px2),
-    issued_at: p.issued_at ?? p.predicted_at ?? null,
-    frozen: Boolean(p.frozen),
+    issued_at: typeof (p.issued_at ?? p.predicted_at) === 'string' ? (p.issued_at ?? p.predicted_at) : null,
+    frozen: p.frozen === true || p.frozen === 'true',
     actual: p.actual ?? null, log_loss: num(p.log_loss), settled_at: p.settled_at ?? null,
   };
 }
@@ -84,10 +87,12 @@ export function normalizeMatchLab(resp, activeModels) {
   const r = data(resp);
   if (!r) return { available: false, reason: 'no_data', notice: null, models: [] };
   if (r.available === false) return { available: false, reason: r.reason ?? 'unavailable', notice: r.notice ?? null, models: [] };
-  const byId = new Map(activeModels.map((m) => [m.id, m]));
+  // Id-urile se compară ca text: „1" și 1 sunt același model.
+  const byId = new Map(activeModels.map((m) => [String(m.id), m]));
+  const key = (p) => String(p?.model_id ?? p?.id);
   const models = (r.models ?? [])
-    .filter((p) => byId.has(p.model_id ?? p.id))
-    .map((p) => normalizePrediction(p, byId.get(p.model_id ?? p.id)))
+    .filter((p) => byId.has(key(p)))
+    .map((p) => normalizePrediction(p, byId.get(key(p))))
     .sort((a, b) => String(a.algorithm).localeCompare(String(b.algorithm)));
   return { available: true, reason: models.length ? null : 'no_models', notice: r.notice ?? null, experimental: r.experimental !== false, models };
 }
@@ -101,9 +106,13 @@ export function deltaVerdict(ref) {
   const delta = num(ref.delta_log_loss ?? ref.delta ?? ref['Δ Log Loss']);
   const ciRaw = ref.ci ?? ref.delta_ci ?? ref.delta_log_loss_ci ?? ref['Δ Log Loss CI'];
   const ci = Array.isArray(ciRaw) && ciRaw.length === 2 && ciRaw.every((x) => num(x) !== null) ? ciRaw.map(Number) : null;
-  if (!ci) return { verdict: ref.verdict ?? 'fără interval', delta, ci: null };
+  // Forma `references.*` cu n > 0 n-a fost încă văzută în producție (10 dec 2026: n = 0,
+  // referințe null). Un obiect fără niciun câmp recunoscut e semnalat, nu tratat ca „fără interval".
+  if (delta === null && !ci) return { verdict: 'format necunoscut', delta: null, ci: null, format_warning: Object.keys(ref).slice(0, 8) };
+  // Un verdict din API fără interval nu se preia: „mai bun" cere tot intervalul sub 0.
+  if (!ci) return { verdict: 'fără interval', delta: r3(delta), ci: null };
   const verdict = ci[1] < 0 ? 'mai bun (interval sub 0)' : ci[0] > 0 ? 'mai slab (interval peste 0)' : 'neconcludent (intervalul trece prin 0)';
-  return { verdict, delta, ci };
+  return { verdict, delta: r3(delta), ci: ci.map(r3) };
 }
 
 /** Rezumatul din /lab/models/{id}/evaluation: n și Δ log loss față de piață / ML 1X2 / ansamblu. */
@@ -119,12 +128,15 @@ export function evaluationSummary(resp) {
   };
 }
 
+const errText = (e) => `error: ${e?.code ?? e?.status ?? e?.message ?? 'necunoscută'}`;
 const notFound = (e) => e?.status === 404 || e?.code === 'LAB_MODEL_NOT_FOUND' || e?.code === 'MATCH_NOT_FOUND';
 
 /**
  * Client cu cache. `fetch*` sunt injectate (în producție din src/dataFetcher.js).
- * Cache: lista de modele 1 h; pe meci min(1 h, până la start); o predicție
- * `frozen` nu se mai schimbă, deci rămâne în cache. Nicio eroare nu iese din client.
+ * Cache: lista de modele 1 h; pe meci min(1 h, până la start); după start, o
+ * predicție `frozen` 6 h (nu se mai schimbă, doar decontarea se adaugă), restul
+ * 5 min. Modelele suspendate între timp se filtrează și din cache. Nicio eroare
+ * nu iese din client.
  */
 export function createLabClient({ fetchModels, fetchMatchLab, fetchEvaluation, now = () => Date.now(), ttlMs = LAB_TTL_MS } = {}) {
   let modelsCache = null;
@@ -139,7 +151,7 @@ export function createLabClient({ fetchModels, fetchMatchLab, fetchEvaluation, n
       const r = data(resp);
       value = { available: r?.available !== false, reason: r?.available === false ? (r.reason ?? 'unavailable') : null, notice: r?.notice ?? null, models: activeLabModels(resp) };
     } catch (e) {
-      value = { available: false, reason: `error: ${e.code ?? e.status ?? e.message}`, notice: null, models: [] };
+      value = { available: false, reason: errText(e), notice: null, models: [] };
     }
     modelsCache = { value, until: now() + ttlMs };
     return value;
@@ -151,19 +163,27 @@ export function createLabClient({ fetchModels, fetchMatchLab, fetchEvaluation, n
     const leagueId = labLeagueFor(match, ms.models);
     if (leagueId === null) return { covered: false, available: true, reason: 'league_not_covered', notice: ms.notice, models: [] };
     const hit = matchCache.get(slug);
-    if (hit && (hit.frozen || hit.until > now())) return hit.value;
+    // Și din cache, doar modelele încă active: unul suspendat între timp dispare.
+    const stillActive = (v) => { const ids = new Set(ms.models.map((m) => String(m.id))); return { ...v, models: v.models.filter((m) => ids.has(String(m.model_id))) }; };
+    if (hit && hit.until > now()) return stillActive(hit.value);
     let value;
     try {
       value = { covered: true, league_id: leagueId, ...normalizeMatchLab(await fetchMatchLab(slug), ms.models) };
     } catch (e) {
       value = notFound(e)
         ? { covered: true, league_id: leagueId, available: true, reason: 'no_models', notice: ms.notice, models: [] }
-        : { covered: true, league_id: leagueId, available: false, reason: `error: ${e.code ?? e.status ?? e.message}`, notice: ms.notice, models: [] };
+        : { covered: true, league_id: leagueId, available: false, reason: errText(e), notice: ms.notice, models: [] };
     }
+    // Notice-ul se afișează întotdeauna: dacă răspunsul pe meci nu-l are, vine din /lab/models.
+    value.notice = value.notice ?? ms.notice;
+    // Înainte de start: cel mult 1 h și expiră la start. După start: înghețat → TTL lung
+    // (decontarea poate adăuga `actual` / `log_loss`); altfel 5 min, ca să nu cerem la fiecare apel.
+    const t = now();
     const kickoff = Date.parse(match?.kickoff ?? '');
-    const until = Math.min(now() + ttlMs, Number.isFinite(kickoff) ? kickoff : Infinity);
     const frozen = value.models.length > 0 && value.models.every((m) => m.frozen);
-    matchCache.set(slug, { value, until, frozen });
+    const until = Number.isFinite(kickoff) && kickoff > t ? Math.min(t + ttlMs, kickoff)
+      : frozen ? t + FROZEN_TTL_MS : t + Math.min(ttlMs, AFTER_START_TTL_MS);
+    matchCache.set(slug, { value, until });
     return value;
   }
 
@@ -172,7 +192,7 @@ export function createLabClient({ fetchModels, fetchMatchLab, fetchEvaluation, n
     if (hit && hit.until > now()) return hit.value;
     let value;
     try { value = evaluationSummary(await fetchEvaluation(modelId)); } catch (e) {
-      value = { ...evaluationSummary(null), reason: notFound(e) ? 'model_not_found' : `error: ${e.code ?? e.status ?? e.message}` };
+      value = { ...evaluationSummary(null), reason: notFound(e) ? 'model_not_found' : errText(e) };
     }
     evalCache.set(modelId, { value, until: now() + ttlMs });
     return value;
@@ -190,23 +210,25 @@ const pc = (x) => (x === null || x === undefined ? '—' : `${Math.round(x * 100
 export function labMarkdown(lab, evals = {}) {
   if (!lab?.covered) return null;
   const L = [];
+  const notice = () => { if (lab.notice) L.push('', `> ⚗️ ${lab.notice}`); return L.join('\n'); };
   if (!lab.available) {
     L.push(`_Lab (experimental): feed indisponibil (${lab.reason}) — nu există date._`);
-    return L.join('\n');
+    return notice();
   }
   if (!lab.models.length) {
     L.push('_Lab (experimental): niciun model publicat activ cu predicție pentru acest meci._');
-    return L.join('\n');
+    return notice();
   }
   L.push('| Model | 1 | X | 2 | 1X | 12 | X2 | Emisă | Înghețată | Δ log loss vs piață (n) |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const m of lab.models) {
     const ev = evals[m.model_id];
     const d = ev?.market;
-    const dCell = !ev ? '—' : ev.n ? `${d.delta ?? '—'}${d.ci ? ` [${d.ci[0]}, ${d.ci[1]}]` : ''} → ${d.verdict} (n=${ev.n})` : 'încă fără meciuri decontate';
+    const dCell = !ev ? '—' : ev.reason ? `fără date (${ev.reason})`
+      : ev.n ? `${d.delta ?? '—'}${d.ci ? ` [${d.ci[0]}, ${d.ci[1]}]` : ''} → ${d.verdict} (n=${ev.n}${ev.few_matches ? ', puține meciuri' : ''})`
+        : 'încă fără meciuri decontate';
     L.push(`| ${m.algorithm ?? `#${m.model_id}`} | ${pc(m.p1)} | ${pc(m.px)} | ${pc(m.p2)} | ${pc(m.p1x)} | ${pc(m.p12)} | ${pc(m.px2)} | ${m.issued_at ? m.issued_at.slice(0, 16).replace('T', ' ') + 'Z' : '—'} | ${m.frozen ? 'da' : 'nu'} | ${dCell} |`);
   }
-  if (lab.notice) L.push('', `> ⚗️ ${lab.notice}`);
-  return L.join('\n');
+  return notice();
 }
 
-export default { LAB_LEAGUE_NAMES, LAB_TTL_MS, activeLabModels, labLeagueFor, unmappedLeagues, normalizeMatchLab, deltaVerdict, evaluationSummary, createLabClient, labMarkdown };
+export default { LAB_LEAGUE_NAMES, LAB_TTL_MS, FROZEN_TTL_MS, AFTER_START_TTL_MS, activeLabModels, labLeagueFor, unmappedLeagues, normalizeMatchLab, deltaVerdict, evaluationSummary, createLabClient, labMarkdown };

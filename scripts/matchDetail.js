@@ -282,6 +282,7 @@ if (args.markdown) {
       L.push(labMarkdown(d.lab, Object.fromEntries(d.lab.models.map((m) => [m.model_id, m.evaluation]))));
     }
   }
+  if (out.lab && !out.lab.available) L.push('', `_Lab (experimental): /lab/models indisponibil (${mdCell(out.lab.reason)}) — nu există date Lab în această rulare._`);
   if (out.lab?.unmapped_leagues?.length) L.push('', `_Lab: ligile ${out.lab.unmapped_leagues.join(', ')} au modele active, dar nu știm cum se numesc în /matches (adaugă-le în LAB_LEAGUE_NAMES, src/bot/labCheck.js)._`);
   process.stdout.write(`${L.join('\n')}\n`);
 } else if (!args.out) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);

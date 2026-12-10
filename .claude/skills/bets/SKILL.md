@@ -330,7 +330,7 @@ nu costă nicio cerere și merg pe fluxul obișnuit. `--no-lab` sare pasul.
 
 Ce primești, în `detail.json → matches[slug].lab` și în secțiunea
 „### Lab (experimental)" din `--markdown`:
-- câte un rând pe **algoritm** (Ekstraklasa are 6 modele), cu 1 / X / 2 și
+- câte un rând pe **algoritm** (o ligă poate avea mai multe modele), cu 1 / X / 2 și
   1X / 12 / X2. Modelele **nu se mediază** și nu există „consens lab";
 - `issued_at` și `frozen` (devine adevărat la start; după aceea nu se mai
   schimbă);

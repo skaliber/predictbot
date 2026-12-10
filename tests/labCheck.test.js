@@ -210,3 +210,68 @@ test('matchDetail --markdown: blocul Lab doar pe liga acoperită, cu notice; Pre
     assert.deepEqual(out.lab.unmapped_leagues, []);
   } finally { server.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('review 4: notice-ul apare și fără date, și când răspunsul pe meci nu-l are', async () => {
+  assert.ok(labMarkdown({ covered: true, available: false, reason: 'validation_pending', notice: NOTICE, models: [] }).includes(NOTICE));
+  assert.ok(labMarkdown({ covered: true, available: true, notice: NOTICE, models: [] }).includes(NOTICE));
+  const { notice, ...noNotice } = MATCH_LAB;
+  const { client } = fakeApi({ matchLab: noNotice });
+  const r = await client.forMatch('s', EKS);
+  assert.equal(r.notice, NOTICE, 'notice-ul vine din /lab/models');
+  const e = new Error('nf'); e.status = 404;
+  const r404 = await fakeApi({ matchErr: e }).client.forMatch('s', EKS);
+  assert.ok(labMarkdown(r404).includes(NOTICE));
+});
+
+test('review 4: un verdict din API fără interval nu trece drept „mai bun"; Δ rotunjit; format necunoscut semnalat', () => {
+  assert.equal(deltaVerdict({ delta_log_loss: -0.05, verdict: 'better than market' }).verdict, 'fără interval');
+  const d = deltaVerdict({ delta_log_loss: -0.0123456, ci: [-0.0312345, -0.00654321] });
+  assert.deepEqual([d.delta, d.ci], [-0.012, [-0.031, -0.007]]);
+  const u = deltaVerdict({ diff: -0.02, lo: -0.03, hi: -0.01 });
+  assert.equal(u.verdict, 'format necunoscut');
+  assert.deepEqual(u.format_warning, ['diff', 'lo', 'hi']);
+});
+
+test('review 4: după start, fără predicții înghețate → cache scurt, nu cerere la fiecare apel', async () => {
+  const { client, calls, advance } = fakeApi({ matchLab: { available: true, notice: NOTICE, models: [] } });
+  const started = { ...EKS, kickoff: '2026-12-10T11:00:00Z' };
+  for (let i = 0; i < 5; i++) await client.forMatch('x', started);
+  assert.equal(calls.match, 1);
+  advance(6 * 60 * 1000);
+  await client.forMatch('x', started);
+  assert.equal(calls.match, 2, 'după 5 min se cere din nou');
+});
+
+test('review 4: un model suspendat între timp dispare și din cache-ul înghețat', async () => {
+  const frozen = { ...MATCH_LAB, models: MATCH_LAB.models.map((p) => ({ ...p, frozen: true })) };
+  let models = MODELS;
+  const calls = { match: 0 };
+  let t = Date.parse('2026-12-10T12:00:00Z');
+  const client = createLabClient({ fetchModels: async () => models, fetchMatchLab: async () => { calls.match++; return frozen; }, fetchEvaluation: async () => ({}), now: () => t });
+  const started = { ...EKS, kickoff: '2026-12-10T11:00:00Z' };
+  assert.equal((await client.forMatch('f', started)).models.length, 3);
+  models = { ...MODELS, models: MODELS.models.map((m) => (m.id === 7 ? { ...m, status: 'suspended' } : m)) };
+  t += 61 * 60 * 1000;
+  const r = await client.forMatch('f', started);
+  assert.equal(calls.match, 1, 'predicția înghețată nu se cere din nou');
+  assert.deepEqual(r.models.map((m) => m.algorithm), ['lda', 'svm']);
+});
+
+test('review 4: eroarea la /evaluation nu arată ca „încă fără meciuri"; id-uri text vs număr; frozen „false"', async () => {
+  const { client } = fakeApi();
+  const lab = await client.forMatch('s', EKS);
+  const ev = await client.evaluation(1);
+  assert.match(labMarkdown(lab, { 1: ev }), /\| fără date \(model_not_found\) \|/);
+  const n = normalizeMatchLab({ available: true, models: [{ ...pred('1', 0.5, 0.25, 0.25), frozen: 'false', issued_at: 12345 }] }, activeLabModels(MODELS));
+  assert.equal(n.models.length, 1, '„1" și 1 sunt același model');
+  assert.equal(n.models[0].frozen, false);
+  assert.equal(n.models[0].issued_at, null);
+  assert.ok(labMarkdown({ covered: true, ...n }), 'issued_at non-text nu crapă');
+});
+
+test('review 4: excepție null din fetcher nu crapă clientul', async () => {
+  const client = createLabClient({ fetchModels: async () => { throw null; }, fetchMatchLab: async () => MATCH_LAB, fetchEvaluation: async () => { throw undefined; } });
+  const r = await client.forMatch('s', EKS);
+  assert.deepEqual([r.available, r.reason], [false, 'error: necunoscută']);
+  assert.equal((await client.evaluation(1)).reason, 'error: necunoscută');
+});
