@@ -48,6 +48,9 @@ export function probFor(probs, selection) {
   const ou = /^(.*?)(Over|Under) (\d+(?:\.\d+)?)$/.exec(selection);
   if (ou) {
     const [, prefix, side, line] = ou;
+    // Complementul e exact doar pe linii .5: pe o linie întreagă rămâne și
+    // masa de push (exact `line`), deci Sub ≠ 1 − Peste.
+    if (!Number.isInteger(Number(line) - 0.5)) return null;
     const other = frac(probs[`${prefix}${side === 'Over' ? 'Under' : 'Over'} ${line}`]);
     return other === null ? null : round3(1 - other);
   }
@@ -58,7 +61,10 @@ export function probFor(probs, selection) {
   const dc = { '1X': ['1', 'X'], X2: ['X', '2'], 12: ['1', '2'] }[selection];
   if (dc) {
     const parts = dc.map((k) => frac(probs[k]));
-    return parts.every((x) => x !== null) ? round3(parts[0] + parts[1]) : null;
+    if (!parts.every((x) => x !== null)) return null;
+    // O grilă 1/X/2 care nu se închide (1 + X > 1) nu dă o probabilitate.
+    const sum = parts[0] + parts[1];
+    return sum <= 1 + 1e-9 ? round3(Math.min(1, sum)) : null;
   }
   return null;
 }
@@ -213,7 +219,11 @@ function supports(prob, odds) {
  */
 export function reconcile(picks, rawVotes, { dossier = null, minVotes = 2 } = {}) {
   const votes = mergeByName(rawVotes, 'voter', 'predictions');
-  const rows = picks.map((pick) => {
+  // picks-<data>.json e scris de agent: o cotă sau o șansă scrisă ca text
+  // ("1.81") ar trece altfel tacit pe pragul de 50% și ar ieși din biletul sigur.
+  const num = (x) => (x === null || x === undefined || x === '' ? NaN : Number(x));
+  const rows = picks.map((raw) => {
+    const pick = { ...raw, odds: Number.isFinite(num(raw.odds)) ? num(raw.odds) : undefined, prob: num(raw.prob) };
     const d = dossier?.[pick.slug];
     const ballots = votes.map((v) => {
       const pred = (v.predictions ?? []).find((p) => p.slug === pick.slug);
@@ -348,7 +358,9 @@ export function settleCount({ official, others = [], line, side }) {
   if (!Number.isFinite(official)) {
     return { verdict: 'unresolved', reason: 'lipsește statistica oficială — nu dau verdict din surse secundare', mismatches };
   }
-  if (!Number.isFinite(line) || (side !== 'Over' && side !== 'Under')) {
+  // Doar linii întregi sau .5: o linie asiatică (8.25, 8.75) se reglează pe
+  // jumătăți de miză, iar won/lost simplu ar da verdictul greșit.
+  if (!Number.isFinite(line) || !Number.isInteger(line * 2) || (side !== 'Over' && side !== 'Under')) {
     return { verdict: 'unresolved', reason: `linie sau parte invalidă (line=${line}, side=${side})`, mismatches };
   }
   const won = side === 'Over' ? official > line : official < line;

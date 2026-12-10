@@ -17,12 +17,18 @@ import path from 'node:path';
 import { validateDossier, reconcile, buildSafeSlip } from '../src/bot/reviewPanel.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
-  const [k, v] = a.replace(/^--/, '').split('=');
-  return [k, v ?? true];
+  // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
+  const s = a.replace(/^--/, '');
+  const i = s.indexOf('=');
+  return i < 0 ? [s, true] : [s.slice(0, i), s.slice(i + 1)];
 }));
 const date = args.date;
 if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
   console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD [--dir=data/external] [--markdown]');
+  process.exit(2);
+}
+if (args.dir !== undefined && (typeof args.dir !== 'string' || !args.dir)) {
+  console.error('--dir cere o cale: --dir=data/external');
   process.exit(2);
 }
 const dir = args.dir ?? 'data/external';
@@ -34,15 +40,23 @@ const read = (f) => {
     process.exit(1);
   }
 };
+const readList = (f) => {
+  const x = read(f);
+  if (!Array.isArray(x)) {
+    console.error(`${path.join(dir, f)} trebuie să fie o listă JSON ([...]), nu ${typeof x}`);
+    process.exit(1);
+  }
+  return x;
+};
 const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
 // Ordinea contează: la reluări câștigă ultimul fișier, deci v10 trebuie să vină
 // după v9, nu între v1 și v2 (sortarea lexicografică le amestecă).
 const fileNo = (f) => Number(/(\d+)\.json$/.exec(f)?.[1] ?? 0);
 const pickFiles = (re) => files.filter((f) => re.test(f)).sort((a, b) => fileNo(a) - fileNo(b)).map(read);
 
-const picks = files.includes(`picks-${date}.json`) ? read(`picks-${date}.json`) : [];
+const picks = files.includes(`picks-${date}.json`) ? readList(`picks-${date}.json`) : [];
 const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`));
-const resolutions = files.includes(`review-${date}-resolutions.json`) ? read(`review-${date}-resolutions.json`) : [];
+const resolutions = files.includes(`review-${date}-resolutions.json`) ? readList(`review-${date}-resolutions.json`) : [];
 const votes = pickFiles(new RegExp(`^vote-${date}-a\\d+\\.json$`));
 
 const slugs = [...new Set([...picks.map((p) => p.slug), ...validators.flatMap((v) => (v.matches ?? []).map((m) => m.slug))])];
@@ -56,7 +70,9 @@ const safe = buildSafeSlip(safeLegs);
 
 const out = {
   date,
-  stage: new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators' : !votes.length ? 'awaiting_votes' : 'decided',
+  // Votanții rulează în paralel: până nu au scris toți trei, decizia e provizorie.
+  stage: new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators'
+    : new Set(votes.map((v) => v.voter)).size < 3 ? 'awaiting_votes' : 'decided',
   counts: {
     picks: picks.length,
     validators: new Set(validators.map((v) => v.validator)).size,

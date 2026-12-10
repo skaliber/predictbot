@@ -279,3 +279,29 @@ test('scripts/reviewPanel: fișierele se citesc în ordine numerică (v10 după 
   assert.equal(out.counts.validators, 3);
   assert.equal(out.counts.validator_files, 4);
 });
+
+test('probFor: pe linie întreagă nu se deduce din complement (rămâne masa de push)', () => {
+  assert.equal(probFor({ 'Over 3': 0.4 }, 'Under 3'), null);
+  assert.equal(probFor({ 'Corners Over 9': 0.6 }, 'Corners Under 9'), null);
+  assert.equal(probFor({ 'Over 2.5': 0.6 }, 'Under 2.5'), 0.4);
+});
+
+test('probFor: dubla șansă dintr-o grilă care nu se închide (1 + X > 1) → null', () => {
+  assert.equal(probFor({ 1: 0.6, X: 0.5, 2: 0.3 }, '1X'), null);
+  assert.equal(probFor({ 1: 0.6, X: 0.4 }, '1X'), 1);
+});
+
+test('reconcile: cota și șansa scrise ca text se citesc ca numere', () => {
+  const { rows } = reconcile([{ ...pick, prob: '0.64', odds: '1.81' }], [
+    vote('a1', { 'Corners Over 9.5': 0.54 }), vote('a2', { 'Corners Over 9.5': 0.53 }), vote('a3', { 'Corners Over 9.5': 0.52 }),
+  ], { dossier: okDossier() });
+  assert.equal(rows[0].odds, 1.81);
+  assert.equal(rows[0].our_prob, 0.64);
+  assert.equal(rows[0].verdict, 'dropped', 'la 1.81 pragul e 55.2%, nu 50%');
+  assert.ok(rows[0].ev !== null);
+});
+
+test('settleCount: linie asiatică (x.25 / x.75) → nerezolvat, nu won/lost', () => {
+  assert.equal(settleCount({ official: 9, line: 8.75, side: 'Over' }).verdict, 'unresolved');
+  assert.equal(settleCount({ official: 9, line: 9.25, side: 'Under' }).verdict, 'unresolved');
+});
