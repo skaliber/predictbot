@@ -122,3 +122,10 @@ test('normEvent: după prelungiri fără FT, resultScore (120 de minute) nu țin
   const s = P.normEvent({ slug: 't', teams: [{ slug: 'a' }, { slug: 'b' }], resultScores: [{ type: 'FT', value: '1:0' }], status: { code: '60', name: 'Suspended' } });
   assert.equal(s.extra_time, false);
 });
+
+test('merge: câmp cu câmp — colțurile dintr-o copie, galbenele din cealaltă', () => {
+  const a = { slug: 'x', ft: [1, 0], corners: [5, 3], yellow: null, ht: null };
+  const b = { slug: 'x', ft: [1, 0], corners: null, yellow: [2, 1], ht: [0, 0] };
+  const m = P.merge(a, b);
+  assert.deepEqual([m.corners, m.yellow, m.ht], [[5, 3], [2, 1], [0, 0]]);
+});

@@ -42,9 +42,16 @@ export function squadInfo(name) {
     .replace(/\b(?:u|sub|under)\s?(\d{2})\b/g, 'u$1')
     .split(' ').filter(Boolean);
   const marks = [], base = [];
-  for (const x of t) {
+  for (const [i, x] of t.entries()) {
     if (/^u\d{2}$/.test(x)) marks.push(x);
     else if (SQUAD_CLASS[x]) marks.push(SQUAD_CLASS[x]);
+    // „Sevilla Atlético" = echipa B; „Atlético Madrid" nu (e primul cuvânt).
+    else if (x === 'atletico' && i > 0) marks.push('b');
+    // „Juventus Next Gen"
+    else if (x === 'next' && t[i + 1] === 'gen') marks.push('b');
+    else if (x === 'gen' && t[i - 1] === 'next') continue;
+    // „Zenit-2", „Spartak 2": sufix numeric după nume = lotul secund / terț.
+    else if (i > 0 && i === t.length - 1 && (x === '2' || x === '3')) marks.push(x === '2' ? 'b' : 'c');
     else base.push(x);
   }
   return { base: base.join(' '), marks: [...new Set(marks)].sort().join(' ') };
@@ -147,15 +154,20 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
       if (!Number.isFinite(ko) || !Number.isFinite(d)) return true;
       return d < ko && ko - d <= 400 * 864e5;
     };
-    const all = (Array.isArray(list) ? list : [])
-      .filter((e) => e && e.finished !== false && e.slug !== form.match_slug && recent(e))
-      .map((e) => perspective(e, slug)).filter(Boolean);
+    const src = Array.isArray(list) ? list : [];
+    const kept = src.filter((e) => e && e.finished !== false && e.slug !== form.match_slug);
+    const timely = kept.filter(recent);
+    const all = timely.map((e) => perspective(e, slug)).filter(Boolean);
     // dubluri (același meci de două ori) și cel mult n, cele mai noi
     const seen = new Set();
     const rows = all.filter((r) => (seen.has(r.slug) ? false : seen.add(r.slug)))
       .sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''))).slice(0, n);
-    const skipped = (Array.isArray(list) ? list.length : 0) - all.length;
-    if (skipped > 0) warnings.push(`${who}: ${skipped} meciuri fără echipa „${slug}" sau neterminate, ignorate`);
+    const unfinished = src.length - kept.length;
+    const stale = kept.length - timely.length;
+    const foreign = timely.length - all.length;
+    if (unfinished > 0) warnings.push(`${who}: ${unfinished} meciuri neterminate sau chiar meciul analizat, ignorate`);
+    if (stale > 0) warnings.push(`${who}: ${stale} meciuri după start sau mai vechi de 400 de zile, ignorate`);
+    if (foreign > 0) warnings.push(`${who}: ${foreign} meciuri fără echipa „${slug}", ignorate`);
     const et = rows.filter((r) => r.extra_time).length;
     if (et) warnings.push(`${who}: ${et} meciuri cu prelungiri — golurile după 90', fără colțuri / cartonașe`);
     const sus = (Array.isArray(list) ? list : []).filter((e) => e?.stats_suspect && rows.some((r) => r.slug === e.slug)).length;

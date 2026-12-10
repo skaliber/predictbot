@@ -83,6 +83,9 @@ function complement(e, source) {
     raw_pct: r1(100 - e.raw_pct),
     ci: e.ci ? [r1(100 - e.ci[1]), r1(100 - e.ci[0])] : null,
     raw_ci: e.raw_ci ? [r1(100 - e.raw_ci[1]), r1(100 - e.raw_ci[0])] : null,
+    // Componentele pe echipă / media ligii sunt și ele ale părții opuse.
+    ...Object.fromEntries(['home_pct', 'away_pct', 'league_pct', 'scored_pct', 'opp_conceded_pct']
+      .filter((k) => k in e).map((k) => [k, num(e[k]) === null ? e[k] : r1(100 - e[k])])),
     source,
   };
 }
@@ -161,8 +164,8 @@ export function granularSheet(g, { home = null, away = null } = {}) {
   }
 
   // 4. Totaluri pe echipă: golurile marcate de echipă și primite de adversar,
-  //    pe aceeași linie. Sunt două frecvențe brute (n=10 fiecare); media lor e
-  //    o estimare simplă, NU un produs. Componentele rămân vizibile.
+  //    pe aceeași linie. Sunt două frecvențe brute; le cumulăm (hits / n), o
+  //    estimare simplă, NU un produs. Componentele rămân vizibile.
   for (const side of ['home', 'away']) {
     const opp = side === 'home' ? 'away' : 'home';
     const scored = g.goals_scored?.[side]?.full_time?.over_lines;
@@ -179,7 +182,9 @@ export function granularSheet(g, { home = null, away = null } = {}) {
       const hits = hitsOf(s) + (c ? hitsOf(c) : 0);
       const label = side === 'home' ? 'Home' : 'Away';
       const e = entry({
-        raw: parts.reduce((a, b) => a + b, 0) / parts.length, n, ci: n ? wilson(hits, n) : null,
+        // Frecvența comună (hits / n), pe aceeași bază ca intervalul: media celor
+        // două procente ar da altă cifră când eșantioanele diferă (scores24: 4 vs 6).
+        raw: n ? (hits / n) * 100 : parts.reduce((a, b) => a + b, 0) / parts.length, n, ci: n ? wilson(hits, n) : null,
         sides: { pcts: [s.pct, c?.pct] },
         source: `goals_scored.${side} + goals_conceded.${opp}`,
         extra: { scored_pct: num(s.pct), opp_conceded_pct: num(c?.pct) },

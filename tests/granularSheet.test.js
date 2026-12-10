@@ -211,3 +211,10 @@ test('sample_size ≠ suma sample_matches → avertisment, n rămâne cel declar
   assert.equal(s.markets['Over 0.5'].n, 11);
   assert.deepEqual(s.markets['Over 0.5'].n_mismatch, { sample_size: 11, sample_matches: 10 });
 });
+
+test('complementul răstoarnă și componentele: BTTS No are media ligii pentru „Nu"', () => {
+  assert.equal(S.markets['BTTS No'].league_pct, 47.9);
+  assert.equal(S.markets['BTTS Yes'].league_pct, 52.1);
+  const o = S.markets['Over 2.5'], u = S.markets['Under 2.5'];
+  if (u.source.endsWith('(complement)')) assert.equal(u.home_pct, 100 - o.home_pct);
+});

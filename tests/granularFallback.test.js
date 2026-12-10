@@ -62,9 +62,15 @@ test('fallbackGranular → granularSheet: aceeași fișă, totul brut și semnal
   assert.equal(s.markets['Over 2.5'].calibrated, false);
   assert.equal(s.markets['BTTS Yes'].one_sided, false);
   // Pe teren, ca PredictCamp (sample_scope "fixture"): Córdoba ACASĂ marchează
-  // peste 1.5 în 4/4, Castellón ÎN DEPLASARE primește peste 1.5 în 0/6 → (100 + 0) / 2
-  assert.equal(s.markets['Home Over 1.5'].freq_pct, 50);
-  assert.equal(s.markets['Home Over 1.5'].n, 10);
+  // peste 1.5 în 4/4, Castellón ÎN DEPLASARE primește peste 1.5 în 0/6 → 4 / 10
+  // (cumulat, pe aceeași bază ca intervalul; media procentelor ar da 50)
+  const ho = s.markets['Home Over 1.5'];
+  assert.equal(ho.freq_pct, 40);
+  assert.equal(ho.n, 10);
+  assert.ok(ho.ci[0] <= ho.freq_pct && ho.freq_pct <= ho.ci[1]);
+  assert.deepEqual([ho.scored_pct, ho.opp_conceded_pct], [100, 0]);
+  // Sub: componentele sunt și ele răsturnate
+  assert.deepEqual([s.markets['Home Under 1.5'].scored_pct, s.markets['Home Under 1.5'].opp_conceded_pct], [0, 100]);
   assert.ok(s.warnings.some((w) => /doar galbene/.test(w)));
   assert.ok(s.warnings.some((w) => /sursă de rezervă: scores24/.test(w)));
   const c = granularCheck(s, { selection: 'Over 2.5', prob: 0.62 });
@@ -238,4 +244,16 @@ test('fallbackGranular: meciuri după start sau mai vechi de 400 de zile nu intr
   ];
   const g = fallbackGranular({ home, away, kickoff_utc: '2026-12-13T17:30:00Z', home_matches: list('h'), away_matches: list('a') });
   assert.deepEqual(g.sample_matches, { home: 5, away: 5 });
+});
+
+test('squadInfo: Atlético / Next Gen / sufix numeric = echipa B, doar după numele clubului', async () => {
+  const { squadInfo } = await import('../src/bot/granularFallback.js');
+  assert.deepEqual(squadInfo('Sevilla Atlético'), { base: 'sevilla', marks: 'b' });
+  assert.deepEqual(squadInfo('Atlético Madrid').marks, '');
+  assert.deepEqual(squadInfo('Juventus Next Gen'), { base: 'juventus', marks: 'b' });
+  assert.deepEqual(squadInfo('Zenit-2').marks, 'b');
+  assert.deepEqual(squadInfo('Schalke 04').marks, '');
+  const ours = { home: 'Juventus', away: 'Sevilla', kickoff: '2026-12-12T20:00:00Z' };
+  const f = { ok: true, home: { name: 'Juventus Next Gen' }, away: { name: 'Sevilla Atlético' }, kickoff_utc: '2026-12-12T20:00:00Z' };
+  assert.match(formForMatch(f, ours).reason, /alt lot/);
 });

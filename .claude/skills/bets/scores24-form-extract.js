@@ -105,7 +105,9 @@
       if (!a) return b;
       if (!b) return a;
       const suspect = Boolean(a.stats_suspect || b.stats_suspect);
-      const base = (!a.corners && b.corners) || (!a.yellow && b.yellow) ? b : a;
+      // Câmp cu câmp: o copie poate avea doar colțurile, cealaltă doar galbenele.
+      const base = { ...a };
+      for (const [k, v] of Object.entries(b)) if (base[k] == null && v != null) base[k] = v;
       return suspect ? { ...base, corners: null, yellow: null, stats_suspect: true } : base;
     },
 
