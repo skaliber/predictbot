@@ -1,0 +1,36 @@
+/**
+ * Prezentarea selectorului multi-piață (src/bot/marketSelector.js): un rând
+ * pe meci (sigur / valoare / umbră / nimic, cu motiv) și, sub el, motivul pe
+ * fiecare familie de piață. Fără calcule aici — doar formatare.
+ */
+const pct = (x) => (Number.isFinite(x) ? `${Math.round(x * 100)}%` : '—');
+const cell = (x) => String(x ?? '—').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+const odd = (e) => (e?.odds > 1 ? `@${e.odds} (${e.odds_source})` : 'fără cotă');
+
+export function marketSelectionMarkdown(ms, { families = true } = {}) {
+  const rows = ms?.matches ?? [];
+  const L = [`## Selector multi-piață — ${rows.length} meciuri`, ''];
+  L.push('| Meci | Sigur (≥80%) | Valoare (cotă reală, EV>0) | Umbră (piață nevalidată) |', '|---|---|---|---|');
+  for (const r of rows) {
+    const name = r.match ? `${r.match.home} – ${r.match.away}` : r.slug;
+    const safe = r.safe ? `**${r.safe.selection}** ${pct(r.safe.prob)} ${odd(r.safe)}${r.safe.market_status === 'unvalidated' ? ' ⚠️ nevalidat' : ''}` : '—';
+    const val = r.value ? `**${r.value.selection}** ${odd(r.value)} EV +${r.value.ev_pct}%` : '—';
+    const sh = r.value_unvalidated ? `${r.value_unvalidated.selection} ${odd(r.value_unvalidated)} EV +${r.value_unvalidated.ev_pct}%` : '—';
+    L.push(`| ${cell(name)} | ${cell(r.safe || r.value ? safe : r.summary)} | ${cell(val)} | ${cell(sh)} |`);
+  }
+  const picks = ms?.picks ?? [];
+  L.push('', `**picks-<data>.json:** ${picks.length} intrări (${picks.filter((p) => p.role.includes('safe')).length} sigure, ${picks.filter((p) => p.role.includes('value') && !p.unvalidated).length} valoare, ${picks.filter((p) => p.unvalidated && p.role.includes('value')).length} umbră). Trec toate prin panel (Pasul 3d).`);
+  if (families) {
+    L.push('', '<details><summary>Motivul pe fiecare piață</summary>', '');
+    for (const r of rows) {
+      if (!r.decisions?.length) continue;
+      L.push(`**${cell(r.match ? `${r.match.home} – ${r.match.away}` : r.slug)}**`);
+      for (const d of r.decisions) L.push(`- ${cell(d.family)}: ${d.decision} — ${cell(d.reason)}`);
+      L.push('');
+    }
+    L.push('</details>');
+  }
+  return L.join('\n');
+}
+
+export default { marketSelectionMarkdown };

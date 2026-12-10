@@ -29,6 +29,7 @@ import { splitLambdas, ownMarkets, ownGap, isCrossLeague } from '../src/bot/ownE
 import { granularFreq } from '../src/bot/screening.js';
 import { granularSheet, granularCheck, safeCandidates } from '../src/bot/granularSheet.js';
 import { fallbackGranular, formForMatch } from '../src/bot/granularFallback.js';
+import { cornerInput } from '../src/models/corners.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -124,6 +125,9 @@ function digest(c, raw) {
     granular_check: sheet && goalsPick ? granularCheck(sheet, { selection: c.pick.selection, prob: c.pick.prob_pct / 100, aligned: Boolean(c.support?.granular_aligned) }) : null,
     granular_safe: sheet ? safeCandidates(sheet) : [],
     splits: lam ? { ...lam, source: lamSrc === g ? 'predictcamp' : 'scores24' } : null,
+    // Intrarea modelului de cornere (src/models/corners.js), din aceeași sursă ca fișa.
+    corners_input: (pcUsable ? cornerInput(g) : null) ?? (fbUsable ? cornerInput(fb) : null) ?? cornerInput(g),
+    goals_usable: pcUsable || fbUsable,
     corners: t?.eligible ? { home: side(t.home_team?.corners), away: side(t.away_team?.corners) } : null,
     cards: t?.eligible ? { home: side(t.home_team?.cards), away: side(t.away_team?.cards) } : null,
     totals_goals: gl?.available ? { expected: gl.expected, lines: Object.fromEntries(gl.lines.map((l) => [l.line, l.over_pct])) } : { unavailable: gl?.reason ?? 'n/a' },

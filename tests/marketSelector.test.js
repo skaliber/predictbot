@@ -1,0 +1,237 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  selectionUniverse, familyOf, sideOfSelection, matrixProb, marketProbFor, oddsBook, normalizeSelection,
+  selectorInput, selectMarkets, picksFromSelection, SELECTOR,
+} from '../src/bot/marketSelector.js';
+import { marketOf, marketStatus, isPromoted, valueAllowed } from '../src/bot/marketValidation.js';
+import { scoreMatrix } from '../src/models/poisson.js';
+
+const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
+
+// O linie de fișă granular (forma granularSheet).
+const line = (freq, { calibrated = true, n = 20, one_sided = false } = {}) => ({ freq_pct: freq, raw_pct: freq, calibrated, n, one_sided });
+
+function baseInput(over = {}) {
+  return selectorInput({
+    slug: 'a-b', match: { home: 'A', away: 'B', league: 'Liga' },
+    dc: { lambda_home: 1.5, lambda_away: 1.0, rho: -0.05 },
+    own: { home: 1.5, away: 1.0 },
+    sheet: { source: 'predictcamp', goals_usable: true, markets: { 'Over 1.5': line(78), 'Under 1.5': line(22), 'Under 4.5': line(90), 'Over 4.5': line(10), 'Over 2.5': line(55), 'Under 2.5': line(45), 'BTTS Yes': line(50), 'BTTS No': line(50) } },
+    cornersInput: { home: { for: 5, against: 5, n: 10 }, away: { for: 5, against: 5, n: 10 } },
+    market1x2: [1.9, 3.6, 4.2],
+    ...over,
+  });
+}
+
+test('matrixProb: valori din matrice Poisson cunoscute, piețele binare însumează 1', () => {
+  const m = scoreMatrix(1.2, 0.8, 12);
+  close(matrixProb(m, '1') + matrixProb(m, 'X') + matrixProb(m, '2'), 1);
+  // totalul e Poisson(2): P(Sub 1.5) = e^-2 (1 + 2) = 0.40601
+  close(matrixProb(m, 'Under 1.5'), 3 * Math.exp(-2), 1e-6);
+  // gazda peste 0.5 = 1 − e^-1.2
+  close(matrixProb(m, 'Home Over 0.5'), 1 - Math.exp(-1.2), 1e-6);
+  // BTTS = (1 − e^-1.2)(1 − e^-0.8)
+  close(matrixProb(m, 'BTTS Yes'), (1 - Math.exp(-1.2)) * (1 - Math.exp(-0.8)), 1e-6);
+  close(matrixProb(m, 'AH 1 -1.5') + matrixProb(m, 'AH 2 +1.5'), 1);
+  // DNB 1 = P(1) / (P(1) + P(2))
+  close(matrixProb(m, 'DNB 1'), matrixProb(m, '1') / (matrixProb(m, '1') + matrixProb(m, '2')));
+});
+
+test('oddsBook: dutching din 1X2 dă exact cotele 1X / X2 / DNB, iar cota cea mai mică câștigă', () => {
+  const b = oddsBook({ market1x2: [2, 4, 4], scores24: [{ selection: '1X', odds: 1.2 }, { selection: '1 Over 1.5', odds: 1.9 }] });
+  close(b['X2'].odds, 2);                  // 1 / (1/4 + 1/4)
+  close(b['DNB 1'].odds, 1.5);             // 2 · 3/4
+  assert.equal(b['1X'].odds, 1.2);         // scores24 1.2 < dutching 1.33
+  assert.equal(b['1X'].source, 'scores24');
+  assert.equal(b['Home Over 1.5'].odds, 1.9);
+  assert.equal(b['Corners Under 9.5'], undefined); // nimic inventat
+  const fd = oddsBook({ fd: { over_under_odds: { 2.5: { over: 1.8, under: 2.0 } }, btts_odds: { yes: 1.7, no: 2.1 } } });
+  assert.equal(fd['Under 2.5'].odds, 2.0);
+  assert.equal(fd['BTTS No'].source, 'bet365');
+});
+
+test('normalizeSelection și familiile', () => {
+  assert.equal(normalizeSelection('2 Under 0.5'), 'Away Under 0.5');
+  assert.deepEqual(familyOf('Corners Under 9.5'), { family: 'Corners Under', dir: 'Under', line: 9.5 });
+  assert.equal(familyOf('AH 2 +1.5').family, 'AH away');
+  assert.equal(sideOfSelection('AH 2 +1.5'), 'away');
+  assert.equal(sideOfSelection('X'), null);
+  assert.ok(selectionUniverse().includes('Corners Over 12.5'));
+  assert.ok(!selectionUniverse().includes('AH 1 -0.5')); // = „1"
+});
+
+test('marketValidation: piețele noi sunt nevalidate, allowlist-ul cere n ≥ 200, CLV > 0, ROI > 0', () => {
+  assert.equal(marketOf('AH 1 -1.5'), 'asian_handicap');
+  assert.equal(marketOf('Home Over 1.5'), 'team_totals');
+  assert.equal(marketOf('Corners Under 9.5'), 'corners');
+  assert.equal(marketOf('Under 4.5'), 'over_under');
+  assert.equal(marketStatus('Corners Under 9.5').status, 'unvalidated');
+  assert.equal(marketStatus('1').status, 'existing');
+  assert.ok(!isPromoted({ market: 'corners', oos_n: 199, oos_clv: 0.01, oos_roi: 0.02 }));
+  assert.ok(!isPromoted({ market: 'corners', oos_n: 500, oos_clv: 0, oos_roi: 0.02 }));
+  const ok = { market: 'corners', oos_n: 240, oos_clv: 0.01, oos_roi: 0.03 };
+  assert.ok(valueAllowed(marketStatus('Corners Under 9.5', { allowlist: [ok] })));
+});
+
+test('probabilitatea e cea mai prudentă dintre surse, cu ≥ 2 surse care confirmă', () => {
+  const r = selectMarkets(baseInput());
+  const e = r.evaluations.find((x) => x.selection === 'Over 1.5');
+  const probs = e.sources.map((s) => s.prob);
+  assert.equal(e.prob, Math.min(...probs));
+  assert.ok(e.sources.some((s) => s.source === 'granular' && s.prob === 0.78));
+  assert.ok(e.confirming >= 2);
+});
+
+test('sigurul: cea mai strânsă linie ≥ 80% (nu Peste 0.5 la 95%), fără excluderi', () => {
+  const r = selectMarkets(baseInput());
+  assert.ok(r.safe, r.summary);
+  assert.ok(r.safe.prob >= SELECTOR.minSafe);
+  // în familia lui, nicio altă linie trecută nu e mai strânsă
+  const fam = r.evaluations.filter((x) => x.family === r.safe.family && x.prob >= SELECTOR.minSafe && x.confirming >= 2
+    && !x.flags.some((f) => f.severity === 'exclude' || (f.severity === 'downgrade' && f.code !== 'UNVALIDATED_MARKET')));
+  assert.equal(Math.min(...fam.map((x) => x.prob)), r.safe.prob);
+  // fiecare familie are un rând de decizie cu motiv
+  const fams = new Set(r.evaluations.map((x) => x.family));
+  assert.equal(r.decisions.length, fams.size);
+  assert.ok(r.decisions.every((d) => typeof d.reason === 'string' && d.reason.length > 0));
+});
+
+test('fără cotă reală nu există valoare; cu cotă sub minOdds nici', () => {
+  const none = selectMarkets(baseInput({ market1x2: null }));
+  assert.equal(none.value, null);
+  assert.ok(none.evaluations.every((e) => e.odds === 0 || e.odds_source === 'scores24'));
+  // cotă scores24 mult peste prețul corect pe Peste 1.5 → valoare (piață existentă)
+  const r = selectMarkets(baseInput({ market1x2: null }), { scores24Picks: [{ selection: 'Over 1.5', odds: 1.6 }] });
+  const e = r.evaluations.find((x) => x.selection === 'Over 1.5');
+  assert.ok(e.prob * 1.6 - 1 > 0.03);
+  assert.equal(r.value?.selection, 'Over 1.5');
+  // aceeași selecție la o cotă sub minOdds → nu
+  const low = selectMarkets(baseInput({ market1x2: null }), { scores24Picks: [{ selection: 'Over 1.5', odds: 1.2 }] });
+  assert.equal(low.value, null);
+});
+
+test('valoare pe o piață nevalidată (cornere) rămâne în umbră, nu la valoare', () => {
+  const inp = baseInput({ market1x2: null });
+  inp.sheet.markets['Corners Under 12.5'] = line(90, { calibrated: false });
+  const r = selectMarkets(inp, { scores24Picks: [{ selection: 'Corners Under 12.5', odds: 1.6 }] });
+  assert.equal(r.value, null);
+  assert.equal(r.value_unvalidated?.selection, 'Corners Under 12.5');
+  assert.ok(r.value_unvalidated.flags.some((f) => f.code === 'UNVALIDATED_MARKET'));
+  const picks = picksFromSelection([r]);
+  const p = picks.find((x) => x.selection === 'Corners Under 12.5');
+  assert.equal(p.unvalidated, true);
+  assert.equal(p.role, 'value');
+});
+
+test('rotație masivă: nicio piață de rezultat pe echipa aceea (1, 1X, DNB, AH)', () => {
+  const r = selectMarkets(baseInput(), { rotated: ['home'] });
+  for (const sel of ['1', '1X', 'DNB 1', 'AH 1 -1.5', 'AH 1 +1.5']) {
+    const e = r.evaluations.find((x) => x.selection === sel);
+    assert.ok(e.flags.some((f) => f.code === 'ROTATION' && f.severity === 'exclude'), sel);
+  }
+  assert.ok(!r.evaluations.find((x) => x.selection === 'Under 4.5').flags.some((f) => f.code === 'ROTATION'));
+  assert.notEqual(sideOfSelection(r.safe?.selection), 'home');
+});
+
+test('goluri fără granular utilizabil → exclus (ca în motor)', () => {
+  const r = selectMarkets(baseInput({ sheet: { source: 'predictcamp', goals_usable: false, markets: {} } }));
+  const e = r.evaluations.find((x) => x.selection === 'Under 4.5');
+  assert.ok(e.flags.some((f) => f.code === 'GOALS_NO_GRANULAR' && f.severity === 'exclude'));
+  assert.ok(!r.safe || !/Over|Under|BTTS/.test(r.safe.selection) || /^Corners/.test(r.safe.selection));
+});
+
+test('linie calibrată sub 50% când motorul e peste → GRANULAR_LINE_AGAINST', () => {
+  const inp = baseInput();
+  inp.sheet.markets['Over 1.5'] = line(40);
+  const e = selectMarkets(inp).evaluations.find((x) => x.selection === 'Over 1.5');
+  assert.ok(e.flags.some((f) => f.code === 'GRANULAR_LINE_AGAINST'));
+});
+
+test('surse în dezacord ≥ 15pp (cazul Benfica −1.5: 78% vs 41%) → coborât, nu sigur', () => {
+  // motorul vede gazda mult mai puternică decât calculul propriu
+  const r = selectMarkets(baseInput({ dc: { lambda_home: 3.2, lambda_away: 0.4 }, own: { home: 1.4, away: 1.0 } }));
+  const e = r.evaluations.find((x) => x.selection === 'AH 1 -1.5');
+  assert.ok(e.flags.some((f) => f.code === 'SOURCES_DISAGREE'));
+  assert.equal(e.prob, Math.min(...e.sources.map((s) => s.prob)));
+});
+
+test('cupe (ligi diferite): calculul propriu nu intră pe piețele de rezultat', () => {
+  const r = selectMarkets(baseInput({ crossLeague: true }));
+  const side = r.evaluations.find((x) => x.selection === '1X');
+  assert.ok(!side.sources.some((s) => s.source === 'own'));
+  const tot = r.evaluations.find((x) => x.selection === 'Under 4.5');
+  assert.ok(tot.sources.some((s) => s.source === 'own'));
+});
+
+test('cornere: granularul brut singur nu confirmă; lângă model e a doua sursă (și coboară)', () => {
+  const inp = baseInput();
+  inp.sheet.markets['Corners Under 9.5'] = line(40, { calibrated: false });
+  const both = selectMarkets(inp).evaluations.find((x) => x.selection === 'Corners Under 9.5');
+  assert.equal(both.confirming, 2);
+  assert.equal(both.prob, 0.4);
+  assert.ok(both.flags.some((f) => f.code === 'CORNERS_SAME_HISTORY'));
+  const rawOnly = selectMarkets({ ...inp, corners: null }).evaluations.find((x) => x.selection === 'Corners Under 9.5');
+  assert.equal(rawOnly.confirming, 0);
+  assert.ok(rawOnly.flags.some((f) => f.code === 'SINGLE_SOURCE_PROB'));
+});
+
+test('picksFromSelection: o intrare per selecție, odds 0 fără cotă, prob fracție', () => {
+  const r = selectMarkets(baseInput({ market1x2: null }));
+  const picks = picksFromSelection([r, null]);
+  for (const p of picks) {
+    assert.ok(p.prob > 0 && p.prob <= 1);
+    assert.ok(p.odds === 0 || p.odds > 1);
+    assert.ok(p.slug && p.selection && p.label);
+  }
+  assert.equal(new Set(picks.map((p) => `${p.slug}|${p.selection}`)).size, picks.length);
+});
+
+test('marketProbFor: DNB din 1X2 de-vigat, Peste/Sub din Bet365', () => {
+  close(marketProbFor('DNB 1', { fair1x2: [0.5, 0.3, 0.2] }), 0.5 / 0.7);
+  assert.equal(marketProbFor('Under 2.5', { fd: { over_under: { 2.5: { current: [0.55, 0.45] } } } }), 0.45);
+  assert.equal(marketProbFor('Corners Over 9.5', { fair1x2: [0.5, 0.3, 0.2] }), null);
+});
+
+test('review: LINE_AGAINST se aplică și fără motor (calculul propriu ≥ 50%)', () => {
+  const inp = baseInput({ dc: null, own: { home: 1.55, away: 1.25 } });
+  inp.sheet.markets['Over 2.5'] = { ...line(46), n: 40 };
+  const r = selectMarkets(inp, { scores24Picks: [{ selection: 'Over 2.5', odds: 2.5 }] });
+  const e = r.evaluations.find((x) => x.selection === 'Over 2.5');
+  assert.ok(e.flags.some((f) => f.code === 'GRANULAR_LINE_AGAINST'));
+  assert.notEqual(r.value?.selection, 'Over 2.5');
+});
+
+test('review: a doua valoare nu dispare și motivul familiei e adevărat', () => {
+  const r = selectMarkets(baseInput({ market1x2: null }), { scores24Picks: [{ selection: 'Over 1.5', odds: 1.6 }, { selection: 'Under 4.5', odds: 1.4 }] });
+  assert.ok(r.value);
+  const other = r.value.selection === 'Over 1.5' ? 'Under 4.5' : 'Over 1.5';
+  assert.ok(r.value_others.some((v) => v.selection === other));
+  const row = r.decisions.find((d) => d.family === familyOf(other).family && d.selection === other);
+  assert.ok(row, 'rândul familiei numește linia de valoare');
+  assert.ok(!/< minim/.test(row.reason));
+});
+
+test('sigurul: nu peste 93% și nu sub cota 1.10; între familii, cea mai strânsă', () => {
+  const r = selectMarkets(baseInput());
+  assert.ok(r.safe.prob <= SELECTOR.maxSafe);
+  assert.ok(!(r.safe.odds > 1 && r.safe.odds < SELECTOR.minSafeOdds));
+  for (const alt of r.safe_alternatives) if ((alt.odds > 1) === (r.safe.odds > 1)) assert.ok(alt.prob >= r.safe.prob);
+});
+
+test('rotația scoate și „12"; totalul echipei rotite e coborât; 1X2 invalid nu aruncă', () => {
+  const r = selectMarkets(baseInput({ market1x2: [1.2, null, 9] }), { rotated: ['away'] });
+  assert.ok(r.evaluations.find((x) => x.selection === '12').flags.some((f) => f.code === 'ROTATION'));
+  assert.ok(r.evaluations.find((x) => x.selection === 'Away Under 1.5').flags.some((f) => f.code === 'ROTATION_TEAM_TOTAL'));
+  assert.ok(!r.evaluations.some((x) => x.odds_source === 'market_odds'));
+});
+
+test('DNB: EV-ul raportat e cel real, (o·p − 1)·(1 − P(egal)); dutching rotunjit în jos', () => {
+  const b = oddsBook({ market1x2: [2.0, 3.0, 4.0] });
+  assert.equal(b['DNB 1'].odds, 1.33);   // 2·2/3 = 1.3333 → în jos
+  assert.equal(b['1X'].odds, 1.2);       // 1/(0.5 + 0.333) = 1.2
+  const r = selectMarkets(baseInput({ market1x2: null }), { scores24Picks: [{ selection: 'DNB 1', odds: 1.9 }] });
+  const e = r.evaluations.find((x) => x.selection === 'DNB 1');
+  const draws = e.sources.length; assert.ok(draws > 0);
+  assert.ok(e.ev_pct < Math.round((1.9 * e.prob - 1) * 1000) / 10, 'EV scalat cu 1 − P(egal)');
+});
