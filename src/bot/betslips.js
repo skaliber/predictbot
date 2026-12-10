@@ -8,6 +8,7 @@ import { runBot } from './botLogic.js';
 import { sieveScore, rankSlate, slipProbability } from './sieve.js';
 import { devig } from '../betting/odds.js';
 import log from '../lib/log.js';
+import { granularSheet, granularCheck } from './granularSheet.js';
 import {
   classifyFallback, formSummary, formVeto, competitionFilter,
   consensusVsMarket, isSingleSource, granularMarkets, granularFreq, GRANULAR_KEYS, marketRealityCheck, tierFor, safetyScore, flag,
@@ -24,6 +25,9 @@ const SIDE_OF = { '1': 'home', X: 'draw', '2': 'away' };
  *  - GRANULAR_NO_BASELINE — fără media ligii, abaterea nu se poate măsura;
  *  - GRANULAR_NEUTRAL — frecvența e la sub 10pp de media ligii.
  */
+// Fără granular utilizabil, un pick pe goluri nu intră nici în sită, nici în bilete.
+export const UNUSABLE_GRANULAR = new Set(['NO_GRANULAR', 'NO_GRANULAR_FOR_MARKET', 'GRANULAR_ONE_SIDED']);
+
 export function granularUnconfirmed(granular, market, altMarkets = []) {
   const row = (granular?.prediction_summary?.markets ?? []).find((m) => GRANULAR_KEYS[m?.market]?.market === market);
   const freq = row ? granularFreq(row) : null;
@@ -183,9 +187,9 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
 
   if (granularError) {
     const goals = Boolean(analysis.market && analysis.market !== '1x2');
-    flags.push(flag('GRANULAR_FETCH_FAILED', goals ? 'downgrade' : 'note',
+    flags.push(flag('GRANULAR_FETCH_FAILED', goals ? 'exclude' : 'note',
       `granular-stats a eșuat (${granularError.code ?? granularError.status ?? granularError.error}) — ` +
-      (goals ? 'pick-ul pe goluri nu poate fi confirmat din cauza erorii, nu a lipsei de semnal.'
+      (goals ? 'pick-ul pe goluri nu poate fi confirmat din cauza erorii (nu a lipsei de semnal) — scos până la o nouă rulare.'
         : 'piețele alternative n-au putut fi cântărite.'),
       granularError));
   }
@@ -206,7 +210,17 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
           `nu „${analysis.selection}".`, contra));
       } else if (!aligned) {
         const f = granularUnconfirmed(granular, analysis.market, altMarkets);
-        flags.push(flag(f.code, 'downgrade', f.message, f.data));
+        flags.push(flag(f.code, UNUSABLE_GRANULAR.has(f.code) ? 'exclude' : 'downgrade', f.message, f.data));
+      }
+      // Linia pick-ului din fișa completă vs estimarea noastră: granularul sub
+      // 50% când noi suntem peste scoate pick-ul; cu ≥15pp sub îl coboară.
+      const sheet = granular ? granularSheet(granular, { home: match?.home_team, away: match?.away_team }) : null;
+      if (sheet?.goals_usable && Number.isFinite(analysis.confidence)) {
+        const ck = granularCheck(sheet, { selection: analysis.selection, prob: analysis.confidence / 100 });
+        for (const x of ck.signals) {
+          if (x.code === 'GRANULAR_LINE_AGAINST') flags.push(flag(x.code, 'exclude', x.message, { entry: ck.entry, gap_pp: ck.gap_pp }));
+          else if (x.code === 'GRANULAR_LINE_LOWER') flags.push(flag(x.code, 'downgrade', x.message, { entry: ck.entry, gap_pp: ck.gap_pp }));
+        }
       }
     }
   }

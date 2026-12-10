@@ -28,14 +28,16 @@ test('favourite ia favoritul pieței; fără cote, al modelului', () => {
   assert.equal(favourite({ sieve_inputs: {} }), null);
 });
 
-test('needsVerification: favorit ≥ 60% sau pick pe goluri ≥ 65%; excluse nu', () => {
+test('needsVerification: favorit ≥ 60% (și exclus) sau pick pe goluri ≥ 65% (doar neexclus)', () => {
   assert.equal(needsVerification(cand('a', [0.62, 0.2, 0.18], null)), true);
   assert.equal(needsVerification(cand('b', [0.58, 0.22, 0.2], null)), false);
   const goal = cand('c', [0.4, 0.3, 0.3], null, { pick: { market: 'over_under', selection: 'Under 2.5', prob_pct: 70 } });
   assert.equal(needsVerification(goal), true);
   const lowGoal = cand('d', [0.4, 0.3, 0.3], null, { pick: { market: 'btts', selection: 'BTTS Yes', prob_pct: 60 } });
   assert.equal(needsVerification(lowGoal), false);
-  assert.equal(needsVerification({ ...cand('e', [0.8, 0.1, 0.1], null), excluded: true }), false);
+  // exclus de motor (ex. NO_ENSEMBLE), dar favoritul de 80% poate fi leg sigur: se verifică
+  assert.equal(needsVerification({ ...cand('e', [0.8, 0.1, 0.1], null), excluded: true }), true);
+  assert.equal(needsVerification({ ...goal, excluded: true }), false);
   // pragul e configurabil
   assert.equal(needsVerification(cand('f', [0.58, 0.22, 0.2], null), { favMin: 0.55 }), true);
 });
@@ -161,7 +163,8 @@ test('sita: un meci exclus de motor dar #1 în sită se verifică și apare „�
     flags: [{ code: 'CONSENSUS_VS_MARKET', severity: 'exclude', message: 'x' }],
     sieve_inputs: { market: [0.74, 0.16, 0.10], model: [0.3, 0.25, 0.45] },
   };
-  assert.equal(needsVerification(c), false, 'fără listă obligatorie rămâne cum era');
+  assert.equal(needsVerification(c), true, 'favoritul de piață 74% se verifică și fără lista obligatorie');
+  assert.equal(needsVerification({ ...c, sieve_inputs: { market: [0.5, 0.3, 0.2], model: [0.3, 0.25, 0.45] } }), false);
   assert.equal(needsVerification(c, { mandatory: new Set(['cvm']) }), true);
   const [row] = decideAll({ candidates: [], excluded: [c], sieve: { play: [{ slug: 'cvm' }] }, verify_mandatory: ['cvm'] });
   assert.equal(row.decision, 'în sită');

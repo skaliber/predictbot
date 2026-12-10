@@ -232,7 +232,11 @@ fără istoric, tipic în cupe), rezerva vine de pe scores24: ultimele 10 meciur
 ale fiecărei echipe, în forma răspunsului PredictCamp. Extragerea se
 folosește doar dacă echipele și data se potrivesc cu meciul nostru.
 `GRANULAR_NEUTRAL` înseamnă că frecvența e la media ligii, nu că lipsesc
-datele.
+datele. Un pick pe goluri **fără granular utilizabil** (lipsă, unilateral,
+eroare) sau cu linia sub 50% în fișă e `exclude` în motor. În builderele
+sigure, `reviewPanel --detail=<matchDetail.json>` lasă un leg pe goluri doar
+cu `granular_source` predictcamp sau scores24. `verify_list` include și
+favoriții ≥60% excluși de motor.
 
 **Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,
 `src/bot/fiveDollarCheck.js`, `scripts/fiveDollarOdds.js`). Cheia e

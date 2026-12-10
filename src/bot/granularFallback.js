@@ -155,14 +155,18 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
       return d < ko && ko - d <= 400 * 864e5;
     };
     const src = Array.isArray(list) ? list : [];
-    const kept = src.filter((e) => e && e.finished !== false && e.slug !== form.match_slug);
+    // Amicalele (tournament „…friendly…") nu spun nimic despre meciurile oficiale.
+    const friendly = (e) => /friendl|club-friendly|amical/i.test(String(e?.tournament ?? ''));
+    const kept = src.filter((e) => e && e.finished !== false && e.slug !== form.match_slug && !friendly(e));
+    const friendlies = src.filter(friendly).length;
     const timely = kept.filter(recent);
     const all = timely.map((e) => perspective(e, slug)).filter(Boolean);
     // dubluri (același meci de două ori) și cel mult n, cele mai noi
     const seen = new Set();
     const rows = all.filter((r) => (seen.has(r.slug) ? false : seen.add(r.slug)))
       .sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''))).slice(0, n);
-    const unfinished = src.length - kept.length;
+    const unfinished = src.length - kept.length - friendlies;
+    if (friendlies > 0) warnings.push(`${who}: ${friendlies} amicale, ignorate`);
     const stale = kept.length - timely.length;
     const foreign = timely.length - all.length;
     if (unfinished > 0) warnings.push(`${who}: ${unfinished} meciuri neterminate sau chiar meciul analizat, ignorate`);

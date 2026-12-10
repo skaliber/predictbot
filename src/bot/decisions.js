@@ -56,9 +56,11 @@ export function needsVerification(c, opts = {}) {
   // Sita, legurile și rezervele se verifică mereu, chiar dacă motorul a exclus
   // pick-ul lui de model: sita ordonează pe piață (report.verify_mandatory).
   if (opts.mandatory?.has?.(c.slug)) return true;
-  if (c.excluded) return false;
+  // Un favorit ≥60% se verifică și când motorul a exclus pick-ul (ex. NO_ENSEMBLE):
+  // poate ajunge leg în builderele sigure din cota pieței.
   const fav = favourite(c);
   if (fav && fav.prob >= o.favMin) return true;
+  if (c.excluded) return false;
   if (isGoalPick(c) && c.pick.prob_pct >= o.goalMin) return true;
   return false;
 }
@@ -92,9 +94,14 @@ export function ruleReasons(c, opts = {}) {
   if (isGoalPick(c)) {
     const sel = `${c.pick.selection} ${Math.round(c.pick.prob_pct)}%`;
     if (fl.includes('GRANULAR_CONTRADICTS')) r.push(`pick-ul pe goluri (${sel}) e contrazis de tendința istorică`);
-    else if (fl.includes('GRANULAR_NEUTRAL')) r.push(`granular pe ${sel} e la media ligii — nu confirmă`);
-    else if (fl.includes('GRANULAR_ONE_SIDED')) r.push(`granular pe ${sel} vine dintr-o singură echipă — nu confirmă`);
-    else if (fl.includes('GRANULAR_SMALL_SAMPLE') || fl.includes('GRANULAR_NO_BASELINE')) r.push(`granular pe ${sel} are eșantion mic sau fără media ligii — nu confirmă`);
+    else if (fl.includes('GRANULAR_LINE_AGAINST') || fl.includes('GRANULAR_LINE_LOWER')) {
+      const e = (c.flags ?? []).find((f) => f.code === 'GRANULAR_LINE_AGAINST' || f.code === 'GRANULAR_LINE_LOWER')?.data?.entry;
+      r.push(`modelul dă ${sel}, granularul doar ${e?.freq_pct ?? '?'}% (n=${e?.n ?? '?'}) — ${fl.includes('GRANULAR_LINE_AGAINST') ? 'sub 50%, contrazice' : 'mult sub'}`);
+    } else if (fl.includes('GRANULAR_NEUTRAL')) {
+      const d = (c.flags ?? []).find((f) => f.code === 'GRANULAR_NEUTRAL')?.data;
+      r.push(`modelul dă ${sel}; granularul ${d?.freq_pct ?? '?'}% e la media ligii (${d?.league_baseline_pct ?? '?'}%) — nu confirmă`);
+    } else if (fl.includes('GRANULAR_ONE_SIDED')) r.push(`modelul dă ${sel}; granularul vine dintr-o singură echipă — nu confirmă`);
+    else if (fl.includes('GRANULAR_SMALL_SAMPLE') || fl.includes('GRANULAR_NO_BASELINE')) r.push(`modelul dă ${sel}; granularul are eșantion mic sau fără media ligii — nu confirmă`);
     else if (fl.includes('NO_GRANULAR') || fl.includes('NO_GRANULAR_FOR_MARKET')) r.push(`pick-ul pe goluri (${sel}) nu are confirmare granulară`);
     else if (c.pick.prob_pct < o.goalMin) r.push(`pick-ul pe goluri (${sel}) e sub ${o.goalMin}% și fără cotă`);
     else r.push(`pick-ul pe goluri (${sel}) e plauzibil, dar fără cotă de piață`);

@@ -257,3 +257,12 @@ test('squadInfo: Atlético / Next Gen / sufix numeric = echipa B, doar după num
   const f = { ok: true, home: { name: 'Juventus Next Gen' }, away: { name: 'Sevilla Atlético' }, kickoff_utc: '2026-12-12T20:00:00Z' };
   assert.match(formForMatch(f, ours).reason, /alt lot/);
 });
+
+test('fallbackGranular: amicalele ies din eșantion, cu avertisment', () => {
+  const f = structuredClone(FORM);
+  f.home_matches[0].tournament = 'international-clubs-club-friendly-games';
+  const a = fallbackGranular(FORM), b = fallbackGranular(f);
+  assert.equal(b.sample_matches.home, a.sample_matches.home - 1);
+  assert.ok(b.warnings.some((w) => /1 amicale, ignorate/.test(w)));
+  assert.ok(!b.warnings.some((w) => /neterminate/.test(w)));
+});

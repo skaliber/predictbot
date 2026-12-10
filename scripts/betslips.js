@@ -26,6 +26,13 @@ function parseArgs() {
 }
 
 const args = parseArgs();
+if (args.help || args.h) {
+  // Fără --help, scriptul ar porni o rulare reală pe tot slate-ul (15–20 min).
+  process.stdout.write(`node scripts/betslips.js --hours=48 [--hours-min=2] [--league=PL] [--legs=3] [--slips=2]
+  [--stake=50] [--min-tier=MODERATE] [--limit=500] [--top=6] [--markdown]
+JSON pe stdout, log-uri și progres pe stderr. Vezi .claude/skills/bets/SKILL.md.\n`);
+  process.exit(0);
+}
 // `--hours-min` fără valoare dă `true` (→ 1) și `--hours-min=` dă '' (→ 0):
 // le tratăm ca invalide, nu ca o fereastră aleasă tacit.
 const numArg = (v, dflt) => (v === undefined ? dflt : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);

@@ -418,6 +418,27 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
  *
  * @param {{ slug, selection, prob, odds, label? }[]} legs  prob = fracție, deja împăcată cu panelul
  */
+/** Selecție pe goluri (linii, BTTS, totaluri pe echipă) — are nevoie de granular. */
+export const isGoalsSelection = (sel) => /\b(over|under|btts|peste|sub|gg|ng)\b/i.test(String(sel ?? ''));
+
+/**
+ * Un leg pe goluri intră în builderele sigure doar dacă meciul are granular
+ * utilizabil în matchDetail (`granular_source` predictcamp sau scores24).
+ * Fără fișierul de detaliu, legurile trec, dar `unchecked` o spune.
+ */
+export function granularGate(legs, detail) {
+  const list = Array.isArray(legs) ? legs : [];
+  if (!detail?.matches) return { kept: list, dropped: [], unchecked: true };
+  const kept = [], dropped = [];
+  for (const l of list) {
+    if (!isGoalsSelection(l.selection)) { kept.push(l); continue; }
+    const src = detail.matches[l.slug]?.granular_source;
+    if (src === 'predictcamp' || src === 'scores24') kept.push(l);
+    else dropped.push({ slug: l.slug, selection: l.selection, label: l.label, reason: src ? `granular ${src} — neutilizabil` : 'meciul lipsește din matchDetail' });
+  }
+  return { kept, dropped, unchecked: false };
+}
+
 export function buildSafeBuilders(legs, {
   minLegProb = 0.8, legsPerBuilder = 3, minLegsPerBuilder = 2, maxBuilders = 3,
 } = {}) {

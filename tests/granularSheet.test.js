@@ -218,3 +218,9 @@ test('complementul răstoarnă și componentele: BTTS No are media ligii pentru 
   const o = S.markets['Over 2.5'], u = S.markets['Under 2.5'];
   if (u.source.endsWith('(complement)')) assert.equal(u.home_pct, 100 - o.home_pct);
 });
+
+test('ora de start schimbată fără ora veche: fără „?", cu data schimbării', () => {
+  const s = granularSheet({ ...G, kickoff_changed_at: '2026-12-08T10:00:00Z', previous_match_date: null });
+  const w = s.warnings.find((x) => /ora de start/.test(x));
+  assert.ok(w && !/\(\? →/.test(w) && /2026-12-08T10:00:00Z/.test(w), w);
+});

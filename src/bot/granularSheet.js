@@ -103,7 +103,9 @@ export function granularSheet(g, { home = null, away = null } = {}) {
   const put = (sel, e) => { if (e) markets[sel] = e; };
 
   if (g.kickoff_changed_at) {
-    warnings.push(`ora de start s-a schimbat (${g.previous_match_date ?? '?'} → ${g.match_date}) — verifică meciul`);
+    warnings.push(g.previous_match_date
+      ? `ora de start s-a schimbat (${g.previous_match_date} → ${g.match_date}) — verifică meciul`
+      : `ora de start s-a schimbat (pe ${g.kickoff_changed_at}; acum ${g.match_date ?? '?'}, ora veche nu e în sursă) — verifică meciul`);
   }
 
   // 1. Goluri pe meci, liniile 0.5–4.5 (calibrate).

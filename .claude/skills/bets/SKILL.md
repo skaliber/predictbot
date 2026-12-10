@@ -108,7 +108,9 @@ Regula vine de la utilizator (6 dec 2026): „verifică fiecare meci, nu lăsa
 nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
 
 1. **Lista obligatorie = `verify_list`.** Intră orice meci cu favorit de piață
-   ≥ 60% sau cu pick pe goluri ≥ 65% (`VERIFY` din `decisions.js`). **Nu** doar
+   ≥ 60% (și când motorul i-a exclus pick-ul, ex. `NO_ENSEMBLE`: favoritul
+   poate ajunge leg sigur) sau cu pick pe goluri ≥ 65%, neexclus (`VERIFY` din
+   `decisions.js`). **Nu** doar
    primele 6 din sită. Fiecare meci de pe listă trece prin:
    - **fișa completă** — `scripts/matchDetail.js` (H2H, formă, granular corectat,
      colțuri și cartonașe, totaluri și handicap PredictCamp);
@@ -199,19 +201,24 @@ Motorul citește doar Peste 2.5 și BTTS. Fișa citește tot răspunsul
 
 Pentru meciurile din `granular_needs_fallback` (lipsă sau unilateral):
 
-1. Deschide pagina meciului pe scores24 (aceeași ca la Pasul 3), **fără**
-   sufixul `-prediction`: `…/en/soccer/m-DD-MM-YYYY-<gazdă>-<oaspete>`.
-   Dacă slug-ul ghicit dă 404, caut-o din pagina de program a competiției
-   (`…/en/soccer/l-<țară>-<ligă>` → „Fixtures"; ex. `l-spain-laliga-2-`,
-   `l-spain-copa-del-rey`). Meciurile de cupă apar de obicei abia cu câteva
-   zile înainte.
+1. Găsește pagina meciului pe scores24 **din pagina de program a
+   competiției** (`…/en/soccer/l-<țară>-<ligă>` → „Fixtures"; ex.
+   `l-spain-laliga-2-`, `l-spain-copa-del-rey`), nu ghicind slug-ul: data din
+   slug e data publicării, nu a meciului (Paderborn pe 12.12 e `m-11-12-…`), iar
+   numele echipelor diferă (`paderborn-07-07-elversberg`). Folosește pagina
+   **fără** sufixul `-prediction`. Meciurile de cupă apar de obicei abia cu
+   câteva zile înainte.
 2. Rulează `.claude/skills/bets/scores24-form-extract.js` cu
    `await page.evaluate(src)`. Extractorul citește starea paginii și cere încă
    5 meciuri pe echipă, prin aceeași cerere ca butonul „Show more". Întoarce
    ultimele 10 meciuri terminate ale fiecărei echipe: scor final și pauză,
    colțuri, galbene, xG.
 3. Scrie `data/external/scores24-form-<data>.json` ca
-   `{ "<slug-ul nostru>": <rezultatul extractorului> }` și rulează din nou:
+   `{ "<slug-ul nostru>": <rezultatul extractorului> }` și rulează din nou.
+   Atenție, sunt două fișiere diferite: `scores24-form-<data>.json` (forma,
+   hartă plată slug → extragere, pentru `matchDetail --scores24-form`) și
+   `scores24-<data>.json` (a doua opinie de la Pasul 3, `{ source, matches }`,
+   pentru `crossCheck`).
 
 ```bash
 NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" \
@@ -238,6 +245,9 @@ Reguli, toate în cod (`src/bot/granularFallback.js`, testat):
 - cartonașele sunt **doar galbene**: „Peste" e corect, „Sub" nu se dă;
 - statisticile scores24 greșesc pe aproximativ 10% din meciuri. Comparat cu
   FotMob pe 50 de meciuri: scorurile 57/57, colțurile 45/50, galbenele 43/50.
+  O parte din diferențele la galbene e convenție, nu eroare: al doilea galben
+  (urmat de roșu) e numărat de scores24 și PredictCamp, dar nu de FotMob;
+- amicalele (`tournament` cu „friendly") ies din eșantion, cu avertisment;
   Un bloc gol (0 galbene, dar cartonașe în lista meciului) e ignorat;
 - pagina ligii pe scores24 are uneori o liniuță la final
   (`l-spain-laliga-2-`), iar data din slug nu e data meciului (amânări);
@@ -312,14 +322,20 @@ Flag-urile care cer **comentariu explicit în răspuns**:
   ambele cifre și lasă utilizatorul să decidă.
 - `GRANULAR_NEUTRAL` — granular-stats are date pe piață, dar frecvența corectată
   nu se abate ≥10pp de la media ligii. Nu confirmă și nu contrazice. Efectul e
-  ca la `NO_GRANULAR` (downgrade), dar spune-l corect: „la media ligii", nu
-  „fără date". De când API-ul trage frecvența spre medie (`shrunk_pct`), e
-  cazul obișnuit; `NO_GRANULAR` rămâne doar pentru lipsa reală. Variante,
-  toate downgrade, fiecare cu motivul ei: `GRANULAR_ONE_SIDED` (rândul vine
-  dintr-o singură echipă), `GRANULAR_SMALL_SAMPLE` (n < 10, oricât s-ar
-  abate), `GRANULAR_NO_BASELINE` (fără media ligii).
-- `NO_GRANULAR_FOR_MARKET` — granular-stats are date, dar nu pentru piața aleasă.
-  La fel de neconfirmat ca lipsa totală de date. Nu-l prezenta ca validat.
+  downgrade. Spune-l corect: „la media ligii", nu „fără date". De când API-ul
+  trage frecvența spre medie (`shrunk_pct`), e cazul obișnuit. Tot downgrade:
+  `GRANULAR_SMALL_SAMPLE` (n < 10, oricât s-ar abate) și
+  `GRANULAR_NO_BASELINE` (fără media ligii). În `decisions[]`, rândul arată
+  ambele cifre: „modelul dă Over 2.5 79%; granularul 55.5% e la media ligii".
+- **Fără granular utilizabil → exclude.** `NO_GRANULAR`, `NO_GRANULAR_FOR_MARKET`,
+  `GRANULAR_ONE_SIDED` (rândul vine dintr-o singură echipă) și
+  `GRANULAR_FETCH_FAILED` pe un pick de goluri au `severity: exclude`: pick-ul
+  nu intră în sită și nici pe biletele motorului. Dacă rezerva scores24 îl
+  face utilizabil în `matchDetail`, poate intra doar prin `picks-<data>.json`
+  și panel.
+- `GRANULAR_LINE_AGAINST` (exclude) / `GRANULAR_LINE_LOWER` (downgrade) — fișa
+  completă are linia pick-ului sub 50%, respectiv cu ≥15pp sub estimarea
+  modelului. Același calcul ca `granular_check` din `matchDetail`.
   Motorul judecă granularul pe frecvența **corectată** (`shrunk_pct`, brutul
   `value_pct` doar ca rezervă) — aceeași cifră ca în `matchDetail`.
 
@@ -441,8 +457,11 @@ tot primele 4; 5-6 sunt doar rezervă).
 `curl`, WebFetch și `fetch` din Node primesc 403 de la Cloudflare, deci nu le
 folosi pentru scores24. Ai nevoie de un browser real:
 
-- **În sandbox-ul cloud: Chromium cu Playwright, preinstalat.** Merge cu
-  `require('playwright')` și `chromium.launch()`, iar scores24 răspunde 200,
+- **În sandbox-ul cloud: Chromium cu Playwright, preinstalat.** Dintr-un
+  director de lucru în afara repo-ului, importă-l pe calea absolută
+  `/opt/node22/lib/node_modules/playwright/index.mjs` (un `import 'playwright'`
+  simplu dă `ERR_MODULE_NOT_FOUND`). Scriptul e `.mjs`, cu `await` la nivel de
+  modul. `chromium.launch()` merge fără opțiuni, iar scores24 răspunde 200,
   fără 403. **Pasul 3 nu se sare pe motiv că lipsește un browser MCP.** Fără
   extensia Chrome, folosești Chromium-ul din sandbox, direct.
 - **Local, pe Mac:** Claude in Chrome (`mcp__claude-in-chrome__*`). Încarcă
@@ -460,8 +479,9 @@ zecimal: negativ → 1 + 100/|x|, pozitiv → 1 + x/100, deci −139/+269/+369 �
 Playwright, exemplul minim (script local de sandbox, **nu** în repo):
 
 ```js
-const { chromium } = require('playwright');
-const { readFileSync } = require('node:fs');
+// fișier .mjs în scratchpad, rulat cu `node x.mjs`
+import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { readFileSync } from 'node:fs';
 const src = readFileSync('.claude/skills/bets/scores24-extract.js', 'utf8');
 const browser = await chromium.launch();
 const page = await browser.newPage({ locale: 'en-GB', timezoneId: 'Europe/Bucharest' });
@@ -475,8 +495,8 @@ await browser.close();
 Același browser servește scores24 și FotMob. Reclamele le blochezi din
 rețea, nu cu click pe „închide". Varianta completă, cu `route()`:
   ```js
-  // scripts locale de sandbox, NU în repo
-  import { chromium } from 'playwright';
+  // scripts locale de sandbox (.mjs), NU în repo
+  import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
   import { readFileSync } from 'node:fs';
   const ADS = ['googlesyndication.com', 'doubleclick.net', 'googleadservices.com', 'adservice.google',
     'criteo.com', 'adnxs.com', 'amazon-adsystem.com', 'taboola.com', 'outbrain.com'];
@@ -873,7 +893,13 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 
 ### Etapa 3 — decizia (tu, cu `reviewPanel`)
 
-`node scripts/reviewPanel.js --date=<data> --markdown`:
+`node scripts/reviewPanel.js --date=<data> --detail="$TMP/detail.json" --markdown`:
+
+- `--detail` e ieșirea `matchDetail` (cu `--scores24-form`, dacă ai folosit
+  rezerva). Un leg pe goluri (Over/Under/BTTS) fără `granular_source`
+  `predictcamp` sau `scores24` nu intră în builderele sigure (`granular_gate`).
+  Fără `--detail`, raportul o spune: „granularul legurilor pe goluri nu a fost
+  verificat".
 
 - Toți **3** votanții trebuie să dea o probabilitate utilizabilă (fracție 0–1)
   pe linia pick-ului; altfel `insufficient_votes`, care nu e o decizie.

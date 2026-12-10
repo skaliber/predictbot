@@ -82,10 +82,10 @@ test('analyseMatch: ml-1x2 404 (normal în afara top-5) nu e SOURCE_FAILED', asy
 
 // ---- 6. granular-stats eșuat lasă urmă ----
 
-test('GRANULAR_FETCH_FAILED: downgrade pe pick de goluri, notă pe 1X2, cu codul erorii', async () => {
+test('GRANULAR_FETCH_FAILED: exclude pe pick de goluri, notă pe 1X2, cu codul erorii', async () => {
   const goals = await withFetch(() => analyseMatch(listing, { simulations: 500 }), fakeApi());
   assert.notEqual(goals.pick.market, '1x2');
-  assert.equal(sev(goals, 'GRANULAR_FETCH_FAILED'), 'downgrade');
+  assert.equal(sev(goals, 'GRANULAR_FETCH_FAILED'), 'exclude');
   assert.equal(goals.flags.find((f) => f.code === 'GRANULAR_FETCH_FAILED').meta.code, 'NOT_FOUND');
   assert.ok(!codes(goals).includes('NO_GRANULAR'), 'eroarea nu e dublată ca „fără semnal"');
 
@@ -118,6 +118,24 @@ test('analyseMatch: granular fără piața aleasă ⇒ NO_GRANULAR (lipsă real�
   assert.equal(r.pick.selection, 'Over 2.5');
   assert.ok(codes(r).includes('NO_GRANULAR'));
   assert.ok(!codes(r).includes('GRANULAR_NEUTRAL'));
+  // fără granular utilizabil, pick-ul pe goluri iese (nu intră în sită / bilete)
+  assert.equal(r.flags.find((x) => x.code === 'NO_GRANULAR').severity, 'exclude');
+  assert.equal(r.tier, 'EXCLUDED');
+});
+
+test('analyseMatch: linia pick-ului sub 50% în fișa granular ⇒ GRANULAR_LINE_AGAINST exclude', async () => {
+  const row = { line: 2.5, shrunk_pct: 45, avg_pct: 45, sample_size: 20, hits: 9, home_pct: 40, away_pct: 50,
+    sample_matches: { home: 10, away: 10 }, league_baseline_pct: 52, shrink_prior_strength: 60 };
+  const granular = {
+    over_under_btts: { over: [row] },
+    prediction_summary: { markets: [{ market: 'over_2_5', value_pct: 45, shrunk_pct: 45, league_baseline_pct: 52, sample_size: 20, sample_matches: { home: 10, away: 10 } }] },
+  };
+  const r = await withFetch(() => analyseMatch(listing, { simulations: 500, personalityId: 'statisticianul' }),
+    fakeApi({ granular }));
+  assert.equal(r.pick.selection, 'Over 2.5'); assert.ok(r.pick.prob_pct >= 50);
+  const f = r.flags.find((x) => x.code === 'GRANULAR_LINE_AGAINST');
+  assert.ok(f, codes(r).join(','));
+  assert.equal(f.severity, 'exclude');
 });
 
 // ---- 2. trunchierea pe paginare ----

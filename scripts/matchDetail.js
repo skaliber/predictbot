@@ -64,7 +64,7 @@ function digest(c, raw) {
   const granularSource = pcUsable ? 'predictcamp' : fbUsable ? 'scores24' : pcSheet?.ok ? 'predictcamp_one_sided' : 'none';
   const needsFallback = !pcUsable && !fbUsable;
   const fallbackNote = !pcUsable
-    ? (fit && !fit.ok ? `scores24 respins: ${fit.reason}`
+    ? (fit && !fit.ok ? (/^scores24 negăsit/.test(fit.reason) ? fit.reason : `scores24 respins: ${fit.reason}`)
       : form ? (fbUsable ? (fit.swapped ? 'scores24: gazda/oaspetele inversate după nume' : null) : `scores24: ${(fb?.warnings ?? ['extragere fără date']).join('; ')}`)
         : 'lipsește extragerea scores24 pentru meci')
     : null;

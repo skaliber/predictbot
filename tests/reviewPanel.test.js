@@ -828,3 +828,23 @@ test('scripts/reviewPanel: decizia finală are secțiunea de valoare și builder
   assert.equal(out.safe_builders.builders.length, 1);
   assert.deepEqual(out.safe_builders.builders[0].legs.map((l) => l.slug).sort(), ['b', 'c']);
 });
+
+test('granularGate: legurile pe goluri fără granular utilizabil nu intră în buildere', async () => {
+  const { granularGate, isGoalsSelection } = await import('../src/bot/reviewPanel.js');
+  assert.ok(isGoalsSelection('Over 1.5') && isGoalsSelection('BTTS Yes') && isGoalsSelection('Home Under 2.5'));
+  assert.ok(!isGoalsSelection('1') && !isGoalsSelection('1X'));
+  const legs = [
+    { slug: 'a', selection: '1', prob: 0.85, odds: 1.2 },
+    { slug: 'b', selection: 'Over 1.5', prob: 0.86, odds: 1.2 },
+    { slug: 'c', selection: 'Over 0.5', prob: 0.95, odds: 1.05 },
+    { slug: 'd', selection: 'Under 4.5', prob: 0.9, odds: 1.1 },
+    { slug: 'e', selection: 'BTTS No', prob: 0.82, odds: 1.25 },
+  ];
+  const detail = { matches: { a: { granular_source: 'none' }, b: { granular_source: 'predictcamp' },
+    c: { granular_source: 'scores24' }, d: { granular_source: 'predictcamp_one_sided' } } };
+  const g = granularGate(legs, detail);
+  assert.deepEqual(g.kept.map((l) => l.slug), ['a', 'b', 'c']);   // 1X2 nu cere granular
+  assert.deepEqual(g.dropped.map((l) => l.slug), ['d', 'e']);
+  assert.match(g.dropped[1].reason, /lipsește din matchDetail/);
+  assert.equal(granularGate(legs, null).unchecked, true);
+});
