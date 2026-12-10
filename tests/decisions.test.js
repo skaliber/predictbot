@@ -93,7 +93,8 @@ test('decideAll: un rând pentru FIECARE meci, inclusiv excluse, ordonat după o
   assert.match(rows[1].reasons[0], /NO_ENSEMBLE/);
   const s = decisionSummary(rows);
   assert.equal(s.total, 4);
-  assert.deepEqual(s.unverified, []);
+  // și cele din sită / de pe bilet care așteaptă a doua opinie se numără la neverificate
+  assert.deepEqual(s.unverified, ['slip', 'late']);
   const md = decisionsMarkdown(rows);
   assert.equal(md.split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| Ora') && !l.startsWith('|---')).length, 4);
 });
@@ -117,7 +118,10 @@ test('crossCheck raportează meciurile de pe lista obligatorie fără a doua opi
   assert.deepEqual(tried.unverified, ['b']);
   assert.match(tried.unverified_reasons.b, /negăsit pe scores24/);
   // pagina scores24 găsită (sau FotMob valid) = verificat
-  const done = crossCheck(report, { matches: { a: { found: true }, b: { found: false, fotmob: { ok: true, home: { name: 'H-b' }, away: { name: 'A-b' } } } } });
+  // un bloc FotMob fără XI și fără indisponibili n-a verificat lotul
+  const empty = crossCheck(report, { matches: { a: { found: true }, b: { found: false, fotmob: { ok: true, lineup_type: 'unknown', home: { name: 'H-b' }, away: { name: 'A-b' } } } } });
+  assert.deepEqual(empty.unverified, ['b']);
+  const done = crossCheck(report, { matches: { a: { found: true }, b: { found: false, fotmob: { ok: true, lineup_type: 'predicted', home: { name: 'H-b', unavailable: [] }, away: { name: 'A-b', unavailable: [] } } } } });
   assert.deepEqual(done.unverified, []);
   assert.equal(done.decisions.find((d) => d.slug === 'b').decision, 'respins după verificare');
 });
@@ -212,4 +216,78 @@ test('decideMatch: forma favoritului din sită rămâne când pick-ul nostru 1X2
   const [row] = decideAll({ candidates: [c], excluded: [] });
   assert.ok(row.reasons.some((r) => /favoritul pieței: .*LDLWL/.test(r)));
   assert.ok(row.reasons.some((r) => /echipa pick-ului nostru are 0–1 victorii/.test(r)));
+});
+
+test('ruleReasons: pragul de leg sigur e 80%, ca în buildSafeBuilders', async () => {
+  const { VERIFY } = await import('../src/bot/decisions.js');
+  assert.equal(VERIFY.safeLeg, 0.8);
+  const r = ruleReasons(cand('s', [0.76, 0.14, 0.1], null));
+  assert.ok(r.some((x) => /sub pragul de leg sigur \(80%\)/.test(x)), r.join(' | '));
+});
+
+test('decideMatch: fără pick, „contra" spune că e față de favorit', () => {
+  const report = { candidates: [{ ...cand('k', [0.65, 0.2, 0.15], null, { kickoff: '2026-12-06T19:00:00.000Z' }), pick: null }], excluded: [] };
+  const verified = new Map([['k', { verified: true, verdict: 'contrazice', selection: '1', contra: ['scores24 (editor): „a draw"'] }]]);
+  const [row] = decideAll(report, { verified });
+  assert.ok(row.reasons.some((x) => /^contra față de favorit \(„1"\): scores24/.test(x)), row.reasons.join(' | '));
+});
+
+test('decideMatch: a doua opinie pe favorit, cu pick pe cealaltă echipă → „contra față de favorit"', () => {
+  const c = { ...cand('k', [0.65, 0.2, 0.15], null, { kickoff: '2026-12-06T19:00:00.000Z' }) };
+  c.pick = { market: '1x2', selection: '2', prob_pct: 30 };
+  const verified = new Map([['k', { verified: true, verdict: 'contrazice', selection: '1', contra: ['absențe pe partea noastră: X'] }]]);
+  const [row] = decideAll({ candidates: [c], excluded: [] }, { verified });
+  assert.ok(row.reasons.some((x) => /^contra față de favorit \(„1"\): absențe/.test(x)), row.reasons.join(' | '));
+  // pe același pick: „contra" simplu
+  const v2 = new Map([['k', { verified: true, verdict: 'contrazice', selection: '2', contra: ['absențe pe partea noastră: X'] }]]);
+  const [row2] = decideAll({ candidates: [c], excluded: [] }, { verified: v2 });
+  assert.ok(row2.reasons.some((x) => /^contra: absențe/.test(x)), row2.reasons.join(' | '));
+});
+
+test('ruleReasons: 79.6% e sub pragul de 80%, ca în buildSafeBuilders, cu o zecimală', () => {
+  const r = ruleReasons(cand('s', [0.796, 0.124, 0.08], null));
+  assert.ok(r.some((x) => /la 79\.6%, sub pragul de leg sigur \(80%\)/.test(x)), r.join(' | '));
+});
+
+test('crossCheck: pe un meci de pe bilet cu leg pe goluri, rândul arată verdictul legului, nu al favoritului', () => {
+  const goals = { market: 'over_under', selection: 'Over 2.5', prob_pct: 70 };
+  const c = cand('az', [0.7, 0.18, 0.12], null, { pick: goals });
+  const report = {
+    candidates: [c], excluded: [],
+    sieve: { play: [] },
+    slips: [{ id: 1, stake_ron: 50, legs: [{ slug: 'az', match: c.match, pick: goals }] }],
+  };
+  report.verify_list = ['az'];
+  // absențe cheie la gazdă: contra pe favoritul „1", fără parte pe Over 2.5
+  const res = crossCheck(report, { matches: { az: { found: true, news_found: true, absences: [{ team: 'home', player: 'Mijatović', status: 'out', key: true }] } } });
+  const row = res.decisions.find((d) => d.slug === 'az');
+  assert.equal(row.decision, 'pe bilet');
+  assert.ok(!row.reasons.some((r) => /față de favorit/.test(r)), row.reasons.join(' | '));
+  assert.ok(!row.reasons.some((r) => /a doua opinie: prudență/.test(r)), row.reasons.join(' | '));
+});
+
+test('crossCheck: pick-ul sitei scos pentru rotație apare „scos din sită", nu „în sită"', () => {
+  const c = cand('bou', [0.8, 0.12, 0.08], null);
+  const report = { candidates: [c], excluded: [], sieve: { play: [{ slug: 'bou', pick: '1', prob: 0.8, match: c.match }] }, slips: [] };
+  report.verify_list = ['bou'];
+  const res = crossCheck(report, { matches: { bou: { found: true, news_found: true, rotation: [{ team: 'home', level: 'heavy' }] } } });
+  assert.equal(res.decisions.find((d) => d.slug === 'bou').decision, 'scos din sită');
+  assert.deepEqual(res.external_excluded, [{ slug: 'bou', side: 'home', reason: 'rotation', changes: null }]);
+  assert.ok(res.decisions.find((d) => d.slug === 'bou').reasons.some((r) => /scos de a doua opinie: „1" \(pick-ul sitei\)/.test(r)));
+});
+
+test('crossCheck: rotația ajunge în external_excluded și când pick-ul nostru e pe goluri; dubla șansă iese și ea', () => {
+  const goals = { market: 'over_under', selection: 'Over 1.5', prob_pct: 85 };
+  const c = cand('m', [0.3, 0.25, 0.45], null, { pick: goals });
+  const report = { candidates: [c], excluded: [], sieve: { play: [{ slug: 'm', pick: '2', prob: 0.45, match: c.match }] },
+    slips: [{ id: 1, stake_ron: 50, legs: [{ slug: 'm', match: c.match, pick: goals }] }] };
+  report.verify_list = ['m'];
+  const ext = { found: true, news_found: true, rotation: [{ team: 'away', changes: 7 }] };
+  const res = crossCheck(report, { matches: { m: ext } });
+  assert.deepEqual(res.external_excluded, [{ slug: 'm', side: 'away', reason: 'rotation', changes: 7 }]);
+  // pick-ul sitei „2" scos, dar meciul are pe bilet Peste 1.5 neatins → rămâne „pe bilet", cu motivul
+  const row = res.decisions.find((d) => d.slug === 'm');
+  assert.equal(row.decision, 'pe bilet');
+  assert.ok(row.reasons.some((r) => /scos de a doua opinie: „2"/.test(r)), row.reasons.join(' | '));
+  assert.ok(res.weighed['m|Over 1.5'].flags.every((f) => f.code !== 'EXTERNAL_ROTATION'));
 });

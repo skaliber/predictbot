@@ -122,7 +122,7 @@ const ouLine = (u) => {
 /** O singură piață (fără conector), pe textul cu echipele marcate. */
 function parseOne(u, forcedSide) {
   if (!u) return unparsed('gol');
-  if (/\b(first|second|1st|2nd) half\b|half[- ]?time|\bht\b/.test(u)) return unparsed('piață pe repriză');
+  if (/\b(first|second|1st|2nd)[- ]half\b|half[- ]?time|\bht\b/.test(u)) return unparsed('piață pe repriză');
   const side = forcedSide ?? sideOfMasked(u);
   const ou = ouLine(u);
 
@@ -348,6 +348,24 @@ export function wrongDate({ match_date: md, kickoff_utc: ku } = {}, kickoff) {
 }
 
 /** Revenirea anunțată de FotMob care NU înseamnă „lipsește sigur": jucătorul e doar incert. */
+/**
+ * „Early December 2026" pe un meci din 10 decembrie: revenirea e în luna meciului (sau a trecut),
+ * deci jucătorul e incert, nu sigur absent. Doar „Early/Mid <Lună> <An>" ori „<Lună> <An>".
+ */
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+export function returnsByKickoff(expected, kickoff) {
+  const m = String(expected ?? '').toLowerCase().match(/^(?:(early|mid|late)\s+)?([a-z]+)\s+(\d{4})$/);
+  const k = kickoff ? new Date(kickoff) : null;
+  if (!m || !k || Number.isNaN(k.getTime())) return false;
+  const month = MONTHS.indexOf(m[2]);
+  if (month < 0) return false;
+  const ret = Number(m[3]) * 12 + month, now = k.getUTCFullYear() * 12 + k.getUTCMonth();
+  if (ret < now) return true;
+  // aceeași lună: incert abia de când se apropie fereastra anunțată
+  // (early ≥ 8, mid / lună fără precizare ≥ 15, late ≥ 25); înainte, tot absent
+  if (ret === now) return k.getUTCDate() >= ({ early: 8, mid: 15, late: 25 }[m[1]] ?? 15);
+  return false;
+}
 const FOTMOB_DOUBTFUL = /doubt|question|50|back in training|day[- ]to[- ]day|late fitness|fitness test/i;
 
 /**
@@ -362,7 +380,8 @@ export function fotmobAbsences(fm) {
     if (!t?.unavailable?.length) continue;
     const avgStarter = Number.isFinite(t.starters_market_value) ? t.starters_market_value / 11 : null;
     for (const p of t.unavailable) {
-      const doubtful = FOTMOB_DOUBTFUL.test(String(p.expected_return ?? '')) || /doubt/i.test(String(p.type ?? ''));
+      const doubtful = FOTMOB_DOUBTFUL.test(String(p.expected_return ?? '')) || /doubt/i.test(String(p.type ?? ''))
+        || returnsByKickoff(p.expected_return, fm?.kickoff_utc);
       const status = doubtful ? 'doubtful' : FOTMOB_OUT.test(String(p.type ?? '')) ? 'out' : 'doubtful';
       const key = avgStarter !== null && Number.isFinite(p.market_value) && p.market_value >= avgStarter;
       out.push({ team, player: p.name, status, key, source: 'fotmob', reason: p.type ?? null });
@@ -372,21 +391,54 @@ export function fotmobAbsences(fm) {
 }
 
 const lastName = (s) => norm(s).split(' ').filter(Boolean).pop() ?? '';
+const nameTokens = (s) => norm(s).split(/[\s-]+/).filter(Boolean);
+/**
+ * Același jucător în două surse: același nume de familie, sau unul dintre nume
+ * e conținut în celălalt (cu cel puțin două cuvinte): „Khéphren Thuram" = „Khéphren Thuram-Ulien".
+ */
+const PARTICLES = new Set(['de', 'da', 'di', 'do', 'dos', 'das', 'del', 'della', 'van', 'von', 'der', 'den', 'ter', 'ten', 'le', 'la', 'el', 'al', 'ben', 'bin', 'mac', 'mc', 'st']);
+// Prenumele, dacă numele are unul: primul cuvânt întreg (nu inițială „N.", nu particulă „De", „van")
+// dintr-un nume cu cel puțin două părți separate prin spațiu (cratima ține numele compus laolaltă).
+const firstName = (s) => {
+  const words = norm(s).split(' ').filter(Boolean);
+  if (words.length < 2) return null;
+  const w = words[0];
+  if (w.length <= 2 || w.includes('.') || PARTICLES.has(w)) return null;
+  return w;
+};
+export function samePlayer(a, b) {
+  const A = nameTokens(a), B = nameTokens(b);
+  if (!A.length || !B.length) return false;
+  // Prenume întregi, diferite: frați / colegi cu același nume (Nico și Iñaki Williams) — nu-i unim.
+  // „N. Williams", „De Bruyne", „van Dijk", „Thuram-Ulien" n-au prenume → regula nu se aplică.
+  const fa = firstName(a), fb = firstName(b);
+  if (fa && fb && fa !== fb) return false;
+  // Inițiala trebuie să se potrivească: „N. Williams" ≠ „Iñaki Williams".
+  const ia = norm(a).match(/^([a-z])\.\s/)?.[1], ib = norm(b).match(/^([a-z])\.\s/)?.[1];
+  if ((ia && fb && fb[0] !== ia) || (ib && fa && fa[0] !== ib)) return false;
+  if (lastName(a) === lastName(b)) return true;
+  const [small, big] = A.length <= B.length ? [A, new Set(B)] : [B, new Set(A)];
+  // Doar numele de familie („Thuram"): se potrivește cu o parte a numelui compus al celuilalt („Thuram-Ulien").
+  if (small.length === 1) {
+    const longer = A.length <= B.length ? b : a;
+    return norm(longer).split(' ').filter(Boolean).pop().split('-').includes(small[0]);
+  }
+  return small.every((t) => big.has(t));
+}
 
 /** Joins the absences from two sources; the same player (team + last name) appears once, keeping the strictest form. */
 export function mergeAbsences(a = [], b = []) {
   const rank = { out: 2, doubtful: 1, returned: 0 };
-  const byKey = new Map();
+  const merged = [];
   for (const x of [...a, ...b]) {
     if (!x?.player) continue;
-    const k = `${x.team}|${lastName(x.player)}`;
-    const prev = byKey.get(k);
-    if (!prev) { byKey.set(k, { ...x }); continue; }
+    const prev = merged.find((p) => p.team === x.team && samePlayer(p.player, x.player));
+    if (!prev) { merged.push({ ...x }); continue; }
     if ((rank[x.status] ?? 0) > (rank[prev.status] ?? 0)) prev.status = x.status;
     prev.key = prev.key || !!x.key;
     prev.source = [...new Set(String(`${prev.source ?? 'scores24'},${x.source ?? 'scores24'}`).split(','))].join(',');
   }
-  return [...byKey.values()];
+  return merged;
 }
 
 /**
@@ -401,8 +453,16 @@ export function fotmobLineupNote(fm, side) {
     predicted: 'echipă probabilă', confirmed: 'echipă confirmată', unknown: 'necunoscut',
   }[fm.lineup_type] ?? (fm.lineup_type || 'necunoscut');
   const r = (x) => (Number.isFinite(x) ? x.toFixed(2) : '–');
-  const desc = (t) => `${t.name ?? '?'} ${t.formation ?? '?'} (rating ${r(t.avg_rating)}; atac ${r(t.by_line?.att?.avg_rating)}, ` +
-    `${Number.isFinite(t.by_line?.att?.goals) ? t.by_line.att.goals : '–'} goluri; apărare ${r(t.by_line?.def?.avg_rating)})`;
+  // Fără ratinguri (ex. echipă probabilă înainte de sezon / meci): doar formația, fără „rating –; atac –".
+  const desc = (t) => {
+    const parts = [];
+    if (Number.isFinite(t.avg_rating)) parts.push(`rating ${r(t.avg_rating)}`);
+    const att = [Number.isFinite(t.by_line?.att?.avg_rating) ? `atac ${r(t.by_line.att.avg_rating)}` : null,
+      Number.isFinite(t.by_line?.att?.goals) ? `${t.by_line.att.goals} goluri` : null].filter(Boolean).join(', ');
+    if (att) parts.push(att);
+    if (Number.isFinite(t.by_line?.def?.avg_rating)) parts.push(`apărare ${r(t.by_line.def.avg_rating)}`);
+    return `${t.name ?? '?'} ${t.formation ?? '?'}${parts.length ? ` (${parts.join('; ')})` : ''}`;
+  };
   let message = `FotMob — ${kind}: ${desc(h ?? {})} vs ${desc(a ?? {})}.`;
   const meta = { lineup_type: fm.lineup_type ?? null, home: h?.by_line ?? null, away: a?.by_line ?? null };
   if (side) {
@@ -503,7 +563,11 @@ export function weighPick(ours, extIn, { home, away, kickoff = null, marketOdds 
   // PlayerElo: tot doar pe lista scurtă (500 de cereri pe lună)
   const pe = ext?.playerelo ?? null;
   const s24 = !!ext?.found;
-  const verified = s24 || !!fm;
+  // Un bloc FotMob fără obiectele echipelor (pagina n-a avut XI-uri: lineup_type 'unknown',
+  // extractorul nu scrie atunci nici `unavailable`) n-a verificat niciun lot.
+  const fmSquad = !!fm && ((fm.lineup_type && fm.lineup_type !== 'unknown')
+    || Array.isArray(fm.home?.unavailable) || Array.isArray(fm.away?.unavailable));
+  const verified = s24 || fmSquad;
   const out = { selection: ours, found: s24 || !!fm || !!fd?.found || !!pe?.found, verified, verdict: 'negăsit',
     pro: [], contra: [], flags: [...pre], relations: [], unparsed: [] };
   if (!s24) {
@@ -579,7 +643,11 @@ export function weighPick(ours, extIn, { home, away, kickoff = null, marketOdds 
   if (side) {
     const opp = side === 'home' ? 'away' : 'home';
     const mine = out_(side), theirsOut = out_(opp);
-    if (mine.some((x) => x.key) || mine.length >= ABSENCE_COUNT) {
+    // Numărul singur nu ajunge: listele FotMob au 3–7 accidentați pe aproape orice club mare,
+    // mulți de lungă durată (deja în cotă). Contează jucătorii cheie, sau un dezavantaj net
+    // de ≥ 2 absențe față de adversar.
+    const netMore = mine.length >= ABSENCE_COUNT && mine.length - theirsOut.length >= 2;
+    if (mine.some((x) => x.key) || netMore) {
       out.flags.push(flag('EXTERNAL_KEY_ABSENCE', 'downgrade',
         `Absențe pe partea pick-ului: ${fmt(mine)}. Motorul nu vede lotul — verifică dacă sunt titulari.`, { absences: mine }));
       out.contra.push(`absențe pe partea noastră: ${fmt(mine)}`);
@@ -600,7 +668,8 @@ export function weighPick(ours, extIn, { home, away, kickoff = null, marketOdds 
   if (side) {
     const rot = rotationOf(rotExt, side);
     const what = rot && `${Number.isFinite(rot.changes) ? `${rot.changes} schimbări` : 'rotație'} în primul 11${rot.source ? ` (${rot.source})` : ''}`;
-    if (rot?.heavy && ours in IDX) {
+    // `side` există doar pentru selecțiile de rezultat (1, 2, 1X, X2, DNB …): toate ies, nu doar 1/2.
+    if (rot?.heavy) {
       out.flags.push(flag('EXTERNAL_ROTATION', 'exclude',
         `Echipa pe care mizează „${ours}" joacă cu rezervele: ${what}. Regulă: fără 1X2 pe o echipă rotită masiv.`, { rotation: rot }));
       out.contra.push(`rotație masivă pe partea noastră: ${what}`);
@@ -610,6 +679,15 @@ export function weighPick(ours, extIn, { home, away, kickoff = null, marketOdds 
     }
     const oppRot = rotationOf(rotExt, side === 'home' ? 'away' : 'home');
     if (oppRot) out.pro.push(`rotație la adversar${Number.isFinite(oppRot.changes) ? ` (${oppRot.changes} schimbări)` : ''}`);
+  } else {
+    // Piață fără parte (goluri, colțuri): regula de excludere nu se aplică, dar rotația se spune.
+    const rots = ['home', 'away'].map((t) => [t, rotationOf(rotExt, t)]).filter(([, r]) => r);
+    if (rots.length) {
+      const txt = rots.map(([t, r]) => `${t === 'home' ? 'gazda' : 'oaspetele'} ${Number.isFinite(r.changes) ? `${r.changes} schimbări` : (r.heavy ? 'rotație masivă' : 'rotație')}`).join(', ');
+      out.flags.push(flag('EXTERNAL_ROTATION_NOTE', 'note',
+        `Rotație pe meci (${txt}) — piața „${ours}" nu e de rezultat, deci nu se exclude; ține cont la goluri.`, { rotation: rots.map(([t, r]) => ({ team: t, ...r })) }));
+      out.contra.push(`rotație pe meci: ${txt}`);
+    }
   }
 
   const doubtful = abs.filter((x) => x.status === 'doubtful');
@@ -676,13 +754,16 @@ const excluded = (w) => !!w?.flags?.some((f) => f.severity === 'exclude');
 export function balanceSieve(play, weighed, { top = 4 } = {}) {
   const out = play.filter((p) => excluded(weighed[p.slug]));
   const kept = play.filter((p) => !excluded(weighed[p.slug]));
-  const clean = kept.filter((p) => !cautious(weighed[p.slug]));
-  const flagged = kept.filter((p) => cautious(weighed[p.slug]));
+  // „Curat" = verificat și fără prudență. Un meci neverificat (fără presă / lot) nu urcă
+  // peste cele cu prudență: rămâne cu ele, în ordinea pieței.
+  const clean = kept.filter((p) => !cautious(weighed[p.slug]) && weighed[p.slug]?.verified);
+  const flagged = kept.filter((p) => !clean.includes(p));
   const ordered = [...clean, ...flagged].slice(0, top);
   const withSieve = ordered.map((p) => ({ ...p, sieve: { prob: p.prob } }));
   return {
-    play: ordered.map((p) => ({ slug: p.slug, pick: p.pick, prob: p.prob, caution: cautious(weighed[p.slug]) })),
-    moved_down: flagged.map((p) => p.slug),
+    play: ordered.map((p) => ({ slug: p.slug, pick: p.pick, prob: p.prob, caution: !!cautious(weighed[p.slug]) })),
+    moved_down: flagged.filter((p) => cautious(weighed[p.slug])).map((p) => p.slug),
+    unverified: flagged.filter((p) => !cautious(weighed[p.slug])).map((p) => p.slug),
     excluded: out.map((p) => p.slug),
     slip2: withSieve.length >= 2 ? slipProbability(withSieve, 2) : null,
     slip3: withSieve.length >= 3 ? slipProbability(withSieve, 3) : null,
@@ -730,14 +811,35 @@ export function crossCheck(report, external, { top = 4 } = {}) {
     const modelProb = Number.isFinite(l.pick?.prob_pct) ? l.pick.prob_pct / 100 : null;
     weighed[`${slug}|${l.pick?.selection}`] = weighPick(l.pick?.selection, matches[slug], { ...ctxOf(slug), modelProb });
   }
+  const balanced = balanceSieve(report.sieve?.play ?? [], weighed, { top });
+  // Meciurile scoase de a doua opinie (severity exclude, ex. rotație): slug → 'slip' | 'sieve'.
+  // slug → { where: 'sieve' | 'slip', selection } — ce pick al nostru a scos a doua opinie.
+  const externalOut = new Map();
+  for (const slug of balanced.excluded) externalOut.set(slug, { where: 'sieve', selection: sieve.get(slug)?.pick ?? null });
+  for (const s of report.slips ?? []) for (const l of s.legs ?? []) {
+    const slug = l.slug ?? l.match?.slug;
+    if (excluded(weighed[`${slug}|${l.pick?.selection}`])) externalOut.set(slug, { where: 'slip', selection: l.pick?.selection ?? null });
+  }
+  // Pentru panel: direct din `rotation[]`, pe orice meci și orice parte rotită masiv —
+  // nu doar unde pick-ul nostru era 1X2 (panelul poate avea alte pick-uri pe același meci).
+  const externalPicks = [];
+  for (const [slug, ext] of Object.entries(matches)) {
+    for (const team of ['home', 'away']) {
+      const rot = rotationOf(ext, team);
+      if (rot?.heavy) externalPicks.push({ slug, side: team, reason: 'rotation', changes: rot.changes ?? null });
+    }
+  }
   return {
     source: external?.source ?? 'scores24',
     fetched_at: external?.fetched_at ?? null,
     weighed,
     sieve_original: report.sieve?.play?.map((p) => ({ slug: p.slug, pick: p.pick, prob: p.prob })) ?? [],
-    sieve_balanced: balanceSieve(report.sieve?.play ?? [], weighed, { top }),
+    sieve_balanced: balanced,
     stakes: stakePlan(report.slips ?? [], weighed),
-    ...verification(report, matches, weighed, ctxOf),
+    ...verification(report, matches, weighed, ctxOf, externalOut),
+    // Pentru reviewPanel --cross: pick-urile scoase aici nu intră în panel.
+    // slug + partea scoasă (echipa cu rezervele): reviewPanel --cross scoate 1X2 pe partea aceea.
+    external_excluded: externalPicks,
   };
 }
 
@@ -754,6 +856,7 @@ export function unverifiedReason(ext, w = null) {
   else parts.push('scores24 nedeschis');
   if (w?.flags?.some((f) => f.code === 'FOTMOB_WRONG_DATE')) parts.push('blocul FotMob e al altui meci (altă dată)');
   else if (ext.fotmob && !ext.fotmob.ok) parts.push('FotMob fără date (ok: false)');
+  else if (ext.fotmob?.ok) parts.push('FotMob deschis, dar fără XI și fără lista de indisponibili (încă nepublicate) — reverifică la start − 55 min');
   else parts.push('FotMob nedeschis');
   const only = [ext.fivedollar && 'Bet365/5Dollar', ext.playerelo && 'PlayerElo'].filter(Boolean);
   if (only.length) parts.push(`doar ${only.join(' + ')} — cote / model, nu presă și lot`);
@@ -768,7 +871,7 @@ export function unverifiedReason(ext, w = null) {
  * agentul nu răspunde până nu le verifică. Pe cele verificate le cântărim pe selecția
  * care le-ar pune pe bilet.
  */
-function verification(report, matches, weighed, ctxOf) {
+function verification(report, matches, weighed, ctxOf, externalOut = null) {
   const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
   const list = report.verify_list ?? verifyList(all);
   const verified = new Map();
@@ -779,7 +882,11 @@ function verification(report, matches, weighed, ctxOf) {
     const c = all.find((x) => x.slug === slug);
     const fav = c ? favourite(c) : null;
     const sel = fav && fav.prob >= VERIFY.favMin ? fav.side : (c?.pick?.selection ?? fav?.side);
-    const w = ext ? (weighed[slug] ?? weighPick(sel, ext, ctxOf(slug))) : null;
+    // Pe un meci de pe bilet, verdictul arătat e al legului jucat; în sită, al pick-ului sitei;
+    // abia altfel cântărim favoritul (≥ 60%) sau pick-ul motorului.
+    const legKey = (report.slips ?? []).flatMap((s) => s.legs ?? [])
+      .map((l) => `${l.slug ?? l.match?.slug}|${l.pick?.selection}`).find((k) => k.startsWith(`${slug}|`) && weighed[k]);
+    const w = ext ? ((legKey && weighed[legKey]) ?? weighed[slug] ?? weighPick(sel, ext, ctxOf(slug))) : null;
     if (!w?.verified) { unverified.push(slug); reasons.set(slug, unverifiedReason(ext, w)); continue; }
     verified.set(slug, w);
   }
@@ -791,7 +898,7 @@ function verification(report, matches, weighed, ctxOf) {
     const w = weighed[slug] ?? weighPick(c.pick?.selection ?? favourite(c)?.side, matches[slug], ctxOf(slug));
     if (w.verified) verified.set(slug, w);
   }
-  const decisions = decideAll(report, { verified, unverified: reasons });
+  const decisions = decideAll(report, { verified, unverified: reasons, externalOut });
   return {
     verify_list: list, unverified, unverified_reasons: Object.fromEntries(reasons),
     verified: Object.fromEntries(verified), decisions, decision_summary: decisionSummary(decisions),

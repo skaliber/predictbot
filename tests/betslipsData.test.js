@@ -292,10 +292,13 @@ test('matchDetail --markdown: endpoint picat apare ca „eroare", granular arat�
   }));
   try {
     const script = fileURLToPath(new URL('../scripts/matchDetail.js', import.meta.url));
-    const out = await new Promise((resolve, reject) => execFile(process.execPath,
+    const res = await new Promise((resolve, reject) => execFile(process.execPath,
       [script, `--report=${reportPath}`, '--slugs=lask,lipsa', '--markdown'],
       { env: { ...process.env, PREDICTCAMP_API_BASE_URL: `http://127.0.0.1:${port}`, PREDICTCAMP_API_KEY: 'test', API_RETRIES: '0' }, timeout: 20000 },
-      (err, stdout, stderr) => (err ? reject(new Error(`${err.message}\n${stderr}`)) : resolve(stdout))));
+      // slug-ul „lipsa" nu e în raport → ieșire 1, dar tabelul se scrie tot
+      (err, stdout, stderr) => (err && err.code !== 1 ? reject(new Error(`${err.message}\n${stderr}`)) : resolve({ stdout, code: err?.code ?? 0 }))));
+    assert.equal(res.code, 1, 'un meci cu eroare completă dă cod de ieșire 1');
+    const out = res.stdout;
     const row = out.split('\n').find((l) => l.startsWith('| LASK'));
     assert.ok(row, out);
     assert.match(row, /over_2_5 63\.4% \(brut 80%\)/);
@@ -330,6 +333,18 @@ test('granularUnconfirmed: motivul adevărat, nu „neutru" pe orice rând', () 
   const raw = granularUnconfirmed(g({ market: 'over_2_5', value_pct: 55, league_baseline_pct: 52, sample_size: 20 }), 'over_under');
   assert.equal(raw.code, 'GRANULAR_NEUTRAL');
   assert.match(raw.message, /55% \(brut\)/);
+  // pick pe Under: mesajul arată complementul, datele rămân pe rândul Peste
+  const under = granularUnconfirmed(g({ market: 'over_2_5', shrunk_pct: 44.2, league_baseline_pct: 48, sample_size: 20 }), 'over_under', [], 'Under 2.5');
+  assert.equal(under.code, 'GRANULAR_NEUTRAL');
+  assert.match(under.message, /„Under 2\.5": 55\.8% .*media ligii 52%/);
+  assert.equal(under.data.freq_pct, 44.2);
+  // și pe celelalte mesaje: unilateral / eșantion mic pe Under arată partea Sub, cu eticheta lizibilă
+  const oneU = granularUnconfirmed(g({ market: 'over_2_5', shrunk_pct: 62.1, league_baseline_pct: 62.5, sample_size: 11, sample_matches: { home: 0, away: 10 } }), 'over_under', [], 'Under 2.5');
+  assert.match(oneU.message, /„Under 2\.5" \(37\.9%/);
+  const smallO = granularUnconfirmed(g({ market: 'over_2_5', shrunk_pct: 25, league_baseline_pct: 57.8, sample_size: 6 }), 'over_under', [], 'Over 2.5');
+  assert.match(smallO.message, /„Over 2\.5": 25%/);
+  const bttsNo = granularUnconfirmed(g({ market: 'btts', shrunk_pct: 55, league_baseline_pct: 50, sample_size: 4 }), 'btts', [], 'BTTS No');
+  assert.match(bttsNo.message, /„BTTS No": 45%/);
   assert.equal(granularUnconfirmed(g({ market: 'over_2_5', shrunk_pct: 55, sample_size: 20 }), 'over_under').code, 'GRANULAR_NO_BASELINE');
   assert.equal(granularUnconfirmed(g({ market: 'btts', shrunk_pct: 60, league_baseline_pct: 50, sample_size: 20 }), 'over_under').code, 'NO_GRANULAR');
   assert.equal(granularUnconfirmed(g({ market: 'btts', shrunk_pct: 60, league_baseline_pct: 50, sample_size: 20 }), 'over_under', [{ market: 'btts' }]).code, 'NO_GRANULAR_FOR_MARKET');

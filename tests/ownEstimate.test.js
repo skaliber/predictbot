@@ -65,3 +65,30 @@ test('ownProbFor potrivește exact: colțuri / cartonașe nu primesc probabilita
   assert.equal(ownProbFor(' over  2.5 ', m), m.over25, 'spațiile și literele mari nu contează');
   assert.equal(ownProbFor('GG', m), m.btts_yes);
 });
+
+test('ownMarkets: Sub 3.5 / Sub 4.5 din matrice, coerente cu Peste', async () => {
+  const { ownMarkets, ownProbFor } = await import('../src/bot/ownEstimate.js');
+  const o = ownMarkets(1.5, 1.1);
+  assert.ok(Math.abs(o.under35 + o.over35 - 1) < 1e-9);
+  assert.ok(o.under45 > o.under35 && o.under45 < 1);
+  // Poisson(2.6) pentru total: P(≤4) ≈ 0.8774 (matricea e trunchiată la 10, diferență neglijabilă)
+  assert.ok(Math.abs(o.under45 - 0.8774) < 0.002, String(o.under45));
+  assert.equal(ownProbFor('Under 4.5', o), o.under45);
+  assert.ok(Math.abs(ownProbFor('Over 4.5', o) - (1 - o.under45)) < 1e-12);
+});
+
+test('isCrossLeague: cupele da, „Championship" nu', async () => {
+  const { isCrossLeague } = await import('../src/bot/ownEstimate.js');
+  for (const l of ['UEFA Champions League', 'Europa League', 'Conference League', 'FA Cup', 'Cupa României', 'Copa del Rey', 'DFB Pokal', 'Liga Campionilor', 'UEFA Nations League', 'Liga Națiunilor', 'Club Friendlies']) {
+    assert.ok(isCrossLeague(l), l);
+  }
+  for (const l of ['Championship', 'EFL Championship', 'Scottish Championship', 'Premier League', 'Liga I', 'LaLiga', null]) {
+    assert.ok(!isCrossLeague(l), String(l));
+  }
+});
+
+test('isCrossLeague: și numele românești ale Conference League, Supercopa', async () => {
+  const { isCrossLeague } = await import('../src/bot/ownEstimate.js');
+  assert.ok(isCrossLeague('Liga Conferinței'));
+  assert.ok(isCrossLeague('Supercopa de España'));
+});
