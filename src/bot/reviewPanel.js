@@ -58,7 +58,9 @@ export function probFor(probs, selection) {
     const other = frac(probs[selection === 'BTTS Yes' ? 'BTTS No' : 'BTTS Yes']);
     return other === null ? null : round3(1 - other);
   }
-  const dc = { '1X': ['1', 'X'], X2: ['X', '2'], 12: ['1', '2'] }[selection];
+  // Object.hasOwn: o selecție ca „constructor" ar găsi altfel o funcție din prototip.
+  const DC = { '1X': ['1', 'X'], X2: ['X', '2'], 12: ['1', '2'] };
+  const dc = Object.hasOwn(DC, selection) ? DC[selection] : null;
   if (dc) {
     const parts = dc.map((k) => frac(probs[k]));
     if (!parts.every((x) => x !== null)) return null;
@@ -110,11 +112,14 @@ export function coverageGaps(sourcesChecked) {
  */
 export function mergeByName(entries, nameKey, listKey) {
   const byName = new Map();
+  // Fișierele sunt scrise de agenți: o listă care nu e array (sau intrări null)
+  // nu trebuie să arunce TypeError, ci să fie ignorată.
+  const listOf = (e) => (Array.isArray(e?.[listKey]) ? e[listKey] : []).filter((m) => m && typeof m === 'object');
   for (const e of entries ?? []) {
     const name = e?.[nameKey];
     const prev = byName.get(name) ?? { ...e, [listKey]: [] };
     const bySlug = new Map(prev[listKey].map((m) => [m.slug, m]));
-    for (const m of e?.[listKey] ?? []) bySlug.set(m.slug, m);
+    for (const m of listOf(e)) bySlug.set(m.slug, m);
     byName.set(name, { ...prev, [nameKey]: name, [listKey]: [...bySlug.values()] });
   }
   return [...byName.values()];
@@ -133,11 +138,12 @@ export function mergeByName(entries, nameKey, listKey) {
  * raportată mai devreme de același validator pe același meci: dacă reluarea nu
  * mai menționează câmpul, disputa veche rămâne și se lămurește din sursa primară.
  */
-export function validateDossier(slugs, rawValidators, { resolutions = [], minValidators = 3 } = {}) {
+export function validateDossier(slugs, rawValidators, { resolutions: rawResolutions = [], minValidators = 3 } = {}) {
+  const resolutions = (rawResolutions ?? []).filter((r) => r && typeof r === 'object');
   const earlierBlocking = new Map();
   for (const v of rawValidators ?? []) {
-    for (const m of v?.matches ?? []) {
-      for (const c of m?.data_checks ?? []) {
+    for (const m of Array.isArray(v?.matches) ? v.matches : []) {
+      for (const c of Array.isArray(m?.data_checks) ? m.data_checks : []) {
         if (c?.severity !== 'blocking') continue;
         const key = `${v.validator}|${m.slug}`;
         earlierBlocking.set(key, [...(earlierBlocking.get(key) ?? []), c]);
@@ -147,15 +153,17 @@ export function validateDossier(slugs, rawValidators, { resolutions = [], minVal
   const validators = mergeByName(rawValidators, 'validator', 'matches').map((v) => ({
     ...v,
     matches: (v.matches ?? []).map((m) => {
-      const own = m.data_checks ?? [];
+      const own = (Array.isArray(m.data_checks) ? m.data_checks : []).filter((c) => c && typeof c === 'object');
       const fields = new Set(own.map((c) => c.field));
       const carried = [];
-      for (const c of earlierBlocking.get(`${v.validator}|${m.slug}`) ?? []) {
+      // De la cea mai nouă la cea mai veche: pe un câmp raportat de mai multe ori
+      // rămâne ultima citire, nu prima (valoarea veche ar fi depășită).
+      for (const c of [...(earlierBlocking.get(`${v.validator}|${m.slug}`) ?? [])].reverse()) {
         if (fields.has(c.field)) continue;
         fields.add(c.field);
         carried.push(c);
       }
-      return carried.length ? { ...m, data_checks: [...own, ...carried] } : m;
+      return { ...m, data_checks: [...own, ...carried] };
     }),
   }));
   const resolved = new Set(resolutions.map((r) => `${r.slug}|${r.field}`));
@@ -244,6 +252,11 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 2 } = {}
     if (dossier && d?.status !== 'validated') {
       verdict = 'not_validated';
       reason = `datele nu sunt validate (${d?.status ?? 'lipsă din dosar'}${d?.reason ? `: ${d.reason}` : ''}) — nu se votează`;
+    } else if (ours === null) {
+      // Fără șansa noastră, „mediana dintre noi și ei" ar fi doar a lor: pick-ul
+      // ar trece confirmat pe voturi singure. Se corectează picks-<data>.json.
+      verdict = 'invalid_pick';
+      reason = `șansa noastră lipsește sau nu e număr (prob=${JSON.stringify(raw.prob ?? null)}) — corectează picks-<data>.json`;
     } else if (voted.length < minVotes) {
       verdict = 'insufficient_votes';
       reason = `doar ${voted.length} voturi din ${votes.length} — nu poate fi SAFE`;
@@ -302,7 +315,8 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 2 } = {}
 
 /**
  * Pârghia „sigur": un bilet din leguri cu șansă mare (≥ 80% implicit), fiecare
- * la cotă cel puțin corectă, compus până la cota țintă. Exemplul de pe
+ * la cotă cel puțin corectă, cu cota totală în țintă (1.6–2.3) și cea mai mare
+ * șansă combinată posibilă. Exemplul de pe
  * 9 dec 2026: Kolos Sub 3.5 @1.33, Slovan Sub 4.5 @1.21, LASK Peste 1.5 @1.15,
  * PSV Peste 1.5 @1.15 → 2.13, toate peste 80%, a intrat.
  *
@@ -323,40 +337,34 @@ export function buildSafeSlip(legs, {
     .sort((a, b) => b.prob * b.odds - a.prob * a.odds || b.prob - a.prob);
   const pool = eligible.filter((l) => (seen.has(l.slug) ? false : seen.add(l.slug)));
 
-  let chosen = [];
-  let odds = 1;
-  for (const l of pool) {
-    if (chosen.length >= maxLegs || odds >= targetOdds[0]) break;
-    if (odds * l.odds > targetOdds[1]) continue;
-    chosen.push(l);
-    odds *= l.odds;
-  }
-  if (odds < targetOdds[0]) {
-    // Lacomul poate rata o combinație validă (ia un leg care blochează plafonul,
-    // sau a aruncat varianta a doua de pe același meci). Căutare completă, pe
-    // un bazin mic, cu toate legurile eligibile, câte unul per meci: cea mai
-    // mare șansă combinată, la egalitate cele mai puține leguri.
-    const cand = eligible.slice(0, 30);
-    let best = null;
-    const dfs = (i, cur, o, p, slugs) => {
-      if (o >= targetOdds[0]) {
-        if (!best || p > best.p + 1e-12 || (Math.abs(p - best.p) <= 1e-12 && cur.length < best.legs.length)) {
-          best = { legs: [...cur], o, p };
-        }
-        return;
+  // Căutare completă (câte un leg per meci, max. maxLegs, cota în țintă):
+  // cea mai mare șansă combinată, la egalitate cele mai puține leguri. Pârghia
+  // „sigur" urmărește șansa; valoarea are pârghia ei. Bazinul e plafonat la 30.
+  const cand = eligible.slice(0, 30);
+  let best = null;
+  let reach = 1; // cea mai mare cotă atinsă sub țintă, pentru motivul refuzului
+  const dfs = (i, cur, o, p, slugs) => {
+    if (o >= targetOdds[0]) {
+      if (!best || p > best.p + 1e-12 || (Math.abs(p - best.p) <= 1e-12 && cur.length < best.legs.length)) {
+        best = { legs: [...cur], o, p };
       }
-      if (cur.length >= maxLegs) return;
-      for (let j = i; j < cand.length; j++) {
-        const l = cand[j];
-        if (slugs.has(l.slug) || o * l.odds > targetOdds[1]) continue;
-        cur.push(l); slugs.add(l.slug);
-        dfs(j + 1, cur, o * l.odds, p * l.prob, slugs);
-        cur.pop(); slugs.delete(l.slug);
-      }
-    };
-    dfs(0, [], 1, 1, new Set());
-    if (best) { chosen = best.legs; odds = best.o; }
-  }
+      return;
+    }
+    if (o > reach) reach = o;
+    if (cur.length >= maxLegs) return;
+    for (let j = i; j < cand.length; j++) {
+      const l = cand[j];
+      if (slugs.has(l.slug) || o * l.odds > targetOdds[1]) continue;
+      // Șansa doar scade cu fiecare leg: o ramură sub cel mai bun găsit nu mai poate câștiga.
+      if (best && p * l.prob < best.p - 1e-12) continue;
+      cur.push(l); slugs.add(l.slug);
+      dfs(j + 1, cur, o * l.odds, p * l.prob, slugs);
+      cur.pop(); slugs.delete(l.slug);
+    }
+  };
+  dfs(0, [], 1, 1, new Set());
+  const chosen = best?.legs ?? [];
+  const odds = best?.o ?? reach;
   if (odds < targetOdds[0]) {
     return {
       slip: null,

@@ -691,6 +691,8 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
   se recalculează EV-ul; dacă mediana cade sub prag, verdictul e `half_stake`.
 - `half_stake`: o minoritate susține, deci miză pe jumătate sau rezervă.
   `dropped`: nimeni nu susține. `not_validated`: datele nu au trecut etapa 1.
+  `invalid_pick`: `prob` lipsește sau nu e număr în `picks-<data>.json`; corectezi
+  fișierul și rulezi din nou.
 - „Găsite de votanți, nu de noi” (≥ 2 votanți): nu se adaugă direct. Trec
   întâi prin motor, `matchDetail` și pragul `minOdds`.
 - Prezinți în tabel și voturile, și motivul. Dacă votanții au schimbat

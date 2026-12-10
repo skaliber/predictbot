@@ -301,6 +301,33 @@ test('reconcile: cota și șansa scrise ca text se citesc ca numere', () => {
   assert.ok(rows[0].ev !== null);
 });
 
+test('reconcile: fără șansa noastră (lipsă sau text nenumeric) → invalid_pick, nu confirmat pe voturi singure', () => {
+  const votes3 = [vote('a1', { 'Corners Over 9.5': 0.9 }), vote('a2', { 'Corners Over 9.5': 0.9 }), vote('a3', { 'Corners Over 9.5': 0.9 })];
+  for (const prob of [undefined, null, '64%', 'abc']) {
+    const { rows } = reconcile([{ ...pick, prob }], votes3, { dossier: okDossier() });
+    assert.equal(rows[0].verdict, 'invalid_pick', `prob=${prob}`);
+  }
+});
+
+test('probFor: o selecție cu nume din prototip nu aruncă', () => {
+  assert.equal(probFor({ 1: 0.5, X: 0.3 }, 'constructor'), null);
+  assert.equal(probFor({ 1: 0.5, X: 0.3 }, 'toString'), null);
+});
+
+test('reconcile / validateDossier: liste malformate (nu array, intrări null) nu aruncă', () => {
+  assert.doesNotThrow(() => reconcile([pick], [{ voter: 'a1', predictions: { slug: 'a' } }, { voter: 'a2', predictions: [null] }]));
+  assert.doesNotThrow(() => validateDossier(['a'], [{ validator: 'v1', matches: 'x' }, { validator: 'v2', matches: [{ slug: 'a', data_checks: {} }] }], { resolutions: [null] }));
+});
+
+test('validateDossier: disputa purtată din reluări păstrează ultima citire, nu prima', () => {
+  const V = (name, checks) => ({ validator: name, matches: [{ slug: 'a', sources_checked: [...REQUIRED_SOURCES], data_checks: checks }] });
+  const blk = (found) => ({ field: 'F', ours: 'x', found, source: 's', severity: 'blocking' });
+  const d = validateDossier(['a'], [V('v1', [blk('OLD')]), V('v1', [blk('NEW')]), V('v1', []), V('v2', []), V('v3', [])]);
+  assert.equal(d.a.status, 'disputed');
+  assert.match(d.a.reason, /v1 NEW/);
+  assert.doesNotMatch(d.a.reason, /OLD/);
+});
+
 test('settleCount: linie asiatică (x.25 / x.75) → nerezolvat, nu won/lost', () => {
   assert.equal(settleCount({ official: 9, line: 8.75, side: 'Over' }).verdict, 'unresolved');
   assert.equal(settleCount({ official: 9, line: 9.25, side: 'Under' }).verdict, 'unresolved');
@@ -379,4 +406,15 @@ test('scripts/reviewPanel: fișier de vot fără nume → eroare; cu 2 votanți 
   assert.equal(out.stage, 'awaiting_votes');
   assert.equal(out.safe_slip.slip, null);
   assert.match(out.safe_slip.reason, /provizorie/);
+});
+
+test('buildSafeSlip: alege combinația cu șansa cea mai mare în țintă, nu ordinea după EV', () => {
+  const { slip } = buildSafeSlip([
+    { slug: 'A', selection: 'Over 1.5', prob: 0.82, odds: 1.3 },
+    { slug: 'C', selection: 'Over 1.5', prob: 0.95, odds: 1.1 },
+    { slug: 'B', selection: 'Over 1.5', prob: 0.81, odds: 1.28 },
+  ]);
+  // A+B: 1.664, șansă 0.664 > A+C+B: 1.83, șansă 0.631
+  assert.deepEqual(slip.legs.map((l) => l.slug).sort(), ['A', 'B']);
+  assert.equal(slip.prob, 0.664);
 });

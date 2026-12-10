@@ -54,19 +54,24 @@ const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
 const fileNo = (f) => Number(/(\d+)\.json$/.exec(f)?.[1] ?? 0);
 // Un fișier fără nume (sau care nu e obiect) s-ar comasa sub `undefined` și ar
 // număra ca agent în plus la `stage`: îl refuzăm explicit.
-const pickFiles = (re, nameKey) => files.filter((f) => re.test(f)).sort((a, b) => fileNo(a) - fileNo(b)).map((f) => {
+const pickFiles = (re, nameKey, listKey) => files.filter((f) => re.test(f)).sort((a, b) => fileNo(a) - fileNo(b)).map((f) => {
   const x = read(f);
   if (!x || typeof x !== 'object' || Array.isArray(x) || typeof x[nameKey] !== 'string' || !x[nameKey]) {
     console.error(`${path.join(dir, f)} trebuie să fie un obiect JSON cu "${nameKey}" (ex. { "${nameKey}": "..." })`);
+    process.exit(1);
+  }
+  // O listă care nu e array (ex. "predictions": { ... }) s-ar pierde tacit.
+  if (x[listKey] !== undefined && !Array.isArray(x[listKey])) {
+    console.error(`${path.join(dir, f)}: "${listKey}" trebuie să fie o listă JSON ([...])`);
     process.exit(1);
   }
   return x;
 });
 
 const picks = files.includes(`picks-${date}.json`) ? readList(`picks-${date}.json`) : [];
-const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`), 'validator');
+const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`), 'validator', 'matches');
 const resolutions = files.includes(`review-${date}-resolutions.json`) ? readList(`review-${date}-resolutions.json`) : [];
-const votes = pickFiles(new RegExp(`^vote-${date}-a\\d+\\.json$`), 'voter');
+const votes = pickFiles(new RegExp(`^vote-${date}-a\\d+\\.json$`), 'voter', 'predictions');
 
 const slugs = [...new Set([...picks.map((p) => p.slug), ...validators.flatMap((v) => (v.matches ?? []).map((m) => m.slug))])];
 const dossier = validateDossier(slugs, validators, { resolutions });
