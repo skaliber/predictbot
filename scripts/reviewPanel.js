@@ -3,7 +3,7 @@
  * Panelul de review pentru /bets: dosarul validat (etapa 1), voturile oarbe
  * (etapa 2) și decizia (etapa 3), plus biletul „sigur" din ce a trecut.
  *
- *   node scripts/reviewPanel.js --date=2026-12-10 [--dir=data/external] [--detail=<matchDetail.json>] [--markdown]
+ *   node scripts/reviewPanel.js --date=2026-12-10 [--dir=data/external] [--detail=<matchDetail.json>[,<alt.json>]] [--markdown]
  *
  * Citește din --dir:
  *   picks-<data>.json              [{ slug, selection, prob, odds, label }] — pick-urile motorului
@@ -98,13 +98,21 @@ const decision = votes.length ? reconciled : { rows: [], panel_suggestions: [] }
 // Legurile pe goluri fără granular utilizabil (matchDetail --detail) nu intră în buildere.
 let detail = null;
 if (args.detail !== undefined) {
-  try { detail = JSON.parse(fs.readFileSync(String(args.detail), 'utf8')); } catch (err) {
-    console.error(`nu pot citi --detail=${args.detail}: ${err.message}`);
-    process.exit(1);
+  // Mai multe fișiere (pick-uri pe zile diferite): --detail=a.json,b.json — se comasează.
+  detail = { matches: {} };
+  for (const f of String(args.detail).split(',').filter(Boolean)) {
+    try { Object.assign(detail.matches, JSON.parse(fs.readFileSync(f, 'utf8')).matches ?? {}); } catch (err) {
+      console.error(`nu pot citi --detail=${f}: ${err.message}`);
+      process.exit(1);
+    }
   }
 }
+// Sigurele se judecă pe șansă (≥ 80% în buildSafeBuilders), nu pe pragul cotei:
+// un leg de 85% la cota 1.14 (EV negativ) iese „dropped" / „half_stake" la valoare,
+// dar intră în builder cu nota de marjă. Doar voturile complete contează.
+const SAFE_VERDICTS = new Set(['confirmed', 'half_stake', 'dropped']);
 const gate = granularGate(decision.rows
-  .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.odds) && r.final_prob !== null)
+  .filter((r) => SAFE_VERDICTS.has(r.verdict) && Number.isFinite(r.odds) && r.final_prob !== null)
   .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, odds: r.odds })), detail);
 // Fără --detail, legurile pe goluri n-au fost verificate pe granular: builderele
 // nu se compun cu ele (1X2 trec). Cu --detail, cele scoase nu intră nici la valoare.

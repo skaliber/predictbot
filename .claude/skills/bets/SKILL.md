@@ -201,15 +201,20 @@ Motorul citește doar Peste 2.5 și BTTS. Fișa citește tot răspunsul
 
 #### Sursa de rezervă: scores24, când PredictCamp n-are granular
 
-Pentru meciurile din `granular_needs_fallback` (lipsă sau unilateral):
+Pentru meciurile din `granular_needs_fallback` (lipsă sau unilateral). Un meci
+care nu e pe `verify_list` (favorit sub 60%, pick pe goluri exclus), dar pe
+care vrei să-l pui în `picks-<data>.json`, îl aduci în fișă cu
+`matchDetail --slugs=<slug>`: fără fișă, panelul nu-l lasă în buildere.
 
-1. Găsește pagina meciului pe scores24 **din pagina echipei**
-   (`…/en/soccer/t-<țară-scurtă>-<echipă>`, ex. `t-ce-europa`: lista
-   „upcoming" are linkul `m-15-12-2026-europa-malaga-cf`) sau din pagina
-   competiției (`…/en/soccer/l-<țară>-<ligă>`, ex. `l-spain-laliga-2-`). Nu
-   există tab „Fixtures" (`/fixtures` dă 404), iar la cupe pagina competiției
-   listează meciurile viitoare fără linkuri, deci acolo pornești de la
-   echipă. Nu ghici slug-ul: data din
+1. Găsește pagina meciului pe scores24 din **pagina echipei**: o deschizi din
+   linkul echipei de pe o pagină de meci sau din clasamentul ligii ei. Slug-ul
+   echipei nu se poate ghici: `t-ce-europa` („ce" = Club Esportiu),
+   `t-malaga-cf-1` (`t-malaga-cf` dă 404). Pagina echipei arată doar
+   **următorul** meci, iar pagina competiției de cupă arată doar meciurile
+   jucate. Nu există tab „Fixtures" (`/fixtures` dă 404). Deci un meci de cupă
+   apare abia după ce echipa și-a jucat meciul dinainte: până atunci notezi
+   `{found:false}` (mai jos) și reîncerci la start − 55 min. Nu ghici slug-ul
+   meciului: data din
    slug e data publicării, nu a meciului (Paderborn pe 12.12 e `m-11-12-…`), iar
    numele echipelor diferă (`paderborn-07-07-elversberg`). Folosește pagina
    **fără** sufixul `-prediction`. Meciurile de cupă apar de obicei abia cu
@@ -693,7 +698,8 @@ unde scores24 n-are meciul sau n-are știri.
    - `predicted` = echipa probabilă (FotMob: `predicted`);
    - `confirmed` = echipa anunțată, cu circa o oră înainte de start (FotMob:
      `standard`, iar `simple` pe ligile fără poziții);
-   - `unknown` = valoare nouă; spune-o și nu trage concluzii de rotație.
+   - `unknown` = valoare nouă sau `lineup_type_raw: "unavailable"` (FotMob n-are
+     încă niciun XI); spune-o și nu trage concluzii de rotație.
 
    Fișele mai vechi pot avea încă `lastStarting11`; înseamnă același lucru ca
    `last_xi`. Spune ce tip ai citit. La `lastStarting11`, absențele din `unavailable` sunt
@@ -850,6 +856,11 @@ sau voturile) și cu `detail.json` și scrie `review-<data>-v<N>.json`:
 
 - `blocking` = o cifră sau o știre care schimbă probabilitatea unui pick: lot,
   absență, scor, statistică, cotă mutată ≥ 5pp, meci amânat. `minor` = restul.
+- `sources_checked` folosește exact cheile din `REQUIRED_SOURCES`
+  (`src/bot/reviewPanel.js`): `predictcamp_match`, `predictcamp_models`,
+  `predictcamp_context`, `predictcamp_granular`,
+  `predictcamp_corner_card_trends`, `predictcamp_team_stats`, `scores24`,
+  `fotmob`, `news`. Altă denumire contează ca sursă lipsă.
 - `sources_checked` listează doar ce a deschis efectiv. Dacă a eșuat o sursă,
   nu o trece: meciul rămâne `incomplete` și se reia, nu se presupune.
 
@@ -907,7 +918,11 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 `node scripts/reviewPanel.js --date=<data> --detail="$TMP/detail.json" --markdown`:
 
 - `--detail` e ieșirea `matchDetail` (cu `--scores24-form`, dacă ai folosit
-  rezerva). Un leg pe goluri (Over/Under/BTTS; nu colțuri / cartonașe) fără
+  rezerva). Pick-uri din zile diferite: `--detail=a.json,b.json`.
+- Builderele sigure se compun din șansă, nu din pragul cotei: un leg cu șansa
+  finală ≥ 80% intră și când la valoare a ieșit `half_stake` / `dropped` pentru
+  EV negativ (ex. 85% la 1.14), cu `margin_note`. Trebuie doar validat și votat
+  de toți trei. Un leg pe goluri (Over/Under/BTTS; nu colțuri / cartonașe) fără
   `granular_source` `predictcamp` sau `scores24` nu intră în builderele
   sigure și nici la „Valoare" (`granular_gate`). **Fără `--detail`, niciun leg
   pe goluri nu intră** (`granular_gate.goals_unchecked`); 1X2, colțurile și

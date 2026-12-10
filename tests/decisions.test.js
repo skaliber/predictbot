@@ -197,3 +197,10 @@ test('needsVerification: preliminariile (QUALIFYING_ROUND) nu cer verificare, de
   assert.equal(needsVerification(q), false);
   assert.equal(needsVerification(q, { mandatory: new Set(['q']) }), true);
 });
+
+test('decideMatch: forma slabă a favoritului pieței (din sită) apare în motive', () => {
+  const c = { ...cand('rs', [0.83, 0.11, 0.06], null, { pick: { market: 'over_under', selection: 'Over 2.5', prob_pct: 66 } }),
+    sieve: { pick: '1', notes: ['favoritul pieței: Echipa aleasă are 0 victorii în ultimele 5 (LLLLL) — verifică presa'] } };
+  const [row] = decideAll({ candidates: [c], excluded: [] });
+  assert.ok(row.reasons.some((r) => /favoritul pieței: .*LLLLL/.test(r)), row.reasons.join(' | '));
+});

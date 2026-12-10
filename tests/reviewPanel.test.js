@@ -806,26 +806,30 @@ test('scripts/reviewPanel: decizia finală are secțiunea de valoare și builder
   const date = '2026-12-09';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
   const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
-  const slugs = ['a', 'b', 'c'];
+  const slugs = ['a', 'b', 'c', 'd'];
   write(`picks-${date}.json`, [
     { slug: 'a', selection: 'Corners Over 9.5', prob: 0.64, odds: 1.82, label: 'A cornere' },
+    // 85% la cota 1.14 (prag 87.7%): EV negativ, „dropped" la valoare, dar sigur → intră în builder
+    { slug: 'd', selection: '1', prob: 0.85, odds: 1.14, label: 'D gazda' },
     { slug: 'b', selection: 'Over 1.5', prob: 0.88, odds: 1.15, label: 'B Peste 1.5' },
     { slug: 'c', selection: 'Under 4.5', prob: 0.87, odds: 1.21, label: 'C Sub 4.5' },
   ]);
   for (const v of ['v1', 'v2', 'v3']) {
     write(`review-${date}-${v}.json`, { validator: v, matches: slugs.map((slug) => ({ slug, sources_checked: ALL, data_checks: [] })) });
   }
-  const probs = { 'Corners Over 9.5': 0.63, 'Over 1.5': 0.9, 'Over 4.5': 0.1 };
+  const probs = { 'Corners Over 9.5': 0.63, 'Over 1.5': 0.9, 'Over 4.5': 0.1, '1': 0.85, X: 0.1, '2': 0.05 };
   for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, { voter: a, predictions: slugs.map((slug) => ({ slug, probs })) });
   const detail = path.join(dir, 'detail.json');
-  fs.writeFileSync(detail, JSON.stringify({ matches: { a: { granular_source: 'predictcamp' }, b: { granular_source: 'predictcamp' }, c: { granular_source: 'scores24' } } }));
+  fs.writeFileSync(detail, JSON.stringify({ matches: { a: { granular_source: 'predictcamp' }, b: { granular_source: 'predictcamp' }, c: { granular_source: 'scores24' }, d: { granular_source: 'none' } } }));
   const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, `--detail=${detail}`], { encoding: 'utf8', timeout: 10000 });
   // Fără --detail: legurile pe goluri (b, c) nu intră nici în buildere, nici la valoare; colțurile (a) da.
   const r0 = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r0.status, 0, r0.stderr);
   const out0 = JSON.parse(r0.stdout);
+  // fără --detail: doar legul 1X2 sigur (d) — singur nu face builder
   assert.equal(out0.safe_builders.builders.length, 0);
+  assert.ok(out0.safe_builders.leftover.some((l) => l.slug === 'd'));
   assert.deepEqual(out0.granular_gate.goals_unchecked.map((l) => l.slug).sort(), ['b', 'c']);
   assert.ok(out0.value_bets.every((v) => v.slug === 'a'));
   assert.equal(r.status, 0, r.stderr);
@@ -834,8 +838,10 @@ test('scripts/reviewPanel: decizia finală are secțiunea de valoare și builder
   const evs = out.value_bets.map((v) => v.ev_pct);
   assert.deepEqual(evs, [...evs].sort((x, y) => y - x), 'valoarea e ordonată după EV');
   assert.ok(out.value_bets.some((v) => v.slug === 'a'));
-  assert.equal(out.safe_builders.builders.length, 1);
-  assert.deepEqual(out.safe_builders.builders[0].legs.map((l) => l.slug).sort(), ['b', 'c']);
+  assert.equal(out.decision.rows.find((r) => r.slug === 'd').verdict !== 'confirmed', true);
+  assert.ok(!out.value_bets.some((v) => v.slug === 'd'), 'EV negativ: nu e valoare');
+  const inBuilders = out.safe_builders.builders.flatMap((b) => b.legs.map((l) => l.slug)).sort();
+  assert.deepEqual(inBuilders, ['b', 'c', 'd'], 'sigurele nu se exclud pentru marjă');
 });
 
 test('granularGate: legurile pe goluri fără granular utilizabil nu intră în buildere', async () => {

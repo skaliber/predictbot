@@ -242,6 +242,12 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
   const pr = analysis.probabilities;
   const model = pr ? [pr.home_win_pct / 100, pr.draw_pct / 100, pr.away_win_pct / 100] : null;
   const sieve = sieveScore({ market, model });
+  // Sita e pe favoritul pieței, nu pe pick-ul modelului: forma lui se spune
+  // separat (POOR_FORM_PICK prinde doar pick-ul nostru, care poate fi pe goluri).
+  if (sieve) {
+    const favForm = formVeto(bundle.context, SIDE_OF[sieve.pick]).find((f) => f.code === 'POOR_FORM_PICK' || f.code === 'WEAK_FORM_PICK');
+    if (favForm) sieve.notes.push(`favoritul pieței: ${favForm.message} — verifică presa`);
+  }
 
   const probPct = analysis.confidence;
   const edgePct = analysis.edge_pct;

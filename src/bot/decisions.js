@@ -1,3 +1,5 @@
+import { MODEL_GAP_PP } from './sieve.js';
+
 /**
  * Decizia pe FIECARE meci din slate, cu motivul ei — nu doar sita.
  *
@@ -24,7 +26,7 @@ export const VERIFY = {
   /** Prag sub care un leg 1X2 nu e „de siguranță" (cota ~1.30). */
   safeLeg: 0.75,
   /** Diferența model–piață care se raportează ca dezacord. */
-  gapPp: 8,
+  gapPp: MODEL_GAP_PP,
 };
 
 const OUT = ['1', 'X', '2'];
@@ -90,6 +92,8 @@ export function ruleReasons(c, opts = {}) {
     r.push(`modelul dă ${pct(fav.model_prob)}% vs piață ${pct(fav.prob)}% — dezacord`);
   }
   if (fl.includes('POOR_FORM_PICK')) r.push('favoritul are 0–1 victorii în ultimele 5');
+  // Forma favoritului pieței (sita), când pick-ul nostru e pe altă piață.
+  for (const n of c.sieve?.notes ?? []) if (/^favoritul pieței:/.test(n) && !fl.includes('POOR_FORM_PICK')) r.push(n);
   if (fl.includes('BAD_MARKET_SEGMENT')) r.push('segment slab pe istoric (cupă / ligă cu marjă mare)');
   if (fl.includes('HIGH_MARGIN')) r.push('marja casei e mare');
   if (fl.includes('CONSENSUS_VS_MARKET')) r.push('consensul modelelor contrazice piața (piața câștigă de regulă)');

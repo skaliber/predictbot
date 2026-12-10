@@ -91,12 +91,19 @@ function digest(c, raw) {
       last: (h.matches ?? []).slice(0, 5).map((x) => `${x.date.slice(0, 7)} ${x.home_team} ${x.score_home}-${x.score_away} ${x.away_team}`),
     } : null,
     form: ctx ? { home: fm(ctx.home_form), away: fm(ctx.away_form) } : null,
+    form_fallback: granularSource === 'scores24' ? { home_ppg: fbSheet.form?.home_ppg ?? null, away_ppg: fbSheet.form?.away_ppg ?? null } : null,
     // Aceeași frecvență ca motorul (screening.granularFreq): corectată, cu brutul alături.
-    granular: (g?.prediction_summary?.markets ?? []).map((x) => ({
-      market: x.market, freq_pct: granularFreq(x) ?? null, raw_pct: x.value_pct ?? null,
-      shrunk_pct: x.shrunk_pct ?? null, league_pct: x.league_baseline_pct ?? null,
-      one_sided: Boolean(x.sample_matches && (x.sample_matches.home === 0 || x.sample_matches.away === 0)),
-    })),
+    // Cu rezerva scores24 folosită, prima tabelă arată tot sursa aleasă, nu PredictCamp unilateral.
+    granular: granularSource === 'scores24'
+      ? [['over_2_5', 'Over 2.5'], ['btts', 'BTTS Yes']].filter(([, k]) => fbSheet.markets[k]).map(([market, k]) => ({
+        market: `${market} (scores24, n=${fbSheet.markets[k].n ?? '?'})`, freq_pct: fbSheet.markets[k].freq_pct, raw_pct: fbSheet.markets[k].raw_pct,
+        shrunk_pct: null, league_pct: null, one_sided: fbSheet.markets[k].one_sided,
+      }))
+      : (g?.prediction_summary?.markets ?? []).map((x) => ({
+        market: x.market, freq_pct: granularFreq(x) ?? null, raw_pct: x.value_pct ?? null,
+        shrunk_pct: x.shrunk_pct ?? null, league_pct: x.league_baseline_pct ?? null,
+        one_sided: Boolean(x.sample_matches && (x.sample_matches.home === 0 || x.sample_matches.away === 0)),
+      })),
     granular_source: granularSource,
     granular_needs_fallback: needsFallback,
     granular_fallback_note: fallbackNote,
@@ -167,7 +174,8 @@ if (args.markdown) {
       ? `${pc(d.handicap?.find((l) => l.line === 1.5)?.away)} / ${mine(d.own?.away_minus_1_5)}`
       : `${pc(d.handicap?.find((l) => l.line === -1.5)?.home)} / ${mine(d.own?.home_minus_1_5)}`;
     const h2h = d.h2h ? `${d.h2h.record} (n=${d.h2h.n}, P2.5 ${d.h2h.over25_pct}%)` : (errCell(d, 'context') ?? '—');
-    const form = d.form ? `${d.form.home} / ${d.form.away}` : (errCell(d, 'context') ?? '? / ?');
+    const form = (d.form ? `${d.form.home} / ${d.form.away}` : (errCell(d, 'context') ?? '? / ?'))
+      + (d.form_fallback ? ` (scores24 ppg ${d.form_fallback.home_ppg ?? '?'} / ${d.form_fallback.away_ppg ?? '?'})` : '');
     L.push(`| ${d.match.home} – ${d.match.away} | ${f} | ${ov} | ${h2h} | ${form} | ${gr} | ${tg} | ${fh} |`);
     const other = errCell(d, 'models', 'trends');
     if (other) L.push(`| ↳ ${d.match.home} – ${d.match.away} | ${other} | | | | | | |`);

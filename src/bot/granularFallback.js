@@ -62,6 +62,7 @@ const LEGAL = new Set(['fc', 'cf', 'afc', 'sc', 'ac', 'cd', 'ud', 'sd', 'fk', 's
 const strictKey = (base) => base.split(' ').filter((x) => x && !LEGAL.has(x)).join(' ');
 
 const r1 = (x) => Math.round(x * 10) / 10;
+const meciuri = (k) => (k === 1 ? '1 meci' : `${k} meciuri`);
 const GOAL_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
 const TEAM_LINES = [0.5, 1.5, 2.5, 3.5];
 const CORNER_LINES = [6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5];
@@ -167,16 +168,16 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
     const rows = all.filter((r) => (seen.has(r.slug) ? false : seen.add(r.slug)))
       .sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''))).slice(0, n);
     const unfinished = src.length - kept.length - friendlies;
-    if (friendlies > 0) warnings.push(`${who}: ${friendlies} amicale, ignorate`);
+    if (friendlies > 0) warnings.push(`${who}: ${friendlies === 1 ? '1 amical' : `${friendlies} amicale`}, ignorate`);
     const stale = kept.length - timely.length;
     const foreign = timely.length - all.length;
-    if (unfinished > 0) warnings.push(`${who}: ${unfinished} meciuri neterminate sau chiar meciul analizat, ignorate`);
-    if (stale > 0) warnings.push(`${who}: ${stale} meciuri după start sau mai vechi de 400 de zile, ignorate`);
-    if (foreign > 0) warnings.push(`${who}: ${foreign} meciuri fără echipa „${slug}", ignorate`);
+    if (unfinished > 0) warnings.push(`${who}: ${meciuri(unfinished)} neterminate sau chiar meciul analizat, ignorate`);
+    if (stale > 0) warnings.push(`${who}: ${meciuri(stale)} după start sau mai vechi de 400 de zile, ignorate`);
+    if (foreign > 0) warnings.push(`${who}: ${meciuri(foreign)} fără echipa „${slug}", ignorate`);
     const et = rows.filter((r) => r.extra_time).length;
-    if (et) warnings.push(`${who}: ${et} meciuri cu prelungiri — golurile după 90', fără colțuri / cartonașe`);
+    if (et) warnings.push(`${who}: ${meciuri(et)} cu prelungiri — golurile după 90', fără colțuri / cartonașe`);
     const sus = (Array.isArray(list) ? list : []).filter((e) => e?.stats_suspect && rows.some((r) => r.slug === e.slug)).length;
-    if (sus) warnings.push(`${who}: ${sus} meciuri cu statistici incomplete pe scores24, scoase din colțuri / cartonașe`);
+    if (sus) warnings.push(`${who}: ${meciuri(sus)} cu statistici incomplete pe scores24, scoase din colțuri / cartonașe`);
     return rows;
   };
   const H = rowsFor(form.home_matches, form.home.slug, 'gazda');
