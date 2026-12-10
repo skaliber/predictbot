@@ -162,7 +162,8 @@ if (args.markdown) {
     const ownSrc = d.splits?.source === 'scores24' ? ` (scores24, n=${d.splits.sample?.home ?? '?'}/${d.splits.sample?.away ?? '?'})` : '';
     const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : ''}${ownSrc}`
       : (errCell(d, 'granular') ?? '—');
-    const gr = errCell(d, 'granular') ?? (d.granular.map((x) => {
+    // Cu rezerva scores24 aleasă, eroarea PredictCamp nu ascunde cifrele rezervei.
+    const gr = (d.granular_source === 'scores24' ? null : errCell(d, 'granular')) ?? (d.granular.map((x) => {
       const raw = Number.isFinite(x.raw_pct) && x.raw_pct !== x.freq_pct ? ` (brut ${x.raw_pct}%)` : '';
       return `${x.one_sided ? '⚠️ unilateral ' : ''}${x.market} ${x.freq_pct ?? '?'}%${raw}`;
     }).join(', ') || '—');

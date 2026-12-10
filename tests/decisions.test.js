@@ -204,3 +204,12 @@ test('decideMatch: forma slabă a favoritului pieței (din sită) apare în moti
   const [row] = decideAll({ candidates: [c], excluded: [] });
   assert.ok(row.reasons.some((r) => /favoritul pieței: .*LLLLL/.test(r)), row.reasons.join(' | '));
 });
+
+test('decideMatch: forma favoritului din sită rămâne când pick-ul nostru 1X2 e pe partea cealaltă', () => {
+  const c = { ...cand('op', [0.7, 0.18, 0.12], null, { pick: { market: '1x2', selection: '2', prob_pct: 40 } }),
+    flags: [{ code: 'POOR_FORM_PICK', severity: 'downgrade', message: 'x' }],
+    sieve: { pick: '1', notes: ['favoritul pieței: Echipa aleasă are 1 victorii în ultimele 5 (LDLWL) — verifică presa'] } };
+  const [row] = decideAll({ candidates: [c], excluded: [] });
+  assert.ok(row.reasons.some((r) => /favoritul pieței: .*LDLWL/.test(r)));
+  assert.ok(row.reasons.some((r) => /echipa pick-ului nostru are 0–1 victorii/.test(r)));
+});

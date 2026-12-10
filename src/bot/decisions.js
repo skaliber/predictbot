@@ -91,9 +91,11 @@ export function ruleReasons(c, opts = {}) {
   if (fav?.model_prob != null && fav.source === 'piață' && Math.abs(fav.model_prob - fav.prob) * 100 >= o.gapPp) {
     r.push(`modelul dă ${pct(fav.model_prob)}% vs piață ${pct(fav.prob)}% — dezacord`);
   }
-  if (fl.includes('POOR_FORM_PICK')) r.push('favoritul are 0–1 victorii în ultimele 5');
+  if (fl.includes('POOR_FORM_PICK')) r.push('echipa pick-ului nostru are 0–1 victorii în ultimele 5');
   // Forma favoritului pieței (sita), când pick-ul nostru e pe altă piață.
-  for (const n of c.sieve?.notes ?? []) if (/^favoritul pieței:/.test(n) && !fl.includes('POOR_FORM_PICK')) r.push(n);
+  // Duplicat doar când pick-ul nostru e chiar favoritul sitei (același 1X2).
+  const sameSide = c.pick?.market === '1x2' && c.pick?.selection === c.sieve?.pick;
+  for (const n of c.sieve?.notes ?? []) if (/^favoritul (pieței|modelului):/.test(n) && !(sameSide && fl.includes('POOR_FORM_PICK'))) r.push(n);
   if (fl.includes('BAD_MARKET_SEGMENT')) r.push('segment slab pe istoric (cupă / ligă cu marjă mare)');
   if (fl.includes('HIGH_MARGIN')) r.push('marja casei e mare');
   if (fl.includes('CONSENSUS_VS_MARKET')) r.push('consensul modelelor contrazice piața (piața câștigă de regulă)');

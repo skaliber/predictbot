@@ -866,3 +866,40 @@ test('granularGate: legurile pe goluri fără granular utilizabil nu intră în 
   assert.match(g.dropped[1].reason, /lipsește din matchDetail/);
   assert.equal(granularGate(legs, null).unchecked, true);
 });
+
+test('scripts/reviewPanel: leg sigur cu EV negativ intră doar cu majoritatea votanților ≥ 80%; --detail gol oprește', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../scripts/reviewPanel.js', import.meta.url));
+  const date = '2026-12-11';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  const slugs = ['p', 'q', 'r'];
+  write(`picks-${date}.json`, [
+    { slug: 'p', selection: '1', prob: 0.97, odds: 1.2, label: 'P' },   // un singur votant mare
+    { slug: 'q', selection: '1', prob: 0.86, odds: 1.14, label: 'Q' },  // toți 85%: intră
+    { slug: 'r', selection: '1', prob: 0.86, odds: 1.14, label: 'R' },
+  ]);
+  for (const v of ['v1', 'v2', 'v3']) {
+    write(`review-${date}-${v}.json`, { validator: v, matches: slugs.map((slug) => ({ slug, sources_checked: ALL, data_checks: [] })) });
+  }
+  const pp = [0.95, 0.65, 0.65];
+  ['a1', 'a2', 'a3'].forEach((a, i) => write(`vote-${date}-${a}.json`, { voter: a, predictions: [
+    { slug: 'p', probs: { '1': pp[i], X: 0.2, '2': 0.1 } },
+    { slug: 'q', probs: { '1': 0.85, X: 0.1, '2': 0.05 } },
+    { slug: 'r', probs: { '1': 0.85, X: 0.1, '2': 0.05 } },
+  ] }));
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const bad = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--detail='], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  const legs = out.safe_builders.builders.flatMap((b) => b.legs.map((l) => l.slug));
+  assert.ok(!legs.includes('p'), 'P: 2 din 3 votanți la 65%');
+  assert.deepEqual(legs.sort(), ['q', 'r']);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /--detail cere cel puțin un fișier/);
+});

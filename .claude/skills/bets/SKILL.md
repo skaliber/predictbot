@@ -921,8 +921,9 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
   rezerva). Pick-uri din zile diferite: `--detail=a.json,b.json`.
 - Builderele sigure se compun din șansă, nu din pragul cotei: un leg cu șansa
   finală ≥ 80% intră și când la valoare a ieșit `half_stake` / `dropped` pentru
-  EV negativ (ex. 85% la 1.14), cu `margin_note`. Trebuie doar validat și votat
-  de toți trei. Un leg pe goluri (Over/Under/BTTS; nu colțuri / cartonașe) fără
+  EV negativ (ex. 85% la 1.14), cu `margin_note`. Trebuie validat, votat de
+  toți trei și, dacă nu e `confirmed`, cu majoritatea votanților ≥ 80% (noi
+  plus un singur votant mare nu ajung). Un leg pe goluri (Over/Under/BTTS; nu colțuri / cartonașe) fără
   `granular_source` `predictcamp` sau `scores24` nu intră în builderele
   sigure și nici la „Valoare" (`granular_gate`). **Fără `--detail`, niciun leg
   pe goluri nu intră** (`granular_gate.goals_unchecked`); 1X2, colțurile și

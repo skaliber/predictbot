@@ -246,7 +246,7 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
   // separat (POOR_FORM_PICK prinde doar pick-ul nostru, care poate fi pe goluri).
   if (sieve) {
     const favForm = formVeto(bundle.context, SIDE_OF[sieve.pick]).find((f) => f.code === 'POOR_FORM_PICK' || f.code === 'WEAK_FORM_PICK');
-    if (favForm) sieve.notes.push(`favoritul pieței: ${favForm.message} — verifică presa`);
+    if (favForm) sieve.notes.push(`favoritul ${sieve.source === 'piață' ? 'pieței' : 'modelului'}: ${favForm.message} — verifică presa`);
   }
 
   const probPct = analysis.confidence;

@@ -100,7 +100,12 @@ let detail = null;
 if (args.detail !== undefined) {
   // Mai multe fișiere (pick-uri pe zile diferite): --detail=a.json,b.json — se comasează.
   detail = { matches: {} };
-  for (const f of String(args.detail).split(',').filter(Boolean)) {
+  const detailFiles = typeof args.detail === 'string' ? args.detail.split(',').filter(Boolean) : [];
+  if (!detailFiles.length) {
+    console.error('--detail cere cel puțin un fișier: --detail=detail.json[,alt.json]');
+    process.exit(2);
+  }
+  for (const f of detailFiles) {
     try { Object.assign(detail.matches, JSON.parse(fs.readFileSync(f, 'utf8')).matches ?? {}); } catch (err) {
       console.error(`nu pot citi --detail=${f}: ${err.message}`);
       process.exit(1);
@@ -109,10 +114,18 @@ if (args.detail !== undefined) {
 }
 // Sigurele se judecă pe șansă (≥ 80% în buildSafeBuilders), nu pe pragul cotei:
 // un leg de 85% la cota 1.14 (EV negativ) iese „dropped" / „half_stake" la valoare,
-// dar intră în builder cu nota de marjă. Doar voturile complete contează.
+// dar intră în builder cu nota de marjă. Doar voturile complete contează, iar
+// în afară de „confirmed" cere și majoritatea votanților ≥ 80%: mediana cu noi
+// plus un singur votant mare n-ajunge.
 const SAFE_VERDICTS = new Set(['confirmed', 'half_stake', 'dropped']);
+const SAFE_MIN = 0.8;
+const votersSafe = (r) => {
+  const v = (r.votes ?? []).filter((b) => Number.isFinite(b.prob));
+  return v.length > 0 && v.filter((b) => b.prob >= SAFE_MIN).length * 2 > v.length;
+};
 const gate = granularGate(decision.rows
-  .filter((r) => SAFE_VERDICTS.has(r.verdict) && Number.isFinite(r.odds) && r.final_prob !== null)
+  .filter((r) => SAFE_VERDICTS.has(r.verdict) && Number.isFinite(r.odds) && r.final_prob !== null
+    && (r.verdict === 'confirmed' || votersSafe(r)))
   .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, odds: r.odds })), detail);
 // Fără --detail, legurile pe goluri n-au fost verificate pe granular: builderele
 // nu se compun cu ele (1X2 trec). Cu --detail, cele scoase nu intră nici la valoare.
@@ -150,6 +163,9 @@ const safe = stage === 'decided'
   ? buildSafeBuilders(safeLegs)
   : { builders: [], leftover: [], reason: `decizie provizorie (${stage}) — builderele sigure se compun după validarea tuturor meciurilor și toți votanții` };
 // Valoarea are prioritate: pick-urile confirmate cu EV > 0, după EV.
+// Valoare reținută de gate: confirmate cu EV > 0, dar fără granular utilizabil.
+const valueHeld = decision.rows.filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0
+  && gateDropped.has(`${r.slug}|${r.selection}`)).length;
 const valueBets = decision.rows
   .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0 && !gateDropped.has(`${r.slug}|${r.selection}`))
   .sort((a, b) => b.ev - a.ev)
@@ -204,10 +220,10 @@ if (!args.markdown) {
       for (const v of out.value_bets) L.push(`- ${cell(v.label)} @${v.odds} — șansă ${pct(v.prob)}, EV +${v.ev_pct}%`);
     } else {
       L.push(stage !== 'decided' ? `_decizie provizorie (${stage})_`
-        : gateDropped.size ? `_niciun pick de valoare care să treacă de granular (${gateDropped.size} reținute — vezi mai jos, la Sigure)_`
+        : valueHeld ? `_niciun pick de valoare care să treacă de granular (${valueHeld} reținute — vezi mai jos, la Sigure)_`
           : '_niciun pick de valoare confirmat_');
     }
-    L.push('', '### Sigure — buildere de 2–3 (leguri ≥ 80%, confirmate de panel)');
+    L.push('', '### Sigure — buildere de 2–3 (leguri ≥ 80%, majoritatea votanților ≥ 80%; EV negativ doar notat)');
     if (goalsUnchecked.length) L.push(`_⚠️ fără --detail: legurile pe goluri (${goalsUnchecked.map((l) => cell(l.label ?? l.selection)).join(', ')}) nu intră nici în buildere, nici la valoare, până nu rulezi cu --detail=<matchDetail.json>_`);
     else if (gate.unchecked) L.push('_fără --detail: niciun leg pe goluri de verificat_');
     for (const d of gate.dropped) L.push(`- scos (fără granular utilizabil): ${cell(d.label ?? d.selection)} — ${d.reason}`);
