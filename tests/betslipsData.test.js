@@ -338,6 +338,13 @@ test('granularUnconfirmed: motivul adevărat, nu „neutru" pe orice rând', () 
   assert.equal(under.code, 'GRANULAR_NEUTRAL');
   assert.match(under.message, /„Under 2\.5": 55\.8% .*media ligii 52%/);
   assert.equal(under.data.freq_pct, 44.2);
+  // și pe celelalte mesaje: unilateral / eșantion mic pe Under arată partea Sub, cu eticheta lizibilă
+  const oneU = granularUnconfirmed(g({ market: 'over_2_5', shrunk_pct: 62.1, league_baseline_pct: 62.5, sample_size: 11, sample_matches: { home: 0, away: 10 } }), 'over_under', [], 'Under 2.5');
+  assert.match(oneU.message, /„Under 2\.5" \(37\.9%/);
+  const smallO = granularUnconfirmed(g({ market: 'over_2_5', shrunk_pct: 25, league_baseline_pct: 57.8, sample_size: 6 }), 'over_under', [], 'Over 2.5');
+  assert.match(smallO.message, /„Over 2\.5": 25%/);
+  const bttsNo = granularUnconfirmed(g({ market: 'btts', shrunk_pct: 55, league_baseline_pct: 50, sample_size: 4 }), 'btts', [], 'BTTS No');
+  assert.match(bttsNo.message, /„BTTS No": 45%/);
   assert.equal(granularUnconfirmed(g({ market: 'over_2_5', shrunk_pct: 55, sample_size: 20 }), 'over_under').code, 'GRANULAR_NO_BASELINE');
   assert.equal(granularUnconfirmed(g({ market: 'btts', shrunk_pct: 60, league_baseline_pct: 50, sample_size: 20 }), 'over_under').code, 'NO_GRANULAR');
   assert.equal(granularUnconfirmed(g({ market: 'btts', shrunk_pct: 60, league_baseline_pct: 50, sample_size: 20 }), 'over_under', [{ market: 'btts' }]).code, 'NO_GRANULAR_FOR_MARKET');

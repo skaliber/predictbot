@@ -86,8 +86,12 @@ export function ruleReasons(c, opts = {}) {
   if (!fav) r.push('fără cote și fără model: nu se poate cântări');
   else if (fav.prob < 0.55) r.push(`meci deschis: favoritul (${fav.side}) are doar ${pct(fav.prob)}% — 1X2 nu e leg de bilet`);
   else if (fav.prob < o.favMin) r.push(`favorit (${fav.side}) la ${pct(fav.prob)}% — pică ~${100 - pct(fav.prob)}% din cazuri`);
-  // Comparăm pe procentul afișat: 79.6% apare „80%" și nu trebuie să fie „sub 80%".
-  else if (pct(fav.prob) < pct(o.safeLeg)) r.push(`favorit (${fav.side}) la ${pct(fav.prob)}%, sub pragul de leg sigur (${pct(o.safeLeg)}%)`);
+  // Comparăm pe valoarea brută, ca buildSafeBuilders (l.prob < minLegProb); lângă prag
+  // arătăm o zecimală, ca 79.6% să nu apară „80%, sub pragul de 80%".
+  else if (fav.prob < o.safeLeg) {
+    const shown = pct(fav.prob) >= pct(o.safeLeg) ? (fav.prob * 100).toFixed(1) : pct(fav.prob);
+    r.push(`favorit (${fav.side}) la ${shown}%, sub pragul de leg sigur (${pct(o.safeLeg)}%)`);
+  }
   else r.push(`favorit (${fav.side}) la ${pct(fav.prob)}%`);
   if (fav?.model_prob != null && fav.source === 'piață' && Math.abs(fav.model_prob - fav.prob) * 100 >= o.gapPp) {
     r.push(`modelul dă ${pct(fav.model_prob)}% vs piață ${pct(fav.prob)}% — dezacord`);
@@ -152,8 +156,10 @@ export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verifi
   else decision = 'respins pe reguli';
   if (v) {
     if (v.verdict) reasons.push(`a doua opinie: ${v.verdict}`);
-    // Fără pick, a doua opinie e cântărită față de favorit — o spunem, altfel „contra" pare îndreptat spre un pick inexistent
-    const vs = c.pick ? 'contra' : `contra față de favorit${v.selection ? ` („${v.selection}")` : ''}`;
+    // A doua opinie poate fi cântărită pe favorit (≥60%, sau fără pick), nu pe pick-ul nostru —
+    // o spunem, altfel „contra" pare îndreptat spre pick.
+    const onFav = v.selection ? v.selection !== c.pick?.selection : !c.pick;
+    const vs = onFav ? `contra față de favorit${v.selection ? ` („${v.selection}")` : ''}` : 'contra';
     for (const x of (v.contra ?? []).slice(0, 2)) reasons.push(`${vs}: ${x}`);
   } else if (verify) {
     reasons.push(`NEVERIFICAT încă în presă / lot${why ? ` (${why})` : ''} — obligatoriu înainte de răspuns`);

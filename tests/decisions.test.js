@@ -228,3 +228,20 @@ test('decideMatch: fără pick, „contra" spune că e față de favorit', () =>
   const [row] = decideAll(report, { verified });
   assert.ok(row.reasons.some((x) => /^contra față de favorit \(„1"\): scores24/.test(x)), row.reasons.join(' | '));
 });
+
+test('decideMatch: a doua opinie pe favorit, cu pick pe cealaltă echipă → „contra față de favorit"', () => {
+  const c = { ...cand('k', [0.65, 0.2, 0.15], null, { kickoff: '2026-12-06T19:00:00.000Z' }) };
+  c.pick = { market: '1x2', selection: '2', prob_pct: 30 };
+  const verified = new Map([['k', { verified: true, verdict: 'contrazice', selection: '1', contra: ['absențe pe partea noastră: X'] }]]);
+  const [row] = decideAll({ candidates: [c], excluded: [] }, { verified });
+  assert.ok(row.reasons.some((x) => /^contra față de favorit \(„1"\): absențe/.test(x)), row.reasons.join(' | '));
+  // pe același pick: „contra" simplu
+  const v2 = new Map([['k', { verified: true, verdict: 'contrazice', selection: '2', contra: ['absențe pe partea noastră: X'] }]]);
+  const [row2] = decideAll({ candidates: [c], excluded: [] }, { verified: v2 });
+  assert.ok(row2.reasons.some((x) => /^contra: absențe/.test(x)), row2.reasons.join(' | '));
+});
+
+test('ruleReasons: 79.6% e sub pragul de 80%, ca în buildSafeBuilders, cu o zecimală', () => {
+  const r = ruleReasons(cand('s', [0.796, 0.124, 0.08], null));
+  assert.ok(r.some((x) => /la 79\.6%, sub pragul de leg sigur \(80%\)/.test(x)), r.join(' | '));
+});

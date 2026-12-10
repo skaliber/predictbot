@@ -42,22 +42,23 @@ export function granularUnconfirmed(granular, market, altMarkets = [], selection
   const kind = Number.isFinite(row.shrunk_pct) ? 'corectat' : 'brut';
   const n = row.sample_size ?? null;
   const base = Number.isFinite(row.league_baseline_pct) ? row.league_baseline_pct : null;
+  // `data` rămâne pe rândul brut (Peste / BTTS Da); mesajele sunt pe partea pick-ului.
   const data = { market: row.market, freq_pct: freq, freq_kind: kind, league_baseline_pct: base, sample_size: n, sample_matches: row.sample_matches ?? null };
-  const sm = row.sample_matches;
-  if (sm && (sm.home === 0 || sm.away === 0)) {
-    return { code: 'GRANULAR_ONE_SIDED', data, message: `granular pe „${row.market}" (${freq}%, n=${n ?? '?'}) vine din meciurile unei singure echipe — nu confirmă și nu contrazice.` };
-  }
-  if (!(n >= 10)) {
-    return { code: 'GRANULAR_SMALL_SAMPLE', data, message: `granular pe „${row.market}": ${freq}% (${kind}) pe doar n=${n ?? '?'} — eșantion prea mic ca să confirme sau să contrazică.` };
-  }
-  if (base === null) {
-    return { code: 'GRANULAR_NO_BASELINE', data, message: `granular pe „${row.market}": ${freq}% (${kind}), n=${n}, fără media ligii — abaterea nu se poate măsura.` };
-  }
-  // `data` rămâne pe rândul brut (Peste / BTTS Da); mesajul e pe partea pick-ului.
   const flip = /^under\b|\bno$/i.test(String(selection ?? '').trim());
   const side = (x) => (flip ? Math.round((100 - x) * 10) / 10 : x);
-  const label = flip ? (GRANULAR_KEYS[row.market]?.under ?? row.market) : row.market;
-  return { code: 'GRANULAR_NEUTRAL', data, message: `granular-stats are date pe „${label}": ${side(freq)}% (${kind}), media ligii ${side(base)}%, n=${n} — nu se abate de la medie, deci nu confirmă și nu contrazice pick-ul.` };
+  const label = GRANULAR_KEYS[row.market]?.[flip ? 'under' : 'over'] ?? row.market;
+  const f = side(freq);
+  const sm = row.sample_matches;
+  if (sm && (sm.home === 0 || sm.away === 0)) {
+    return { code: 'GRANULAR_ONE_SIDED', data, message: `granular pe „${label}" (${f}%, n=${n ?? '?'}) vine din meciurile unei singure echipe — nu confirmă și nu contrazice.` };
+  }
+  if (!(n >= 10)) {
+    return { code: 'GRANULAR_SMALL_SAMPLE', data, message: `granular pe „${label}": ${f}% (${kind}) pe doar n=${n ?? '?'} — eșantion prea mic ca să confirme sau să contrazică.` };
+  }
+  if (base === null) {
+    return { code: 'GRANULAR_NO_BASELINE', data, message: `granular pe „${label}": ${f}% (${kind}), n=${n}, fără media ligii — abaterea nu se poate măsura.` };
+  }
+  return { code: 'GRANULAR_NEUTRAL', data, message: `granular-stats are date pe „${label}": ${f}% (${kind}), media ligii ${side(base)}%, n=${n} — nu se abate de la medie, deci nu confirmă și nu contrazice pick-ul.` };
 }
 
 /**

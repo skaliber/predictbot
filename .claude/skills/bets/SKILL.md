@@ -69,6 +69,13 @@ singur L).
    SSH `new_contabo` (`~/.ssh/` e gol), deci încercarea eșuează oricum. Cere-i
    direct utilizatorului `PREDICTCAMP_API_KEY` sau rezultatul rulării locale.
 
+**Forma folosită în comenzile de mai jos:** `PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}"`.
+În sandbox (fără `PREDICT_KEY`) dă placeholder-ul, iar proxy-ul pune cheia;
+cu `PREDICT_KEY` setat, dă cheia reală. **Dacă cheia e doar în `.env`** (VPS,
+local fără `PREDICT_KEY`), scoate prefixul `PREDICTCAMP_API_KEY=…` din comenzi:
+`dotenv` nu suprascrie o variabilă deja setată, iar placeholder-ul ar câștiga
+(401 pe toate cererile).
+
 Nu presupune numele variabilei — dacă `PREDICT_KEY` lipsește, caută cu
 `env | grep -iE "predict|api" | sed 's/=.*/=<hidden>/'` (fără să afișezi
 valoarea) înainte să întrebi utilizatorul.
@@ -76,7 +83,7 @@ valoarea) înainte să întrebi utilizatorul.
 ## Pasul 1 — rulează motorul
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY=dummy node scripts/betslips.js --hours=48 --legs=3 --slips=2 --stake=50
+NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/betslips.js --hours=48 --legs=3 --slips=2 --stake=50
 ```
 
 Ieșirea e JSON pe stdout. Opțiuni: `--league=PL`, `--min-tier=SAFE`,
@@ -131,9 +138,13 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
    verificarea face parte din pas, nu e un extra.
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="$PREDICT_KEY" node scripts/matchDetail.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/matchDetail.js --report="$TMP/report.json" \
   --out="$TMP/detail.json" --markdown
 ```
+
+Codul de ieșire 1 înseamnă că cel puțin un slug n-a putut fi citit deloc (de
+obicei „nu e în raport"). Fișierul și tabelul se scriu oricum: citește rândul
+cu „eroare" și rezolvă doar meciul acela.
 
 ### Pasul 1b — fișa granular completă, pe fiecare meci de pe listă
 
@@ -234,7 +245,7 @@ raport", iar betslips se rulează din nou cu o fereastră care îl conține.
    pentru `crossCheck`).
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="$PREDICT_KEY" node scripts/matchDetail.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/matchDetail.js --report="$TMP/report.json" \
   --scores24-form="data/external/scores24-form-$DATE.json" --out="$TMP/detail.json" --markdown
 ```
 
@@ -467,7 +478,7 @@ editorului, cota la zi — și le folosești ca să spui cât de mult să te în
 în pick-ul nostru și cât să pui pe el.
 
 Rulează motorul cu rezervă, ca sita recântărită să aibă cu ce înlocui:
-`TMP=$(mktemp -d); NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY=dummy node scripts/betslips.js --hours=48 --top=6 > "$TMP/report.json"` (prezinți
+`TMP=$(mktemp -d); NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/betslips.js --hours=48 --top=6 > "$TMP/report.json"` (prezinți
 tot primele 4; 5-6 sunt doar rezervă).
 
 ### 3a. Navighează cu un browser real, pagina fiecărui candidat
@@ -1191,7 +1202,8 @@ combinat, construiește-l, dar spune-i cifra.
 - Nu construi combo-uri de 5+ leguri fără avertisment despre degradarea
   probabilității combinate (3 legs × 70% = 34%; 5 × 70% = 17%).
 - Nu forța al treilea bilet cu leguri slabe. Dacă `build.incomplete` e setat,
-  spune-o ca atare.
+  spune-o ca atare. Pick-urile pe goluri fără cotă și sub 65% nu intră pe
+  biletele motorului; sunt listate în `build.weak_goals_dropped`.
 - Nu prezenta un pick fără cote ca având „value" — fără cotă nu există edge,
   doar încredere de model. Motorul pune `NO_ODDS` exact pentru asta.
   Pe 1X2, `NO_ODDS` e `downgrade`: sursele „în acord" (DC, MC, Poisson,

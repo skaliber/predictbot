@@ -76,11 +76,14 @@ function sieveMarkdown(sv, total) {
   if (parts.length) L.push(`**Șanse pentru biletele de azi** — ${parts.join(' · ')}`);
   L.push('');
   const fromModel = sv.play.filter((c) => c.source === 'model').length;
-  // Reperul a fost măsurat pe zile de weekend; în timpul săptămânii (cupe, ligi mici) o spunem.
-  const day = new Date().toLocaleDateString('en-GB', { timeZone: 'Europe/Bucharest', weekday: 'short' });
-  const weekday = !['Sat', 'Sun'].includes(day);
+  // Reperul a fost măsurat pe zile de weekend; după ziua meciurilor din sită (nu după ziua rulării)
+  // spunem când majoritatea cad în timpul săptămânii (cupe, ligi mici).
+  const days = sv.play.map((c) => c.match?.kickoff).filter(Boolean)
+    .map((k) => new Date(k).toLocaleDateString('en-GB', { timeZone: 'Europe/Bucharest', weekday: 'short' }));
+  const midweek = days.filter((d) => !['Sat', 'Sun'].includes(d)).length;
+  const mostlyMidweek = days.length > 0 && midweek * 2 > days.length;
   L.push('_Reper istoric, măsurat pe zile de weekend cu favoriți puternici (~36 meciuri): top 4 ies 80.5%, ' +
-    'bilet de 2 → 71%, bilet de 3 → 56%.' + (weekday ? ' Azi nu e weekend: reperul e doar orientativ.' : '') +
+    'bilet de 2 → 71%, bilet de 3 → 56%.' + (mostlyMidweek ? ` ${midweek} din ${days.length} meciuri din sită sunt în timpul săptămânii: reperul e doar orientativ.` : '') +
     ' Cifrele de mai sus sunt ale meciurilor de azi — contează ele._');
   if (fromModel) {
     L.push(`_${fromModel} din ${sv.play.length} pick-uri n-au cote: probabilitatea e doar din model, validat mai slab (77% vs 80.5%)._`);
@@ -170,7 +173,7 @@ const report = {
     slip2: sieve.slip2, slip3: sieve.slip3,
   },
   slips: build.slips,
-  build: { incomplete: build.incomplete, unused_candidates: build.unused_candidates, reserves: build.reserves },
+  build: { incomplete: build.incomplete, unused_candidates: build.unused_candidates, reserves: build.reserves, weak_goals_dropped: build.weak_goals_dropped },
   candidates: candidates.filter((c) => !c.excluded),
   excluded: candidates.filter((c) => c.excluded),
 };
