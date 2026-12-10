@@ -378,10 +378,18 @@ const nameTokens = (s) => norm(s).split(/[\s-]+/).filter(Boolean);
  * e conținut în celălalt (cu cel puțin două cuvinte): „Khéphren Thuram" = „Khéphren Thuram-Ulien".
  */
 export function samePlayer(a, b) {
-  if (lastName(a) && lastName(a) === lastName(b)) return true;
   const A = nameTokens(a), B = nameTokens(b);
+  if (!A.length || !B.length) return false;
+  // Ambele cu prenume, prenume diferite: frați / colegi cu același nume (Nico și Iñaki Williams) — nu-i unim.
+  if (A.length >= 2 && B.length >= 2 && A[0] !== B[0]) return false;
+  if (lastName(a) === lastName(b)) return true;
   const [small, big] = A.length <= B.length ? [A, new Set(B)] : [B, new Set(A)];
-  return small.length >= 2 && small.every((t) => big.has(t));
+  // Doar numele de familie („Thuram"): se potrivește cu o parte a numelui compus al celuilalt („Thuram-Ulien").
+  if (small.length === 1) {
+    const longer = A.length <= B.length ? b : a;
+    return norm(longer).split(' ').filter(Boolean).pop().split('-').includes(small[0]);
+  }
+  return small.every((t) => big.has(t));
 }
 
 /** Joins the absences from two sources; the same player (team + last name) appears once, keeping the strictest form. */
@@ -513,7 +521,8 @@ export function weighPick(ours, extIn, { home, away, kickoff = null, marketOdds 
   // PlayerElo: tot doar pe lista scurtă (500 de cereri pe lună)
   const pe = ext?.playerelo ?? null;
   const s24 = !!ext?.found;
-  // Un bloc FotMob fără XI și fără lista de indisponibili n-a verificat niciun lot.
+  // Un bloc FotMob fără obiectele echipelor (pagina n-a avut XI-uri: lineup_type 'unknown',
+  // extractorul nu scrie atunci nici `unavailable`) n-a verificat niciun lot.
   const fmSquad = !!fm && ((fm.lineup_type && fm.lineup_type !== 'unknown')
     || Array.isArray(fm.home?.unavailable) || Array.isArray(fm.away?.unavailable));
   const verified = s24 || fmSquad;
@@ -700,7 +709,7 @@ export function balanceSieve(play, weighed, { top = 4 } = {}) {
   const ordered = [...clean, ...flagged].slice(0, top);
   const withSieve = ordered.map((p) => ({ ...p, sieve: { prob: p.prob } }));
   return {
-    play: ordered.map((p) => ({ slug: p.slug, pick: p.pick, prob: p.prob, caution: cautious(weighed[p.slug]) })),
+    play: ordered.map((p) => ({ slug: p.slug, pick: p.pick, prob: p.prob, caution: !!cautious(weighed[p.slug]) })),
     moved_down: flagged.filter((p) => cautious(weighed[p.slug])).map((p) => p.slug),
     unverified: flagged.filter((p) => !cautious(weighed[p.slug])).map((p) => p.slug),
     excluded: out.map((p) => p.slug),

@@ -138,6 +138,10 @@ const votersOk = new Set(decision.rows.filter(votersSafe).map((r) => `${r.slug}|
 const goalsUnchecked = gate.unchecked ? gate.kept.filter((l) => isGoalsSelection(l.selection)) : [];
 const safeCandidates = (gate.unchecked ? gate.kept.filter((l) => !isGoalsSelection(l.selection)) : gate.kept)
   .filter((l) => votersOk.has(`${l.slug}|${l.selection}`));
+// Pentru afișare: doar rândurile care chiar puteau fi valoare (confirmed) sau leg sigur
+// (majoritatea votanților ≥ 80%) — un „dropped" de 50% nu e „reținut de granular".
+const confirmedKeys = new Set(decision.rows.filter((r) => r.verdict === 'confirmed').map((r) => `${r.slug}|${r.selection}`));
+const relevant = (l) => votersOk.has(`${l.slug}|${l.selection}`) || confirmedKeys.has(`${l.slug}|${l.selection}`);
 const gateDropped = new Set([...gate.dropped, ...goalsUnchecked].map((d) => `${d.slug}|${d.selection}`));
 // Votanții rulează în paralel: până nu au scris toți trei, decizia e provizorie.
 // Se numără votanții care au votat efectiv fiecare meci validat din pick-uri,
@@ -201,9 +205,10 @@ const out = {
   dossier, decision,
   value_bets: stage === 'decided' ? valueBets : [],
   safe_builders: safe,
-  value_held_by_gate: valueHeldRows.map((r) => ({ slug: r.slug, selection: r.selection, label: r.label })),
-  value_also_in_builders: safeCandidates.filter((l) => valueKeys.has(`${l.slug}|${l.selection}`)).map((l) => ({ slug: l.slug, selection: l.selection })),
-  granular_gate: { unchecked: gate.unchecked, dropped: gate.dropped, goals_unchecked: goalsUnchecked.map((l) => ({ slug: l.slug, selection: l.selection, label: l.label })) },
+  value_held_by_gate: (stage === 'decided' ? valueHeldRows : []).map((r) => ({ slug: r.slug, selection: r.selection, label: r.label })),
+  // Doar legurile care chiar au intrat într-un builder (nu leftover / sub 80% la mediană).
+  value_also_in_builders: safe.builders.flatMap((b) => b.legs).filter((l) => valueKeys.has(`${l.slug}|${l.selection}`)).map((l) => ({ slug: l.slug, selection: l.selection })),
+  granular_gate: { unchecked: gate.unchecked, dropped: gate.dropped.filter(relevant), goals_unchecked: goalsUnchecked.filter(relevant).map((l) => ({ slug: l.slug, selection: l.selection, label: l.label })) },
 };
 
 if (!args.markdown) {
@@ -233,7 +238,7 @@ if (!args.markdown) {
     if (out.value_bets.length) {
       for (const v of out.value_bets) L.push(`- ${cell(v.label)} @${v.odds} — șansă ${pct(v.prob)}, EV +${v.ev_pct}%`);
       for (const h of out.value_held_by_gate) L.push(`- _reținut de granular: ${cell(h.label ?? h.selection)} — confirmat cu EV > 0, dar fără granular utilizabil (vezi la Sigure)_`);
-      const both = out.value_also_in_builders.filter((v) => safe.builders.some((b) => b.legs.some((l) => l.slug === v.slug && l.selection === v.selection)));
+      const both = out.value_also_in_builders;
       if (both.length) L.push(`_⚠️ și leg în builderele sigure: ${both.map((v) => `${cell(v.slug)} (${cell(v.selection)})`).join(', ')} — miza pe același rezultat se adună; spune-o utilizatorului_`);
     } else {
       L.push(stage !== 'decided' ? `_decizie provizorie (${stage})_`
@@ -241,9 +246,10 @@ if (!args.markdown) {
           : '_niciun pick de valoare confirmat_');
     }
     L.push('', '### Sigure — buildere de 2–3 (leguri ≥ 80%, majoritatea votanților ≥ 80%; EV negativ doar notat)');
-    if (goalsUnchecked.length) L.push(`_⚠️ fără --detail: legurile pe goluri (${goalsUnchecked.map((l) => cell(l.label ?? l.selection)).join(', ')}) nu intră nici în buildere, nici la valoare, până nu rulezi cu --detail=<matchDetail.json>_`);
+    const shownUnchecked = goalsUnchecked.filter(relevant);
+    if (shownUnchecked.length) L.push(`_⚠️ fără --detail: legurile pe goluri (${shownUnchecked.map((l) => cell(l.label ?? l.selection)).join(', ')}) nu intră nici în buildere, nici la valoare, până nu rulezi cu --detail=<matchDetail.json>_`);
     else if (gate.unchecked) L.push('_fără --detail: niciun leg pe goluri de verificat_');
-    for (const d of gate.dropped) L.push(`- scos (fără granular utilizabil): ${cell(d.label ?? d.selection)} — ${d.reason}`);
+    for (const d of gate.dropped.filter(relevant)) L.push(`- scos (fără granular utilizabil): ${cell(d.label ?? d.selection)} — ${d.reason}`);
     if (safe.builders.length) {
       for (const b of safe.builders) {
         L.push(`- **Builder ${b.id}**: ${b.legs.map((l) => `${cell(l.label)} @${l.odds} (${pct(l.prob)}${l.margin_note ? `, ${l.margin_note}` : ''})`).join(' + ')} → cotă ${b.odds}, șansă ${pct(b.prob)}` +

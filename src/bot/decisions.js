@@ -89,7 +89,8 @@ export function ruleReasons(c, opts = {}) {
   // Comparăm pe valoarea brută, ca buildSafeBuilders (l.prob < minLegProb); lângă prag
   // arătăm o zecimală, ca 79.6% să nu apară „80%, sub pragul de 80%".
   else if (fav.prob < o.safeLeg) {
-    const shown = pct(fav.prob) >= pct(o.safeLeg) ? (fav.prob * 100).toFixed(1) : pct(fav.prob);
+    // Rotunjit în jos, ca 79.96% să nu apară „80.0%, sub pragul de 80%".
+    const shown = pct(fav.prob) >= pct(o.safeLeg) ? (Math.floor(fav.prob * 1000) / 10).toFixed(1) : pct(fav.prob);
     r.push(`favorit (${fav.side}) la ${shown}%, sub pragul de leg sigur (${pct(o.safeLeg)}%)`);
   }
   else r.push(`favorit (${fav.side}) la ${pct(fav.prob)}%`);

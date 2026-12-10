@@ -104,7 +104,16 @@ test('weighPick: 3 absențe ne-cheie contra 7 la adversar nu dau prudență (Ben
 test('mergeAbsences: același jucător cu nume de familie compus apare o singură dată', () => {
   assert.ok(samePlayer('Khéphren Thuram', 'Khéphren Thuram-Ulien'));
   assert.ok(!samePlayer('Marcus Thuram', 'Khéphren Thuram-Ulien'));
-  assert.ok(!samePlayer('Thuram', 'Khéphren Thuram-Ulien'), 'un singur cuvânt nu ajunge, dacă nu e numele de familie');
+  // scores24 scrie des doar numele de familie: se potrivește cu partea din numele compus
+  assert.ok(samePlayer('Thuram', 'Khéphren Thuram-Ulien'));
+  assert.ok(!samePlayer('Ulien', 'Khéphren Thuram'));
+  // frați la aceeași echipă: prenume diferite → doi jucători
+  assert.ok(!samePlayer('Nico Williams', 'Iñaki Williams'));
+  const w = mergeAbsences(
+    [{ team: 'home', player: 'Nico Williams', status: 'doubtful' }],
+    [{ team: 'home', player: 'Iñaki Williams', status: 'out', source: 'fotmob' }],
+  );
+  assert.equal(w.length, 2);
   const m = mergeAbsences(
     [{ team: 'home', player: 'Khéphren Thuram', status: 'out', key: true }],
     [{ team: 'home', player: 'Khéphren Thuram-Ulien', status: 'out', key: true, source: 'fotmob' }],
@@ -526,4 +535,23 @@ test('fotmobLineupNote: last_xi cere reverificare, iar golurile necunoscute nu d
   assert.doesNotMatch(n.message, /\b0 goluri/);
   assert.match(n.message, /– goluri/);
   assert.match(fotmobLineupNote({ lineup_type: 'unknown', home: t('A'), away: t('B') }).message, /necunoscut/);
+});
+
+test('crossCheck --markdown: sita recântărită apare și când doar un meci neverificat coboară', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const script = fileURLToPath(new URL('../scripts/crossCheck.js', import.meta.url));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-'));
+  const m = (slug) => ({ slug, pick: '1', prob: 0.8, match: { home: `H${slug}`, away: `A${slug}`, kickoff: '2026-12-12T15:00:00Z' } });
+  fs.writeFileSync(path.join(dir, 'r.json'), JSON.stringify({ sieve: { play: ['a', 'b', 'c', 'd'].map(m) }, slips: [], candidates: [], excluded: [] }));
+  fs.writeFileSync(path.join(dir, 'e.json'), JSON.stringify({ source: 'scores24', matches: Object.fromEntries(['a', 'c', 'd'].map((x) => [x, { found: true, news_found: true }])) }));
+  const r = spawnSync(process.execPath, [script, `--report=${path.join(dir, 'r.json')}`, `--external=${path.join(dir, 'e.json')}`, '--markdown'], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /\*\*Sita recântărită\*\*/);
+  assert.match(r.stdout, /4\. Hb – Ab — \*\*1\*\* 80% \(neverificat\)/);
+  assert.ok(!/Nicio contestare serioasă/.test(r.stdout));
 });

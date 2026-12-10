@@ -76,3 +76,13 @@ test('ownMarkets: Sub 3.5 / Sub 4.5 din matrice, coerente cu Peste', async () =>
   assert.equal(ownProbFor('Under 4.5', o), o.under45);
   assert.ok(Math.abs(ownProbFor('Over 4.5', o) - (1 - o.under45)) < 1e-12);
 });
+
+test('isCrossLeague: cupele da, „Championship" nu', async () => {
+  const { isCrossLeague } = await import('../src/bot/ownEstimate.js');
+  for (const l of ['UEFA Champions League', 'Europa League', 'Conference League', 'FA Cup', 'Cupa României', 'Copa del Rey', 'DFB Pokal', 'Liga Campionilor', 'UEFA Nations League', 'Liga Națiunilor', 'Club Friendlies']) {
+    assert.ok(isCrossLeague(l), l);
+  }
+  for (const l of ['Championship', 'EFL Championship', 'Scottish Championship', 'Premier League', 'Liga I', 'LaLiga', null]) {
+    assert.ok(!isCrossLeague(l), String(l));
+  }
+});

@@ -25,7 +25,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals } from '../src/dataFetcher.js';
 import { verifyList, favourite } from '../src/bot/decisions.js';
-import { splitLambdas, ownMarkets, ownGap } from '../src/bot/ownEstimate.js';
+import { splitLambdas, ownMarkets, ownGap, isCrossLeague } from '../src/bot/ownEstimate.js';
 import { granularFreq } from '../src/bot/screening.js';
 import { granularSheet, granularCheck, safeCandidates } from '../src/bot/granularSheet.js';
 import { fallbackGranular, formForMatch } from '../src/bot/granularFallback.js';
@@ -135,9 +135,8 @@ function digest(c, raw) {
   };
 }
 
-const CUP = /champions|europa|conference|\bcup\b|cupa|copa|pokal|coupe|coppa|ta[çc]a|kupa|beker|friendl|nations/i;
 function crossLeagueGap(g, league) {
-  if (!g || !CUP.test(String(league ?? ''))) return g;
+  if (!g || !isCrossLeague(league)) return g;
   return { ...g, contradicts: false, cross_league: true };
 }
 

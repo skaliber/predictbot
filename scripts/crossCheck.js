@@ -53,7 +53,7 @@ function markdown() {
     for (const slug of b.excluded) L.push(`- ${name.get(slug) ?? slug}`);
     L.push('');
   }
-  if (b.moved_down.length || b.excluded?.length) {
+  if (b.moved_down.length || b.excluded?.length || b.unverified?.length) {
     L.push('**Sita recântărită** (aceleași pick-uri; cele cu prudență coboară, cele neverificate rămân cu ele în ordinea pieței, cele excluse ies):');
     const unv = new Set(b.unverified ?? []);
     b.play.forEach((p, i) => L.push(`${i + 1}. ${name.get(p.slug) ?? p.slug} — **${p.pick}** ${(p.prob * 100).toFixed(0)}%${p.caution ? ' ⚠️' : unv.has(p.slug) ? ' (neverificat)' : ''}`));
