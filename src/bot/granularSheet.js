@@ -38,10 +38,23 @@ export function wilson(hits, n, z = 1.96) {
 }
 
 /** Piață din frecvență: calibrată dacă există shrunk_pct. */
-function entry({ freq, raw, n, ci, source, sides = null, extra = {} }) {
+function entry({ freq, raw, n, ci, source, sides = null, extra = {}, hits = null, prior = null, baseline = null }) {
   const f = num(freq) ?? num(raw);
   if (f === null) return null;
   const nn = num(n);
+  const rawCi = Array.isArray(ci) && ci.length === 2 ? ci : (nn ? wilson(Math.round((num(raw) ?? f) / 100 * nn), nn) : null);
+  // Valoarea calibrată (shrunk) e media posterioară (hits + k·b) / (n + k);
+  // intervalul Wilson al API-ului e pe frecvența brută, deci pe altă scară —
+  // shrunk putea ieși în afara propriului interval. Pentru linia calibrată
+  // arătăm intervalul pe aceeași scară (n + k pseudo-observații), iar cel brut
+  // rămâne în `raw_ci` — pe el se judecă dovada echipelor (safeCandidates).
+  const k = num(prior);
+  const b = num(baseline);
+  const h = num(hits) ?? (nn && num(raw) !== null ? (num(raw) / 100) * nn : null);
+  const calibratedCi = num(freq) !== null && k > 0 && b !== null && nn && h !== null
+    ? wilson(h + (k * b) / 100, nn + k) : null;
+  const sm = sides?.sample_matches;
+  const smSum = sm && num(sm.home) !== null && num(sm.away) !== null ? sm.home + sm.away : null;
   // O linie „pe meci" calculată din meciurile unei singure echipe (cealaltă are
   // 0 meciuri în bază — tipic în cupe, cu echipe din ligi neacoperite).
   const oneSided = Boolean(sides && (
@@ -53,7 +66,9 @@ function entry({ freq, raw, n, ci, source, sides = null, extra = {} }) {
     raw_pct: r1(num(raw) ?? f),
     calibrated: num(freq) !== null,
     n: nn,
-    ci: Array.isArray(ci) && ci.length === 2 ? ci : (nn ? wilson(Math.round((num(raw) ?? f) / 100 * nn), nn) : null),
+    ci: calibratedCi ?? rawCi,
+    raw_ci: rawCi,
+    ...(smSum !== null && nn !== null && smSum !== nn ? { n_mismatch: { sample_size: nn, sample_matches: smSum } } : {}),
     source,
     ...extra,
   };
@@ -67,6 +82,7 @@ function complement(e, source) {
     freq_pct: r1(100 - e.freq_pct),
     raw_pct: r1(100 - e.raw_pct),
     ci: e.ci ? [r1(100 - e.ci[1]), r1(100 - e.ci[0])] : null,
+    raw_ci: e.raw_ci ? [r1(100 - e.raw_ci[1]), r1(100 - e.raw_ci[0])] : null,
     source,
   };
 }
@@ -93,7 +109,8 @@ export function granularSheet(g, { home = null, away = null } = {}) {
     const line = num(o?.line);
     if (line === null) continue;
     put(`Over ${lineKey(line)}`, entry({
-      freq: o.shrunk_pct, raw: o.avg_pct, n: o.sample_size, ci: o.wilson_ci_95_pct, source: 'over_under_btts.over',
+      freq: o.shrunk_pct, raw: o.avg_pct, n: o.sample_size, ci: o.wilson_ci_95_pct,
+      hits: o.hits, prior: o.shrink_prior_strength, baseline: o.league_baseline_pct, source: 'over_under_btts.over',
       sides: { sample_matches: o.sample_matches, pcts: [o.home_pct, o.away_pct] },
       extra: { home_pct: num(o.home_pct), away_pct: num(o.away_pct), league_pct: num(o.league_baseline_pct) },
     }));
@@ -102,7 +119,8 @@ export function granularSheet(g, { home = null, away = null } = {}) {
     const line = num(u?.line);
     if (line === null) continue;
     put(`Under ${lineKey(line)}`, entry({
-      freq: u.shrunk_pct, raw: u.avg_pct, n: u.sample_size, ci: u.wilson_ci_95_pct, source: 'over_under_btts.under',
+      freq: u.shrunk_pct, raw: u.avg_pct, n: u.sample_size, ci: u.wilson_ci_95_pct,
+      hits: u.hits, prior: u.shrink_prior_strength, baseline: u.league_baseline_pct, source: 'over_under_btts.under',
       sides: { sample_matches: u.sample_matches, pcts: [u.home_pct, u.away_pct] },
       extra: { home_pct: num(u.home_pct), away_pct: num(u.away_pct), league_pct: num(u.league_baseline_pct) },
     }));
@@ -120,6 +138,7 @@ export function granularSheet(g, { home = null, away = null } = {}) {
   if (btts) {
     const e = entry({
       freq: btts.shrunk_pct, raw: btts.value_pct, n: btts.sample_size, ci: btts.wilson_ci_95_pct,
+      hits: btts.hits, prior: btts.shrink_prior_strength, baseline: btts.league_baseline_pct,
       source: 'prediction_summary.btts', sides: { sample_matches: btts.sample_matches },
       extra: { league_pct: num(btts.league_baseline_pct) },
     });
@@ -133,7 +152,8 @@ export function granularSheet(g, { home = null, away = null } = {}) {
     if (!m) continue;
     const line = `${m[1]}.5`;
     const e = entry({
-      freq: h.shrunk_pct, raw: h.avg_pct, n: h.sample_size, ci: h.wilson_ci_95_pct, source: `over_under_btts.half.${h.market}`,
+      freq: h.shrunk_pct, raw: h.avg_pct, n: h.sample_size, ci: h.wilson_ci_95_pct,
+      hits: h.hits, prior: h.shrink_prior_strength, baseline: h.league_baseline_pct, source: `over_under_btts.half.${h.market}`,
       sides: { sample_matches: h.sample_matches, pcts: [h.home_pct, h.away_pct] },
     });
     put(`${HALF[m[2]]} Under ${line}`, e);
@@ -245,6 +265,11 @@ export function granularSheet(g, { home = null, away = null } = {}) {
     const ask = (g.source ?? 'predictcamp') === 'predictcamp' ? '; cere sursa de rezervă (scores24)' : '';
     warnings.push(`${oneSided.length} linii calculate din meciurile unei singure echipe (cealaltă nu are istoric în sursă) — nu sunt frecvențe pe meci${ask}`);
   }
+  const mism = Object.entries(markets).find(([, e]) => e.n_mismatch);
+  if (mism) {
+    const { sample_size: a, sample_matches: b } = mism[1].n_mismatch;
+    warnings.push(`sample_size (${a}) ≠ suma sample_matches (${b}) la ${mism[0]} — inconsistență în sursă, n e cel declarat`);
+  }
   if (g.cards?.cards_kind === 'yellow_only') warnings.push('cartonașe = doar galbene (roșiile nu intră în statistica sursei)');
   const source = g.source ?? 'predictcamp';
   if (source !== 'predictcamp') warnings.push(`sursă de rezervă: ${source} — frecvențe brute, necalibrate`);
@@ -334,7 +359,7 @@ const family = (sel) => {
  */
 export function safeCandidates(sheet, { minFreq = CHECK.safeFreq, minCiLow = CHECK.safeCiLow } = {}) {
   const pass = Object.entries(sheet?.markets ?? {})
-    .filter(([, e]) => !e.one_sided && e.freq_pct >= minFreq && (e.ci?.[0] ?? -1) >= minCiLow && (e.n ?? 0) >= CHECK.minN);
+    .filter(([, e]) => !e.one_sided && e.freq_pct >= minFreq && ((e.raw_ci ?? e.ci)?.[0] ?? -1) >= minCiLow && (e.n ?? 0) >= CHECK.minN);
   const best = new Map();
   for (const [selection, e] of pass) {
     const f = family(selection);
@@ -343,7 +368,7 @@ export function safeCandidates(sheet, { minFreq = CHECK.safeFreq, minCiLow = CHE
     if (tighter) best.set(f.name, { f, selection, e });
   }
   return [...best.values()]
-    .map(({ selection, e }) => ({ selection, freq_pct: e.freq_pct, ci_low: e.ci[0], n: e.n, calibrated: e.calibrated, source: e.source }))
+    .map(({ selection, e }) => ({ selection, freq_pct: e.freq_pct, ci_low: (e.raw_ci ?? e.ci)[0], n: e.n, calibrated: e.calibrated, source: e.source }))
     .sort((a, b) => Number(b.calibrated) - Number(a.calibrated) || b.ci_low - a.ci_low || a.selection.localeCompare(b.selection));
 }
 

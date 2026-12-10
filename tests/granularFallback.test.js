@@ -137,6 +137,9 @@ test('formForMatch: alt adversar, alt meci, date lipsă → respins cu motiv', (
   assert.match(formForMatch(FORM, { ...ours, kickoff: '2026-12-20T17:30:00.000Z' }).reason, /alt meci/);
   assert.match(formForMatch(FORM, { home: 'Córdoba', away: 'CD Castellón' }).reason, /data meciului lipsește/);
   assert.match(formForMatch({ ok: false, error: 'meciul paginii nu e în starea paginii' }, ours).reason, /a eșuat/);
+  const nf = formForMatch({ found: false, reason: 'pagina nu există încă', tried: ['l-spain-copa-del-rey'] }, ours);
+  assert.equal(nf.ok, false);
+  assert.match(nf.reason, /^scores24 negăsit: pagina nu există încă \(căutat: l-spain-copa-del-rey\)$/);
   // „Real Oviedo" vs „Real Betis" = 0.5 < 0.6
   const real = { ...FORM, home: { slug: 'real-oviedo', name: 'Real Oviedo' }, away: { slug: 'x', name: 'Castellon' } };
   assert.equal(formForMatch(real, { home: 'Real Betis', away: 'Castellon', kickoff: ours.kickoff }).ok, false);

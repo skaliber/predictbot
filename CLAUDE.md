@@ -32,7 +32,7 @@ locale: `X-Locale: ro` · rate limit: 120 req/min pe endpoint-urile de date.
 
 | Endpoint | Ce întoarce | Capcane |
 |---|---|---|
-| `GET /matches` | listă + `consensus`, `ensemble_prediction`, `bot_agreement_pct` | **`limit` max 50** (peste → 400); `from`/`to` doar `YYYY-MM-DD`. `listMatches` paginează automat |
+| `GET /matches` | listă + `consensus`, `ensemble_prediction`, `bot_agreement_pct` | **`limit` max 50** (peste → 400); `from`/`to` doar `YYYY-MM-DD`. `listMatches` paginează doar cu `limit` > 50 (implicit întoarce o pagină, 50 de rânduri) |
 | `GET /matches/{slug}/models` | `poisson`, `elitul.dixon_coles`, `elitul.monte_carlo`, `elo`, `glicko2`, `ensemble`, `models_consensus` | **doar înainte de start**; după meci → `422 MODELS_NOT_AVAILABLE` |
 | `GET /matches/{slug}/context` | H2H (ultimele 10), formă (ultimele 5/echipă), statistici sezon | cache 1h; `form_order: newest_first` |
 | `GET /matches/{slug}/bots` | predicțiile boților PredictCamp | **nu** `/bot-predictions` — calea aia nu există (500) |
@@ -78,7 +78,8 @@ Atenție: limitarea per cheie a fost reparată în spec 087. Înainte, limiterul
 rula *înaintea* autentificării, deci „120/min/cheie" era de fapt 120/min/IP.
 
 `limit` la `/matches` e plafonat la **50** pe chei normale și **500** pe conturi
-admin — `listMatches` paginează automat oricum.
+admin. `listMatches` / `listMatchesWithMeta` paginează singure când primesc
+`limit` > 50; fără `limit` întorc doar prima pagină (50).
 
 **Probabilitățile din API sunt procente (0–100).** Intern lucrăm cu fracții (0–1);
 conversia se face o singură dată, în `buildModelSources`.

@@ -87,7 +87,11 @@ aglomerate: pe 6 dec 2026, 32 din 92 de meciuri au rămas pe dinafară fără
 niciun semn). Dacă raportul are `slate.truncated`, rulează din nou cu
 `--limit` mai mare. `truncated` vine din paginarea /matches (`slate.listing`:
 `total`, `fetched`, `unread`), înainte de filtrul pe ore. Pentru „azi", pune `--hours` cât să acopere toată ziua
-(până la miezul nopții, ora României).
+(până la miezul nopții, ora României). `--hours-min` (implicit 2) e începutul
+ferestrei: `--hours-min=0` include și meciurile care încep în mai puțin de 2h.
+Un slate de ~250 de meciuri ține 15–20 de minute (rate limit), iar progresul
+apare pe stderr (`slate_progress` la fiecare 25 de meciuri). `matchDetail`
+primește `--slugs=a,b` ca să refacă doar câteva meciuri, nu toată lista.
 
 **Secțiunea `sieve` e rezultatul principal.** Prezint-o prima.
 
@@ -159,15 +163,23 @@ Motorul citește doar Peste 2.5 și BTTS. Fișa citește tot răspunsul
    pe scores24. O linie brută **nu confirmă singură** (`GRANULAR_RAW_ONLY`):
    are nevoie de încă o sursă în aceeași direcție (calculul propriu,
    totalurile PredictCamp, scores24, așezarea).
-3. **Eșantion și interval.** Fiecare linie are n și intervalul Wilson 95%.
-   Pe n=20, 60% înseamnă un interval de aproximativ 39–78%. Spune cifra
-   cu intervalul, nu doar procentul.
+3. **Eșantion și interval.** Fiecare linie are n și intervalul Wilson 95%
+   (în tabel: `72% [61–81], n=20` la pick, `(≥66, n=20)` la liniile
+   frecvente). Pe n=20, 60% brut înseamnă aproximativ 39–78%. Spune cifra
+   cu intervalul, nu doar procentul. La liniile calibrate, `ci` e pe scara
+   calibrată (eșantionul plus cele k pseudo-meciuri ale ligii), iar intervalul
+   brut al echipelor e în `raw_ci`. Liniile frecvente se judecă pe `raw_ci`:
+   media ligii nu e dovadă despre echipele astea. Avertismentul
+   `sample_size ≠ suma sample_matches` e o inconsistență PredictCamp:
+   raporteaz-o, nu o corecta.
 4. **Pe teren.** Gazda **acasă** și oaspetele **în deplasare**, nu media
    generală. Dacă media pe teren diferă cu mult de cea generală, spune-o.
    Totalurile pe echipă („Gazda peste 1.5") sunt tot pe teren, la fel ca la
    PredictCamp (`sample_scope: "fixture"`), deci au eșantion mai mic.
    Clasamentul apare ca „gazdă / oaspete" doar când numele se potrivesc.
    Altfel apare cu numele echipelor.
+   În prima tabelă, o piață marcată `⚠️ unilateral` vine dintr-o singură
+   echipă: nu o cita ca frecvență pe meci.
 5. **Pick-ul motorului vs linia lui** (`granular_check`):
    - `LINE_AGAINST`: granularul e sub 50% când noi suntem peste. Downgrade.
    - `LINE_LOWER`: granularul e cu ≥15pp sub estimarea noastră. Downgrade.
@@ -189,6 +201,10 @@ Pentru meciurile din `granular_needs_fallback` (lipsă sau unilateral):
 
 1. Deschide pagina meciului pe scores24 (aceeași ca la Pasul 3), **fără**
    sufixul `-prediction`: `…/en/soccer/m-DD-MM-YYYY-<gazdă>-<oaspete>`.
+   Dacă slug-ul ghicit dă 404, caut-o din pagina de program a competiției
+   (`…/en/soccer/l-<țară>-<ligă>` → „Fixtures"; ex. `l-spain-laliga-2-`,
+   `l-spain-copa-del-rey`). Meciurile de cupă apar de obicei abia cu câteva
+   zile înainte.
 2. Rulează `.claude/skills/bets/scores24-form-extract.js` cu
    `await page.evaluate(src)`. Extractorul citește starea paginii și cere încă
    5 meciuri pe echipă, prin aceeași cerere ca butonul „Show more". Întoarce
@@ -201,6 +217,13 @@ Pentru meciurile din `granular_needs_fallback` (lipsă sau unilateral):
 NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" \
   --scores24-form="data/external/scores24-form-$DATE.json" --out="$TMP/detail.json" --markdown
 ```
+
+Dacă meciul **nu are încă pagină** pe scores24, nu inventa și nu lua alt meci.
+Scrie în fișier `{ "<slug>": { "found": false, "reason": "<de ce>", "tried":
+["<url-uri / pagini căutate>"] } }`. Tabelul arată atunci `scores24 negăsit:
+<motiv> (căutat: …)`, iar meciul rămâne fără granular: **pe goluri nu intră
+în sită și nu intră în buildere**. Reîncearcă la reverificarea de la start −55
+min, când pagina există de obicei.
 
 Reguli, toate în cod (`src/bot/granularFallback.js`, testat):
 - extragerea se folosește doar dacă **ambele echipe** se potrivesc pe nume și
@@ -221,7 +244,8 @@ Reguli, toate în cod (`src/bot/granularFallback.js`, testat):
 - totul e brut: nimic de pe scores24 nu confirmă singur.
 
 FootyStats nu e o sursă: din sandbox dă doar challenge Cloudflare (403), ca
-Forebet. Nu încerca să-l ocolești.
+Forebet. Nu încerca să-l ocolești. Are un API oficial plătit, cu cheie: dacă
+utilizatorul îl activează, se adaugă ca sursă separată.
 
 ### Cum ordonează sita — validat
 

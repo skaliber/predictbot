@@ -25,7 +25,8 @@ test('granularSheet: liniile pe meci folosesc frecvența calibrată (shrunk_pct)
   assert.equal(o.raw_pct, 55);      // avg_pct
   assert.equal(o.calibrated, true);
   assert.equal(o.n, 20);
-  assert.deepEqual(o.ci, [34.2, 74.2]);
+  assert.deepEqual(o.raw_ci, [34.2, 74.2]); // Wilson-ul API-ului, pe brut
+  assert.deepEqual(o.ci, [42.1, 63.5]);     // pe scara calibrată: (11 + 60·0.522) / 80
   assert.equal(S.markets['Over 0.5'].freq_pct, 90.6);
   assert.equal(S.markets['Under 4.5'].calibrated, true);
 });
@@ -186,4 +187,27 @@ test('granularSheet: hits lipsă la totalul pe echipă → din procent, nu 0', (
     for (const l of g.goals_conceded[side].full_time.over_lines) delete l.hits;
   }
   assert.deepEqual(granularSheet(g).markets['Home Over 0.5'].ci, S.markets['Home Over 0.5'].ci);
+});
+
+test('linia calibrată: intervalul e pe scara shrunk (n + k), brutul rămâne în raw_ci', () => {
+  // Over 1.5: 15/20, prior k=120, bază 74% → shrunk (15 + 88.8) / 140 = 74.1
+  const e = S.markets['Over 1.5'];
+  assert.equal(e.freq_pct, 74.1);
+  assert.deepEqual(e.raw_ci, G.over_under_btts.over.find((o) => o.line === 1.5).wilson_ci_95_pct);
+  assert.deepEqual(e.ci, wilson(15 + 120 * 0.74, 140));
+  // Valoarea calibrată stă în propriul interval (înainte: 76.1 vs [76.4, 99.1]).
+  for (const [sel, m] of Object.entries(S.markets)) {
+    if (m.calibrated && m.ci) assert.ok(m.ci[0] <= m.freq_pct && m.freq_pct <= m.ci[1], sel);
+  }
+  // Complementul inversează ambele intervale.
+  const u = S.markets['Under 1.5'];
+  assert.ok(u.raw_ci && u.ci[0] <= u.freq_pct && u.freq_pct <= u.ci[1]);
+});
+
+test('sample_size ≠ suma sample_matches → avertisment, n rămâne cel declarat', () => {
+  const M = JSON.parse(readFileSync(new URL('./fixtures/granular-one-sided-mirandes.json', import.meta.url), 'utf8'));
+  const s = granularSheet(M);
+  assert.ok(s.warnings.some((w) => /sample_size \(11\) ≠ suma sample_matches \(10\)/.test(w)));
+  assert.equal(s.markets['Over 0.5'].n, 11);
+  assert.deepEqual(s.markets['Over 0.5'].n_mismatch, { sample_size: 11, sample_matches: 10 });
 });

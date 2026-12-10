@@ -94,6 +94,7 @@ function digest(c, raw) {
     granular: (g?.prediction_summary?.markets ?? []).map((x) => ({
       market: x.market, freq_pct: granularFreq(x) ?? null, raw_pct: x.value_pct ?? null,
       shrunk_pct: x.shrunk_pct ?? null, league_pct: x.league_baseline_pct ?? null,
+      one_sided: Boolean(x.sample_matches && (x.sample_matches.home === 0 || x.sample_matches.away === 0)),
     })),
     granular_source: granularSource,
     granular_needs_fallback: needsFallback,
@@ -122,7 +123,8 @@ function digest(c, raw) {
 }
 
 const out = { generated_at: new Date().toISOString(), matches: {} };
-for (const slug of slugs) {
+for (const [i, slug] of slugs.entries()) {
+  process.stderr.write(`matchDetail: ${i + 1}/${slugs.length} ${slug}\n`);
   const c = all.find((x) => x.slug === slug);
   if (!c) { out.matches[slug] = { slug, error: 'nu e în raport' }; continue; }
   const [models, context, granular, trends, totals] = await Promise.all([
@@ -154,7 +156,7 @@ if (args.markdown) {
       : (errCell(d, 'granular') ?? '—');
     const gr = errCell(d, 'granular') ?? (d.granular.map((x) => {
       const raw = Number.isFinite(x.raw_pct) && x.raw_pct !== x.freq_pct ? ` (brut ${x.raw_pct}%)` : '';
-      return `${x.market} ${x.freq_pct ?? '?'}%${raw}`;
+      return `${x.one_sided ? '⚠️ unilateral ' : ''}${x.market} ${x.freq_pct ?? '?'}%${raw}`;
     }).join(', ') || '—');
     const tg = d.totals_goals?.lines ? `P2.5 ${d.totals_goals.lines['2.5']}%` : (errCell(d, 'totals') ?? '—');
     // Liniile PredictCamp sunt din perspectiva gazdei: oaspetele −1.5 = `away` pe linia +1.5.
@@ -189,9 +191,10 @@ if (args.markdown) {
       ? `${gs.table.home.position}. / ${gs.table.away.position}. din ${gs.table.size}`
       : `${gs.table.teams.map((t) => `${t.team} ${t.position}.`).join(', ')} din ${gs.table.size}`;
     const ck = d.granular_check;
+    const iv = (e) => (e?.ci ? ` [${e.ci[0]}–${e.ci[1]}]` : '');
     const pick = !ck ? (d.engine_pick ? `${d.engine_pick.selection}: n/a (1X2)` : '—')
-      : `${ck.selection} ${ck.entry ? `${ck.entry.freq_pct}%${ck.entry.calibrated ? '' : ' brut'}` : 'lipsă'} vs ${d.engine_pick.prob_pct}% → ${ck.signals.map((x) => x.code.replace('GRANULAR_', '')).join(', ')}`;
-    const safeL = d.granular_safe.map((x) => `${x.selection} ${x.freq_pct}%${x.calibrated ? '' : '*'}`).join(', ') || '—';
+      : `${ck.selection} ${ck.entry ? `${ck.entry.freq_pct}%${ck.entry.calibrated ? '' : ' brut'}${iv(ck.entry)}, n=${ck.entry.n ?? '?'}` : 'lipsă'} vs ${d.engine_pick.prob_pct}% → ${ck.signals.map((x) => x.code.replace('GRANULAR_', '')).join(', ')}`;
+    const safeL = d.granular_safe.map((x) => `${x.selection} ${x.freq_pct}%${x.calibrated ? '' : '*'} (≥${x.ci_low}, n=${x.n})`).join(', ') || '—';
     const warn = [...gs.warnings, ...(d.granular_fallback_note ? [d.granular_fallback_note] : [])];
     L.push(`| ${d.match.home} – ${d.match.away} | ${src} | ${v(gs.home_at_home)} / ${v(gs.away_away)} | ${ppg} | ${tbl} | ${pick} | ${safeL} | ${warn.join('; ') || '—'} |`);
   }

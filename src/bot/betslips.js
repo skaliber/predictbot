@@ -288,7 +288,10 @@ export async function analyseSlateReport({ hoursAhead = 48, hoursMin = 2, league
   const { matches: raw, meta } = await getUpcomingMatchesWithMeta({ hoursAhead, hoursMin, league, limit });
   const matches = uniqueBySlug(raw);
   const results = [];
-  for (const m of matches) {
+  // Un slate de ~250 de meciuri ține 15–20 de minute (rate limit): progres pe stderr.
+  log.info('slate_start', { matches: matches.length });
+  for (const [i, m] of matches.entries()) {
+    if (i && i % 25 === 0) log.info('slate_progress', { done: i, total: matches.length });
     try {
       results.push(await analyseMatch(m, { personalityId }));
     } catch (err) {

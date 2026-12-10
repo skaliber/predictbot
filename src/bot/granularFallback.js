@@ -263,6 +263,10 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
 export const FORM_MATCH = { minSim: 0.6, maxHours: 36 };
 export function formForMatch(form, match) {
   if (!form || !match) return { ok: false, reason: 'lipsește extragerea sau meciul' };
+  // Agentul notează așa un meci fără pagină pe scores24 (încă nepublicată, ligă neacoperită).
+  if (form.found === false) {
+    return { ok: false, reason: `scores24 negăsit: ${form.reason ?? 'fără pagină'}${Array.isArray(form.tried) && form.tried.length ? ` (căutat: ${form.tried.join(', ')})` : ''}` };
+  }
   if (form.ok === false) return { ok: false, reason: `extragerea a eșuat: ${form.error ?? (form.warnings ?? []).join('; ')}` };
   const fh = form.home?.name ?? form.home?.slug, fa = form.away?.name ?? form.away?.slug;
   // Comparăm cluburile fără marcajele de lot; lotul se compară separat.
