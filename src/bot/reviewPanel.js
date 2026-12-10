@@ -22,13 +22,25 @@
 const round3 = (x) => Math.round(x * 1000) / 1000;
 
 /**
+ * Un număr din JSON scris de agent: numerele trec, textul zecimal („1.81",
+ * „1,81", „ 11 ") se citește ca număr. Orice altceva (true, [1.8], „0x1", „")
+ * e NaN: `Number()` ar face din `true` un 1, adică o certitudine.
+ */
+export function parseNum(x) {
+  if (typeof x === 'number') return x;
+  if (typeof x !== 'string') return NaN;
+  const s = x.trim();
+  return /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(s) ? Number(s.replace(',', '.')) : NaN;
+}
+
+/**
  * Doar fracții (0–1), ca în tot codul intern: conversia din procente se face
  * o singură dată, la sursă (CLAUDE.md). Un „64" sau „1.2" scris din greșeală
  * nu se ghicește — e invalid, iar pick-ul primește invalid_pick.
  * Textul numeric („0,64") se citește ca număr.
  */
 export function asFraction(p) {
-  const x = typeof p === 'string' && p.trim() !== '' ? Number(p.replace(',', '.')) : p;
+  const x = parseNum(p);
   return Number.isFinite(x) && x >= 0 && x <= 1 ? x : null;
 }
 
@@ -137,10 +149,14 @@ export function mergeByName(entries, nameKey, listKey) {
  *
  * validator: { validator: "v1", matches: [{ slug, sources_checked: [...],
  *              data_checks: [{ field, ours, found, source, severity: "blocking"|"minor" }] }] }
- * resolutions: [{ slug, field, found, resolved_value, source, note }] — orchestratorul
- *   rezolvă o dispută anume: `found` e valoarea contestată (ca în data_check).
- *   O dispută nouă pe același câmp, cu altă valoare, rămâne deschisă.
- *   recitește sursa primară (statistica oficială PredictCamp întâi) și notează aici.
+ * resolutions: [{ slug, field, found, resolved_value, source, note, picks_updated? }] —
+ *   orchestratorul recitește sursa primară (statistica oficială PredictCamp
+ *   întâi) și notează aici. O rezolvare acoperă o dispută anume: `found` e
+ *   valoarea contestată (ca în data_check); o dispută nouă pe același câmp, cu
+ *   altă valoare, rămâne deschisă.
+ *   Dacă `resolved_value` diferă de ce aveam noi (`ours`), datele noastre erau
+ *   greșite și pick-ul trebuie recalculat: meciul e `stale_pick` până când
+ *   rezolvarea primește `picks_updated: true` (după rescrierea picks-<data>.json).
  *
  * O reluare înlocuiește acoperirea surselor, dar nu șterge o dispută blocantă
  * raportată mai devreme de același validator pe același meci: dacă reluarea nu
@@ -195,7 +211,14 @@ export function validateDossier(slugs, rawValidators, { resolutions: rawResoluti
     });
     const incomplete = per.filter((p) => p.missing_sources.length);
     const checks = per.flatMap((p) => p.checks);
-    const openDisputes = checks.filter((c) => isBlocking(c) && !resolved.has(key(slug, c.field, c.found)));
+    // O dispută fără câmp nu se rezolvă dintr-o notă: se reia validatorul, cu câmpul numit.
+    const openDisputes = checks.filter((c) => isBlocking(c) && (!c.field || !resolved.has(key(slug, c.field, c.found))));
+    // Rezolvări care dau dreptate validatorului: pick-ul nostru e calculat pe date greșite.
+    const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const stale = checks.filter((c) => isBlocking(c) && c.field).flatMap((c) => resolutions
+      .filter((r) => r && typeof r === 'object' && key(r.slug, r.field, r.found) === key(slug, c.field, c.found))
+      .filter((r) => !same(r.resolved_value, c.ours) && r.picks_updated !== true)
+      .map((r) => ({ ...r, ours: c.ours })));
 
     let status;
     let reason;
@@ -212,12 +235,16 @@ export function validateDossier(slugs, rawValidators, { resolutions: rawResoluti
       reason = openDisputes.map((d) => (d.field
         ? `${d.field}: noi ${d.ours}, ${d.validator} ${d.found} (${d.source})`
         : `${d.validator}: dispută fără câmp („${d.found}") — se reia validatorul, cu câmpul numit`)).join('; ') + ' — se lămurește din sursa primară';
+    } else if (stale.length) {
+      status = 'stale_pick';
+      reason = stale.map((r) => `${r.field}: noi aveam ${r.ours}, corect e ${r.resolved_value} (${r.source})`).join('; ') +
+        ' — recalculează pick-ul, rescrie picks-<data>.json și marchează rezolvarea cu picks_updated: true';
     } else {
       status = 'validated';
       reason = `${validators.length}/${validators.length} validatori, toate sursele` +
         (checks.length ? `; ${checks.length} diferențe minore/rezolvate` : '');
     }
-    out[slug] = { status, reason, checks, resolutions: resolutions.filter((r) => r.slug === slug) };
+    out[slug] = { status, reason, checks, resolutions: resolutions.filter((r) => r?.slug === slug) };
   }
   return out;
 }
@@ -248,8 +275,7 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
   // picks-<data>.json e scris de agent: o cotă sau o șansă scrisă ca text
   // ("1.81") ar trece altfel tacit pe pragul de 50% și ar ieși din biletul sigur.
   // Virgula zecimală („1,81") se citește ca punct, nu cade tacit pe 50%.
-  const num = (x) => (x === null || x === undefined || x === '' ? NaN
-    : Number(typeof x === 'string' ? x.trim().replace(',', '.') : x));
+  const num = parseNum;
   // picks-<data>.json e scris de agent: o intrare null nu trebuie să arunce.
   const pickList = (Array.isArray(picks) ? picks : []).filter((p) => p && typeof p === 'object');
   const rows = pickList.map((raw) => {
@@ -296,11 +322,12 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
       reason = `niciun votant nu îl susține (0/${voted.length})`;
     }
 
-    // Pe un meci nevalidat sau fără șansa noastră nu există decizie: nici EV.
+    // Pe un meci nevalidat sau fără șansa noastră nu există decizie: nici șansă
+    // finală, nici EV (altfel tabelul ar arăta o „finală" doar din voturi).
     const decided = verdict !== 'not_validated' && verdict !== 'invalid_pick';
     return {
       slug: pick.slug, selection: pick.selection, label: pick.label ?? pick.selection, odds: pick.odds ?? null,
-      our_prob: ours, votes: ballots, final_prob: finalProb === null ? null : round3(finalProb),
+      our_prob: ours, votes: ballots, final_prob: !decided || finalProb === null ? null : round3(finalProb),
       ev: decided ? ev : null, verdict, reason,
     };
   });
@@ -353,7 +380,7 @@ export function buildSafeSlip(legs, {
 } = {}) {
   const seen = new Set();
   const eligible = legs
-    .map((l) => ({ ...l, prob: asFraction(l.prob) }))
+    .map((l) => ({ ...l, prob: asFraction(l.prob), odds: parseNum(l.odds) }))
     .filter((l) => l.prob !== null && Number.isFinite(l.odds))
     .filter((l) => l.prob >= minLegProb && l.odds >= minLegOdds && l.prob * l.odds >= 1 - evTolerance)
     .sort((a, b) => b.prob * b.odds - a.prob * a.odds || b.prob - a.prob);
@@ -430,7 +457,7 @@ export function buildSafeSlip(legs, {
 export function settleCount({ official: rawOfficial, others: rawOthers = [], line: rawLine, side }) {
   // Cifrele vin din JSON scris de agent: „11" sau „8.5" ca text se citesc ca numere,
   // nu ca „lipsește statistica oficială".
-  const toNum = (x) => (typeof x === 'string' && x.trim() !== '' ? Number(x.trim().replace(',', '.')) : x);
+  const toNum = parseNum;
   const official = toNum(rawOfficial);
   const line = toNum(rawLine);
   const others = (Array.isArray(rawOthers) ? rawOthers : [])
@@ -457,4 +484,4 @@ export function settleCount({ official: rawOfficial, others: rawOthers = [], lin
   };
 }
 
-export default { validateDossier, reconcile, mergeByName, buildSafeSlip, probFor, median, asFraction, coverageGaps, settleCount, REQUIRED_SOURCES };
+export default { validateDossier, reconcile, mergeByName, buildSafeSlip, probFor, median, asFraction, parseNum, coverageGaps, settleCount, REQUIRED_SOURCES };

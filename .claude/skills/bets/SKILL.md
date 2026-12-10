@@ -650,13 +650,18 @@ După validatori: `node scripts/reviewPanel.js --date=<data> --markdown`. Un mec
 PredictCamp, apoi comunicatul clubului sau echipa oficială. Notezi în
 `review-<data>-resolutions.json`
 (`[{ slug, field, found, resolved_value, source, note }]`, unde `found` e
-valoarea contestată: rezolvarea acoperă doar acea dispută, nu tot câmpul). Un meci `incomplete` se
+valoarea contestată: rezolvarea acoperă doar acea dispută, nu tot câmpul).
+Dacă `resolved_value` diferă de ce aveam noi, meciul devine `stale_pick`:
+recalculezi pick-ul pe datele corecte, rescrii `picks-<data>.json` și abia apoi
+pui `"picks_updated": true` pe rezolvare. Un meci `incomplete` se
 trimite din nou validatorului care a sărit sursa. Acesta scrie un fișier nou
 (`review-<data>-v<N>.json`, cu N = următorul număr liber după cel mai mare
 existent, ca să nu suprascrie fișierul altui validator) cu **același**
 `validator` și doar meciurile
 refăcute: intrarea lui veche pe acele meciuri e înlocuită, nu numărată ca un
-validator în plus. Niciun meci nu trece la vot fără `validated`.
+validator în plus. Înlocuirea e întreagă: pe un meci refăcut, `sources_checked`
+trebuie să conțină din nou **toate** sursele, nu doar pe cea sărită (altfel
+meciul rămâne `incomplete`). Niciun meci nu trece la vot fără `validated`.
 
 ### Etapa 2 — vot orb (3 votanți)
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validateDossier, reconcile, buildSafeSlip, probFor, median, asFraction, coverageGaps, settleCount, REQUIRED_SOURCES,
+  validateDossier, reconcile, buildSafeSlip, probFor, median, asFraction, parseNum, coverageGaps, settleCount, REQUIRED_SOURCES,
 } from '../src/bot/reviewPanel.js';
 
 const ALL = [...REQUIRED_SOURCES];
@@ -64,7 +64,7 @@ test('validateDossier: disputa blocantă oprește meciul până la rezolvare', (
     validator('v2'), validator('v3'),
   ];
   assert.equal(validateDossier(['a'], vs).a.status, 'disputed');
-  const fixed = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'corners_home', found: 6, resolved_value: 6, source: 'predictcamp_stats' }] });
+  const fixed = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'corners_home', found: 6, resolved_value: 6, source: 'predictcamp_stats', picks_updated: true }] });
   assert.equal(fixed.a.status, 'validated');
 });
 
@@ -255,7 +255,7 @@ test('validateDossier: reluarea care nu mai menționează câmpul nu șterge dis
   const d = validateDossier(['a'], vs);
   assert.equal(d.a.status, 'disputed');
   assert.match(d.a.reason, /absences_home/);
-  const fixed = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'absences_home', found: 'Salah OUT', resolved_value: 'OUT', source: 'club' }] });
+  const fixed = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'absences_home', found: 'Salah OUT', resolved_value: 'OUT', source: 'club', picks_updated: true }] });
   assert.equal(fixed.a.status, 'validated');
 });
 
@@ -531,4 +531,71 @@ test('reconcile: implicit cere 3 voturi utilizabile — două nu confirmă', () 
     vote('a1', { 'Corners Over 9.5': 0.7 }), vote('a2', { 'Corners Over 9.5': 0.7 }), vote('a3', { 'Over 2.5': 78 }),
   ], { dossier: okDossier() });
   assert.equal(rows[0].verdict, 'insufficient_votes');
+});
+
+test('parseNum: doar numere și text zecimal; true, liste și hex nu devin numere', () => {
+  assert.equal(parseNum(1.81), 1.81);
+  assert.equal(parseNum(' 1,81 '), 1.81);
+  assert.ok(Number.isNaN(parseNum(true)));
+  assert.ok(Number.isNaN(parseNum([1.8])));
+  assert.ok(Number.isNaN(parseNum('0x1')));
+  assert.ok(Number.isNaN(parseNum('')));
+  assert.equal(asFraction(true), null);
+  assert.equal(asFraction('0x1'), null);
+});
+
+test('reconcile: prob: true nu devine certitudine — invalid_pick', () => {
+  const { rows } = reconcile([{ ...pick, prob: true }], [
+    vote('a1', { 'Corners Over 9.5': 0.7 }), vote('a2', { 'Corners Over 9.5': 0.7 }), vote('a3', { 'Corners Over 9.5': 0.7 }),
+  ], { dossier: okDossier() });
+  assert.equal(rows[0].verdict, 'invalid_pick');
+  assert.equal(rows[0].final_prob, null);
+});
+
+test('reconcile: pe un meci nevalidat nu se raportează șansă finală', () => {
+  const dossier = validateDossier(['a'], [validator('v1')]);
+  const { rows } = reconcile([pick], [
+    vote('a1', { 'Corners Over 9.5': 0.7 }), vote('a2', { 'Corners Over 9.5': 0.7 }), vote('a3', { 'Corners Over 9.5': 0.7 }),
+  ], { dossier });
+  assert.equal(rows[0].verdict, 'not_validated');
+  assert.equal(rows[0].final_prob, null);
+});
+
+test('validateDossier: disputa fără câmp nu se închide cu o rezolvare fără câmp', () => {
+  const d = validateDossier(['a'], [validator('v1', { checks: [{ found: 'amânat', severity: 'blocking' }] }), validator('v2'), validator('v3')],
+    { resolutions: [{ slug: 'a', found: 'amânat', resolved_value: 'se joacă' }] });
+  assert.equal(d.a.status, 'disputed');
+});
+
+test('buildSafeSlip: cota scrisă ca text se citește ca număr', () => {
+  const r = buildSafeSlip([
+    { slug: 'a', prob: 0.9, odds: '1,3' }, { slug: 'b', prob: 0.9, odds: '1.3' },
+  ]);
+  assert.ok(r.slip);
+  assert.equal(r.slip.legs.length, 2);
+});
+
+test('validateDossier: rezolvarea care dă dreptate validatorului cere recalcularea pick-ului', () => {
+  const vs = [
+    validator('v1', { checks: [{ field: 'absences_home', ours: 'Salah apt', found: 'Salah OUT', source: 'fotmob', severity: 'blocking' }] }),
+    validator('v2'), validator('v3'),
+  ];
+  const res = { slug: 'a', field: 'absences_home', found: 'Salah OUT', resolved_value: 'Salah OUT', source: 'club' };
+  const d = validateDossier(['a'], vs, { resolutions: [res] });
+  assert.equal(d.a.status, 'stale_pick');
+  assert.match(d.a.reason, /recalculează/);
+  const { rows } = reconcile([pick], [
+    vote('a1', { 'Corners Over 9.5': 0.7 }), vote('a2', { 'Corners Over 9.5': 0.7 }), vote('a3', { 'Corners Over 9.5': 0.7 }),
+  ], { dossier: d });
+  assert.equal(rows[0].verdict, 'not_validated');
+  assert.equal(validateDossier(['a'], vs, { resolutions: [{ ...res, picks_updated: true }] }).a.status, 'validated');
+});
+
+test('validateDossier: rezolvarea care confirmă datele noastre validează direct', () => {
+  const vs = [
+    validator('v1', { checks: [{ field: 'corners_home', ours: 6, found: 4, source: 'fotmob', severity: 'blocking' }] }),
+    validator('v2'), validator('v3'),
+  ];
+  const d = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'corners_home', found: 4, resolved_value: 6, source: 'predictcamp_stats' }] });
+  assert.equal(d.a.status, 'validated');
 });
