@@ -83,7 +83,10 @@ const votes = pickFiles(new RegExp(`^vote-${date}-a\\d+\\.json$`), 'voter', 'pre
 
 const slugs = [...new Set([...picks.map((p) => p.slug), ...validators.flatMap((v) => (v.matches ?? []).filter((m) => m && typeof m === 'object').map((m) => m.slug))])];
 const dossier = validateDossier(slugs, validators, { resolutions });
-const decision = votes.length ? reconcile(picks, votes, { dossier }) : { rows: [], panel_suggestions: [] };
+// Reconcilierea rulează și fără voturi: un pick invalid se vede (awaiting_picks)
+// înainte de a lansa votanții, nu abia după ce au votat.
+const reconciled = reconcile(picks, votes, { dossier });
+const decision = votes.length ? reconciled : { rows: [], panel_suggestions: [] };
 
 const safeLegs = decision.rows
   .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.odds) && r.final_prob !== null)
@@ -105,10 +108,13 @@ const pendingSlugs = [...new Set([
 ])];
 // `invalid_pick` cere corectarea picks-<data>.json: biletul sigur s-ar compune
 // altfel fără un leg care, corectat, poate intra în el.
-const invalidPicks = decision.rows.filter((r) => r.verdict === 'invalid_pick');
+const invalidPicks = reconciled.rows.filter((r) => r.verdict === 'invalid_pick');
+// Fără picks-<data>.json nu există ce decide: „decided" cu zero rânduri ar
+// ascunde un fișier uitat (biletul sigur n-ar avea din ce să se compună).
+const hasPicksFile = files.includes(`picks-${date}.json`);
 const stage = new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators'
   : unvalidated.length ? 'awaiting_validation'
-    : invalidPicks.length ? 'awaiting_picks'
+    : !hasPicksFile || invalidPicks.length ? 'awaiting_picks'
       : new Set(votes.map((v) => v.voter)).size < 3 || pendingSlugs.length ? 'awaiting_votes' : 'decided';
 // Biletul sigur se compune doar din decizia finală, nu din una provizorie.
 const safe = stage === 'decided'

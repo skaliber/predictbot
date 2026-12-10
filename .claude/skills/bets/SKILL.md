@@ -651,7 +651,8 @@ După validatori: `node scripts/reviewPanel.js --date=<data> --markdown`. Un mec
 PredictCamp, apoi comunicatul clubului sau echipa oficială. Notezi în
 `review-<data>-resolutions.json`
 (`[{ slug, field, found, resolved_value, source, note }]`, unde `found` e
-valoarea contestată: rezolvarea acoperă doar acea dispută, nu tot câmpul).
+valoarea contestată: rezolvarea acoperă doar acea dispută, nu tot câmpul;
+`resolved_value` e obligatoriu, fără el disputa rămâne deschisă).
 Dacă `resolved_value` diferă de ce aveam noi, meciul devine `stale_pick`:
 recalculezi pick-ul pe datele corecte, rescrii `picks-<data>.json` și abia apoi
 pui `"picks_updated": true` pe rezolvare. Un meci `incomplete` se
@@ -701,16 +702,17 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 - Toți **3** votanții trebuie să dea o probabilitate utilizabilă (fracție 0–1)
   pe linia pick-ului; altfel `insufficient_votes`, care nu e o decizie.
 - Etapele din raport (`stage`): `awaiting_validators` → `awaiting_validation`
-  (un pick e pe un meci nevalidat) → `awaiting_picks` (un pick e
-  `invalid_pick`: corectezi `picks-<data>.json`) → `awaiting_votes` →
+  (un pick e pe un meci nevalidat) → `awaiting_picks` (lipsește
+  `picks-<data>.json` sau un pick e `invalid_pick`: îl scrii / corectezi;
+  apare și înainte de vot) → `awaiting_votes` →
   `decided`. Doar la `decided` prezinți decizia și biletul sigur ca finale.
 - `confirmed`: majoritatea votanților dă peste pragul cotei (1/cotă) **și**
   probabilitatea finală, **mediana** dintre noi și ei, rămâne peste prag. Pe ea
   se recalculează EV-ul; dacă mediana cade sub prag, verdictul e `half_stake`.
 - `half_stake`: o minoritate susține, deci miză pe jumătate sau rezervă.
   `dropped`: nimeni nu susține. `not_validated`: datele nu au trecut etapa 1.
-  `invalid_pick`: `prob` lipsește sau nu e număr în `picks-<data>.json`; corectezi
-  fișierul și rulezi din nou.
+  `invalid_pick`: `prob` lipsește sau nu e număr, ori `odds` e scrisă dar nu e
+  număr, în `picks-<data>.json`; corectezi fișierul și rulezi din nou.
 - „Găsite de votanți, nu de noi” (≥ 2 votanți): nu se adaugă direct. Trec
   întâi prin motor, `matchDetail` și pragul `minOdds`.
 - Prezinți în tabel și voturile, și motivul. Dacă votanții au schimbat
@@ -726,7 +728,7 @@ pentru că legurile au cote mici.
 - **Valoare**: simple sau duble pe pick-uri cu edge. Nu se grupează forțat în
   bilete.
 - **Sigur**: `buildSafeSlip`, leguri `confirmed` cu șansă finală ≥ 80%, câte
-  unul per meci, compuse până la cota 1.6–2.3. Fiecare leg trebuie să fie cel
+  unul per meci, cu cota legului ≥ 1.10, compuse până la cota 1.6–2.3. Fiecare leg trebuie să fie cel
   puțin pe zero (șansă × cotă ≥ 0.98): marja casei se înmulțește pe fiecare
   leg, deci un leg sub cota corectă nu intră, oricât de „sigur” ar părea.
   Arată șansa combinată și EV-ul, onest. Dacă nu ajunge la 1.6, spune-o: nu

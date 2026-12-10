@@ -703,3 +703,67 @@ test('scripts/reviewPanel: pick fără selecție → eroare; invalid_pick ține 
   assert.equal(out.stage, 'awaiting_picks');
   assert.equal(out.safe_slip.slip, null);
 });
+
+test('coverageGaps: sources_checked care nu e listă (obiect, număr, șir) = nimic verificat, fără TypeError', () => {
+  for (const bad of [{ scores24: true }, 5, 'scores24', null]) {
+    assert.deepEqual(coverageGaps(bad), ALL, JSON.stringify(bad));
+  }
+  const d = validateDossier(['a'], [
+    { validator: 'v1', matches: [{ slug: 'a', sources_checked: { scores24: true } }] }, validator('v2'), validator('v3'),
+  ]);
+  assert.equal(d.a.status, 'incomplete');
+});
+
+test('reconcile: o cotă scrisă greșit („@1.33") → invalid_pick, nu confirmat pe pragul de 50%', () => {
+  const votes = [vote('a1', { 'Over 1.5': 0.9 }), vote('a2', { 'Over 1.5': 0.9 }), vote('a3', { 'Over 1.5': 0.9 })];
+  for (const odds of ['@1.33', true, [1.3]]) {
+    const { rows } = reconcile([{ slug: 'a', selection: 'Over 1.5', prob: 0.9, odds }], votes, { dossier: okDossier() });
+    assert.equal(rows[0].verdict, 'invalid_pick', JSON.stringify(odds));
+    assert.match(rows[0].reason, /cota nu e număr/);
+  }
+  // Lipsa cotei (sau 0 pus în loc de „lipsește") rămâne „fără cotă", nu invalid.
+  for (const odds of [undefined, null, '', 0]) {
+    const { rows } = reconcile([{ slug: 'a', selection: 'Over 1.5', prob: 0.9, odds }], votes, { dossier: okDossier() });
+    assert.equal(rows[0].verdict, 'confirmed', JSON.stringify(odds));
+  }
+});
+
+test('settleCount: o statistică oficială care nu e numărătoare (8.5, −1) → nerezolvat', () => {
+  assert.equal(settleCount({ official: 8.5, line: 8.5, side: 'Over' }).verdict, 'unresolved');
+  assert.equal(settleCount({ official: -1, line: 0.5, side: 'Under' }).verdict, 'unresolved');
+  assert.equal(settleCount({ official: '11', line: '8.5', side: 'Over' }).verdict, 'won');
+});
+
+test('scripts/reviewPanel: fără picks-<data>.json sau cu pick invalid înainte de vot → awaiting_picks, nu decided / awaiting_votes', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const date = '2026-12-10';
+  const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
+  const run = ({ picks, votes = true }) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+    const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+    if (picks) write(`picks-${date}.json`, picks);
+    for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
+    if (votes) for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, vote(a, { 'Over 1.5': 0.9 }));
+    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+    fs.rmSync(dir, { recursive: true, force: true });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  assert.equal(run({}).stage, 'awaiting_picks');
+  const early = run({ picks: [{ slug: 'a', selection: 'Over 1.5', prob: 64, odds: 1.3 }], votes: false });
+  assert.equal(early.stage, 'awaiting_picks');
+  assert.deepEqual(early.decision.rows, [], 'fără voturi, decizia rămâne goală');
+  assert.equal(run({ picks: [{ slug: 'a', selection: 'Over 1.5', prob: 0.9, odds: 1.3 }] }).stage, 'decided');
+});
+
+test('validateDossier: o rezolvare fără resolved_value nu închide disputa', () => {
+  const vs = [
+    validator('v1', { checks: [{ field: 'corners_home', ours: 6, found: 4, source: 'fotmob', severity: 'blocking' }] }),
+    validator('v2'), validator('v3'),
+  ];
+  const d = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'corners_home', found: 4, note: 'ale noastre corecte' }] });
+  assert.equal(d.a.status, 'disputed');
+});

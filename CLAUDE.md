@@ -215,7 +215,7 @@ Pasul 3d în SKILL.md). Are trei etape, cu agenți separați:
 3. `reconcile` ia decizia: mediana dintre noi și ei, majoritate față de pragul
    cotei.
 
-Biletul sigur (`buildSafeSlip`: leguri ≥ 80%, fiecare cel puțin pe zero (șansă × cotă ≥ 0.98), cota
+Biletul sigur (`buildSafeSlip`: leguri ≥ 80% la cotă ≥ 1.10, fiecare cel puțin pe zero (șansă × cotă ≥ 0.98), cota
 1.6–2.3) e o pârghie egală cu valoarea. Rezultatele pe cifre se reglează doar
 din `/matches/{slug}/stats` (`settleCount`).
 

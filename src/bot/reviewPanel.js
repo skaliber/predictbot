@@ -117,7 +117,9 @@ export const REQUIRED_SOURCES = [
 
 /** Ce surse lipsesc din ce a declarat validatorul că a verificat. */
 export function coverageGaps(sourcesChecked) {
-  const have = new Set(sourcesChecked ?? []);
+  // Scris de agent: un obiect sau un număr ar arunca TypeError în `new Set`, iar
+  // un șir ar fi iterat literă cu literă. Orice altceva decât listă = nimic verificat.
+  const have = new Set(Array.isArray(sourcesChecked) ? sourcesChecked : []);
   return REQUIRED_SOURCES.filter((s) => !have.has(s));
 }
 
@@ -170,7 +172,10 @@ export function mergeByName(entries, nameKey, listKey) {
 const isBlocking = (c) => String(c?.severity ?? '').trim().toLowerCase() !== 'minor';
 
 export function validateDossier(slugs, rawValidators, { resolutions: rawResolutions = [], minValidators = 3 } = {}) {
-  const resolutions = (rawResolutions ?? []).filter((r) => r && typeof r === 'object');
+  // O rezolvare fără `resolved_value` nu spune ce e corect: nu închide nimic,
+  // disputa rămâne deschisă (nu o ghicim nici ca „datele noastre erau bune").
+  const resolutions = (rawResolutions ?? []).filter((r) => r && typeof r === 'object'
+    && r.resolved_value !== undefined && r.resolved_value !== null && r.resolved_value !== '');
   const earlierBlocking = new Map();
   for (const v of rawValidators ?? []) {
     for (const m of Array.isArray(v?.matches) ? v.matches : []) {
@@ -322,6 +327,11 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
       // ar trece confirmat pe voturi singure. Se corectează picks-<data>.json.
       verdict = 'invalid_pick';
       reason = `șansa noastră lipsește sau nu e număr (prob=${JSON.stringify(raw.prob ?? null)}) — corectează picks-<data>.json`;
+    } else if (raw.odds !== undefined && raw.odds !== null && raw.odds !== '' && !Number.isFinite(odds)) {
+      // O cotă scrisă greșit („@1.33", true) nu e „fără cotă": pick-ul ar trece
+      // confirmat pe pragul de 50% și ar ieși tacit din biletul sigur.
+      verdict = 'invalid_pick';
+      reason = `cota nu e număr (odds=${JSON.stringify(raw.odds)}) — corectează picks-<data>.json`;
     } else if (voted.length < minVotes) {
       verdict = 'insufficient_votes';
       reason = `doar ${voted.length} voturi din ${votes.length} — nu poate fi SAFE`;
@@ -485,6 +495,11 @@ export function settleCount({ official: rawOfficial, others: rawOthers = [], lin
   const mismatches = others.filter((o) => Number.isFinite(o.value) && o.value !== official);
   if (!Number.isFinite(official)) {
     return { verdict: 'unresolved', reason: 'lipsește statistica oficială — nu dau verdict din surse secundare', mismatches };
+  }
+  // Cornerele, cartonașele și golurile sunt numărători: 8.5 sau −1 e o citire
+  // greșită (ex. o medie copiată în loc de total), nu un verdict.
+  if (!Number.isInteger(official) || official < 0) {
+    return { verdict: 'unresolved', reason: `statistica oficială nu e o numărătoare (official=${official}) — recitește /matches/{slug}/stats`, mismatches };
   }
   // Doar linii întregi sau .5: o linie asiatică (8.25, 8.75) se reglează pe
   // jumătăți de miză, iar won/lost simplu ar da verdictul greșit.
