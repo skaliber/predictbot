@@ -29,17 +29,17 @@ export function asFraction(p) {
 }
 
 /**
- * Probabilitatea unei selecții din grila unui reviewer. Completează din
- * complement când reviewerul a dat doar partea opusă (Sub = 1 − Peste pe
- * aceeași linie, BTTS Nu = 1 − BTTS Da, 1X = 1 + X).
- */
-/**
  * În voturi acceptăm DOAR fracții (0–1). O grilă scrisă în procente ar face
  * din „1%" certitudine; o valoare în afara intervalului e ignorată, iar votul
  * acela nu se numără.
  */
 const frac = (p) => (Number.isFinite(p) && p >= 0 && p <= 1 ? p : null);
 
+/**
+ * Probabilitatea unei selecții din grila unui reviewer. Completează din
+ * complement când reviewerul a dat doar partea opusă (Sub = 1 − Peste pe
+ * aceeași linie, BTTS Nu = 1 − BTTS Da, 1X = 1 + X).
+ */
 export function probFor(probs, selection) {
   if (!probs || !selection) return null;
   const direct = frac(probs[selection]);
@@ -96,15 +96,6 @@ export function coverageGaps(sourcesChecked) {
 }
 
 /**
- * Dosarul validat: un meci trece la vot doar dacă TOȚI validatorii au acoperit
- * toate sursele și nu rămâne nicio dispută blocantă nerezolvată.
- *
- * validator: { validator: "v1", matches: [{ slug, sources_checked: [...],
- *              data_checks: [{ field, ours, found, source, severity: "blocking"|"minor" }] }] }
- * resolutions: [{ slug, field, resolved_value, source, note }] — orchestratorul
- *   recitește sursa primară (statistica oficială PredictCamp întâi) și notează aici.
- */
-/**
  * Un agent reluat (validator sau votant) scrie un fișier nou cu același nume
  * doar pentru meciurile refăcute. Îl comasăm după nume: pe fiecare slug câștigă
  * ultima intrare. Altfel reluarea ar număra ca agent în plus, iar intrarea veche
@@ -123,8 +114,44 @@ export function mergeByName(entries, nameKey, listKey) {
   return [...byName.values()];
 }
 
+/**
+ * Dosarul validat: un meci trece la vot doar dacă TOȚI validatorii au acoperit
+ * toate sursele și nu rămâne nicio dispută blocantă nerezolvată.
+ *
+ * validator: { validator: "v1", matches: [{ slug, sources_checked: [...],
+ *              data_checks: [{ field, ours, found, source, severity: "blocking"|"minor" }] }] }
+ * resolutions: [{ slug, field, resolved_value, source, note }] — orchestratorul
+ *   recitește sursa primară (statistica oficială PredictCamp întâi) și notează aici.
+ *
+ * O reluare înlocuiește acoperirea surselor, dar nu șterge o dispută blocantă
+ * raportată mai devreme de același validator pe același meci: dacă reluarea nu
+ * mai menționează câmpul, disputa veche rămâne și se lămurește din sursa primară.
+ */
 export function validateDossier(slugs, rawValidators, { resolutions = [], minValidators = 3 } = {}) {
-  const validators = mergeByName(rawValidators, 'validator', 'matches');
+  const earlierBlocking = new Map();
+  for (const v of rawValidators ?? []) {
+    for (const m of v?.matches ?? []) {
+      for (const c of m?.data_checks ?? []) {
+        if (c?.severity !== 'blocking') continue;
+        const key = `${v.validator}|${m.slug}`;
+        earlierBlocking.set(key, [...(earlierBlocking.get(key) ?? []), c]);
+      }
+    }
+  }
+  const validators = mergeByName(rawValidators, 'validator', 'matches').map((v) => ({
+    ...v,
+    matches: (v.matches ?? []).map((m) => {
+      const own = m.data_checks ?? [];
+      const fields = new Set(own.map((c) => c.field));
+      const carried = [];
+      for (const c of earlierBlocking.get(`${v.validator}|${m.slug}`) ?? []) {
+        if (fields.has(c.field)) continue;
+        fields.add(c.field);
+        carried.push(c);
+      }
+      return carried.length ? { ...m, data_checks: [...own, ...carried] } : m;
+    }),
+  }));
   const resolved = new Set(resolutions.map((r) => `${r.slug}|${r.field}`));
   const out = {};
   for (const slug of slugs) {

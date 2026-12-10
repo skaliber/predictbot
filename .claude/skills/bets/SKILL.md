@@ -651,7 +651,9 @@ PredictCamp, apoi comunicatul clubului sau echipa oficială. Notezi în
 `review-<data>-resolutions.json`
 (`[{ slug, field, resolved_value, source, note }]`). Un meci `incomplete` se
 trimite din nou validatorului care a sărit sursa. Acesta scrie un fișier nou
-(`review-<data>-v<N+1>.json`) cu **același** `validator` și doar meciurile
+(`review-<data>-v<N>.json`, cu N = următorul număr liber după cel mai mare
+existent, ca să nu suprascrie fișierul altui validator) cu **același**
+`validator` și doar meciurile
 refăcute: intrarea lui veche pe acele meciuri e înlocuită, nu numărată ca un
 validator în plus. Niciun meci nu trece la vot fără `validated`.
 

@@ -243,3 +243,39 @@ test('reconcile: același votant în două fișiere contează o singură dată',
   assert.equal(rows[0].verdict, 'insufficient_votes');
   assert.equal(rows[0].votes.length, 1);
 });
+
+test('validateDossier: reluarea care nu mai menționează câmpul nu șterge disputa blocantă veche', () => {
+  const dispute = { field: 'absences_home', ours: 'Salah apt', found: 'Salah OUT', source: 'fotmob', severity: 'blocking' };
+  const vs = [
+    validator('v1'), validator('v2', { sources: ALL.filter((x) => x !== 'fotmob'), checks: [dispute] }), validator('v3'),
+    validator('v2'), // reluarea: acoperire completă, fără data_checks
+  ];
+  const d = validateDossier(['a'], vs);
+  assert.equal(d.a.status, 'disputed');
+  assert.match(d.a.reason, /absences_home/);
+  const fixed = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'absences_home', resolved_value: 'OUT', source: 'club' }] });
+  assert.equal(fixed.a.status, 'validated');
+});
+
+test('scripts/reviewPanel: fișierele se citesc în ordine numerică (v10 după v9), nu lexicografică', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const date = '2026-12-10';
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  write(`picks-${date}.json`, [{ slug: 'a', selection: 'Over 1.5', prob: 0.85, odds: 1.25 }]);
+  write(`review-${date}-v1.json`, validator('v1'));
+  write(`review-${date}-v2.json`, validator('v2', { sources: ALL.filter((x) => x !== 'fotmob') }));
+  write(`review-${date}-v3.json`, validator('v3'));
+  write(`review-${date}-v10.json`, validator('v2')); // reluarea lui v2
+  const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.dossier.a.status, 'validated');
+  assert.equal(out.counts.validators, 3);
+  assert.equal(out.counts.validator_files, 4);
+});

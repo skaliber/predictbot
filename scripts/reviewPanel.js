@@ -26,9 +26,19 @@ if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
   process.exit(2);
 }
 const dir = args.dir ?? 'data/external';
-const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+const read = (f) => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+  } catch (err) {
+    console.error(`nu pot citi ${path.join(dir, f)}: ${err.message}`);
+    process.exit(1);
+  }
+};
 const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-const pickFiles = (re) => files.filter((f) => re.test(f)).sort().map(read);
+// Ordinea contează: la reluări câștigă ultimul fișier, deci v10 trebuie să vină
+// după v9, nu între v1 și v2 (sortarea lexicografică le amestecă).
+const fileNo = (f) => Number(/(\d+)\.json$/.exec(f)?.[1] ?? 0);
+const pickFiles = (re) => files.filter((f) => re.test(f)).sort((a, b) => fileNo(a) - fileNo(b)).map(read);
 
 const picks = files.includes(`picks-${date}.json`) ? read(`picks-${date}.json`) : [];
 const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`));
@@ -47,7 +57,13 @@ const safe = buildSafeSlip(safeLegs);
 const out = {
   date,
   stage: new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators' : !votes.length ? 'awaiting_votes' : 'decided',
-  counts: { picks: picks.length, validators: validators.length, votes: votes.length },
+  counts: {
+    picks: picks.length,
+    validators: new Set(validators.map((v) => v.validator)).size,
+    votes: new Set(votes.map((v) => v.voter)).size,
+    validator_files: validators.length,
+    vote_files: votes.length,
+  },
   dossier, decision, safe_slip: safe,
 };
 
@@ -57,7 +73,7 @@ if (!args.markdown) {
   const pct = (x) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`);
   const cell = (x) => String(x ?? '—').replace(/\|/g, '\\|').replace(/\n/g, ' ');
   const L = [`## Panel de review — ${date} (${out.stage})`, ''];
-  L.push(`Validatori: ${validators.length} · votanți: ${votes.length} · pick-uri: ${picks.length}`, '');
+  L.push(`Validatori: ${out.counts.validators} · votanți: ${out.counts.votes} · pick-uri: ${picks.length}`, '');
   L.push('### Etapa 1 — dosarul de date', '', '| Meci | Stare | Detaliu |', '|---|---|---|');
   for (const [slug, d] of Object.entries(dossier)) L.push(`| ${cell(slug)} | ${d.status} | ${cell(d.reason)} |`);
   if (votes.length) {
