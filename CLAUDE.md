@@ -240,6 +240,17 @@ goluri doar cu `granular_source` predictcamp sau scores24; fără `--detail` nu
 intră niciunul. `verify_list` include și
 favoriții ≥60% excluși de motor.
 
+**Pipeline-ul pe meci** (`src/bot/marketMatrix.js`, `src/bot/matchPipeline.js`,
+`scripts/matchPipeline.js`, Pasul 3c+). Fiecare meci din raport trece prin
+aceleași etape (motor, fișă, granular, scores24, FotMob, presă, cote 1X2 și pe
+goluri), iar fiecare piață primește un rând în matrice: probabilitatea din
+fiecare sursă, `prob_eval` = minimul lor, cea mai bună cotă reală, EV și un
+verdict cu motiv. Rezultatul e `data/pipeline/<data>/<slug>.json` plus
+`index.json`. `picks-<data>.json` se generează din matrice (`--write-picks`)
+doar cu gate-ul complet, iar `reviewPanel --pipeline=<dir>` refuză un fișier
+de pick-uri căruia îi lipsește un candidat (`--no-pipeline` doar explicit).
+Cotele pe goluri citite la casă intră prin `data/external/odds-<data>.json`.
+
 **Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,
 `src/bot/fiveDollarCheck.js`, `scripts/fiveDollarOdds.js`). Cheia e
 `FIVE_DOLAR_APIKEY` (cu un singur L, așa e setată în env). Planul Free are **60

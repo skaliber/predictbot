@@ -5,7 +5,9 @@
  * cartonașe, totaluri și handicap PredictCamp, plus calculul propriu
  * (src/bot/ownEstimate.js) — ca nicio alegere să nu se bazeze pe un singur model.
  *
- *   node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--slugs=a,b] [--markdown]
+ *   node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--all | --slugs=a,b] [--markdown]
+ *
+ * `--all` = fiecare meci din raport (pipeline-ul /bets cere fișa pe toate, nu doar pe `verify_list`).
  *
  * Costă 5 cereri PredictCamp per meci (models, context, granular, trends, totals).
  *
@@ -34,13 +36,13 @@ const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
   .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
 if (!args.report) {
-  process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--slugs=a,b] [--scores24-form=<fișier.json>] [--markdown]\n');
+  process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--all | --slugs=a,b] [--scores24-form=<fișier.json>] [--markdown]\n');
   process.exit(2);
 }
 const report = JSON.parse(readFileSync(args.report, 'utf8'));
 const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
 const s24form = args['scores24-form'] ? JSON.parse(readFileSync(args['scores24-form'], 'utf8')) : {};
-const slugs = args.slugs ? String(args.slugs).split(',') : (report.verify_list ?? verifyList(all));
+const slugs = args.slugs ? String(args.slugs).split(',') : args.all ? all.map((c) => c.slug) : (report.verify_list ?? verifyList(all));
 
 const safe = async (fn) => { try { return await fn(); } catch (e) { return { error: e.code ?? e.status ?? e.message }; } };
 const data = (x) => (x && !x.error ? (x.data ?? x) : null);
@@ -123,7 +125,9 @@ function digest(c, raw) {
     handicap: tot?.handicap?.available ? tot.handicap.lines.map((l) => ({ line: l.line, home: l.home_win_pct, push: l.push_pct, away: l.away_win_pct })) : null,
     own: own ? {
       home: r1(own.home_win), draw: r1(own.draw), away: r1(own.away_win), over25: r1(own.over25), btts: r1(own.btts_yes),
+      over15: r1(own.over15), over35: r1(own.over35),
       home_minus_1_5: r1(own.handicap.home_minus_1_5), away_minus_1_5: r1(own.handicap.away_minus_1_5),
+      home_over_1_5: r1(own.team_totals.home_over_1_5), away_over_1_5: r1(own.team_totals.away_over_1_5),
     } : null,
     own_vs_favourite: own && fav ? ownGap(fav.side, own, fav.prob) : null,
     own_vs_engine_pick: own && c.pick ? ownGap(c.pick.selection, own, c.pick.prob_pct / 100) : null,

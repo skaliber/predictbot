@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+/**
+ * Pipeline-ul /bets pe fiecare meci: etape + matricea completă de piețe,
+ * câte un JSON per meci (src/bot/matchPipeline.js, src/bot/marketMatrix.js).
+ *
+ *   node scripts/matchPipeline.js --report=<betslips.json> --detail=<matchDetail.json> --date=YYYY-MM-DD \
+ *     [--dir=data/external] [--out=data/pipeline] [--write-picks] [--markdown] [--now=<ISO>]
+ *
+ * Citește din --dir, dacă există: scores24-<data>.json, 5dollar-<data>.json,
+ * playerelo-<data>.json și odds-<data>.json (cotele citite la casă:
+ * { "<slug>": { "source": "betano", "odds": { "Under 3.5": 1.56 } } } sau
+ * { "<slug>": { "unavailable": "<motiv>" } }).
+ *
+ * Scrie <out>/<data>/<slug>.json și <out>/<data>/index.json. Cu --write-picks
+ * scrie <dir>/picks-<data>.json din matrice, dar numai când gate-ul e complet.
+ * Ieșire: 0 = complet, 3 = etape lipsă (lista e pe stderr și în index.json).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { buildMatchRecord, pipelineGate, picksFromRecords, STAGES } from '../src/bot/matchPipeline.js';
+
+const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
+  .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
+const date = args.date;
+if (typeof args.report !== 'string' || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  process.stderr.write('Folosire: node scripts/matchPipeline.js --report=<betslips.json> --detail=<matchDetail.json> --date=YYYY-MM-DD [--dir=data/external] [--out=data/pipeline] [--write-picks] [--markdown] [--now=<ISO>]\n');
+  process.exit(2);
+}
+const dir = typeof args.dir === 'string' ? args.dir : 'data/external';
+const outDir = path.join(typeof args.out === 'string' ? args.out : 'data/pipeline', date);
+const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+const optional = (f) => (fs.existsSync(path.join(dir, f)) ? readJson(path.join(dir, f)) : null);
+
+const report = readJson(args.report);
+// --detail poate primi mai multe fișiere (ex. o rerulare cu --slugs): ultimul câștigă.
+const detail = {};
+for (const f of typeof args.detail === 'string' ? args.detail.split(',') : []) Object.assign(detail, readJson(f).matches ?? {});
+const s24 = optional(`scores24-${date}.json`)?.matches ?? {};
+const fd = optional(`5dollar-${date}.json`)?.matches ?? {};
+const pe = optional(`playerelo-${date}.json`)?.matches ?? {};
+const manual = optional(`odds-${date}.json`) ?? {};
+const now = typeof args.now === 'string' ? Date.parse(args.now) : Date.now();
+
+const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
+const decisions = new Map((report.decisions ?? []).map((d) => [d.slug, d]));
+// Toate meciurile: din raport, plus orice meci din fișă care n-ar fi în raport.
+const slugs = [...new Set([...all.map((c) => c.slug), ...Object.keys(detail)])];
+
+fs.mkdirSync(outDir, { recursive: true });
+const records = slugs.map((slug) => {
+  const rec = buildMatchRecord({
+    slug,
+    candidate: all.find((c) => c.slug === slug) ?? null,
+    detail: detail[slug] ?? null,
+    external: s24[slug] ?? null,
+    fiveDollar: fd[slug] ?? null,
+    playerElo: pe[slug] ?? null,
+    manualOdds: manual[slug] ?? null,
+    decision: decisions.get(slug) ?? null,
+    now,
+  });
+  fs.writeFileSync(path.join(outDir, `${slug}.json`), JSON.stringify({ generated_at: new Date().toISOString(), date, ...rec }, null, 2));
+  return rec;
+});
+const gate = pipelineGate(records);
+const picks = picksFromRecords(records);
+const index = {
+  generated_at: new Date().toISOString(),
+  date,
+  gate,
+  totals: records.reduce((t, r) => { for (const [k, v] of Object.entries(r.summary)) t[k] = (t[k] ?? 0) + v; return t; }, {}),
+  matches: records.map((r) => ({ slug: r.slug, match: r.match, complete: r.complete, blocking: r.blocking, summary: r.summary,
+    stages: Object.fromEntries(Object.entries(r.stages).map(([k, v]) => [k, v.status])) })),
+  candidates: picks,
+  no_odds_high: records.flatMap((r) => r.markets.filter((m) => m.verdict === 'fara_cota').map((m) => ({ slug: r.slug, selection: m.selection, prob: m.prob_eval, min_odds: m.min_odds }))),
+};
+fs.writeFileSync(path.join(outDir, 'index.json'), JSON.stringify(index, null, 2));
+
+if (args['write-picks']) {
+  if (!gate.complete) process.stderr.write(`matchPipeline: NU scriu picks-${date}.json — ${gate.incomplete} meciuri au etape lipsă\n`);
+  else {
+    fs.writeFileSync(path.join(dir, `picks-${date}.json`), JSON.stringify(picks, null, 2));
+    process.stderr.write(`matchPipeline: ${picks.length} pick-uri scrise în ${path.join(dir, `picks-${date}.json`)}\n`);
+  }
+}
+
+if (args.markdown) {
+  const mark = { ok: '✅', partial: '◐', unavailable: '—', skipped: '·', missing: '❌' };
+  const L = [`### Pipeline ${date}: ${records.length} meciuri, ${gate.complete ? 'toate etapele făcute' : `${gate.incomplete} incomplete`}`, '',
+    `| Meci | ${STAGES.join(' | ')} | valoare | sigur | fără cotă | respins |`, `|---|${STAGES.map(() => '---').join('|')}|---|---|---|---|`];
+  for (const r of records) {
+    L.push(`| ${r.match.home ?? r.slug} – ${r.match.away ?? ''} | ${STAGES.map((k) => mark[r.stages[k].status] ?? r.stages[k].status).join(' | ')} | ${r.summary.candidat_valoare} | ${r.summary.candidat_sigur} | ${r.summary.fara_cota} | ${r.summary.respins} |`);
+  }
+  L.push('', '`✅` făcut · `◐` parțial · `—` sursa n-are date (motiv în JSON) · `·` în afara listei scurte · `❌` lipsă, blochează panelul');
+  if (picks.length) {
+    L.push('', '### Candidați din matrice', '', '| Meci | Selecție | Tip | Cotă | Sursa cotei | Șansă prudentă | EV |', '|---|---|---|---|---|---|---|');
+    for (const p of picks) L.push(`| ${p.label.split(':')[0]} | ${p.selection} | ${p.kind} | ${p.odds}${p.odds_estimated ? '*' : ''} | ${p.odds_source} | ${Math.round(p.prob * 1000) / 10}% | ${p.ev_pct}% |`);
+    L.push('', '`*` cotă calculată din 1X2 — se verifică la casă.');
+  }
+  if (index.no_odds_high.length) {
+    L.push('', '### Șansă ≥ 80%, fără cotă găsită', '', '| Meci | Selecție | Șansă prudentă | Cotă minimă pentru valoare |', '|---|---|---|---|');
+    for (const x of index.no_odds_high) L.push(`| ${x.slug} | ${x.selection} | ${Math.round(x.prob * 1000) / 10}% | ${x.min_odds} |`);
+  }
+  if (!gate.complete) {
+    L.push('', '### Etape lipsă (blochează panelul)', '');
+    for (const b of gate.blocking) L.push(`- ${b.slug} · **${b.stage}**: ${b.reason}`);
+  }
+  process.stdout.write(`${L.join('\n')}\n`);
+}
+process.stderr.write(`matchPipeline: ${records.length} meciuri, ${index.totals.evaluated ?? 0} piețe evaluate, ${picks.length} candidați, ${gate.incomplete} incomplete → ${outDir}\n`);
+process.exit(gate.complete ? 0 : 3);

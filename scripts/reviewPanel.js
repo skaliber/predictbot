@@ -3,7 +3,7 @@
  * Panelul de review pentru /bets: dosarul validat (etapa 1), voturile oarbe
  * (etapa 2) și decizia (etapa 3), plus biletul „sigur" din ce a trecut.
  *
- *   node scripts/reviewPanel.js --date=2026-12-10 [--dir=data/external] [--detail=<matchDetail.json>[,<alt.json>]] [--markdown]
+ *   node scripts/reviewPanel.js --date=2026-12-10 --pipeline=data/pipeline/2026-12-10 [--dir=data/external] [--detail=<matchDetail.json>[,<alt.json>]] [--markdown]
  *
  * Citește din --dir:
  *   picks-<data>.json              [{ slug, selection, prob, odds, label }] — pick-urile motorului
@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateDossier, reconcile, buildSafeBuilders, granularGate, isGoalsSelection } from '../src/bot/reviewPanel.js';
+import { picksCoverage } from '../src/bot/matchPipeline.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -24,7 +25,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }));
 const date = args.date;
 if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD [--dir=data/external] [--markdown]');
+  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD --pipeline=data/pipeline/<data> | --no-pipeline [--dir=data/external] [--detail=<matchDetail.json>] [--markdown]');
   process.exit(2);
 }
 if (args.dir !== undefined && (typeof args.dir !== 'string' || !args.dir)) {
@@ -76,6 +77,35 @@ const badPick = picks.findIndex((p) => !p || typeof p !== 'object' || Array.isAr
 if (badPick >= 0) {
   console.error(`${path.join(dir, `picks-${date}.json`)}: intrarea ${badPick} trebuie să fie un obiect { slug, selection, prob, odds }, cu slug și selection nevide`);
   process.exit(1);
+}
+// Gate-ul pipeline-ului (scripts/matchPipeline.js): fără toate etapele făcute pe
+// fiecare meci, sau cu candidați ai matricei lipsă din picks, panelul nu pornește.
+// Excepția trebuie cerută explicit (--no-pipeline) și apare în raport.
+if (args.pipeline === undefined && !args['no-pipeline']) {
+  console.error(`lipsește --pipeline=data/pipeline/${date} (sau --no-pipeline, explicit): picks trebuie să vină din matrice`);
+  process.exit(2);
+}
+let pipelineCoverage = null;
+if (typeof args.pipeline === 'string') {
+  const pdir = args.pipeline;
+  let index;
+  try { index = JSON.parse(fs.readFileSync(path.join(pdir, 'index.json'), 'utf8')); } catch (err) {
+    console.error(`nu pot citi ${path.join(pdir, 'index.json')}: ${err.message} — rulează întâi scripts/matchPipeline.js`);
+    process.exit(1);
+  }
+  if (!index.gate?.complete) {
+    console.error(`pipeline incomplet: ${index.gate?.incomplete ?? '?'} meciuri cu etape lipsă — panelul nu pornește:`);
+    for (const b of index.gate?.blocking ?? []) console.error(`  ${b.slug} · ${b.stage}: ${b.reason}`);
+    process.exit(3);
+  }
+  const records = index.matches.map((m) => JSON.parse(fs.readFileSync(path.join(pdir, `${m.slug}.json`), 'utf8')));
+  pipelineCoverage = picksCoverage(picks, records);
+  if (!pipelineCoverage.ok) {
+    console.error(`picks-${date}.json nu acoperă candidații matricei (${pipelineCoverage.missing.length} lipsă):`);
+    for (const m of pipelineCoverage.missing) console.error(`  ${m.slug} · ${m.selection} (${m.kind})`);
+    console.error('regenerează-l cu scripts/matchPipeline.js --write-picks');
+    process.exit(3);
+  }
 }
 const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`), 'validator', 'matches');
 const resolutions = files.includes(`review-${date}-resolutions.json`) ? readList(`review-${date}-resolutions.json`) : [];
@@ -174,6 +204,8 @@ const valueBets = decision.rows
 const out = {
   date,
   stage,
+  // null = rulat cu --no-pipeline: pick-urile n-au fost verificate față de matrice.
+  pipeline: pipelineCoverage ? { ok: pipelineCoverage.ok, extra: pipelineCoverage.extra } : null,
   counts: {
     picks: picks.length,
     validators: new Set(validators.map((v) => v.validator)).size,
