@@ -703,8 +703,9 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
   pe linia pick-ului; altfel `insufficient_votes`, care nu e o decizie.
 - Etapele din raport (`stage`): `awaiting_validators` → `awaiting_validation`
   (un pick e pe un meci nevalidat) → `awaiting_picks` (lipsește
-  `picks-<data>.json` sau un pick e `invalid_pick`: îl scrii / corectezi;
-  apare și înainte de vot) → `awaiting_votes` →
+  `picks-<data>.json`, lista e goală sau un pick e `invalid_pick`: îl scrii /
+  corectezi; apare și înainte de vot, cu intrările în `invalid_picks`) →
+  `awaiting_votes` →
   `decided`. Doar la `decided` prezinți decizia și biletul sigur ca finale.
 - `confirmed`: majoritatea votanților dă peste pragul cotei (1/cotă) **și**
   probabilitatea finală, **mediana** dintre noi și ei, rămâne peste prag. Pe ea
@@ -712,7 +713,10 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 - `half_stake`: o minoritate susține, deci miză pe jumătate sau rezervă.
   `dropped`: nimeni nu susține. `not_validated`: datele nu au trecut etapa 1.
   `invalid_pick`: `prob` lipsește sau nu e număr, ori `odds` e scrisă dar nu e
-  număr, în `picks-<data>.json`; corectezi fișierul și rulezi din nou.
+  un număr > 1 (0 = fără cotă), în `picks-<data>.json`; corectezi fișierul și
+  rulezi din nou.
+- O grilă de vot cu măcar o valoare peste 1 e citită ca procente și nu se
+  numără deloc (un „1" din ea ar fi altfel certitudine).
 - „Găsite de votanți, nu de noi” (≥ 2 votanți): nu se adaugă direct. Trec
   întâi prin motor, `matchDetail` și pragul `minOdds`.
 - Prezinți în tabel și voturile, și motivul. Dacă votanții au schimbat

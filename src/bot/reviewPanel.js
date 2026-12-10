@@ -59,7 +59,10 @@ const frac = (p) => asFraction(p);
  * aceeași linie, BTTS Nu = 1 − BTTS Da, 1X = 1 + X).
  */
 export function probFor(probs, selection) {
-  if (!probs || !selection) return null;
+  if (!probs || typeof probs !== 'object' || !selection) return null;
+  // O grilă cu măcar o valoare peste 1 e scrisă în procente: atunci și un „1"
+  // din ea înseamnă 1%, nu certitudine. Toată grila e inutilizabilă, nu doar cheia.
+  if (Object.values(probs).some((v) => parseNum(v) > 1)) return null;
   const direct = frac(probs[selection]);
   if (direct !== null) return direct;
 
@@ -195,6 +198,9 @@ export function validateDossier(slugs, rawValidators, { resolutions: rawResoluti
       // De la cea mai nouă la cea mai veche: pe un câmp raportat de mai multe ori
       // rămâne ultima citire, nu prima (valoarea veche ar fi depășită).
       for (const c of [...(earlierBlocking.get(`${v.validator}|${m.slug}`) ?? [])].reverse()) {
+        // O dispută fără câmp nu se poate rezolva dintr-o notă: singura ieșire e
+        // reluarea validatorului, deci reluarea o înlocuiește, nu o moștenește.
+        if (!c.field) continue;
         if (fields.has(c.field)) continue;
         fields.add(c.field);
         carried.push(c);
@@ -223,13 +229,16 @@ export function validateDossier(slugs, rawValidators, { resolutions: rawResoluti
     });
     const incomplete = per.filter((p) => p.missing_sources.length);
     const checks = per.flatMap((p) => p.checks);
-    // O dispută fără câmp nu se rezolvă dintr-o notă: se reia validatorul, cu câmpul numit.
-    const openDisputes = checks.filter((c) => isBlocking(c) && (!c.field || !resolved.has(key(slug, c.field, c.found))));
-    // Rezolvări care dau dreptate validatorului: pick-ul nostru e calculat pe date greșite.
     const same = (a, b) => JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+    // Un check pe care validatorul a găsit exact valoarea noastră nu e o dispută,
+    // oricare ar fi severitatea (ex. câmpul listat ca „blocking" fiindcă e lot/scor).
+    const agrees = (c) => c.ours !== undefined && c.ours !== null && same(c.ours, c.found);
+    // O dispută fără câmp nu se rezolvă dintr-o notă: se reia validatorul, cu câmpul numit.
+    const openDisputes = checks.filter((c) => isBlocking(c) && !agrees(c) && (!c.field || !resolved.has(key(slug, c.field, c.found))));
+    // Rezolvări care dau dreptate validatorului: pick-ul nostru e calculat pe date greșite.
     // Pe aceeași dispută câștigă ultima rezolvare (ca la fișierele reluate): o
     // intrare veche fără picks_updated nu ține meciul în stale_pick pentru totdeauna.
-    const stale = checks.filter((c) => isBlocking(c) && c.field).flatMap((c) => resolutions
+    const stale = checks.filter((c) => isBlocking(c) && !agrees(c) && c.field).flatMap((c) => resolutions
       .filter((r) => r && typeof r === 'object' && key(r.slug, r.field, r.found) === key(slug, c.field, c.found))
       .slice(-1)
       .filter((r) => !same(r.resolved_value, c.ours) && r.picks_updated !== true)
@@ -295,8 +304,8 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
   // picks-<data>.json e scris de agent: o intrare null nu trebuie să arunce.
   const pickList = (Array.isArray(picks) ? picks : []).filter((p) => p && typeof p === 'object');
   const rows = pickList.map((raw) => {
-    // O cotă ≤ 1 (ex. 0 pus în loc de „lipsește") nu e cotă: pragul ar cădea pe
-    // 50%, iar EV-ul ar ieși −100% pe un pick „confirmed".
+    // O cotă ≤ 1 nu e cotă: pragul ar cădea pe 50%, iar EV-ul ar ieși −100% pe un
+    // pick „confirmed". 0 (pus în loc de „lipsește") = fără cotă; restul e invalid_pick.
     const odds = num(raw.odds);
     const pick = { ...raw, odds: Number.isFinite(odds) && odds > 1 ? odds : undefined, prob: num(raw.prob) };
     const d = dossier?.[pick.slug];
@@ -327,11 +336,12 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
       // ar trece confirmat pe voturi singure. Se corectează picks-<data>.json.
       verdict = 'invalid_pick';
       reason = `șansa noastră lipsește sau nu e număr (prob=${JSON.stringify(raw.prob ?? null)}) — corectează picks-<data>.json`;
-    } else if (raw.odds !== undefined && raw.odds !== null && raw.odds !== '' && !Number.isFinite(odds)) {
-      // O cotă scrisă greșit („@1.33", true) nu e „fără cotă": pick-ul ar trece
-      // confirmat pe pragul de 50% și ar ieși tacit din biletul sigur.
+    } else if (raw.odds !== undefined && raw.odds !== null && raw.odds !== '' && !(odds === 0 || (Number.isFinite(odds) && odds > 1))) {
+      // O cotă scrisă greșit („@1.33", true, 0.81, 1) nu e „fără cotă": pick-ul ar
+      // trece confirmat pe pragul de 50% și ar ieși tacit din biletul sigur.
+      // Doar 0 (pus explicit în loc de „lipsește") înseamnă fără cotă.
       verdict = 'invalid_pick';
-      reason = `cota nu e număr (odds=${JSON.stringify(raw.odds)}) — corectează picks-<data>.json`;
+      reason = `cota nu e număr > 1 (odds=${JSON.stringify(raw.odds)}) — corectează picks-<data>.json`;
     } else if (voted.length < minVotes) {
       verdict = 'insufficient_votes';
       reason = `doar ${voted.length} voturi din ${votes.length} — nu poate fi SAFE`;

@@ -109,12 +109,13 @@ const pendingSlugs = [...new Set([
 // `invalid_pick` cere corectarea picks-<data>.json: biletul sigur s-ar compune
 // altfel fără un leg care, corectat, poate intra în el.
 const invalidPicks = reconciled.rows.filter((r) => r.verdict === 'invalid_pick');
-// Fără picks-<data>.json nu există ce decide: „decided" cu zero rânduri ar
-// ascunde un fișier uitat (biletul sigur n-ar avea din ce să se compună).
-const hasPicksFile = files.includes(`picks-${date}.json`);
+// Fără picks-<data>.json (sau cu o listă goală) nu există ce decide: „decided"
+// cu zero rânduri ar ascunde un fișier uitat (biletul sigur n-ar avea din ce să
+// se compună).
+const hasPicks = picks.length > 0;
 const stage = new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators'
   : unvalidated.length ? 'awaiting_validation'
-    : !hasPicksFile || invalidPicks.length ? 'awaiting_picks'
+    : !hasPicks || invalidPicks.length ? 'awaiting_picks'
       : new Set(votes.map((v) => v.voter)).size < 3 || pendingSlugs.length ? 'awaiting_votes' : 'decided';
 // Biletul sigur se compune doar din decizia finală, nu din una provizorie.
 const safe = stage === 'decided'
@@ -131,6 +132,9 @@ const out = {
     validator_files: validators.length,
     vote_files: votes.length,
   },
+  // Înainte de vot decizia e goală: pick-urile invalide se listează separat,
+  // ca `awaiting_picks` să spună și ce intrare trebuie corectată.
+  invalid_picks: invalidPicks.map((r) => ({ slug: r.slug, selection: r.selection, reason: r.reason })),
   dossier, decision, safe_slip: safe,
 };
 
@@ -143,6 +147,10 @@ if (!args.markdown) {
   L.push(`Validatori: ${out.counts.validators} · votanți: ${out.counts.votes} · pick-uri: ${picks.length}`, '');
   L.push('### Etapa 1 — dosarul de date', '', '| Meci | Stare | Detaliu |', '|---|---|---|');
   for (const [slug, d] of Object.entries(dossier)) L.push(`| ${cell(slug)} | ${d.status} | ${cell(d.reason)} |`);
+  if (out.invalid_picks.length) {
+    L.push('', '**Pick-uri invalide** (corectează picks-<data>.json):');
+    for (const r of out.invalid_picks) L.push(`- ${r.slug}: ${r.selection} — ${r.reason}`);
+  }
   if (votes.length) {
     L.push('', '### Etapa 2–3 — vot orb și decizie', '', '| Meci | Pick | Cotă | Noi | Votanți | Final | EV | Verdict |', '|---|---|---|---|---|---|---|---|');
     for (const r of decision.rows) {

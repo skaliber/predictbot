@@ -767,3 +767,64 @@ test('validateDossier: o rezolvare fără resolved_value nu închide disputa', (
   const d = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'corners_home', found: 4, note: 'ale noastre corecte' }] });
   assert.equal(d.a.status, 'disputed');
 });
+
+test('validateDossier: o dispută fără câmp se închide la reluarea validatorului, nu rămâne moștenită', () => {
+  const first = validator('v1', { checks: [{ ours: 6, found: 4, source: 'fotmob', severity: 'blocking' }] });
+  const rerun = validator('v1', { checks: [{ field: 'corners_home', ours: 6, found: 4, source: 'fotmob', severity: 'blocking' }] });
+  const res = { slug: 'a', field: 'corners_home', found: 4, resolved_value: 6, source: 'predictcamp_stats' };
+  assert.equal(validateDossier(['a'], [first, validator('v2'), validator('v3')]).a.status, 'disputed');
+  assert.equal(validateDossier(['a'], [first, validator('v2'), validator('v3'), rerun], { resolutions: [res] }).a.status, 'validated');
+  assert.equal(validateDossier(['a'], [first, validator('v2'), validator('v3'), validator('v1')]).a.status, 'validated');
+});
+
+test('validateDossier: un check „blocking" care găsește valoarea noastră nu e dispută', () => {
+  const vs = [
+    validator('v1', { checks: [{ field: 'corners_home', ours: 6, found: '6', source: 'predictcamp', severity: 'blocking' }] }),
+    validator('v2'), validator('v3'),
+  ];
+  assert.equal(validateDossier(['a'], vs).a.status, 'validated');
+  // fără `ours` nu se poate spune că e acord: rămâne dispută
+  const noOurs = [validator('v1', { checks: [{ field: 'status', found: 'postponed', source: 'fotmob', severity: 'blocking' }] }), validator('v2'), validator('v3')];
+  assert.equal(validateDossier(['a'], noOurs).a.status, 'disputed');
+});
+
+test('reconcile: o cotă scrisă între 0 și 1 (sau 1) → invalid_pick; doar 0 înseamnă fără cotă', () => {
+  const votes = [vote('a1', { 'Over 1.5': 0.9 }), vote('a2', { 'Over 1.5': 0.9 }), vote('a3', { 'Over 1.5': 0.9 })];
+  for (const odds of [0.81, 1, '1', -1.5]) {
+    const { rows } = reconcile([{ slug: 'a', selection: 'Over 1.5', prob: 0.85, odds }], votes, { dossier: okDossier() });
+    assert.equal(rows[0].verdict, 'invalid_pick', `odds=${odds}`);
+  }
+  const { rows } = reconcile([{ slug: 'a', selection: 'Over 1.5', prob: 0.85, odds: 0 }], votes, { dossier: okDossier() });
+  assert.equal(rows[0].verdict, 'confirmed');
+});
+
+test('probFor: o grilă în procente e ignorată întreagă — un „1" din ea nu devine certitudine', () => {
+  assert.equal(probFor({ 'Over 1.5': 78, 'Over 4.5': 1 }, 'Over 4.5'), null);
+  assert.equal(probFor({ 'Over 1.5': 78, 'Over 4.5': 1 }, 'Under 4.5'), null);
+  assert.equal(probFor({ 'Over 1.5': 0.78, 'Over 4.5': 0.1 }, 'Under 4.5'), 0.9);
+});
+
+test('scripts/reviewPanel: listă de pick-uri goală → awaiting_picks; pick-ul invalid e numit înainte de vot', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const date = '2026-12-10';
+  const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
+  const run = ({ picks, votes = true }) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+    const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+    write(`picks-${date}.json`, picks);
+    for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
+    if (votes) for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, vote(a, { 'Over 1.5': 0.9 }));
+    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+    fs.rmSync(dir, { recursive: true, force: true });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  assert.equal(run({ picks: [] }).stage, 'awaiting_picks');
+  const early = run({ picks: [{ slug: 'a', selection: 'Over 1.5', prob: 64, odds: 1.3 }], votes: false });
+  assert.equal(early.stage, 'awaiting_picks');
+  assert.equal(early.invalid_picks.length, 1);
+  assert.equal(early.invalid_picks[0].slug, 'a');
+});
