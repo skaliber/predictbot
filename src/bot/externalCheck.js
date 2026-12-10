@@ -122,7 +122,7 @@ const ouLine = (u) => {
 /** O singură piață (fără conector), pe textul cu echipele marcate. */
 function parseOne(u, forcedSide) {
   if (!u) return unparsed('gol');
-  if (/\b(first|second|1st|2nd) half\b|half[- ]?time|\bht\b/.test(u)) return unparsed('piață pe repriză');
+  if (/\b(first|second|1st|2nd)[- ]half\b|half[- ]?time|\bht\b/.test(u)) return unparsed('piață pe repriză');
   const side = forcedSide ?? sideOfMasked(u);
   const ou = ouLine(u);
 
@@ -372,21 +372,31 @@ export function fotmobAbsences(fm) {
 }
 
 const lastName = (s) => norm(s).split(' ').filter(Boolean).pop() ?? '';
+const nameTokens = (s) => norm(s).split(/[\s-]+/).filter(Boolean);
+/**
+ * Același jucător în două surse: același nume de familie, sau unul dintre nume
+ * e conținut în celălalt (cu cel puțin două cuvinte): „Khéphren Thuram" = „Khéphren Thuram-Ulien".
+ */
+export function samePlayer(a, b) {
+  if (lastName(a) && lastName(a) === lastName(b)) return true;
+  const A = nameTokens(a), B = nameTokens(b);
+  const [small, big] = A.length <= B.length ? [A, new Set(B)] : [B, new Set(A)];
+  return small.length >= 2 && small.every((t) => big.has(t));
+}
 
 /** Joins the absences from two sources; the same player (team + last name) appears once, keeping the strictest form. */
 export function mergeAbsences(a = [], b = []) {
   const rank = { out: 2, doubtful: 1, returned: 0 };
-  const byKey = new Map();
+  const merged = [];
   for (const x of [...a, ...b]) {
     if (!x?.player) continue;
-    const k = `${x.team}|${lastName(x.player)}`;
-    const prev = byKey.get(k);
-    if (!prev) { byKey.set(k, { ...x }); continue; }
+    const prev = merged.find((p) => p.team === x.team && samePlayer(p.player, x.player));
+    if (!prev) { merged.push({ ...x }); continue; }
     if ((rank[x.status] ?? 0) > (rank[prev.status] ?? 0)) prev.status = x.status;
     prev.key = prev.key || !!x.key;
     prev.source = [...new Set(String(`${prev.source ?? 'scores24'},${x.source ?? 'scores24'}`).split(','))].join(',');
   }
-  return [...byKey.values()];
+  return merged;
 }
 
 /**
@@ -503,7 +513,10 @@ export function weighPick(ours, extIn, { home, away, kickoff = null, marketOdds 
   // PlayerElo: tot doar pe lista scurtă (500 de cereri pe lună)
   const pe = ext?.playerelo ?? null;
   const s24 = !!ext?.found;
-  const verified = s24 || !!fm;
+  // Un bloc FotMob fără XI și fără lista de indisponibili n-a verificat niciun lot.
+  const fmSquad = !!fm && ((fm.lineup_type && fm.lineup_type !== 'unknown')
+    || Array.isArray(fm.home?.unavailable) || Array.isArray(fm.away?.unavailable));
+  const verified = s24 || fmSquad;
   const out = { selection: ours, found: s24 || !!fm || !!fd?.found || !!pe?.found, verified, verdict: 'negăsit',
     pro: [], contra: [], flags: [...pre], relations: [], unparsed: [] };
   if (!s24) {
@@ -579,7 +592,11 @@ export function weighPick(ours, extIn, { home, away, kickoff = null, marketOdds 
   if (side) {
     const opp = side === 'home' ? 'away' : 'home';
     const mine = out_(side), theirsOut = out_(opp);
-    if (mine.some((x) => x.key) || mine.length >= ABSENCE_COUNT) {
+    // Numărul singur nu ajunge: listele FotMob au 3–7 accidentați pe aproape orice club mare,
+    // mulți de lungă durată (deja în cotă). Contează jucătorii cheie, sau un dezavantaj net
+    // de ≥ 2 absențe față de adversar.
+    const netMore = mine.length >= ABSENCE_COUNT && mine.length - theirsOut.length >= 2;
+    if (mine.some((x) => x.key) || netMore) {
       out.flags.push(flag('EXTERNAL_KEY_ABSENCE', 'downgrade',
         `Absențe pe partea pick-ului: ${fmt(mine)}. Motorul nu vede lotul — verifică dacă sunt titulari.`, { absences: mine }));
       out.contra.push(`absențe pe partea noastră: ${fmt(mine)}`);
@@ -676,13 +693,16 @@ const excluded = (w) => !!w?.flags?.some((f) => f.severity === 'exclude');
 export function balanceSieve(play, weighed, { top = 4 } = {}) {
   const out = play.filter((p) => excluded(weighed[p.slug]));
   const kept = play.filter((p) => !excluded(weighed[p.slug]));
-  const clean = kept.filter((p) => !cautious(weighed[p.slug]));
-  const flagged = kept.filter((p) => cautious(weighed[p.slug]));
+  // „Curat" = verificat și fără prudență. Un meci neverificat (fără presă / lot) nu urcă
+  // peste cele cu prudență: rămâne cu ele, în ordinea pieței.
+  const clean = kept.filter((p) => !cautious(weighed[p.slug]) && weighed[p.slug]?.verified);
+  const flagged = kept.filter((p) => !clean.includes(p));
   const ordered = [...clean, ...flagged].slice(0, top);
   const withSieve = ordered.map((p) => ({ ...p, sieve: { prob: p.prob } }));
   return {
     play: ordered.map((p) => ({ slug: p.slug, pick: p.pick, prob: p.prob, caution: cautious(weighed[p.slug]) })),
-    moved_down: flagged.map((p) => p.slug),
+    moved_down: flagged.filter((p) => cautious(weighed[p.slug])).map((p) => p.slug),
+    unverified: flagged.filter((p) => !cautious(weighed[p.slug])).map((p) => p.slug),
     excluded: out.map((p) => p.slug),
     slip2: withSieve.length >= 2 ? slipProbability(withSieve, 2) : null,
     slip3: withSieve.length >= 3 ? slipProbability(withSieve, 3) : null,
@@ -779,7 +799,11 @@ function verification(report, matches, weighed, ctxOf) {
     const c = all.find((x) => x.slug === slug);
     const fav = c ? favourite(c) : null;
     const sel = fav && fav.prob >= VERIFY.favMin ? fav.side : (c?.pick?.selection ?? fav?.side);
-    const w = ext ? (weighed[slug] ?? weighPick(sel, ext, ctxOf(slug))) : null;
+    // Pe un meci de pe bilet, verdictul arătat e al legului jucat; în sită, al pick-ului sitei;
+    // abia altfel cântărim favoritul (≥ 60%) sau pick-ul motorului.
+    const legKey = (report.slips ?? []).flatMap((s) => s.legs ?? [])
+      .map((l) => `${l.slug ?? l.match?.slug}|${l.pick?.selection}`).find((k) => k.startsWith(`${slug}|`) && weighed[k]);
+    const w = ext ? ((legKey && weighed[legKey]) ?? weighed[slug] ?? weighPick(sel, ext, ctxOf(slug))) : null;
     if (!w?.verified) { unverified.push(slug); reasons.set(slug, unverifiedReason(ext, w)); continue; }
     verified.set(slug, w);
   }

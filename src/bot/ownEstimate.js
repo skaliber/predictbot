@@ -30,10 +30,11 @@ export function splitLambdas(granular) {
 export function ownMarkets(lambdaHome, lambdaAway, maxGoals = 10) {
   const m = scoreMatrix(lambdaHome, lambdaAway, maxGoals);
   const base = marketsFromMatrix(m);
-  let homeBy2 = 0, awayBy2 = 0, homeBy3 = 0, home2plus = 0, away2plus = 0, homeCs = 0, awayCs = 0;
+  let homeBy2 = 0, awayBy2 = 0, homeBy3 = 0, home2plus = 0, away2plus = 0, homeCs = 0, awayCs = 0, upTo4 = 0;
   for (let x = 0; x < m.length; x++) {
     for (let y = 0; y < m.length; y++) {
       const p = m[x][y];
+      if (x + y <= 4) upTo4 += p;
       if (x - y >= 2) homeBy2 += p;
       if (x - y >= 3) homeBy3 += p;
       if (y - x >= 2) awayBy2 += p;
@@ -46,6 +47,7 @@ export function ownMarkets(lambdaHome, lambdaAway, maxGoals = 10) {
   return {
     home_win: base.home_win, draw: base.draw, away_win: base.away_win,
     over15: base.over15, over25: base.over25, over35: base.over35, under25: base.under25,
+    under35: 1 - base.over35, under45: upTo4,
     btts_yes: base.btts_yes,
     handicap: {
       home_minus_1_5: homeBy2, home_minus_2_5: homeBy3,
@@ -70,6 +72,7 @@ export function ownProbFor(selection, own) {
     'over 2.5': own.over25, 'under 2.5': own.under25,
     'over 1.5': own.over15, 'under 1.5': 1 - own.over15,
     'over 3.5': own.over35, 'under 3.5': 1 - own.over35,
+    'over 4.5': Number.isFinite(own.under45) ? 1 - own.under45 : null, 'under 4.5': own.under45,
     'btts yes': own.btts_yes, gg: own.btts_yes,
     'btts no': 1 - own.btts_yes, ng: 1 - own.btts_yes,
   };

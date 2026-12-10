@@ -1,10 +1,12 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 /**
  * Motorul pentru /bets: analizează slate-ul, aplică regulile de screening și
  * propune bilete. Ieșirea e JSON pe stdout (log-urile merg pe stderr).
  *
  *   node scripts/betslips.js --hours=48 [--hours-min=2] [--league=PL] [--legs=3] [--slips=2]
  *                            [--stake=50] [--min-tier=MODERATE] [--limit=500] [--markdown]
+ *   node scripts/betslips.js --from=<report.json> --markdown   (raport salvat, fără rulare)
  *
  * Raportul conține și `decisions` (un rând per meci, cu motivul) și `verify_list`
  * (meciurile care trebuie verificate complet înainte de răspuns — vezi src/bot/decisions.js).
@@ -30,6 +32,7 @@ if (args.help || args.h) {
   // Fără --help, scriptul ar porni o rulare reală pe tot slate-ul (15–20 min).
   process.stdout.write(`node scripts/betslips.js --hours=48 [--hours-min=2] [--league=PL] [--legs=3] [--slips=2]
   [--stake=50] [--min-tier=MODERATE] [--limit=500] [--top=6] [--markdown]
+node scripts/betslips.js --from=<report.json> --markdown   (prezintă un raport salvat, fără rulare)
 JSON pe stdout, log-uri și progres pe stderr. Vezi .claude/skills/bets/SKILL.md.\n`);
   process.exit(0);
 }
@@ -94,6 +97,7 @@ function sieveMarkdown(sv, total) {
     L.push(`<details><summary>Lasă (${sv.leave.length})</summary>`);
     L.push('');
     for (const c of sv.leave.slice(0, 20)) L.push(`- ${c.match.home} – ${c.match.away} (${c.match.league}): ${c.reason}`);
+    if (sv.leave.length > 20) L.push(`- _… încă ${sv.leave.length - 20} (lista completă în JSON, \`sieve.leave\`)_`);
     L.push('</details>');
   }
   return L.join('\n');
@@ -120,7 +124,10 @@ function markdown(report) {
     for (const l of s.legs) {
       const p = l.pick;
       const cons = l.support.consensus;
-      const sup = cons?.available ? `${cons.models_for}/${cons.models_count} ${cons.signal}` : '—';
+      // Consensul e pe 1X2: lângă un pick pe goluri ar părea că susține golurile.
+      const sup = !cons?.available ? '—'
+        : p.market === '1x2' ? `${cons.models_for}/${cons.models_count} ${cons.signal}`
+          : `1X2: ${cons.models_for}/${cons.models_count} (nu e pe piața aleasă)`;
       L.push(`| ${l.match.home} – ${l.match.away} | ${l.match.league} | ${ro(l.match.kickoff)} | **${p.selection}** | ${p.odds?.toFixed(2) ?? '—'} | ${p.prob_pct}% | ${Number.isFinite(p.edge_pct) ? `${p.edge_pct > 0 ? '+' : ''}${p.edge_pct}pp` : '—'} | ${l.tier} | ${sup} |`);
     }
     L.push('');
@@ -142,46 +149,59 @@ function markdown(report) {
       const why = e.flags.filter((f) => f.severity === 'exclude').map((f) => f.message).join(' ') || e.no_bet_reason || '—';
       L.push(`| ${e.match.home} – ${e.match.away} | ${e.match.league} | ${why} |`);
     }
+    if (report.excluded.length > 15) L.push('', `_… încă ${report.excluded.length - 15} excluse — motivul fiecăruia e în tabelul de decizii de mai jos._`);
     L.push('');
   }
   L.push(decisionsMarkdown(report.decisions));
   return L.join('\n');
 }
 
-const { candidates, listing } = await analyseSlateReport({ hoursAhead, hoursMin, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT) });
-const build = buildSlips(candidates, { legsPerSlip, maxSlips, stake, minTier });
-const sieve = sieveSlate(candidates, { top: Number(args.top ?? 4) });
+async function buildReport() {
+  const { candidates, listing } = await analyseSlateReport({ hoursAhead, hoursMin, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT) });
+  const build = buildSlips(candidates, { legsPerSlip, maxSlips, stake, minTier });
+  const sieve = sieveSlate(candidates, { top: Number(args.top ?? 4) });
 
-const report = {
-  generated_at: new Date().toISOString(),
-  window: { hours: hoursAhead, hours_min: hoursMin, league: args.league ?? null },
-  slate: {
-    total: candidates.length,
-    analyzed: candidates.length,
-    eligible: candidates.filter((c) => c.pick && !c.excluded).length,
-    excluded: candidates.filter((c) => c.excluded).length,
-    no_bet: candidates.filter((c) => !c.excluded && !c.pick).length,
-    // Din paginarea /matches (înainte de filtrul pe ore): numărul de după filtru
-    // nu poate spune dacă `limit` a lăsat meciuri necitite.
-    truncated: truncationNotice(listing),
-    listing,
-  },
-  stake_policy: { ...STAKE, per_slip_ron: stake, legs_per_slip: legsPerSlip, min_tier: minTier },
-  sieve: {
-    play: sieve.play.map((c) => ({ slug: c.slug, match: c.match, ...c.sieve, market_odds: c.market_odds })),
-    leave: sieve.leave.map((c) => ({ slug: c.slug, match: c.match, reason: c.leaveReason })),
-    slip2: sieve.slip2, slip3: sieve.slip3,
-  },
-  slips: build.slips,
-  build: { incomplete: build.incomplete, unused_candidates: build.unused_candidates, reserves: build.reserves, weak_goals_dropped: build.weak_goals_dropped },
-  candidates: candidates.filter((c) => !c.excluded),
-  excluded: candidates.filter((c) => c.excluded),
-};
-// Sita, legurile și rezervele se verifică întotdeauna, chiar dacă motorul le-a exclus.
-report.verify_mandatory = mandatoryVerifySlugs({ sieve: report.sieve, slips: report.slips, reserves: build.reserves });
-// Și excluse: un favorit ≥60% cu pick-ul de model exclus (ex. goluri fără granular) se verifică.
-report.verify_list = mergeVerifyList(verifyList([...report.candidates, ...report.excluded]), report.verify_mandatory);
-report.decisions = decideAll(report);
-report.decision_summary = decisionSummary(report.decisions);
+  const report = {
+    generated_at: new Date().toISOString(),
+    window: { hours: hoursAhead, hours_min: hoursMin, league: args.league ?? null },
+    slate: {
+      total: candidates.length,
+      analyzed: candidates.length,
+      eligible: candidates.filter((c) => c.pick && !c.excluded).length,
+      excluded: candidates.filter((c) => c.excluded).length,
+      no_bet: candidates.filter((c) => !c.excluded && !c.pick).length,
+      // Din paginarea /matches (înainte de filtrul pe ore): numărul de după filtru
+      // nu poate spune dacă `limit` a lăsat meciuri necitite.
+      truncated: truncationNotice(listing),
+      listing,
+    },
+    stake_policy: { ...STAKE, per_slip_ron: stake, legs_per_slip: legsPerSlip, min_tier: minTier },
+    sieve: {
+      play: sieve.play.map((c) => ({ slug: c.slug, match: c.match, ...c.sieve, market_odds: c.market_odds })),
+      leave: sieve.leave.map((c) => ({ slug: c.slug, match: c.match, reason: c.leaveReason })),
+      slip2: sieve.slip2, slip3: sieve.slip3,
+    },
+    slips: build.slips,
+    build: { incomplete: build.incomplete, unused_candidates: build.unused_candidates, reserves: build.reserves, weak_goals_dropped: build.weak_goals_dropped },
+    candidates: candidates.filter((c) => !c.excluded),
+    excluded: candidates.filter((c) => c.excluded),
+  };
+  // Sita, legurile și rezervele se verifică întotdeauna, chiar dacă motorul le-a exclus.
+  report.verify_mandatory = mandatoryVerifySlugs({ sieve: report.sieve, slips: report.slips, reserves: build.reserves });
+  // Și excluse: un favorit ≥60% cu pick-ul de model exclus (ex. goluri fără granular) se verifică.
+  report.verify_list = mergeVerifyList(verifyList([...report.candidates, ...report.excluded]), report.verify_mandatory);
+  report.decisions = decideAll(report);
+  report.decision_summary = decisionSummary(report.decisions);
+  return report;
+}
+
+// --from=<report.json>: prezintă un raport salvat (ex. markdown din JSON-ul de la Pasul 1), fără o nouă rulare a motorului.
+let report;
+if (args.from) {
+  try { report = JSON.parse(readFileSync(args.from, 'utf8')); } catch (err) {
+    console.error(`nu pot citi --from=${args.from}: ${err.message}`);
+    process.exit(1);
+  }
+} else report = await buildReport();
 
 process.stdout.write(args.markdown ? `${markdown(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);

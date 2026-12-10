@@ -206,7 +206,8 @@ export function decisionSummary(rows) {
     unverified: rows.filter((r) => r.decision === 'de verificat' || (r.reasons ?? []).some((x) => String(x).startsWith('NEVERIFICAT'))).map((r) => r.slug) };
 }
 
-const ro = (d) => new Date(d).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Bucharest', hour: '2-digit', minute: '2-digit' });
+// Ziua și ora: pe o fereastră de 48h, ora singură e ambiguă.
+const ro = (d) => new Date(d).toLocaleString('ro-RO', { timeZone: 'Europe/Bucharest', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 /** Tabelul markdown cu toate meciurile. */
 export function decisionsMarkdown(rows) {

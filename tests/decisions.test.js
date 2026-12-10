@@ -118,7 +118,10 @@ test('crossCheck raportează meciurile de pe lista obligatorie fără a doua opi
   assert.deepEqual(tried.unverified, ['b']);
   assert.match(tried.unverified_reasons.b, /negăsit pe scores24/);
   // pagina scores24 găsită (sau FotMob valid) = verificat
-  const done = crossCheck(report, { matches: { a: { found: true }, b: { found: false, fotmob: { ok: true, home: { name: 'H-b' }, away: { name: 'A-b' } } } } });
+  // un bloc FotMob fără XI și fără indisponibili n-a verificat lotul
+  const empty = crossCheck(report, { matches: { a: { found: true }, b: { found: false, fotmob: { ok: true, lineup_type: 'unknown', home: { name: 'H-b' }, away: { name: 'A-b' } } } } });
+  assert.deepEqual(empty.unverified, ['b']);
+  const done = crossCheck(report, { matches: { a: { found: true }, b: { found: false, fotmob: { ok: true, lineup_type: 'predicted', home: { name: 'H-b', unavailable: [] }, away: { name: 'A-b', unavailable: [] } } } } });
   assert.deepEqual(done.unverified, []);
   assert.equal(done.decisions.find((d) => d.slug === 'b').decision, 'respins după verificare');
 });
@@ -244,4 +247,21 @@ test('decideMatch: a doua opinie pe favorit, cu pick pe cealaltă echipă → �
 test('ruleReasons: 79.6% e sub pragul de 80%, ca în buildSafeBuilders, cu o zecimală', () => {
   const r = ruleReasons(cand('s', [0.796, 0.124, 0.08], null));
   assert.ok(r.some((x) => /la 79\.6%, sub pragul de leg sigur \(80%\)/.test(x)), r.join(' | '));
+});
+
+test('crossCheck: pe un meci de pe bilet cu leg pe goluri, rândul arată verdictul legului, nu al favoritului', () => {
+  const goals = { market: 'over_under', selection: 'Over 2.5', prob_pct: 70 };
+  const c = cand('az', [0.7, 0.18, 0.12], null, { pick: goals });
+  const report = {
+    candidates: [c], excluded: [],
+    sieve: { play: [] },
+    slips: [{ id: 1, stake_ron: 50, legs: [{ slug: 'az', match: c.match, pick: goals }] }],
+  };
+  report.verify_list = ['az'];
+  // absențe cheie la gazdă: contra pe favoritul „1", fără parte pe Over 2.5
+  const res = crossCheck(report, { matches: { az: { found: true, news_found: true, absences: [{ team: 'home', player: 'Mijatović', status: 'out', key: true }] } } });
+  const row = res.decisions.find((d) => d.slug === 'az');
+  assert.equal(row.decision, 'pe bilet');
+  assert.ok(!row.reasons.some((r) => /față de favorit/.test(r)), row.reasons.join(' | '));
+  assert.ok(!row.reasons.some((r) => /a doua opinie: prudență/.test(r)), row.reasons.join(' | '));
 });

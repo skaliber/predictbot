@@ -915,3 +915,42 @@ test('scripts/reviewPanel: leg sigur cu EV negativ intră doar cu majoritatea vo
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /--detail cere cel puțin un fișier/);
 });
+
+test('scripts/reviewPanel: un leg „confirmed" fără majoritatea votanților ≥ 80% nu intră în builder', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../scripts/reviewPanel.js', import.meta.url));
+  const date = '2026-12-10';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  const slugs = ['din', 'e', 'f'];
+  write(`picks-${date}.json`, [
+    // Dinamo: noi 90%, votanții 78/79/95 → mediana 85%, confirmed, dar doar 1 din 3 votanți ≥ 80%
+    { slug: 'din', selection: '1', prob: 0.9, odds: 1.3, label: 'Dinamo' },
+    { slug: 'e', selection: '1', prob: 0.88, odds: 1.2, label: 'E' },
+    { slug: 'f', selection: '1', prob: 0.88, odds: 1.2, label: 'F' },
+  ]);
+  for (const v of ['v1', 'v2', 'v3']) {
+    write(`review-${date}-${v}.json`, { validator: v, matches: slugs.map((slug) => ({ slug, sources_checked: ALL, data_checks: [] })) });
+  }
+  const dinP = { a1: 0.78, a2: 0.79, a3: 0.95 };
+  for (const a of ['a1', 'a2', 'a3']) {
+    write(`vote-${date}-${a}.json`, { voter: a, predictions: slugs.map((slug) => {
+      const p1 = slug === 'din' ? dinP[a] : 0.88;
+      return { slug, probs: { '1': p1, X: (1 - p1) / 2, '2': (1 - p1) / 2 } };
+    }) });
+  }
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const missing = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${path.join(dir, 'nu-exista')}`], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.stage, 'decided');
+  assert.equal(out.decision.rows.find((x) => x.slug === 'din').verdict, 'confirmed');
+  const inBuilders = out.safe_builders.builders.flatMap((b) => b.legs.map((l) => l.slug)).sort();
+  assert.deepEqual(inBuilders, ['e', 'f']);
+  assert.equal(missing.status, 2, 'un --dir inexistent e eroare, nu „awaiting_validators"');
+});

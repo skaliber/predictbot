@@ -110,6 +110,10 @@ test('sectionKind: toate variantele de Editor și secțiunile de hedging', () =>
   assert.equal(P.sectionKind('High-Risk Bet'), 'high_risk');
   assert.equal(P.sectionKind('Player Prop Bet'), 'player_prop');
   assert.equal(P.sectionKind('Total Goals Prediction'), 'main');
+  // titlurile cu emoji din dec 2026
+  assert.equal(P.sectionKind('🎯 Safe bet'), 'safer');
+  assert.equal(P.sectionKind('😱 Risky bet'), 'high_risk');
+  assert.equal(P.sectionKind('🚀 Player stats bet'), 'player_prop');
 });
 
 test('parsePage Cagliari–Milan (cote americane): header, Editor\'s Pick, știri pe echipe, tipuri de secțiuni', () => {

@@ -83,11 +83,16 @@ valoarea) înainte să întrebi utilizatorul.
 ## Pasul 1 — rulează motorul
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/betslips.js --hours=48 --legs=3 --slips=2 --stake=50
+TMP=$(mktemp -d)
+NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/betslips.js \
+  --hours=48 --legs=3 --slips=2 --stake=50 --top=6 > "$TMP/report.json"
+node scripts/betslips.js --from="$TMP/report.json" --markdown   # tabelele, fără o nouă rulare
 ```
 
-Ieșirea e JSON pe stdout. Opțiuni: `--league=PL`, `--min-tier=SAFE`,
-`--top=4`, `--limit=500`, `--markdown` (tabele gata făcute, util pentru un răspuns rapid).
+**O singură rulare a motorului.** JSON-ul salvat e intrarea pentru Pasul 1b
+(`matchDetail --report`), Pasul 3 (`crossCheck --report`) și markdown
+(`--from`). `--top=6` ține rezerva pentru sita recântărită (prezinți tot
+primele 4). Opțiuni: `--league=PL`, `--min-tier=SAFE`, `--limit=500`.
 
 **Slate-ul complet.** `--limit` e implicit 500 (a fost 60 și tăia zilele
 aglomerate: pe 6 dec 2026, 32 din 92 de meciuri au rămas pe dinafară fără
@@ -98,7 +103,11 @@ niciun semn). Dacă raportul are `slate.truncated`, rulează din nou cu
 ferestrei: `--hours-min=0` include și meciurile care încep în mai puțin de 2h.
 Un slate de ~250 de meciuri ține 15–20 de minute (rate limit), iar progresul
 apare pe stderr (`slate_progress` la fiecare 25 de meciuri). `matchDetail`
-primește `--slugs=a,b` ca să refacă doar câteva meciuri, nu toată lista.
+primește `--slugs=a,b` ca să refacă doar câteva meciuri, nu toată lista. Cu
+`--slugs`, scrie în **alt** `--out` (ex. `detail-extra.json`): același fișier
+ar suprascrie fișa completă, iar celelalte meciuri ar pica la panel cu
+„lipsește din matchDetail". Panelul le citește împreună:
+`--detail="$TMP/detail.json,$TMP/detail-extra.json"`.
 
 **Secțiunea `sieve` e rezultatul principal.** Prezint-o prima.
 
@@ -123,7 +132,11 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
      colțuri și cartonașe, totaluri și handicap PredictCamp);
    - **calculul propriu** — Poisson din mediile acasă/deplasare
      (`src/bot/ownEstimate.js`). Dacă diferă cu ≥ 15pp de piață sau de model,
-     spune-o la pick, cu ambele cifre;
+     spune-o la pick, cu ambele cifre. **Excepție: cupele** (europene,
+     naționale, Nations League): echipele vin din ligi diferite, mediile nu se
+     compară fără corecție de forță, iar `matchDetail` scrie „ligi diferite,
+     orientativ" în loc de ⚠️. Acolo calculul propriu nu contrazice nimic.
+     `own` are direct liniile pentru picks: `over15`, `over35`, `under35`, `under45`;
    - **presa și lotul** — scores24 + FotMob, în browser (Pasul 3).
 2. **Sub praguri**, meciul se respinge pe reguli, iar motivul din `decisions`
    spune explicit „fără presă". Nu pretinde că l-ai verificat.
@@ -477,9 +490,9 @@ aduce trei lucruri pe care motorul nu le vede — știri de lot, argumentele
 editorului, cota la zi — și le folosești ca să spui cât de mult să te încrezi
 în pick-ul nostru și cât să pui pe el.
 
-Rulează motorul cu rezervă, ca sita recântărită să aibă cu ce înlocui:
-`TMP=$(mktemp -d); NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/betslips.js --hours=48 --top=6 > "$TMP/report.json"` (prezinți
-tot primele 4; 5-6 sunt doar rezervă).
+Folosește raportul salvat la Pasul 1 (`$TMP/report.json`, rulat cu `--top=6`,
+ca sita recântărită să aibă cu ce înlocui). Nu rula motorul a doua oară.
+Prezinți tot primele 4; 5-6 sunt doar rezervă.
 
 ### 3a. Navighează cu un browser real, pagina fiecărui candidat
 
@@ -578,8 +591,9 @@ Pentru fiecare candidat:
      Pasul 1b: o deschizi din linkul echipei de pe o pagină de meci sau din
      clasamentul ligii, apoi intri pe meciul următor. Slug-ul echipei nu se ghicește.
      Abia apoi folosește căutarea site-ului.
-   - **Liga II România nu e acoperită de scores24**: acolo `found: false` e
-     normal, nu o eroare de căutare. Spune-o așa în raport.
+   - **Liga II România nu e acoperită de scores24** (`l-romania-liga-ii` dă
+     404): acolo `found: false` e normal, nu o eroare de căutare. Spune-o așa
+     în raport și ia lotul de pe FotMob (Liga II, id 9113).
    - Notează în `tried[]` fiecare pagină deschisă. Dacă după toate trei nu
      există pagina → `found: false` cu `tried`. Nu ghici un meci „asemănător"
      (atenție la echipele „II" / U21 cu același nume).
@@ -685,10 +699,14 @@ unde scores24 n-are meciul sau n-are știri.
    | Liga MX | 230 | NB I (Ungaria) | 212 |
    | Ligat HaAl | 127 | First Professional League (BG) | 270 |
    | Slovak Super League | 176 | Slovenian PrvaLiga | 173 |
+   | Liga II (România) | 9113 | | |
 
-   **Liga II nu are id 190** (acela e Cupa României). Pentru o ligă care nu e în
+   **Liga II are id 9113, nu 190** (acela e Cupa României). Pentru o ligă care nu e în
    tabel: deschide `https://www.fotmob.com`, caută echipa gazdă în căutarea
-   site-ului, intră pe pagina echipei, apoi pe meciul următor. Notează id-ul
+   site-ului, intră pe pagina echipei, apoi pe meciul următor. Mai direct, în
+   același browser: `https://www.fotmob.com/api/data/search/suggest?term=<echipa>`
+   întoarce și meciurile, cu id-ul lor; `https://www.fotmob.com/match/<id>`
+   se deschide normal și merge cu extractorul (verificat pe 10 dec 2026, Dinamo–Suceava). Notează id-ul
    ligii (`Tournament.link` pe pagina meciului) în `fotmob.league_id`.
 2. **Deschide pagina meciului** și rulează în pagină
    `.claude/skills/bets/fotmob-extract.js`. Dacă întoarce `ok: false`, așteaptă
@@ -793,7 +811,7 @@ Scriptul (`src/bot/externalCheck.js`, testat) face cântărirea determinist:
 | flag | severity | când |
 |---|---|---|
 | `EXTERNAL_CONTRADICTS` | downgrade | un pick de-al lor e incompatibil cu al nostru (niciun scor nu le câștigă pe amândouă) |
-| `EXTERNAL_KEY_ABSENCE` | downgrade | absență cheie (sau ≥3 absențe) pe partea pick-ului |
+| `EXTERNAL_KEY_ABSENCE` | downgrade | absență cheie pe partea pick-ului, sau ≥3 absențe și cu ≥2 mai multe decât adversarul |
 | `EXTERNAL_MARKET_MOVED` | downgrade | cota la zi a coborât șansa pick-ului cu ≥5pp față de cotele noastre |
 | `EXTERNAL_ROTATION` | **exclude** | pick 1X2 pe o echipă cu rotație masivă (`level: heavy` sau ≥5 schimbări în primul 11). Pick-ul iese din sită, iar biletul cu el nu se joacă |
 | `EXTERNAL_ROTATION_NOTE` | note | rotație sub prag pe partea pick-ului, sau rotație masivă pe o piață care nu e 1X2 |
@@ -1005,7 +1023,14 @@ lui** (`value_bets` și `safe_builders` din `reviewPanel`).
   onest: când e negativ, `margin_note` spune „pus pentru siguranță, nu pentru
   valoare", dar builderul rămâne în listă.
 - Sigur înseamnă validat: legurile trec prin aceleași trei etape (date
-  validate, 3 voturi, mediana ≥ 80%). Fără panel, nu există builder sigur.
+  validate, 3 voturi, mediana ≥ 80%) și, **și la `confirmed`**, majoritatea
+  votanților ≥ 80%. Noi 90% + votanți 78/79/95 dau mediana 85%, dar nu e sigur.
+  Fără panel, nu există builder sigur.
+- **Același pick în ambele secțiuni.** Un pick de valoare care e și leg ≥ 80%
+  rămâne în ambele (secțiunile se judecă separat). `reviewPanel` îl
+  semnalează (`value_also_in_builders`, ⚠️ în markdown). Spune-i
+  utilizatorului că miza pe acel rezultat se adună. Dacă nu vrea expunere
+  dublă, joacă-l într-o singură secțiune.
 - La cash out: un bilet sigur pe drumul bun se păstrează. Cash out doar cu
   motiv concret (Pasul 5).
 

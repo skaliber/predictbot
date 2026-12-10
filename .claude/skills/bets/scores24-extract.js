@@ -51,9 +51,10 @@
       const t = String(title);
       if (/Editor'?s (Pick|Prediction)|Editorial Prediction/i.test(t)) return 'editor';
       if (/Different Turn|Alternative/i.test(t)) return 'alternative';
-      if (/High[- ]Risk/i.test(t)) return 'high_risk';
-      if (/Player Prop/i.test(t)) return 'player_prop';
-      if (/Safer Bet/i.test(t)) return 'safer';
+      // Titlurile noi au emoji și altă formulare (dec 2026): „🎯 Safe bet", „😱 Risky bet", „🚀 Player stats bet"
+      if (/High[- ]Risk|Risky bet/i.test(t)) return 'high_risk';
+      if (/Player (Prop|stats)/i.test(t)) return 'player_prop';
+      if (/Safer? Bet/i.test(t)) return 'safer';
       return 'main';
     },
 

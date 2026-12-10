@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseExternalPick, relation, weighPick, balanceSieve, stakePlan, crossCheck, sideOf,
+  parseExternalPick, relation, weighPick, balanceSieve, stakePlan, crossCheck, sideOf, mergeAbsences, samePlayer, classifyExternalPick,
 } from '../src/bot/externalCheck.js';
 
 const names = { home: ['Stuttgart'], away: ['Dynamo Dresden'] };
@@ -90,6 +90,35 @@ test('weighPick: 3 absențe ne-cheie pe partea pick-ului ajung și ele la pruden
   assert.ok(!weighPick('1', { found: true, absences: absences.slice(0, 2) }, ctx).flags.some((f) => f.severity === 'downgrade'));
 });
 
+test('weighPick: 3 absențe ne-cheie contra 7 la adversar nu dau prudență (Benfica–OFI)', () => {
+  const mine = ['A', 'B', 'C'].map((player) => ({ team: 'home', player, status: 'out' }));
+  const theirs = ['D', 'E', 'F', 'G', 'H', 'I', 'J'].map((player) => ({ team: 'away', player, status: 'out' }));
+  const w = weighPick('1', { found: true, absences: [...mine, ...theirs] }, ctx);
+  assert.ok(!w.flags.some((f) => f.code === 'EXTERNAL_KEY_ABSENCE'));
+  assert.ok(w.contra.some((c) => /absențe minore/.test(c)));
+  // 4 contra 1: dezavantaj net ≥ 2 → prudență
+  const w2 = weighPick('1', { found: true, absences: [...mine, { team: 'home', player: 'K', status: 'out' }, theirs[0]] }, ctx);
+  assert.ok(w2.flags.some((f) => f.code === 'EXTERNAL_KEY_ABSENCE'));
+});
+
+test('mergeAbsences: același jucător cu nume de familie compus apare o singură dată', () => {
+  assert.ok(samePlayer('Khéphren Thuram', 'Khéphren Thuram-Ulien'));
+  assert.ok(!samePlayer('Marcus Thuram', 'Khéphren Thuram-Ulien'));
+  assert.ok(!samePlayer('Thuram', 'Khéphren Thuram-Ulien'), 'un singur cuvânt nu ajunge, dacă nu e numele de familie');
+  const m = mergeAbsences(
+    [{ team: 'home', player: 'Khéphren Thuram', status: 'out', key: true }],
+    [{ team: 'home', player: 'Khéphren Thuram-Ulien', status: 'out', key: true, source: 'fotmob' }],
+  );
+  assert.equal(m.length, 1);
+  assert.equal(m[0].source, 'scores24,fotmob');
+});
+
+test('classifyExternalPick: „a first-half draw" e piață pe repriză, nu egal la final', () => {
+  assert.equal(classifyExternalPick('a first-half draw').selection ?? null, null);
+  assert.equal(classifyExternalPick('second-half over 1.5').selection ?? null, null);
+  assert.equal(classifyExternalPick('a draw').selection, 'X');
+});
+
 test('weighPick: piața mutată ≥5pp împotriva pick-ului → prudență', () => {
   // 1.30 / 5.5 / 8.0 → ~73% pe gazdă; 1.60 / 4.0 / 5.5 → ~59%
   const w = weighPick('1', { found: true, odds_1x2: [1.60, 4.0, 5.5] }, ctx);
@@ -112,10 +141,12 @@ const play = [
   { slug: 'd', pick: '1', prob: 0.65 },
   { slug: 'e', pick: '1', prob: 0.60 },
 ];
-const down = { flags: [{ code: 'EXTERNAL_CONTRADICTS', severity: 'downgrade' }] };
+const down = { verified: true, flags: [{ code: 'EXTERNAL_CONTRADICTS', severity: 'downgrade' }] };
+const ok = { verified: true, flags: [] };
+const allOk = (over = {}) => ({ ...Object.fromEntries(play.map((p) => [p.slug, ok])), ...over });
 
 test('balanceSieve: aceleași pick-uri, contestatul coboară, ordinea pieței rămâne în rest', () => {
-  const b = balanceSieve(play, { b: down }, { top: 4 });
+  const b = balanceSieve(play, allOk({ b: down }), { top: 4 });
   assert.deepEqual(b.play.map((p) => p.slug), ['a', 'c', 'd', 'e']);
   assert.deepEqual(b.play.map((p) => p.pick), ['1', '1', '1', '1']);
   assert.deepEqual(b.moved_down, ['b']);
@@ -123,9 +154,17 @@ test('balanceSieve: aceleași pick-uri, contestatul coboară, ordinea pieței r�
 });
 
 test('balanceSieve: fără rezervă, contestatul rămâne, marcat', () => {
-  const b = balanceSieve(play.slice(0, 4), { a: down }, { top: 4 });
+  const b = balanceSieve(play.slice(0, 4), allOk({ a: down }), { top: 4 });
   assert.deepEqual(b.play.map((p) => p.slug), ['b', 'c', 'd', 'a']);
   assert.equal(b.play.at(-1).caution, true);
+});
+
+test('balanceSieve: un meci neverificat nu urcă peste cele cu prudență (Dinamo #5 → #1)', () => {
+  // a, b cu prudență; c neverificat (negăsit); d, e curate
+  const b = balanceSieve(play, allOk({ a: down, b: down, c: { verified: false, flags: [] } }), { top: 5 });
+  assert.deepEqual(b.play.map((p) => p.slug), ['d', 'e', 'a', 'b', 'c']);
+  assert.deepEqual(b.moved_down, ['a', 'b']);
+  assert.deepEqual(b.unverified, ['c']);
 });
 
 test('stakePlan: bilet cu un leg contestat → jumătate de miză, legurile neschimbate', () => {

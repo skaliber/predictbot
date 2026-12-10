@@ -22,10 +22,17 @@ if (!args.report || (!args.external && !args.fivedollar && !args.playerelo)) {
   process.exit(2);
 }
 
-const report = JSON.parse(readFileSync(args.report, 'utf8'));
-const scores24 = args.external ? JSON.parse(readFileSync(args.external, 'utf8')) : { source: 'scores24', matches: {} };
-const withFd = args.fivedollar ? mergeFiveDollar(scores24, JSON.parse(readFileSync(args.fivedollar, 'utf8'))) : scores24;
-const external = args.playerelo ? mergePlayerElo(withFd, JSON.parse(readFileSync(args.playerelo, 'utf8'))) : withFd;
+// Un fișier lipsă sau stricat: o linie clară și cod 1, nu un stack trace.
+const readJson = (f, what) => {
+  try { return JSON.parse(readFileSync(f, 'utf8')); } catch (err) {
+    console.error(`nu pot citi ${what} (${f}): ${err.message}`);
+    process.exit(1);
+  }
+};
+const report = readJson(args.report, '--report');
+const scores24 = args.external ? readJson(args.external, '--external') : { source: 'scores24', matches: {} };
+const withFd = args.fivedollar ? mergeFiveDollar(scores24, readJson(args.fivedollar, '--fivedollar')) : scores24;
+const external = args.playerelo ? mergePlayerElo(withFd, readJson(args.playerelo, '--playerelo')) : withFd;
 const res = crossCheck(report, external, { top: Number(args.top ?? 4) });
 
 function markdown() {
@@ -47,8 +54,9 @@ function markdown() {
     L.push('');
   }
   if (b.moved_down.length || b.excluded?.length) {
-    L.push('**Sita recântărită** (aceleași pick-uri; cele cu prudență coboară, cele excluse ies):');
-    b.play.forEach((p, i) => L.push(`${i + 1}. ${name.get(p.slug) ?? p.slug} — **${p.pick}** ${(p.prob * 100).toFixed(0)}%${p.caution ? ' ⚠️' : ''}`));
+    L.push('**Sita recântărită** (aceleași pick-uri; cele cu prudență coboară, cele neverificate rămân cu ele în ordinea pieței, cele excluse ies):');
+    const unv = new Set(b.unverified ?? []);
+    b.play.forEach((p, i) => L.push(`${i + 1}. ${name.get(p.slug) ?? p.slug} — **${p.pick}** ${(p.prob * 100).toFixed(0)}%${p.caution ? ' ⚠️' : unv.has(p.slug) ? ' (neverificat)' : ''}`));
     const parts = [];
     if (b.slip2) parts.push(`primele 2: **${(b.slip2 * 100).toFixed(0)}%**`);
     if (b.slip3) parts.push(`primele 3: **${(b.slip3 * 100).toFixed(0)}%**`);

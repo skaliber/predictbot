@@ -122,12 +122,23 @@ function digest(c, raw) {
     totals_goals: gl?.available ? { expected: gl.expected, lines: Object.fromEntries(gl.lines.map((l) => [l.line, l.over_pct])) } : { unavailable: gl?.reason ?? 'n/a' },
     handicap: tot?.handicap?.available ? tot.handicap.lines.map((l) => ({ line: l.line, home: l.home_win_pct, push: l.push_pct, away: l.away_win_pct })) : null,
     own: own ? {
-      home: r1(own.home_win), draw: r1(own.draw), away: r1(own.away_win), over25: r1(own.over25), btts: r1(own.btts_yes),
+      home: r1(own.home_win), draw: r1(own.draw), away: r1(own.away_win),
+      // liniile sigure cerute în picks (Peste 1.5, Sub 3.5 / 4.5) se citesc direct de aici
+      over15: r1(own.over15), over25: r1(own.over25), over35: r1(own.over35), under35: r1(own.under35), under45: r1(own.under45),
+      btts: r1(own.btts_yes),
       home_minus_1_5: r1(own.handicap.home_minus_1_5), away_minus_1_5: r1(own.handicap.away_minus_1_5),
     } : null,
-    own_vs_favourite: own && fav ? ownGap(fav.side, own, fav.prob) : null,
-    own_vs_engine_pick: own && c.pick ? ownGap(c.pick.selection, own, c.pick.prob_pct / 100) : null,
+    // În cupele europene / naționale echipele vin din ligi diferite: mediile de goluri nu se
+    // compară fără o corecție de forță, deci diferența față de piață nu e un semnal.
+    own_vs_favourite: own && fav ? crossLeagueGap(ownGap(fav.side, own, fav.prob), c.match?.league) : null,
+    own_vs_engine_pick: own && c.pick ? crossLeagueGap(ownGap(c.pick.selection, own, c.pick.prob_pct / 100), c.match?.league) : null,
   };
+}
+
+const CUP = /champions|europa|conference|\bcup\b|cupa|copa|pokal|coupe|coppa|ta[çc]a|kupa|beker|friendl|nations/i;
+function crossLeagueGap(g, league) {
+  if (!g || !CUP.test(String(league ?? ''))) return g;
+  return { ...g, contradicts: false, cross_league: true };
 }
 
 const out = { generated_at: new Date().toISOString(), matches: {} };
@@ -163,7 +174,7 @@ if (args.markdown) {
     const f = d.favourite ? `${d.favourite.side} ${Math.round(d.favourite.prob * 100)}%` : '—';
     // Calculul propriu din scores24 (eșantion pe teren, adesea 4–6 meciuri) se marchează.
     const ownSrc = d.splits?.source === 'scores24' ? ` (scores24, n=${d.splits.sample?.home ?? '?'}/${d.splits.sample?.away ?? '?'})` : '';
-    const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : ''}${ownSrc}`
+    const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : d.own_vs_favourite.cross_league ? ' (ligi diferite, orientativ)' : ''}${ownSrc}`
       : (errCell(d, 'granular') ?? '—');
     // Cu rezerva scores24 aleasă, eroarea PredictCamp nu ascunde cifrele rezervei.
     const gr = (d.granular_source === 'scores24' ? null : errCell(d, 'granular')) ?? (d.granular.map((x) => {
