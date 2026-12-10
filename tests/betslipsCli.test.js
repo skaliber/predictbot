@@ -27,3 +27,32 @@ test('--hours-min: fereastra invalidă oprește scriptul cu cod 2, înainte de r
     assert.equal(r.stdout, '', 'nimic pe stdout');
   }
 });
+
+test('--from=<report.json> --markdown: prezintă un raport salvat, fără rețea', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const script = fileURLToPath(new URL('../scripts/betslips.js', import.meta.url));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-from-'));
+  const f = path.join(dir, 'report.json');
+  const m = (slug, k) => ({ slug, match: { home: `H${slug}`, away: `A${slug}`, league: 'L', kickoff: k } });
+  fs.writeFileSync(f, JSON.stringify({
+    window: { hours: 48, hours_min: 2 },
+    slate: { analyzed: 2, truncated: null },
+    sieve: { play: [{ ...m('a', '2026-12-12T15:00:00Z'), pick: '1', prob: 0.8, fairOdds: 1.25, probs: [0.8, 0.12, 0.08], source: 'piață', notes: [] }], leave: [], slip2: null, slip3: null },
+    slips: [], build: { incomplete: 'Doar 0 candidați eligibili.' }, excluded: [],
+    decisions: [],
+  }));
+  const r = spawnSync(process.execPath, [script, `--from=${f}`, '--markdown'], { encoding: 'utf8', timeout: 10000, env: { ...process.env, PREDICTCAMP_API_KEY: '' } });
+  const bad = spawnSync(process.execPath, [script, `--from=${path.join(dir, 'lipsa.json')}`], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Ha – Aa/);
+  assert.match(r.stdout, /Niciun bilet\. Doar 0 candidați/);
+  // 12 dec 2026 e sâmbătă: reperul de weekend nu primește nota „în timpul săptămânii"
+  assert.ok(!/în timpul săptămânii/.test(r.stdout));
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /nu pot citi --from/);
+});

@@ -4,15 +4,16 @@
  * câte un JSON per meci (src/bot/matchPipeline.js, src/bot/marketMatrix.js).
  *
  *   node scripts/matchPipeline.js --report=<betslips.json> --detail=<matchDetail.json> --date=YYYY-MM-DD \
- *     [--dir=data/external] [--out=data/pipeline] [--write-picks] [--markdown] [--now=<ISO>]
+ *     [--dir=data/external] [--out=data/pipeline] [--markdown] [--now=<ISO>]
  *
  * Citește din --dir, dacă există: scores24-<data>.json, 5dollar-<data>.json,
  * playerelo-<data>.json și odds-<data>.json (cotele citite la casă:
  * { "<slug>": { "source": "betano", "odds": { "Under 3.5": 1.56 } } } sau
  * { "<slug>": { "unavailable": "<motiv>" } }).
  *
- * Scrie <out>/<data>/<slug>.json și <out>/<data>/index.json. Cu --write-picks
- * scrie <dir>/picks-<data>.json din matrice, dar numai când gate-ul e complet.
+ * Scrie <out>/<data>/<slug>.json și <out>/<data>/index.json. Pick-urile le scrie
+ * selectorul (scripts/marketSelector.js); reviewPanel --pipeline compară
+ * candidații de aici cu ele și cere motivul selectorului pentru fiecare lipsă.
  * Ieșire: 0 = complet, 3 = etape lipsă (lista e pe stderr și în index.json).
  */
 import fs from 'node:fs';
@@ -23,7 +24,7 @@ const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith
   .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
 const date = args.date;
 if (typeof args.report !== 'string' || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-  process.stderr.write('Folosire: node scripts/matchPipeline.js --report=<betslips.json> --detail=<matchDetail.json> --date=YYYY-MM-DD [--dir=data/external] [--out=data/pipeline] [--write-picks] [--markdown] [--now=<ISO>]\n');
+  process.stderr.write('Folosire: node scripts/matchPipeline.js --report=<betslips.json> --detail=<matchDetail.json> --date=YYYY-MM-DD [--dir=data/external] [--out=data/pipeline] [--markdown] [--now=<ISO>]\n');
   process.exit(2);
 }
 const dir = typeof args.dir === 'string' ? args.dir : 'data/external';
@@ -75,14 +76,6 @@ const index = {
   no_odds_high: records.flatMap((r) => r.markets.filter((m) => m.verdict === 'fara_cota').map((m) => ({ slug: r.slug, selection: m.selection, prob: m.prob_eval, min_odds: m.min_odds }))),
 };
 fs.writeFileSync(path.join(outDir, 'index.json'), JSON.stringify(index, null, 2));
-
-if (args['write-picks']) {
-  if (!gate.complete) process.stderr.write(`matchPipeline: NU scriu picks-${date}.json — ${gate.incomplete} meciuri au etape lipsă\n`);
-  else {
-    fs.writeFileSync(path.join(dir, `picks-${date}.json`), JSON.stringify(picks, null, 2));
-    process.stderr.write(`matchPipeline: ${picks.length} pick-uri scrise în ${path.join(dir, `picks-${date}.json`)}\n`);
-  }
-}
 
 if (args.markdown) {
   const mark = { ok: '✅', partial: '◐', unavailable: '—', skipped: '·', missing: '❌' };

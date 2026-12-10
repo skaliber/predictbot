@@ -66,14 +66,25 @@ export function sieveScore({ market, model }) {
  * Nu completează lista cu candidați sub `minProb`.
  */
 export function rankSlate(matches, { top = 4, minProb = 0.5 } = {}) {
-  const scored = matches.map((m) => ({ ...m, sieve: sieveScore(m) })).filter((m) => m.sieve);
+  // Recalculăm scorul, dar păstrăm notele adăugate în afara sitei (ex. forma
+  // favoritului, puse de betslips) — altfel ar dispărea din tabelul sitei.
+  const scored = matches.map((m) => {
+    const s = sieveScore(m);
+    if (!s) return { ...m, sieve: null };
+    // Notele sitei se refac; forma favoritului rămâne doar dacă favoritul e același.
+    const samePick = m.sieve?.pick === undefined || m.sieve.pick === s.pick;
+    const extra = (m.sieve?.notes ?? []).filter((n) => !s.notes.includes(n) && !/^(model(ul)? |fără cote)/.test(n)
+      && (samePick || !/^favoritul /.test(n)));
+    return { ...m, sieve: { ...s, notes: [...s.notes, ...extra] } };
+  }).filter((m) => m.sieve);
   scored.sort((a, b) => b.sieve.score - a.sieve.score);
   const play = [], leave = [];
   for (const m of scored) {
     if (play.length < top && m.sieve.prob >= minProb) play.push(m);
     else {
       m.leaveReason = m.sieve.prob < minProb
-        ? `probabilitate ${(m.sieve.prob * 100).toFixed(0)}% sub prag`
+        // rotunjit în jos: 49.9% nu apare „50% sub prag"
+        ? `probabilitate ${(Math.floor(m.sieve.prob * 1000) / 10).toFixed(1)}% sub pragul de ${Math.round(minProb * 100)}%`
         : 'în afara primilor candidați';
       leave.push(m);
     }

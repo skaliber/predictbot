@@ -741,6 +741,18 @@ test('buildSafeBuilders: un leg sigur la 1.20 nu se exclude pentru marjă; marja
   assert.equal(builders[0].odds, 1.73);
   assert.ok(builders[0].ev_pct < 0);
   assert.match(builders[0].margin_note, /marja casei/);
+  // și pe fiecare leg sub preț (a: 0.984, b: 0.996); c (1.008) e pe plus, fără notă
+  assert.deepEqual(builders[0].legs.filter((l) => /marja casei: EV -\d/.test(l.margin_note ?? '')).map((l) => l.slug).sort(), ['a', 'b']);
+});
+
+test('buildSafeBuilders: nota de marjă pe leg rămâne chiar când builderul iese pe plus', () => {
+  // 0.95 × 1.2 = 1.14 (plus), 0.82 × 1.2 = 0.984 (minus) → builder pe plus, leg-ul b tot cu notă
+  const { builders } = buildSafeBuilders([sleg('a', 0.95, 1.2), sleg('b', 0.82, 1.2)]);
+  assert.ok(builders[0].ev_pct > 0);
+  assert.equal(builders[0].margin_note, null);
+  const b = builders[0].legs.find((l) => l.slug === 'b');
+  assert.match(b.margin_note, /marja casei/);
+  assert.equal(builders[0].legs.find((l) => l.slug === 'a').margin_note, null);
 });
 
 test('buildSafeBuilders: biletul din 9 dec — legurile ≥ 80% intră toate, oricât de mică e cota', () => {
@@ -902,4 +914,134 @@ test('scripts/reviewPanel: leg sigur cu EV negativ intră doar cu majoritatea vo
   assert.deepEqual(legs.sort(), ['q', 'r']);
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /--detail cere cel puțin un fișier/);
+});
+
+test('scripts/reviewPanel: un leg „confirmed" fără majoritatea votanților ≥ 80% nu intră în builder', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../scripts/reviewPanel.js', import.meta.url));
+  const date = '2026-12-10';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  const slugs = ['din', 'e', 'f'];
+  write(`picks-${date}.json`, [
+    // Dinamo: noi 90%, votanții 78/79/95 → mediana 85%, confirmed, dar doar 1 din 3 votanți ≥ 80%
+    { slug: 'din', selection: '1', prob: 0.9, odds: 1.3, label: 'Dinamo' },
+    { slug: 'e', selection: '1', prob: 0.88, odds: 1.2, label: 'E' },
+    { slug: 'f', selection: '1', prob: 0.88, odds: 1.2, label: 'F' },
+  ]);
+  for (const v of ['v1', 'v2', 'v3']) {
+    write(`review-${date}-${v}.json`, { validator: v, matches: slugs.map((slug) => ({ slug, sources_checked: ALL, data_checks: [] })) });
+  }
+  const dinP = { a1: 0.78, a2: 0.79, a3: 0.95 };
+  for (const a of ['a1', 'a2', 'a3']) {
+    write(`vote-${date}-${a}.json`, { voter: a, predictions: slugs.map((slug) => {
+      const p1 = slug === 'din' ? dinP[a] : 0.88;
+      return { slug, probs: { '1': p1, X: (1 - p1) / 2, '2': (1 - p1) / 2 } };
+    }) });
+  }
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
+  const missing = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${path.join(dir, 'nu-exista')}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.stage, 'decided');
+  assert.equal(out.decision.rows.find((x) => x.slug === 'din').verdict, 'confirmed');
+  const inBuilders = out.safe_builders.builders.flatMap((b) => b.legs.map((l) => l.slug)).sort();
+  assert.deepEqual(inBuilders, ['e', 'f']);
+  assert.equal(missing.status, 2, 'un --dir inexistent e eroare, nu „awaiting_validators"');
+});
+
+test('scripts/reviewPanel --cross: 1X2 pe echipa cu rezervele iese din valoare și buildere; golurile rămân', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../scripts/reviewPanel.js', import.meta.url));
+  const date = '2026-12-11';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  const slugs = ['bou', 'e', 'f'];
+  write(`picks-${date}.json`, [
+    { slug: 'bou', selection: '1', prob: 0.9, odds: 1.3, label: 'Bournemouth' },
+    { slug: 'bou', selection: '1X', prob: 0.95, odds: 1.08, label: 'Bournemouth 1X' },
+    { slug: 'e', selection: '1', prob: 0.88, odds: 1.2, label: 'E' },
+    { slug: 'f', selection: '1', prob: 0.88, odds: 1.2, label: 'F' },
+  ]);
+  for (const v of ['v1', 'v2', 'v3']) {
+    write(`review-${date}-${v}.json`, { validator: v, matches: slugs.map((slug) => ({ slug, sources_checked: ALL, data_checks: [] })) });
+  }
+  for (const a of ['a1', 'a2', 'a3']) {
+    write(`vote-${date}-${a}.json`, { voter: a, predictions: slugs.map((slug) => ({ slug, probs: { '1': 0.9, X: 0.06, '2': 0.04, '1X': 0.96 } })) });
+  }
+  const cross = path.join(dir, 'cross.json');
+  fs.writeFileSync(cross, JSON.stringify({ external_excluded: [{ slug: 'bou', side: 'home', reason: 'rotation' }], unverified: ['f'] }));
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, `--cross=${cross}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
+  const md = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--markdown', '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.cross_excluded.filter((x) => x.reason === 'rotation').map((x) => x.selection).sort(), ['1', '1X']);
+  // meciul rămas neverificat în crossCheck nu intră nici el
+  assert.ok(out.cross_excluded.some((x) => x.slug === 'f' && x.reason === 'unverified'));
+  assert.ok(!out.safe_builders.builders.flatMap((b) => b.legs).some((l) => l.slug === 'f'));
+  assert.ok(!out.value_bets.some((v) => v.slug === 'bou'));
+  assert.ok(!out.safe_builders.builders.flatMap((b) => b.legs).some((l) => l.slug === 'bou'));
+  // fără --cross, markdown-ul spune că excluderile nu sunt aplicate
+  assert.match(md.stdout, /fără --cross/);
+});
+
+test('probFor: handicap pe .5 din complement, ±0.5 din 1X2, DNB = P(1) / (P(1) + P(2))', () => {
+  const g = { '1': 0.5, X: 0.3, '2': 0.2, 'AH 1 -1.5': 0.22 };
+  assert.equal(probFor(g, 'AH 2 +1.5'), 0.78);
+  assert.equal(probFor(g, 'AH 1 -1.5'), 0.22);
+  assert.equal(probFor(g, 'AH 1 -0.5'), 0.5);
+  assert.equal(probFor(g, 'AH 2 +0.5'), 0.5);  // X2
+  assert.equal(probFor(g, 'DNB 1'), round(0.5 / 0.7));
+  assert.equal(probFor(g, 'AH 1 -1'), null);    // linie întreagă: are push
+  assert.equal(probFor({ 'Home Over 1.5': 0.4 }, 'Home Under 1.5'), 0.6);
+});
+const round = (x) => Math.round(x * 1000) / 1000;
+
+test('voteGrid: liniile standard + liniile pick-urilor, cu partea deductibilă', async () => {
+  const { voteGrid, STANDARD_GRID } = await import('../src/bot/reviewPanel.js');
+  const g = voteGrid([{ selection: 'Corners Under 9.5' }, { selection: 'AH 2 +2.5' }, { selection: 'Under 4.5' }, { selection: 'DNB 1' }]);
+  for (const k of STANDARD_GRID) assert.ok(g.includes(k));
+  assert.ok(g.includes('Corners Over 9.5'));
+  assert.ok(g.includes('AH 1 -2.5'));
+  assert.ok(g.includes('DNB 1'));
+  assert.ok(!g.includes('Under 4.5'));
+});
+
+test('scripts/reviewPanel: valoarea pe piață nevalidată merge în umbră; sigurul fără cotă apare cu break-even', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const date = '2026-12-10';
+  const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  write(`picks-${date}.json`, [
+    { slug: 'a', selection: 'Corners Under 9.5', prob: 0.7, odds: 1.71, unvalidated: true },
+    { slug: 'a', selection: 'AH 2 +2.5', prob: 0.9, odds: 0 },
+  ]);
+  for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
+  const probs = { 'Corners Over 9.5': 0.33, 'AH 1 -2.5': 0.08 };
+  for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, vote(a, probs));
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
+  const grid = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--grid'], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.stage, 'decided');
+  assert.equal(out.value_bets.length, 0);
+  assert.equal(out.value_unvalidated[0].selection, 'Corners Under 9.5');
+  assert.equal(out.safe_unpriced[0].selection, 'AH 2 +2.5');
+  assert.ok(out.safe_unpriced[0].break_even_odds > 1);
+  assert.ok(JSON.parse(grid.stdout).includes('AH 1 -2.5'));
 });

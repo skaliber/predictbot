@@ -520,3 +520,13 @@ test('granularMarkets: un rând unilateral (o echipă fără istoric) nu confirm
   assert.deepEqual(granularMarkets({ prediction_summary: { markets: [row] } }), []);
   assert.equal(granularMarkets({ prediction_summary: { markets: [{ ...row, sample_matches: { home: 10, away: 10 }, sample_size: 20 }] } }).length, 1);
 });
+
+test('buildSlips: golurile fără cotă sub 65% nu intră pe bilet și se spune de ce', () => {
+  const goal = (slug, prob) => ({ ...cand(slug, 'MODERATE', 80, prob, undefined), pick: { market: 'over_under', selection: 'Over 2.5', prob_pct: prob } });
+  const cs = [cand('a', 'SAFE', 90, 70, 1.5), cand('b', 'SAFE', 89, 70, 1.5), goal('g1', 64.4), goal('g2', 66), cand('c', 'SAFE', 70, 70, 1.5), cand('d', 'SAFE', 69, 70, 1.5)];
+  const { slips, weak_goals_dropped, incomplete } = buildSlips(cs);
+  assert.deepEqual(weak_goals_dropped, ['g1']);
+  assert.ok(!slips.flatMap((s) => s.legs.map((l) => l.slug)).includes('g1'));
+  assert.ok(slips.flatMap((s) => s.legs.map((l) => l.slug)).includes('g2'));
+  assert.match(incomplete, /1 pick-uri pe goluri fără cotă și sub 65%/);
+});

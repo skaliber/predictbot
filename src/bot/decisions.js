@@ -23,8 +23,8 @@ export const VERIFY = {
   favMin: 0.60,
   /** Pick pe goluri / BTTS de la care merită verificat pentru bilet. */
   goalMin: 65,
-  /** Prag sub care un leg 1X2 nu e „de siguranță" (cota ~1.30). */
-  safeLeg: 0.75,
+  /** Prag sub care un leg 1X2 nu e „de siguranță" (cota corectă ~1.25). */
+  safeLeg: 0.80,   // același prag ca buildSafeBuilders (minLegProb)
   /** Diferența model–piață care se raportează ca dezacord. */
   gapPp: MODEL_GAP_PP,
 };
@@ -86,7 +86,13 @@ export function ruleReasons(c, opts = {}) {
   if (!fav) r.push('fără cote și fără model: nu se poate cântări');
   else if (fav.prob < 0.55) r.push(`meci deschis: favoritul (${fav.side}) are doar ${pct(fav.prob)}% — 1X2 nu e leg de bilet`);
   else if (fav.prob < o.favMin) r.push(`favorit (${fav.side}) la ${pct(fav.prob)}% — pică ~${100 - pct(fav.prob)}% din cazuri`);
-  else if (fav.prob < o.safeLeg) r.push(`favorit (${fav.side}) la ${pct(fav.prob)}%, sub pragul de leg sigur (${pct(o.safeLeg)}%)`);
+  // Comparăm pe valoarea brută, ca buildSafeBuilders (l.prob < minLegProb); lângă prag
+  // arătăm o zecimală, ca 79.6% să nu apară „80%, sub pragul de 80%".
+  else if (fav.prob < o.safeLeg) {
+    // Rotunjit în jos, ca 79.96% să nu apară „80.0%, sub pragul de 80%".
+    const shown = pct(fav.prob) >= pct(o.safeLeg) ? (Math.floor(fav.prob * 1000) / 10).toFixed(1) : pct(fav.prob);
+    r.push(`favorit (${fav.side}) la ${shown}%, sub pragul de leg sigur (${pct(o.safeLeg)}%)`);
+  }
   else r.push(`favorit (${fav.side}) la ${pct(fav.prob)}%`);
   if (fav?.model_prob != null && fav.source === 'piață' && Math.abs(fav.model_prob - fav.prob) * 100 >= o.gapPp) {
     r.push(`modelul dă ${pct(fav.model_prob)}% vs piață ${pct(fav.prob)}% — dezacord`);
@@ -96,6 +102,7 @@ export function ruleReasons(c, opts = {}) {
   // Duplicat doar când pick-ul nostru e chiar favoritul sitei (același 1X2).
   const sameSide = c.pick?.market === '1x2' && c.pick?.selection === c.sieve?.pick;
   for (const n of c.sieve?.notes ?? []) if (/^favoritul (pieței|modelului):/.test(n) && !(sameSide && fl.includes('POOR_FORM_PICK'))) r.push(n);
+  if (fl.includes('DOUBLE_FALLBACK')) r.push(isGoalPick(c) ? 'ambele echipe cu forțe estimate din prea puține meciuri (Dixon-Coles pe fallback) — pick-ul pe goluri rămâne, dar neconfirmat de Dixon-Coles' : 'ambele echipe cu forțe estimate din prea puține meciuri (Dixon-Coles pe fallback) — 1X2 nu e de încredere');
   if (fl.includes('BAD_MARKET_SEGMENT')) r.push('segment slab pe istoric (cupă / ligă cu marjă mare)');
   if (fl.includes('HIGH_MARGIN')) r.push('marja casei e mare');
   if (fl.includes('CONSENSUS_VS_MARKET')) r.push('consensul modelelor contrazice piața (piața câștigă de regulă)');
@@ -132,7 +139,7 @@ export function ruleReasons(c, opts = {}) {
  *   `verified`: slug → verdictul celei de-a doua opinii (din crossCheck), dacă există.
  *   `unverified`: slug → de ce n-a putut fi verificat (pagină nedeschisă, alt meci, doar cote…).
  */
-export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verified = null, unverified = null } = {}, opts = {}) {
+export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verified = null, unverified = null, externalOut = null } = {}, opts = {}) {
   const fav = favourite(c);
   const reasons = ruleReasons(c, opts);
   const verify = needsVerification(c, opts);
@@ -142,15 +149,25 @@ export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verifi
   const v = raw && raw.verified !== false ? raw : null;
   const why = unverified?.get?.(c.slug) ?? null;
   let decision;
-  if (onSlip.has(c.slug)) decision = 'pe bilet';
+  // Scos de a doua opinie (rotație, EXTERNAL_ROTATION): nu mai e nici pe bilet, nici în sită.
+  const out = externalOut?.get?.(c.slug) ?? null;
+  const where = typeof out === 'string' ? out : out?.where;
+  // Scos doar din sită, dar meciul are pe bilet alt leg, neatins (ex. Peste 1.5): rămâne „pe bilet".
+  if (where === 'slip' || (where === 'sieve' && !onSlip.has(c.slug))) decision = where === 'slip' ? 'scos de pe bilet' : 'scos din sită';
+  else if (onSlip.has(c.slug)) decision = 'pe bilet';
   else if (inSieve.has(c.slug)) decision = 'în sită';
   else if (verify && !v) decision = 'de verificat';
   else if (c.excluded) decision = 'exclus';
   else if (verify) decision = 'respins după verificare';
   else decision = 'respins pe reguli';
+  if (where) reasons.push(`scos de a doua opinie${out?.selection ? `: „${out.selection}"` : ''} (${where === 'slip' ? 'leg de bilet' : 'pick-ul sitei'})`);
   if (v) {
     if (v.verdict) reasons.push(`a doua opinie: ${v.verdict}`);
-    for (const x of (v.contra ?? []).slice(0, 2)) reasons.push(`contra: ${x}`);
+    // A doua opinie poate fi cântărită pe favorit (≥60%, sau fără pick), nu pe pick-ul nostru —
+    // o spunem, altfel „contra" pare îndreptat spre pick.
+    const onFav = v.selection ? v.selection !== c.pick?.selection : !c.pick;
+    const vs = onFav ? `contra față de favorit${v.selection ? ` („${v.selection}")` : ''}` : 'contra';
+    for (const x of (v.contra ?? []).slice(0, 2)) reasons.push(`${vs}: ${x}`);
   } else if (verify) {
     reasons.push(`NEVERIFICAT încă în presă / lot${why ? ` (${why})` : ''} — obligatoriu înainte de răspuns`);
   } else if (!c.excluded) {
@@ -175,7 +192,7 @@ export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verifi
 }
 
 /** Câte un rând pentru fiecare meci din raport (candidați + excluși), după ora de start. */
-export function decideAll(report, { verified = null, unverified = null } = {}, opts = {}) {
+export function decideAll(report, { verified = null, unverified = null, externalOut = null } = {}, opts = {}) {
   const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
   const onSlip = new Set((report.slips ?? []).flatMap((s) => s.legs.map((l) => l.slug)));
   const inSieve = new Set((report.sieve?.play ?? []).map((p) => p.slug));
@@ -183,17 +200,21 @@ export function decideAll(report, { verified = null, unverified = null } = {}, o
   return all
     .slice()
     .sort((a, b) => String(a.match?.kickoff).localeCompare(String(b.match?.kickoff)))
-    .map((c) => decideMatch(c, { onSlip, inSieve, verified, unverified }, { ...opts, mandatory }));
+    .map((c) => decideMatch(c, { onSlip, inSieve, verified, unverified, externalOut }, { ...opts, mandatory }));
 }
 
 /** Rezumatul: câte pe fiecare decizie + ce a rămas neverificat. */
 export function decisionSummary(rows) {
   const counts = {};
   for (const r of rows) counts[r.decision] = (counts[r.decision] ?? 0) + 1;
-  return { total: rows.length, counts, unverified: rows.filter((r) => r.decision === 'de verificat').map((r) => r.slug) };
+  return {
+    total: rows.length, counts,
+    // Orice rând încă NEVERIFICAT, nu doar „de verificat": și meciurile din sită / de pe bilet pot aștepta a doua opinie
+    unverified: rows.filter((r) => r.decision === 'de verificat' || (r.reasons ?? []).some((x) => String(x).startsWith('NEVERIFICAT'))).map((r) => r.slug) };
 }
 
-const ro = (d) => new Date(d).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Bucharest', hour: '2-digit', minute: '2-digit' });
+// Ziua și ora: pe o fereastră de 48h, ora singură e ambiguă.
+const ro = (d) => new Date(d).toLocaleString('ro-RO', { timeZone: 'Europe/Bucharest', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 /** Tabelul markdown cu toate meciurile. */
 export function decisionsMarkdown(rows) {
@@ -206,7 +227,8 @@ export function decisionsMarkdown(rows) {
   L.push('|---|---|---|---|---|---|---|---|---|---|');
   for (const r of rows) {
     const f = r.favourite;
-    const fav = f ? `${f.side} ${pct(f.prob)}%${f.odds ? ` @${Number(f.odds).toFixed(2)}` : ''}` : '—';
+    // Fără cote, favoritul e al modelului: se spune în celulă (coloana e „piață").
+    const fav = f ? `${f.side} ${pct(f.prob)}%${f.odds ? ` @${Number(f.odds).toFixed(2)}` : ''}${f.source === 'model' ? ' (model, fără cote)' : ''}` : '—';
     const mod = f?.model_prob != null ? `${pct(f.model_prob)}%` : '—';
     const form = r.form ? `${r.form.home ?? '?'} / ${r.form.away ?? '?'}` : '—';
     const h2h = r.h2h ? `${r.h2h.home_wins}-${r.h2h.draws}-${r.h2h.away_wins} (n=${r.h2h.n})` : '—';

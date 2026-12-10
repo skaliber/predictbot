@@ -196,6 +196,14 @@ export function marketFromOdds(data) {
     };
   }
   const bt = o.btts;
+  // Cotele brute (nu doar probabilitățile de-vigate): selectorul multi-piață are
+  // nevoie de prețul real pe Peste/Sub și BTTS ca să calculeze valoarea.
+  const overUnderOdds = {};
+  for (const l of o.goal_line_fixed ?? []) {
+    const cur = l?.closing ?? l?.opening;
+    if (Number.isFinite(l?.line) && cur && ok(cur.over, cur.under)) overUnderOdds[l.line] = { over: cur.over, under: cur.under };
+  }
+  const btCur = bt?.closing ?? bt?.opening;
   return {
     bookmaker: book.slug ?? book.name ?? null,
     bookmaker_name: isB365(book) ? 'Bet365' : (book.name ?? book.slug ?? 'casă necunoscută'),
@@ -203,6 +211,8 @@ export function marketFromOdds(data) {
     x12: { current: tri(stage(x12, 'closing') ?? stage(x12, 'opening')), opening: tri(stage(x12, 'opening')), opened_at: x12?.opening?.opened_at ?? null },
     x12_odds: stage(x12, 'closing') ?? stage(x12, 'opening'),
     over_under: ladder, // { 2.5: { current: [pOver, pUnder], opening: [...] } }
+    over_under_odds: overUnderOdds, // { 2.5: { over, under } } — cotele curente
+    btts_odds: btCur && ok(btCur.yes, btCur.no) ? { yes: btCur.yes, no: btCur.no } : null,
     btts: {
       current: (() => { const s = bt?.closing ?? bt?.opening; return s ? two(s.yes, s.no) : null; })(),
       opening: bt?.opening ? two(bt.opening.yes, bt.opening.no) : null,

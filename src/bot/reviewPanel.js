@@ -79,6 +79,25 @@ export function probFor(probs, selection) {
     const other = frac(probs[selection === 'BTTS Yes' ? 'BTTS No' : 'BTTS Yes']);
     return other === null ? null : round3(1 - other);
   }
+  // Handicap pe .5: AH 1 −1.5 e complementul exact al lui AH 2 +1.5. Echivalențele
+  // ±0.5 (AH 1 −0.5 = „1", AH 1 +0.5 = „1X") se citesc din grila 1/X/2.
+  const ah = /^AH ([12]) ([+-]?\d+(?:\.\d+)?)$/.exec(selection);
+  if (ah) {
+    const L = Number(ah[2]);
+    const same = { '1|-0.5': '1', '2|-0.5': '2', '1|0.5': '1X', '2|0.5': 'X2' }[`${ah[1]}|${L}`];
+    if (same) return probFor(probs, same);
+    if (!Number.isInteger(L - 0.5)) return null; // linii întregi / sferturi: au push, nu se deduc
+    const opp = `AH ${ah[1] === '1' ? '2' : '1'} ${-L > 0 ? '+' : ''}${-L}`;
+    const other = frac(probs[opp]);
+    return other === null ? null : round3(1 - other);
+  }
+  // DNB = P(victorie | fără egal), din grila 1/X/2.
+  const dnb = /^DNB ([12])$/.exec(selection);
+  if (dnb) {
+    const p1 = frac(probs['1']), p2 = frac(probs['2']);
+    if (p1 === null || p2 === null || !(p1 + p2 > 0)) return null;
+    return round3((dnb[1] === '1' ? p1 : p2) / (p1 + p2));
+  }
   // Object.hasOwn: o selecție ca „constructor" ar găsi altfel o funcție din prototip.
   const DC = { '1X': ['1', 'X'], X2: ['X', '2'], 12: ['1', '2'] };
   const dc = Object.hasOwn(DC, selection) ? DC[selection] : null;
@@ -323,6 +342,8 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
 
     let verdict;
     let reason;
+    // „Susține" = probabilitatea votantului peste pragul cotei (1/cotă; 50% fără cotă), nu „votează pick-ul".
+    const thrTxt = Number.isFinite(pick.odds) && pick.odds > 1 ? `${Math.round(100 / pick.odds)}%` : '50%, fără cotă';
     if (dossier && d?.status !== 'validated') {
       verdict = 'not_validated';
       reason = `datele nu sunt validate (${d?.status ?? 'lipsă din dosar'}${d?.reason ? `: ${d.reason}` : ''}) — nu se votează`;
@@ -347,18 +368,18 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
       reason = `doar ${voted.length} voturi din ${votes.length} — nu poate fi SAFE`;
     } else if (yes * 2 > voted.length && finalProb !== null && supports(finalProb, pick.odds)) {
       verdict = 'confirmed';
-      reason = `${yes}/${voted.length} votanți îl susțin`;
+      reason = `${yes}/${voted.length} votanți peste pragul cotei (${thrTxt})`;
     } else if (yes * 2 > voted.length) {
       // Majoritatea votanților e peste prag, dar mediana finală (cu noi) nu:
       // EV-ul recalculat e negativ, deci nu poate fi confirmat.
       verdict = 'half_stake';
-      reason = `${yes}/${voted.length} votanți îl susțin, dar mediana finală e sub pragul cotei — miză pe jumătate sau rezervă`;
+      reason = `${yes}/${voted.length} votanți peste pragul cotei (${thrTxt}), dar mediana finală e sub prag — miză pe jumătate sau rezervă`;
     } else if (yes >= 1) {
       verdict = 'half_stake';
-      reason = `doar ${yes}/${voted.length} votanți îl susțin — miză pe jumătate sau rezervă`;
+      reason = `doar ${yes}/${voted.length} votanți peste pragul cotei (${thrTxt}) — miză pe jumătate sau rezervă`;
     } else {
       verdict = 'dropped';
-      reason = `niciun votant nu îl susține (0/${voted.length})`;
+      reason = `0/${voted.length} votanți peste pragul cotei (${thrTxt})`;
     }
 
     // Pe un meci nevalidat sau fără șansa noastră nu există decizie: nici șansă
@@ -399,6 +420,33 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
     .sort((a, b) => b.voters.length - a.voters.length || (b.median_prob ?? 0) - (a.median_prob ?? 0));
 
   return { rows, panel_suggestions: panelSuggestions };
+}
+
+/**
+ * Cheile grilei de vot, aceleași pentru toți votanții și toate meciurile:
+ * liniile standard plus orice linie din pick-uri (și complementul ei), sortate,
+ * ca grila să nu trădeze ce am ales noi pe un meci anume.
+ */
+export const STANDARD_GRID = [
+  '1', 'X', '2', 'Over 0.5', 'Over 1.5', 'Over 2.5', 'Over 3.5', 'Over 4.5', 'BTTS Yes',
+  'AH 1 -1.5', 'AH 2 -1.5', 'Home Over 0.5', 'Home Over 1.5', 'Away Over 0.5', 'Away Over 1.5',
+  'Corners Over 8.5', 'Corners Over 9.5', 'Corners Over 10.5', 'Cards Over 3.5', 'Cards Over 4.5',
+];
+
+export function voteGrid(picks) {
+  const keys = new Set(STANDARD_GRID);
+  for (const p of Array.isArray(picks) ? picks : []) {
+    const sel = typeof p?.selection === 'string' ? p.selection.trim() : '';
+    if (!sel) continue;
+    // Pe linii .5 e destul una din părți (cealaltă se deduce); pe restul, cheia exactă.
+    const ou = /^(.*?)(Over|Under) (\d+(?:\.\d+)?)$/.exec(sel);
+    const ah = /^AH ([12]) \+(\d+\.5)$/.exec(sel);
+    if (ou && Number.isInteger(Number(ou[3]) - 0.5)) keys.add(`${ou[1]}Over ${ou[3]}`);
+    else if (ah) keys.add(`AH ${ah[1] === '1' ? '2' : '1'} -${ah[2]}`); // AH 2 +1.5 = 1 − AH 1 −1.5
+    else keys.add(sel);
+  }
+  // Sortate: ordinea nu trebuie să arate care linii au venit din pick-uri.
+  return [...keys].sort();
 }
 
 /** Selecție pe goluri (linii, BTTS, totaluri pe echipă) — are nevoie de granular-ul de goluri. */
@@ -463,7 +511,12 @@ export function buildSafeBuilders(legs, {
     const size = left > per && left - per < minLegsPerBuilder && left <= per + 1 && per > minLegsPerBuilder
       ? Math.ceil(left / 2)
       : Math.min(per, left);
-    const chosen = pool.slice(i, i + size);
+    // Fiecare leg cu EV < 0 își poartă propria notă de marjă: suma builderului poate ieși pozitivă
+    // și ar ascunde-o, iar SKILL.md promite „cu margin_note" pe legurile sub preț.
+    const chosen = pool.slice(i, i + size).map((l) => {
+      const legEv = Math.round((l.odds * l.prob - 1) * 1000) / 10;
+      return { ...l, ev_pct: legEv, margin_note: legEv < 0 ? `marja casei: EV ${legEv}% pe leg — sigur (${Math.round(l.prob * 100)}%), nu valoare` : null };
+    });
     i += size;
     const odds = chosen.reduce((o, l) => o * l.odds, 1);
     const prob = chosen.reduce((p, l) => p * l.prob, 1);
@@ -530,4 +583,4 @@ export function settleCount({ official: rawOfficial, others: rawOthers = [], lin
   };
 }
 
-export default { validateDossier, reconcile, mergeByName, buildSafeBuilders, probFor, median, asFraction, parseNum, coverageGaps, settleCount, REQUIRED_SOURCES };
+export default { voteGrid, STANDARD_GRID, validateDossier, reconcile, mergeByName, buildSafeBuilders, probFor, median, asFraction, parseNum, coverageGaps, settleCount, REQUIRED_SOURCES };

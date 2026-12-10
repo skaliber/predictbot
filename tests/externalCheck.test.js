@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseExternalPick, relation, weighPick, balanceSieve, stakePlan, crossCheck, sideOf,
+  parseExternalPick, relation, weighPick, balanceSieve, stakePlan, crossCheck, sideOf, mergeAbsences, samePlayer, classifyExternalPick,
 } from '../src/bot/externalCheck.js';
 
 const names = { home: ['Stuttgart'], away: ['Dynamo Dresden'] };
@@ -90,6 +90,44 @@ test('weighPick: 3 absențe ne-cheie pe partea pick-ului ajung și ele la pruden
   assert.ok(!weighPick('1', { found: true, absences: absences.slice(0, 2) }, ctx).flags.some((f) => f.severity === 'downgrade'));
 });
 
+test('weighPick: 3 absențe ne-cheie contra 7 la adversar nu dau prudență (Benfica–OFI)', () => {
+  const mine = ['A', 'B', 'C'].map((player) => ({ team: 'home', player, status: 'out' }));
+  const theirs = ['D', 'E', 'F', 'G', 'H', 'I', 'J'].map((player) => ({ team: 'away', player, status: 'out' }));
+  const w = weighPick('1', { found: true, absences: [...mine, ...theirs] }, ctx);
+  assert.ok(!w.flags.some((f) => f.code === 'EXTERNAL_KEY_ABSENCE'));
+  assert.ok(w.contra.some((c) => /absențe minore/.test(c)));
+  // 4 contra 1: dezavantaj net ≥ 2 → prudență
+  const w2 = weighPick('1', { found: true, absences: [...mine, { team: 'home', player: 'K', status: 'out' }, theirs[0]] }, ctx);
+  assert.ok(w2.flags.some((f) => f.code === 'EXTERNAL_KEY_ABSENCE'));
+});
+
+test('mergeAbsences: același jucător cu nume de familie compus apare o singură dată', () => {
+  assert.ok(samePlayer('Khéphren Thuram', 'Khéphren Thuram-Ulien'));
+  assert.ok(!samePlayer('Marcus Thuram', 'Khéphren Thuram-Ulien'));
+  // scores24 scrie des doar numele de familie: se potrivește cu partea din numele compus
+  assert.ok(samePlayer('Thuram', 'Khéphren Thuram-Ulien'));
+  assert.ok(!samePlayer('Ulien', 'Khéphren Thuram'));
+  // frați la aceeași echipă: prenume diferite → doi jucători
+  assert.ok(!samePlayer('Nico Williams', 'Iñaki Williams'));
+  const w = mergeAbsences(
+    [{ team: 'home', player: 'Nico Williams', status: 'doubtful' }],
+    [{ team: 'home', player: 'Iñaki Williams', status: 'out', source: 'fotmob' }],
+  );
+  assert.equal(w.length, 2);
+  const m = mergeAbsences(
+    [{ team: 'home', player: 'Khéphren Thuram', status: 'out', key: true }],
+    [{ team: 'home', player: 'Khéphren Thuram-Ulien', status: 'out', key: true, source: 'fotmob' }],
+  );
+  assert.equal(m.length, 1);
+  assert.equal(m[0].source, 'scores24,fotmob');
+});
+
+test('classifyExternalPick: „a first-half draw" e piață pe repriză, nu egal la final', () => {
+  assert.equal(classifyExternalPick('a first-half draw').selection ?? null, null);
+  assert.equal(classifyExternalPick('second-half over 1.5').selection ?? null, null);
+  assert.equal(classifyExternalPick('a draw').selection, 'X');
+});
+
 test('weighPick: piața mutată ≥5pp împotriva pick-ului → prudență', () => {
   // 1.30 / 5.5 / 8.0 → ~73% pe gazdă; 1.60 / 4.0 / 5.5 → ~59%
   const w = weighPick('1', { found: true, odds_1x2: [1.60, 4.0, 5.5] }, ctx);
@@ -112,10 +150,12 @@ const play = [
   { slug: 'd', pick: '1', prob: 0.65 },
   { slug: 'e', pick: '1', prob: 0.60 },
 ];
-const down = { flags: [{ code: 'EXTERNAL_CONTRADICTS', severity: 'downgrade' }] };
+const down = { verified: true, flags: [{ code: 'EXTERNAL_CONTRADICTS', severity: 'downgrade' }] };
+const ok = { verified: true, flags: [] };
+const allOk = (over = {}) => ({ ...Object.fromEntries(play.map((p) => [p.slug, ok])), ...over });
 
 test('balanceSieve: aceleași pick-uri, contestatul coboară, ordinea pieței rămâne în rest', () => {
-  const b = balanceSieve(play, { b: down }, { top: 4 });
+  const b = balanceSieve(play, allOk({ b: down }), { top: 4 });
   assert.deepEqual(b.play.map((p) => p.slug), ['a', 'c', 'd', 'e']);
   assert.deepEqual(b.play.map((p) => p.pick), ['1', '1', '1', '1']);
   assert.deepEqual(b.moved_down, ['b']);
@@ -123,9 +163,17 @@ test('balanceSieve: aceleași pick-uri, contestatul coboară, ordinea pieței r�
 });
 
 test('balanceSieve: fără rezervă, contestatul rămâne, marcat', () => {
-  const b = balanceSieve(play.slice(0, 4), { a: down }, { top: 4 });
+  const b = balanceSieve(play.slice(0, 4), allOk({ a: down }), { top: 4 });
   assert.deepEqual(b.play.map((p) => p.slug), ['b', 'c', 'd', 'a']);
   assert.equal(b.play.at(-1).caution, true);
+});
+
+test('balanceSieve: un meci neverificat nu urcă peste cele cu prudență (Dinamo #5 → #1)', () => {
+  // a, b cu prudență; c neverificat (negăsit); d, e curate
+  const b = balanceSieve(play, allOk({ a: down, b: down, c: { verified: false, flags: [] } }), { top: 5 });
+  assert.deepEqual(b.play.map((p) => p.slug), ['d', 'e', 'a', 'b', 'c']);
+  assert.deepEqual(b.moved_down, ['a', 'b']);
+  assert.deepEqual(b.unverified, ['c']);
 });
 
 test('stakePlan: bilet cu un leg contestat → jumătate de miză, legurile neschimbate', () => {
@@ -263,6 +311,10 @@ test('rotație: sub prag e doar notă, iar piețele de goluri nu se exclud', () 
   assert.ok(!light.flags.some((x) => x.severity === 'exclude'));
   const goals = weighPick('Over 1.5', { found: true, rotation: [{ team: 'home', changes: 11 }] }, ctx);
   assert.ok(!goals.flags.some((x) => x.severity === 'exclude'), 'regula e doar pentru 1X2');
+  // … dar rotația pe un meci cu pick pe goluri se spune (notă), nu dispare
+  const gn = goals.flags.find((x) => x.code === 'EXTERNAL_ROTATION_NOTE');
+  assert.equal(gn?.severity, 'note');
+  assert.match(gn.message, /gazda 11 schimbări/);
 });
 
 test('rotație: pick-ul exclus iese din sită, iar biletul cu el nu se joacă', () => {
@@ -485,6 +537,63 @@ test('fotmobLineupNote: last_xi cere reverificare, iar golurile necunoscute nu d
   assert.match(n.message, /ultimul 11 de start/);
   assert.match(n.message, /Reverifică aproape de start/);
   assert.doesNotMatch(n.message, /\b0 goluri/);
-  assert.match(n.message, /– goluri/);
+  // câmpurile toate null nu mai apar ca „rating –; atac –, – goluri"
+  assert.doesNotMatch(n.message, /–/);
+  assert.match(n.message, /A 4-3-3 vs B 4-3-3/);
   assert.match(fotmobLineupNote({ lineup_type: 'unknown', home: t('A'), away: t('B') }).message, /necunoscut/);
+});
+
+test('crossCheck --markdown: sita recântărită apare și când doar un meci neverificat coboară', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const script = fileURLToPath(new URL('../scripts/crossCheck.js', import.meta.url));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-'));
+  const m = (slug) => ({ slug, pick: '1', prob: 0.8, match: { home: `H${slug}`, away: `A${slug}`, kickoff: '2026-12-12T15:00:00Z' } });
+  fs.writeFileSync(path.join(dir, 'r.json'), JSON.stringify({ sieve: { play: ['a', 'b', 'c', 'd'].map(m) }, slips: [], candidates: [], excluded: [] }));
+  fs.writeFileSync(path.join(dir, 'e.json'), JSON.stringify({ source: 'scores24', matches: Object.fromEntries(['a', 'c', 'd'].map((x) => [x, { found: true, news_found: true }])) }));
+  const r = spawnSync(process.execPath, [script, `--report=${path.join(dir, 'r.json')}`, `--external=${path.join(dir, 'e.json')}`, '--markdown'], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /\*\*Sita recântărită\*\*/);
+  assert.match(r.stdout, /4\. Hb – Ab — \*\*1\*\* 80% \(neverificat\)/);
+  assert.ok(!/Nicio contestare serioasă/.test(r.stdout));
+});
+
+test('returnsByKickoff: „Early December 2026" pe 10 dec = incert, nu sigur absent', async () => {
+  const { returnsByKickoff, fotmobAbsences } = await import('../src/bot/externalCheck.js');
+  const k = '2026-12-10T20:00:00Z';
+  assert.equal(returnsByKickoff('Early December 2026', k), true);
+  assert.equal(returnsByKickoff('November 2026', k), true);
+  assert.equal(returnsByKickoff('Late December 2026', k), false);
+  assert.equal(returnsByKickoff('Early January 2027', k), false);
+  assert.equal(returnsByKickoff('Out for season', k), false);
+  const abs = fotmobAbsences({ kickoff_utc: k, home: { unavailable: [{ name: 'Lewis Schouten', type: 'injury', expected_return: 'Early December 2026' }] } });
+  assert.equal(abs[0].status, 'doubtful');
+});
+
+test('samePlayer: aceeași persoană scrisă diferit, dar frații rămân separați', () => {
+  for (const [a, b] of [['De Bruyne', 'Kevin De Bruyne'], ['van Dijk', 'Virgil van Dijk'], ['N. Williams', 'Nico Williams'], ['Thuram-Ulien', 'Khéphren Thuram-Ulien']]) {
+    assert.ok(samePlayer(a, b), `${a} = ${b}`);
+  }
+  assert.ok(!samePlayer('Nico Williams', 'Iñaki Williams'));
+  assert.ok(!samePlayer('N. Williams', 'Iñaki Williams'), 'inițiala nu se potrivește');
+});
+
+test('returnsByKickoff: în luna revenirii, incert abia de la ziua ferestrei', async () => {
+  const { returnsByKickoff } = await import('../src/bot/externalCheck.js');
+  assert.equal(returnsByKickoff('Mid December 2026', '2026-12-02T20:00:00Z'), false);
+  assert.equal(returnsByKickoff('Mid December 2026', '2026-12-16T20:00:00Z'), true);
+  assert.equal(returnsByKickoff('December 2026', '2026-12-01T20:00:00Z'), false);
+  assert.equal(returnsByKickoff('Early December 2026', '2026-12-03T20:00:00Z'), false);
+  assert.equal(returnsByKickoff('Early December 2026', '2026-12-10T20:00:00Z'), true);
+  assert.equal(returnsByKickoff('Late December 2026', '2026-12-26T20:00:00Z'), true);
+});
+
+test('weighPick: rotație masivă scoate și dubla șansă / DNB pe partea rotită', () => {
+  const rot = { found: true, rotation: [{ team: 'away', level: 'heavy' }] };
+  for (const sel of ['2', 'X2', 'DNB 2']) assert.equal(weighPick(sel, rot, ctx).verdict, 'exclus', sel);
+  assert.notEqual(weighPick('Over 1.5', rot, ctx).verdict, 'exclus');
 });

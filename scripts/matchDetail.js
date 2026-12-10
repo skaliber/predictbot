@@ -27,10 +27,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals } from '../src/dataFetcher.js';
 import { verifyList, favourite } from '../src/bot/decisions.js';
-import { splitLambdas, ownMarkets, ownGap } from '../src/bot/ownEstimate.js';
+import { splitLambdas, ownMarkets, ownGap, isCrossLeague } from '../src/bot/ownEstimate.js';
 import { granularFreq } from '../src/bot/screening.js';
 import { granularSheet, granularCheck, safeCandidates } from '../src/bot/granularSheet.js';
 import { fallbackGranular, formForMatch } from '../src/bot/granularFallback.js';
+import { cornerInput } from '../src/models/corners.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -39,9 +40,16 @@ if (!args.report) {
   process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--all | --slugs=a,b] [--scores24-form=<fișier.json>] [--markdown]\n');
   process.exit(2);
 }
-const report = JSON.parse(readFileSync(args.report, 'utf8'));
+// Un fișier lipsă sau stricat: o linie clară și cod 1, nu un stack trace.
+const readJson = (f, what) => {
+  try { return JSON.parse(readFileSync(f, 'utf8')); } catch (err) {
+    process.stderr.write(`nu pot citi ${what} (${f}): ${err.message}\n`);
+    process.exit(1);
+  }
+};
+const report = readJson(args.report, '--report');
 const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
-const s24form = args['scores24-form'] ? JSON.parse(readFileSync(args['scores24-form'], 'utf8')) : {};
+const s24form = args['scores24-form'] ? readJson(args['scores24-form'], '--scores24-form') : {};
 const slugs = args.slugs ? String(args.slugs).split(',') : args.all ? all.map((c) => c.slug) : (report.verify_list ?? verifyList(all));
 
 const safe = async (fn) => { try { return await fn(); } catch (e) { return { error: e.code ?? e.status ?? e.message }; } };
@@ -119,26 +127,41 @@ function digest(c, raw) {
     granular_check: sheet && goalsPick ? granularCheck(sheet, { selection: c.pick.selection, prob: c.pick.prob_pct / 100, aligned: Boolean(c.support?.granular_aligned) }) : null,
     granular_safe: sheet ? safeCandidates(sheet) : [],
     splits: lam ? { ...lam, source: lamSrc === g ? 'predictcamp' : 'scores24' } : null,
+    // Intrarea modelului de cornere (src/models/corners.js), din aceeași sursă ca fișa.
+    corners_input: (pcUsable ? cornerInput(g) : null) ?? (fbUsable ? cornerInput(fb) : null) ?? cornerInput(g),
+    goals_usable: pcUsable || fbUsable,
     corners: t?.eligible ? { home: side(t.home_team?.corners), away: side(t.away_team?.corners) } : null,
     cards: t?.eligible ? { home: side(t.home_team?.cards), away: side(t.away_team?.cards) } : null,
     totals_goals: gl?.available ? { expected: gl.expected, lines: Object.fromEntries(gl.lines.map((l) => [l.line, l.over_pct])) } : { unavailable: gl?.reason ?? 'n/a' },
     handicap: tot?.handicap?.available ? tot.handicap.lines.map((l) => ({ line: l.line, home: l.home_win_pct, push: l.push_pct, away: l.away_win_pct })) : null,
     own: own ? {
-      home: r1(own.home_win), draw: r1(own.draw), away: r1(own.away_win), over25: r1(own.over25), btts: r1(own.btts_yes),
-      over15: r1(own.over15), over35: r1(own.over35),
+      home: r1(own.home_win), draw: r1(own.draw), away: r1(own.away_win),
+      // liniile sigure cerute în picks (Peste 1.5, Sub 3.5 / 4.5) se citesc direct de aici
+      over15: r1(own.over15), over25: r1(own.over25), over35: r1(own.over35), under35: r1(own.under35), under45: r1(own.under45),
+      btts: r1(own.btts_yes),
       home_minus_1_5: r1(own.handicap.home_minus_1_5), away_minus_1_5: r1(own.handicap.away_minus_1_5),
       home_over_1_5: r1(own.team_totals.home_over_1_5), away_over_1_5: r1(own.team_totals.away_over_1_5),
     } : null,
-    own_vs_favourite: own && fav ? ownGap(fav.side, own, fav.prob) : null,
-    own_vs_engine_pick: own && c.pick ? ownGap(c.pick.selection, own, c.pick.prob_pct / 100) : null,
+    // În cupele europene / naționale echipele vin din ligi diferite: mediile de goluri nu se
+    // compară fără o corecție de forță, deci diferența față de piață nu e un semnal.
+    own_vs_favourite: own && fav ? crossLeagueGap(ownGap(fav.side, own, fav.prob), c.match?.league) : null,
+    own_vs_engine_pick: own && c.pick ? crossLeagueGap(ownGap(c.pick.selection, own, c.pick.prob_pct / 100), c.match?.league) : null,
   };
+}
+
+function crossLeagueGap(g, league) {
+  if (!g || !isCrossLeague(league)) return g;
+  return { ...g, contradicts: false, cross_league: true };
 }
 
 const out = { generated_at: new Date().toISOString(), matches: {} };
 for (const [i, slug] of slugs.entries()) {
   process.stderr.write(`matchDetail: ${i + 1}/${slugs.length} ${slug}\n`);
   const c = all.find((x) => x.slug === slug);
-  if (!c) { out.matches[slug] = { slug, error: 'nu e în raport' }; continue; }
+  if (!c) {
+    out.matches[slug] = { slug, error: 'nu e în raport — rulează betslips cu o fereastră (--hours / --league) care conține meciul' };
+    continue;
+  }
   const [models, context, granular, trends, totals] = await Promise.all([
     safe(() => getMatchModels(slug)), safe(() => getMatchContext(slug)), safe(() => getGranularStats(slug)),
     safe(() => getCornerCardTrends(slug)), safe(() => getMatchTotals(slug)),
@@ -164,7 +187,7 @@ if (args.markdown) {
     const f = d.favourite ? `${d.favourite.side} ${Math.round(d.favourite.prob * 100)}%` : '—';
     // Calculul propriu din scores24 (eșantion pe teren, adesea 4–6 meciuri) se marchează.
     const ownSrc = d.splits?.source === 'scores24' ? ` (scores24, n=${d.splits.sample?.home ?? '?'}/${d.splits.sample?.away ?? '?'})` : '';
-    const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : ''}${ownSrc}`
+    const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : d.own_vs_favourite.cross_league ? ' (ligi diferite, orientativ)' : ''}${ownSrc}`
       : (errCell(d, 'granular') ?? '—');
     // Cu rezerva scores24 aleasă, eroarea PredictCamp nu ascunde cifrele rezervei.
     const gr = (d.granular_source === 'scores24' ? null : errCell(d, 'granular')) ?? (d.granular.map((x) => {
@@ -222,4 +245,7 @@ if (args.markdown) {
   L.push('', '`*` = frecvență brută (necalibrată). Liniile frecvente NU sunt pick-uri: trec prin calculul propriu, cotă (`minOdds`) și panel.');
   process.stdout.write(`${L.join('\n')}\n`);
 } else if (!args.out) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
-process.stderr.write(`matchDetail: ${slugs.length} meciuri, ${Object.values(out.matches).filter((d) => d.errors && Object.keys(d.errors).length).length} cu erori parțiale\n`);
+const vals = Object.values(out.matches);
+process.stderr.write(`matchDetail: ${slugs.length} meciuri, ${vals.filter((d) => d.error).length} cu eroare, ${vals.filter((d) => !d.error && d.errors && Object.keys(d.errors).length).length} cu erori parțiale\n`);
+// Un meci care n-a putut fi citit deloc e un eșec: codul de ieșire o spune (scripturile din amonte se pot opri).
+if (vals.some((d) => d.error)) process.exitCode = 1;

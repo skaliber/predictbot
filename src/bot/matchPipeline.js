@@ -8,8 +8,9 @@
  *   - toate meciurile raportului, nu doar `verify_list`;
  *   - o etapă lipsă (`missing`) blochează panelul; o sursă care chiar nu are
  *     date se marchează `unavailable`, cu motiv, și nu blochează;
- *   - pick-urile pentru panel se generează din matrice (`picksFromRecords`),
- *     iar `picksCoverage` refuză un fișier de pick-uri căruia îi lipsesc candidați.
+ *   - pick-urile le scrie selectorul (scripts/marketSelector.js); candidații
+ *     matricei (`picksFromRecords`) care lipsesc din ele trebuie să aibă un motiv
+ *     de la selector (`explainUnpicked`), altfel panelul se oprește.
  */
 import { marketMatrix } from './marketMatrix.js';
 
@@ -141,7 +142,7 @@ export function pipelineGate(records) {
 
 const CANDIDATE = new Set(['candidat_valoare', 'candidat_sigur']);
 
-/** Pick-urile pentru panel: toți candidații din matrice, în formatul picks-<data>.json. */
+/** Candidații matricei, în formatul picks-<data>.json (pentru comparația cu selectorul). */
 export function picksFromRecords(records) {
   return records.flatMap((r) => r.markets.filter((m) => CANDIDATE.has(m.verdict)).map((m) => ({
     slug: r.slug,
@@ -160,7 +161,7 @@ export function picksFromRecords(records) {
 /**
  * Pick-urile date panelului vs candidații pipeline-ului. `missing` = candidați
  * care lipsesc din fișier (asta a fost greșeala din 10 dec); `extra` = pick-uri
- * puse de mână, fără rând candidat în matrice (permise, dar raportate).
+ * fără rând candidat în matrice (ale selectorului sau puse de mână: raportate).
  */
 export function picksCoverage(picks, records) {
   const key = (p) => `${p.slug}|${p.selection}`;
@@ -174,4 +175,42 @@ export function picksCoverage(picks, records) {
   };
 }
 
-export default { STAGES, OPTIONAL_STAGES, stageStatus, engineExclusion, buildMatchRecord, pipelineGate, picksFromRecords, picksCoverage };
+/** Familia unei selecții, cum o numește selectorul („Under 3.5" → „Under"). */
+export function selectorFamily(sel) {
+  const s = String(sel ?? '');
+  const m = /^((?:1H|2H|Home|Away|Corners|Cards) )?(Over|Under) \d/.exec(s);
+  if (m) return `${m[1] ?? ''}${m[2]}`;
+  const ah = /^AH ([12]) /.exec(s);
+  if (ah) return `AH ${ah[1]}`;
+  if (/^DNB/.test(s)) return 'DNB';
+  if (/^(1X|X2|12)$/.test(s)) return 'double_chance';
+  if (/^[1X2]$/.test(s)) return '1x2';
+  if (/^BTTS/.test(s)) return 'BTTS';
+  return s;
+}
+
+/**
+ * Motivul pentru fiecare candidat al pipeline-ului pe care selectorul nu l-a
+ * pus în pick-uri, din `selector-<data>.json`: decizia pe aceeași selecție,
+ * altfel pe familia ei, altfel nota pe meci. Fără niciunul, `explained: false`:
+ * e o scăpare, nu o decizie.
+ */
+export function explainUnpicked(coverage, selector) {
+  const bySlug = new Map((selector?.matches ?? []).filter(Boolean).map((m) => [m.slug, m]));
+  const unpicked = (coverage?.missing ?? []).map((m) => {
+    const sm = bySlug.get(m.slug);
+    if (!selector) return { ...m, explained: false, reason: 'lipsește selector-<data>.json' };
+    if (!sm) {
+      const note = (selector.notes ?? []).find((n) => typeof n === 'string' && n.startsWith(`${m.slug}:`));
+      return note ? { ...m, explained: true, reason: note.slice(m.slug.length + 1).trim() }
+        : { ...m, explained: false, reason: 'meciul lipsește din selector' };
+    }
+    const ds = sm.decisions ?? [];
+    const d = ds.find((x) => x.selection === m.selection) ?? ds.find((x) => x.family === selectorFamily(m.selection));
+    if (d) return { ...m, explained: true, reason: `selector: ${d.decision} ${d.selection} — ${d.reason}` };
+    return { ...m, explained: false, reason: `selectorul n-a evaluat familia ${selectorFamily(m.selection)}` };
+  });
+  return { ok: unpicked.every((u) => u.explained), unpicked, extra: coverage?.extra ?? [] };
+}
+
+export default { selectorFamily, explainUnpicked, STAGES, OPTIONAL_STAGES, stageStatus, engineExclusion, buildMatchRecord, pipelineGate, picksFromRecords, picksCoverage };

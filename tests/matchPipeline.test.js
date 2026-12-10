@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  stageStatus, engineExclusion, buildMatchRecord, pipelineGate, picksFromRecords, picksCoverage, OPTIONAL_STAGES,
+  stageStatus, engineExclusion, buildMatchRecord, pipelineGate, picksFromRecords, picksCoverage, explainUnpicked, selectorFamily, OPTIONAL_STAGES,
 } from '../src/bot/matchPipeline.js';
 
 const gm = (freq) => ({ freq_pct: freq, n: 20, calibrated: true, one_sided: false, ci: [freq - 10, freq + 8] });
@@ -109,7 +109,35 @@ test('pipelineGate și picksCoverage: un candidat lipsă din picks e refuzat', (
   assert.equal(picksCoverage(picksFromRecords([ok]), [ok]).ok, true);
 });
 
-test('scripturile cap-coadă: matchPipeline scrie JSON per meci; reviewPanel refuză fără gate complet și fără candidați', () => {
+test('explainUnpicked: motivul selectorului pe selecție, pe familie sau din notă; fără motiv = scăpare', () => {
+  const cov = { missing: [
+    { slug: 'a', selection: 'Under 3.5', kind: 'valoare' },
+    { slug: 'a', selection: 'X2', kind: 'sigur' },
+    { slug: 'a', selection: 'Corners Over 9.5', kind: 'sigur' },
+    { slug: 'b', selection: '1', kind: 'valoare' },
+    { slug: 'c', selection: '1X', kind: 'sigur' },
+  ], extra: [] };
+  const selector = {
+    notes: ['b: rotație masivă pe home — fără piețe de rezultat pe ea'],
+    matches: [{ slug: 'a', decisions: [
+      { family: 'Under', selection: 'Under 4.5', decision: 'sigur', reason: 'cea mai strânsă linie ≥ 80%' },
+      { family: 'double_chance', selection: 'X2', decision: 'nimic', reason: 'cota 1.04 < 1.1' },
+    ] }],
+  };
+  const r = explainUnpicked(cov, selector);
+  const by = Object.fromEntries(r.unpicked.map((u) => [`${u.slug}|${u.selection}`, u]));
+  assert.match(by['a|Under 3.5'].reason, /Under 4.5/); // aceeași familie
+  assert.match(by['a|X2'].reason, /cota 1.04/); // aceeași selecție
+  assert.equal(by['a|Corners Over 9.5'].explained, false);
+  assert.match(by['b|1'].reason, /rotație/);
+  assert.equal(by['c|1X'].explained, false);
+  assert.equal(r.ok, false);
+  assert.equal(explainUnpicked(cov, null).unpicked.every((u) => !u.explained), true);
+  assert.equal(selectorFamily('Home Over 1.5'), 'Home Over');
+  assert.equal(selectorFamily('AH 2 +1.5'), 'AH 2');
+});
+
+test('scripturile cap-coadă: matchPipeline scrie JSON per meci; reviewPanel cere gate complet și motiv pentru fiecare candidat nepus', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-'));
   const date = '2026-12-10';
   const dir = path.join(tmp, 'ext');
@@ -124,8 +152,8 @@ test('scripturile cap-coadă: matchPipeline scrie JSON per meci; reviewPanel ref
     `--date=${date}`, `--dir=${dir}`, `--out=${out}`, '--now=2026-12-10T08:00:00Z', ...extra], { encoding: 'utf8', timeout: 10000 });
   const runPanel = (...extra) => spawnSync(process.execPath, [panel, `--date=${date}`, `--dir=${dir}`, ...extra], { encoding: 'utf8', timeout: 10000 });
 
-  // b n-are fișă și nici scores24: incomplet, exit 3, picks nescrise.
-  const r1 = run('--write-picks');
+  // b n-are fișă și nici scores24: incomplet, exit 3; pipeline-ul nu scrie pick-uri.
+  const r1 = run();
   assert.equal(r1.status, 3, r1.stderr);
   assert.ok(fs.existsSync(path.join(out, date, 'a.json')));
   assert.ok(fs.existsSync(path.join(out, date, 'b.json')));
@@ -140,22 +168,26 @@ test('scripturile cap-coadă: matchPipeline scrie JSON per meci; reviewPanel ref
   fs.writeFileSync(path.join(tmp, 'detail.json'), JSON.stringify({ matches: { a: detailFor('a'), b: detailFor('b') } }));
   fs.writeFileSync(path.join(dir, `scores24-${date}.json`), JSON.stringify({ matches: { a: ext(), b: ext({ picks: [] }) } }));
   fs.writeFileSync(path.join(dir, `odds-${date}.json`), JSON.stringify({ b: { unavailable: 'casa n-are liniile de goluri' } }));
-  const r2 = run('--write-picks', '--markdown');
+  const r2 = run('--markdown');
   assert.equal(r2.status, 0, r2.stderr);
   assert.match(r2.stdout, /Candidați din matrice/);
-  const picks = JSON.parse(fs.readFileSync(path.join(dir, `picks-${date}.json`), 'utf8'));
-  assert.ok(picks.some((p) => p.slug === 'a' && p.selection === 'Under 3.5'));
   const rec = JSON.parse(fs.readFileSync(path.join(out, date, 'a.json'), 'utf8'));
   assert.equal(rec.complete, true);
   assert.ok(rec.markets.length >= 18);
+  const index = JSON.parse(fs.readFileSync(path.join(out, date, 'index.json'), 'utf8'));
+  assert.ok(index.candidates.some((p) => p.slug === 'a' && p.selection === 'Under 3.5'));
 
-  // Panelul pornește cu gate-ul complet; cu un candidat scos din picks, refuză.
-  const ok = runPanel(`--pipeline=${path.join(out, date)}`);
-  assert.equal(ok.status, 0, ok.stderr);
-  assert.equal(JSON.parse(ok.stdout).pipeline.ok, true);
-  fs.writeFileSync(path.join(dir, `picks-${date}.json`), JSON.stringify(picks.filter((p) => p.selection !== 'Under 3.5')));
+  // Selectorul a scris doar X2 pe a, fără selector-<data>.json: Sub 3.5 n-are motiv → refuz.
+  fs.writeFileSync(path.join(dir, `picks-${date}.json`), JSON.stringify([{ slug: 'a', selection: 'X2', prob: 0.84, odds: 1.12 }]));
   const bad = runPanel(`--pipeline=${path.join(out, date)}`);
   assert.equal(bad.status, 3);
   assert.match(bad.stderr, /Under 3\.5/);
+  // Cu motivul selectorului pe fiecare candidat nepus, panelul pornește și raportează lista.
+  const decisions = index.candidates.map((p) => ({ family: selectorFamily(p.selection), selection: p.selection, decision: 'nimic', reason: 'test' }));
+  fs.writeFileSync(path.join(dir, `selector-${date}.json`), JSON.stringify({ matches: [{ slug: 'a', decisions }, { slug: 'b', decisions }] }));
+  const ok = runPanel(`--pipeline=${path.join(out, date)}`);
+  assert.equal(ok.status, 0, ok.stderr);
+  const outJson = JSON.parse(ok.stdout);
+  assert.ok(outJson.pipeline.unpicked.some((u) => u.selection === 'Under 3.5' && u.explained));
   fs.rmSync(tmp, { recursive: true, force: true });
 });
