@@ -131,7 +131,7 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
    verificarea face parte din pas, nu e un extra.
 
 ```bash
-NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="$PREDICT_KEY" node scripts/matchDetail.js --report="$TMP/report.json" \
   --out="$TMP/detail.json" --markdown
 ```
 
@@ -202,9 +202,13 @@ Motorul citește doar Peste 2.5 și BTTS. Fișa citește tot răspunsul
 
 Pentru meciurile din `granular_needs_fallback` (lipsă sau unilateral):
 
-1. Găsește pagina meciului pe scores24 **din pagina de program a
-   competiției** (`…/en/soccer/l-<țară>-<ligă>` → „Fixtures"; ex.
-   `l-spain-laliga-2-`, `l-spain-copa-del-rey`), nu ghicind slug-ul: data din
+1. Găsește pagina meciului pe scores24 **din pagina echipei**
+   (`…/en/soccer/t-<țară-scurtă>-<echipă>`, ex. `t-ce-europa`: lista
+   „upcoming" are linkul `m-15-12-2026-europa-malaga-cf`) sau din pagina
+   competiției (`…/en/soccer/l-<țară>-<ligă>`, ex. `l-spain-laliga-2-`). Nu
+   există tab „Fixtures" (`/fixtures` dă 404), iar la cupe pagina competiției
+   listează meciurile viitoare fără linkuri, deci acolo pornești de la
+   echipă. Nu ghici slug-ul: data din
    slug e data publicării, nu a meciului (Paderborn pe 12.12 e `m-11-12-…`), iar
    numele echipelor diferă (`paderborn-07-07-elversberg`). Folosește pagina
    **fără** sufixul `-prediction`. Meciurile de cupă apar de obicei abia cu
@@ -222,7 +226,7 @@ Pentru meciurile din `granular_needs_fallback` (lipsă sau unilateral):
    pentru `crossCheck`).
 
 ```bash
-NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="$PREDICT_KEY" node scripts/matchDetail.js --report="$TMP/report.json" \
   --scores24-form="data/external/scores24-form-$DATE.json" --out="$TMP/detail.json" --markdown
 ```
 
@@ -902,10 +906,11 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 `node scripts/reviewPanel.js --date=<data> --detail="$TMP/detail.json" --markdown`:
 
 - `--detail` e ieșirea `matchDetail` (cu `--scores24-form`, dacă ai folosit
-  rezerva). Un leg pe goluri (Over/Under/BTTS) fără `granular_source`
-  `predictcamp` sau `scores24` nu intră în builderele sigure (`granular_gate`).
-  Fără `--detail`, raportul o spune: „granularul legurilor pe goluri nu a fost
-  verificat".
+  rezerva). Un leg pe goluri (Over/Under/BTTS; nu colțuri / cartonașe) fără
+  `granular_source` `predictcamp` sau `scores24` nu intră în builderele
+  sigure și nici la „Valoare" (`granular_gate`). **Fără `--detail`, niciun leg
+  pe goluri nu intră** (`granular_gate.goals_unchecked`); 1X2, colțurile și
+  cartonașele trec.
 
 - Toți **3** votanții trebuie să dea o probabilitate utilizabilă (fracție 0–1)
   pe linia pick-ului; altfel `insufficient_votes`, care nu e o decizie.

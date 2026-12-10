@@ -180,3 +180,14 @@ test('decideMatch: favorit ≥60% exclus de motor → „de verificat", cu NEVER
   assert.equal(row.decision, 'de verificat');
   assert.ok(row.reasons.some((r) => /NEVERIFICAT/.test(r)));
 });
+
+test('decideMatch: rândul granular citește flag.meta, iar la Sub arată complementul', () => {
+  const neutral = { ...cand('lv', [0.4, 0.3, 0.3], null, { pick: { market: 'over_under', selection: 'Under 2.5', prob_pct: 62 } }),
+    flags: [{ code: 'GRANULAR_NEUTRAL', severity: 'downgrade', message: 'x', meta: { market: 'over_2_5', freq_pct: 49.3, league_baseline_pct: 52 } }] };
+  const [a] = decideAll({ candidates: [neutral], excluded: [] });
+  assert.ok(a.reasons.some((r) => /granularul 50\.7% e la media ligii \(48%\)/.test(r)), a.reasons.join(' | '));
+  const against = { ...cand('ag', [0.4, 0.3, 0.3], null, { pick: { market: 'over_under', selection: 'Over 2.5', prob_pct: 71 } }),
+    excluded: true, flags: [{ code: 'GRANULAR_LINE_AGAINST', severity: 'exclude', message: 'x', meta: { entry: { freq_pct: 48.5, n: 20 } } }] };
+  const [b] = decideAll({ candidates: [], excluded: [against] });
+  assert.ok(b.reasons.some((r) => /granularul doar 48\.5% \(n=20\)/.test(r)), b.reasons.join(' | '));
+});

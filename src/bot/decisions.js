@@ -95,11 +95,15 @@ export function ruleReasons(c, opts = {}) {
     const sel = `${c.pick.selection} ${Math.round(c.pick.prob_pct)}%`;
     if (fl.includes('GRANULAR_CONTRADICTS')) r.push(`pick-ul pe goluri (${sel}) e contrazis de tendința istorică`);
     else if (fl.includes('GRANULAR_LINE_AGAINST') || fl.includes('GRANULAR_LINE_LOWER')) {
-      const e = (c.flags ?? []).find((f) => f.code === 'GRANULAR_LINE_AGAINST' || f.code === 'GRANULAR_LINE_LOWER')?.data?.entry;
+      // flag() pune datele în `meta`; intrarea fișei e deja pe partea pick-ului.
+      const e = (c.flags ?? []).find((f) => f.code === 'GRANULAR_LINE_AGAINST' || f.code === 'GRANULAR_LINE_LOWER')?.meta?.entry;
       r.push(`modelul dă ${sel}, granularul doar ${e?.freq_pct ?? '?'}% (n=${e?.n ?? '?'}) — ${fl.includes('GRANULAR_LINE_AGAINST') ? 'sub 50%, contrazice' : 'mult sub'}`);
     } else if (fl.includes('GRANULAR_NEUTRAL')) {
-      const d = (c.flags ?? []).find((f) => f.code === 'GRANULAR_NEUTRAL')?.data;
-      r.push(`modelul dă ${sel}; granularul ${d?.freq_pct ?? '?'}% e la media ligii (${d?.league_baseline_pct ?? '?'}%) — nu confirmă`);
+      const d = (c.flags ?? []).find((f) => f.code === 'GRANULAR_NEUTRAL')?.meta;
+      // Rândul granular e pe Peste / BTTS Da: pentru Sub / BTTS Nu arătăm complementul.
+      const flip = /^under\b|\bno$/i.test(String(c.pick.selection).trim());
+      const side = (x) => (Number.isFinite(x) ? Math.round((flip ? 100 - x : x) * 10) / 10 : '?');
+      r.push(`modelul dă ${sel}; granularul ${side(d?.freq_pct)}% e la media ligii (${side(d?.league_baseline_pct)}%) — nu confirmă`);
     } else if (fl.includes('GRANULAR_ONE_SIDED')) r.push(`modelul dă ${sel}; granularul vine dintr-o singură echipă — nu confirmă`);
     else if (fl.includes('GRANULAR_SMALL_SAMPLE') || fl.includes('GRANULAR_NO_BASELINE')) r.push(`modelul dă ${sel}; granularul are eșantion mic sau fără media ligii — nu confirmă`);
     else if (fl.includes('NO_GRANULAR') || fl.includes('NO_GRANULAR_FOR_MARKET')) r.push(`pick-ul pe goluri (${sel}) nu are confirmare granulară`);

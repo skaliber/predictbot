@@ -235,8 +235,9 @@ folosește doar dacă echipele și data se potrivesc cu meciul nostru.
 datele. Un pick pe goluri **fără granular utilizabil** (lipsă, unilateral,
 eroare, nici în rezumat, nici în fișa completă) sau cu linia calibrată sub 50%
 (n ≥ 10) e `exclude` în motor. În builderele
-sigure, `reviewPanel --detail=<matchDetail.json>` lasă un leg pe goluri doar
-cu `granular_source` predictcamp sau scores24. `verify_list` include și
+sigure și la valoare, `reviewPanel --detail=<matchDetail.json>` lasă un leg pe
+goluri doar cu `granular_source` predictcamp sau scores24; fără `--detail` nu
+intră niciunul. `verify_list` include și
 favoriții ≥60% excluși de motor.
 
 **Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,

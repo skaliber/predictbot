@@ -14,7 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { validateDossier, reconcile, buildSafeBuilders, granularGate } from '../src/bot/reviewPanel.js';
+import { validateDossier, reconcile, buildSafeBuilders, granularGate, isGoalsSelection } from '../src/bot/reviewPanel.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -106,7 +106,11 @@ if (args.detail !== undefined) {
 const gate = granularGate(decision.rows
   .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.odds) && r.final_prob !== null)
   .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, odds: r.odds })), detail);
-const safeLegs = gate.kept;
+// Fără --detail, legurile pe goluri n-au fost verificate pe granular: builderele
+// nu se compun cu ele (1X2 trec). Cu --detail, cele scoase nu intră nici la valoare.
+const goalsUnchecked = gate.unchecked ? gate.kept.filter((l) => isGoalsSelection(l.selection)) : [];
+const safeLegs = gate.unchecked ? gate.kept.filter((l) => !isGoalsSelection(l.selection)) : gate.kept;
+const gateDropped = new Set([...gate.dropped, ...goalsUnchecked].map((d) => `${d.slug}|${d.selection}`));
 // Votanții rulează în paralel: până nu au scris toți trei, decizia e provizorie.
 // Se numără votanții care au votat efectiv fiecare meci validat din pick-uri,
 // nu doar numele de fișiere: un fișier gol sau parțial nu încheie votul.
@@ -139,7 +143,7 @@ const safe = stage === 'decided'
   : { builders: [], leftover: [], reason: `decizie provizorie (${stage}) — builderele sigure se compun după validarea tuturor meciurilor și toți votanții` };
 // Valoarea are prioritate: pick-urile confirmate cu EV > 0, după EV.
 const valueBets = decision.rows
-  .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0)
+  .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0 && !gateDropped.has(`${r.slug}|${r.selection}`))
   .sort((a, b) => b.ev - a.ev)
   .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, odds: r.odds, prob: r.final_prob, ev_pct: Math.round(r.ev * 1000) / 10 }));
 
@@ -161,7 +165,7 @@ const out = {
   dossier, decision,
   value_bets: stage === 'decided' ? valueBets : [],
   safe_builders: safe,
-  granular_gate: { unchecked: gate.unchecked, dropped: gate.dropped },
+  granular_gate: { unchecked: gate.unchecked, dropped: gate.dropped, goals_unchecked: goalsUnchecked.map((l) => ({ slug: l.slug, selection: l.selection, label: l.label })) },
 };
 
 if (!args.markdown) {
@@ -194,7 +198,8 @@ if (!args.markdown) {
       L.push(stage === 'decided' ? '_niciun pick de valoare confirmat_' : `_decizie provizorie (${stage})_`);
     }
     L.push('', '### Sigure — buildere de 2–3 (leguri ≥ 80%, confirmate de panel)');
-    if (gate.unchecked) L.push('_⚠️ fără --detail: granularul legurilor pe goluri nu a fost verificat_');
+    if (goalsUnchecked.length) L.push(`_⚠️ fără --detail: legurile pe goluri (${goalsUnchecked.map((l) => cell(l.label ?? l.selection)).join(', ')}) nu intră nici în buildere, nici la valoare, până nu rulezi cu --detail=<matchDetail.json>_`);
+    else if (gate.unchecked) L.push('_fără --detail: niciun leg pe goluri de verificat_');
     for (const d of gate.dropped) L.push(`- scos (fără granular utilizabil): ${cell(d.label ?? d.selection)} — ${d.reason}`);
     if (safe.builders.length) {
       for (const b of safe.builders) {

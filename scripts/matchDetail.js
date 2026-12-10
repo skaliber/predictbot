@@ -31,7 +31,8 @@ import { granularSheet, granularCheck, safeCandidates } from '../src/bot/granula
 import { fallbackGranular, formForMatch } from '../src/bot/granularFallback.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
-  .map((s) => { const [k, v] = s.slice(2).split('='); return [k, v ?? true]; }));
+  // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
+  .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
 if (!args.report) {
   process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--slugs=a,b] [--scores24-form=<fișier.json>] [--markdown]\n');
   process.exit(2);
@@ -39,7 +40,7 @@ if (!args.report) {
 const report = JSON.parse(readFileSync(args.report, 'utf8'));
 const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
 const s24form = args['scores24-form'] ? JSON.parse(readFileSync(args['scores24-form'], 'utf8')) : {};
-const slugs = args.slugs ? String(args.slugs).split(',') : (report.verify_list ?? verifyList(report.candidates ?? []));
+const slugs = args.slugs ? String(args.slugs).split(',') : (report.verify_list ?? verifyList(all));
 
 const safe = async (fn) => { try { return await fn(); } catch (e) { return { error: e.code ?? e.status ?? e.message }; } };
 const data = (x) => (x && !x.error ? (x.data ?? x) : null);
@@ -199,7 +200,11 @@ if (args.markdown) {
     L.push(`| ${d.match.home} – ${d.match.away} | ${src} | ${v(gs.home_at_home)} / ${v(gs.away_away)} | ${ppg} | ${tbl} | ${pick} | ${safeL} | ${warn.join('; ') || '—'} |`);
   }
   if (out.granular_needs_fallback.length) {
-    L.push('', `**Fără granular utilizabil (cere extragerea scores24):** ${out.granular_needs_fallback.join(', ')}`);
+    // Cele deja căutate (found:false) se reiau la start − 55 min; restul cer extragerea.
+    const tried = out.granular_needs_fallback.filter((s) => /^scores24 negăsit/.test(out.matches[s]?.granular_fallback_note ?? ''));
+    const todo = out.granular_needs_fallback.filter((s) => !tried.includes(s));
+    if (todo.length) L.push('', `**Fără granular utilizabil (cere extragerea scores24):** ${todo.join(', ')}`);
+    if (tried.length) L.push('', `**Negăsite pe scores24 (reîncearcă la start − 55 min):** ${tried.join(', ')}`);
   }
   L.push('', '`*` = frecvență brută (necalibrată). Liniile frecvente NU sunt pick-uri: trec prin calculul propriu, cotă (`minOdds`) și panel.');
   process.stdout.write(`${L.join('\n')}\n`);

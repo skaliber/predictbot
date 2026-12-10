@@ -817,8 +817,17 @@ test('scripts/reviewPanel: decizia finală are secțiunea de valoare și builder
   }
   const probs = { 'Corners Over 9.5': 0.63, 'Over 1.5': 0.9, 'Over 4.5': 0.1 };
   for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, { voter: a, predictions: slugs.map((slug) => ({ slug, probs })) });
-  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const detail = path.join(dir, 'detail.json');
+  fs.writeFileSync(detail, JSON.stringify({ matches: { a: { granular_source: 'predictcamp' }, b: { granular_source: 'predictcamp' }, c: { granular_source: 'scores24' } } }));
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, `--detail=${detail}`], { encoding: 'utf8', timeout: 10000 });
+  // Fără --detail: legurile pe goluri (b, c) nu intră nici în buildere, nici la valoare; colțurile (a) da.
+  const r0 = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r0.status, 0, r0.stderr);
+  const out0 = JSON.parse(r0.stdout);
+  assert.equal(out0.safe_builders.builders.length, 0);
+  assert.deepEqual(out0.granular_gate.goals_unchecked.map((l) => l.slug).sort(), ['b', 'c']);
+  assert.ok(out0.value_bets.every((v) => v.slug === 'a'));
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   assert.equal(out.stage, 'decided');
@@ -834,6 +843,7 @@ test('granularGate: legurile pe goluri fără granular utilizabil nu intră în 
   assert.ok(isGoalsSelection('Over 1.5') && isGoalsSelection('BTTS Yes') && isGoalsSelection('Home Under 2.5'));
   assert.ok(!isGoalsSelection('1') && !isGoalsSelection('1X'));
   assert.ok(isGoalsSelection('O2.5') && isGoalsSelection('U 3.5'));
+  assert.ok(!isGoalsSelection('Corners Over 9.5') && !isGoalsSelection('Cards Over 3.5'));
   const legs = [
     { slug: 'a', selection: '1', prob: 0.85, odds: 1.2 },
     { slug: 'b', selection: 'Over 1.5', prob: 0.86, odds: 1.2 },
