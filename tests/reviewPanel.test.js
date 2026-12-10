@@ -64,7 +64,7 @@ test('validateDossier: disputa blocantă oprește meciul până la rezolvare', (
     validator('v2'), validator('v3'),
   ];
   assert.equal(validateDossier(['a'], vs).a.status, 'disputed');
-  const fixed = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'corners_home', resolved_value: 6, source: 'predictcamp_stats' }] });
+  const fixed = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'corners_home', found: 6, resolved_value: 6, source: 'predictcamp_stats' }] });
   assert.equal(fixed.a.status, 'validated');
 });
 
@@ -255,7 +255,7 @@ test('validateDossier: reluarea care nu mai menționează câmpul nu șterge dis
   const d = validateDossier(['a'], vs);
   assert.equal(d.a.status, 'disputed');
   assert.match(d.a.reason, /absences_home/);
-  const fixed = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'absences_home', resolved_value: 'OUT', source: 'club' }] });
+  const fixed = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'absences_home', found: 'Salah OUT', resolved_value: 'OUT', source: 'club' }] });
   assert.equal(fixed.a.status, 'validated');
 });
 
@@ -479,4 +479,56 @@ test('scripts/reviewPanel: un votant fără meciul pick-ului nu încheie votul; 
   assert.equal(out.safe_slip.slip, null);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /intrarea 0/);
+});
+
+test('validateDossier: severitate lipsă, cu majuscule sau necunoscută blochează (doar „minor" trece)', () => {
+  const chk = (severity) => validator('v1', { checks: [{ field: 'absences_home', ours: 'apt', found: 'OUT', source: 'fotmob', severity }] });
+  for (const sev of ['Blocking', 'BLOCKING', undefined, null, 'critical']) {
+    assert.equal(validateDossier(['a'], [chk(sev), validator('v2'), validator('v3')]).a.status, 'disputed', String(sev));
+  }
+  assert.equal(validateDossier(['a'], [chk('Minor'), validator('v2'), validator('v3')]).a.status, 'validated');
+});
+
+test('reconcile: voturile scrise ca text („0.78", „0,78") se numără', () => {
+  const { rows } = reconcile([{ slug: 'a', selection: 'Over 1.5', prob: 0.8, odds: 1.5 }], [
+    vote('a1', { 'Over 1.5': '0.78' }), vote('a2', { 'Over 1.5': '0,8' }), vote('a3', { 'Over 1.5': 0.82 }),
+  ], { dossier: okDossier() });
+  assert.deepEqual(rows[0].votes.map((b) => b.prob), [0.78, 0.8, 0.82]);
+  assert.equal(rows[0].verdict, 'confirmed');
+});
+
+test('buildSafeSlip: meciurile cu multe linii nu ocupă tot plafonul de 30', () => {
+  const legs = [];
+  for (const s of ['a', 'b', 'c']) for (let i = 0; i < 10; i++) legs.push({ slug: s, selection: `L${i}`, prob: 0.95, odds: 1.1 });
+  for (const s of ['d', 'e']) legs.push({ slug: s, selection: 'Over 1.5', prob: 0.85, odds: 1.2 });
+  const r = buildSafeSlip(legs);
+  assert.ok(r.slip, r.reason);
+  assert.deepEqual(new Set(r.slip.legs.map((l) => l.slug)).size, r.slip.legs.length);
+  assert.ok(r.slip.odds >= 1.6 && r.slip.odds <= 2.3);
+});
+
+test('settleCount: virgula zecimală în linie se citește ca punct', () => {
+  assert.equal(settleCount({ official: 11, line: '8,5', side: 'Over' }).verdict, 'won');
+});
+
+test('validateDossier: rezolvarea acoperă doar valoarea contestată, nu tot câmpul', () => {
+  const vs = [
+    validator('v1', { checks: [{ field: 'absences_home', ours: '-', found: 'Van Dijk OUT', source: 'fotmob', severity: 'blocking' }] }),
+    validator('v2'), validator('v3'),
+  ];
+  const d = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'absences_home', found: 'Salah OUT', resolved_value: 'OUT' }] });
+  assert.equal(d.a.status, 'disputed');
+});
+
+test('validateDossier: disputa fără câmp rămâne blocantă și cere reluarea validatorului', () => {
+  const d = validateDossier(['a'], [validator('v1', { checks: [{ found: 'amânat', severity: 'blocking' }] }), validator('v2'), validator('v3')]);
+  assert.equal(d.a.status, 'disputed');
+  assert.match(d.a.reason, /fără câmp/);
+});
+
+test('reconcile: implicit cere 3 voturi utilizabile — două nu confirmă', () => {
+  const { rows } = reconcile([pick], [
+    vote('a1', { 'Corners Over 9.5': 0.7 }), vote('a2', { 'Corners Over 9.5': 0.7 }), vote('a3', { 'Over 2.5': 78 }),
+  ], { dossier: okDossier() });
+  assert.equal(rows[0].verdict, 'insufficient_votes');
 });

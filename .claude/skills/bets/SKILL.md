@@ -649,7 +649,8 @@ După validatori: `node scripts/reviewPanel.js --date=<data> --markdown`. Un mec
 `disputed` îl lămurești tu din **sursa primară**: întâi statistica oficială
 PredictCamp, apoi comunicatul clubului sau echipa oficială. Notezi în
 `review-<data>-resolutions.json`
-(`[{ slug, field, resolved_value, source, note }]`). Un meci `incomplete` se
+(`[{ slug, field, found, resolved_value, source, note }]`, unde `found` e
+valoarea contestată: rezolvarea acoperă doar acea dispută, nu tot câmpul). Un meci `incomplete` se
 trimite din nou validatorului care a sărit sursa. Acesta scrie un fișier nou
 (`review-<data>-v<N>.json`, cu N = următorul număr liber după cel mai mare
 existent, ca să nu suprascrie fișierul altui validator) cu **același**
@@ -686,6 +687,8 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 
 `node scripts/reviewPanel.js --date=<data> --markdown`:
 
+- Toți **3** votanții trebuie să dea o probabilitate utilizabilă (fracție 0–1)
+  pe linia pick-ului; altfel `insufficient_votes`, care nu e o decizie.
 - `confirmed`: majoritatea votanților dă peste pragul cotei (1/cotă) **și**
   probabilitatea finală, **mediana** dintre noi și ei, rămâne peste prag. Pe ea
   se recalculează EV-ul; dacă mediana cade sub prag, verdictul e `half_stake`.

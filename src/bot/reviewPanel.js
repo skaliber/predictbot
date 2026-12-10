@@ -37,7 +37,9 @@ export function asFraction(p) {
  * din „1%" certitudine; o valoare în afara intervalului e ignorată, iar votul
  * acela nu se numără.
  */
-const frac = (p) => (Number.isFinite(p) && p >= 0 && p <= 1 ? p : null);
+// Ca la pick-uri, textul numeric („0.78", „0,78") se citește ca număr: altfel
+// votul ar dispărea tacit.
+const frac = (p) => asFraction(p);
 
 /**
  * Probabilitatea unei selecții din grila unui reviewer. Completează din
@@ -135,20 +137,29 @@ export function mergeByName(entries, nameKey, listKey) {
  *
  * validator: { validator: "v1", matches: [{ slug, sources_checked: [...],
  *              data_checks: [{ field, ours, found, source, severity: "blocking"|"minor" }] }] }
- * resolutions: [{ slug, field, resolved_value, source, note }] — orchestratorul
+ * resolutions: [{ slug, field, found, resolved_value, source, note }] — orchestratorul
+ *   rezolvă o dispută anume: `found` e valoarea contestată (ca în data_check).
+ *   O dispută nouă pe același câmp, cu altă valoare, rămâne deschisă.
  *   recitește sursa primară (statistica oficială PredictCamp întâi) și notează aici.
  *
  * O reluare înlocuiește acoperirea surselor, dar nu șterge o dispută blocantă
  * raportată mai devreme de același validator pe același meci: dacă reluarea nu
  * mai menționează câmpul, disputa veche rămâne și se lămurește din sursa primară.
  */
+/**
+ * Doar „minor" (în orice scriere) nu blochează. O severitate lipsă, scrisă cu
+ * majuscule („Blocking") sau necunoscută blochează: fișierele sunt scrise de
+ * agenți, iar o greșeală de scriere nu trebuie să valideze tacit meciul.
+ */
+const isBlocking = (c) => String(c?.severity ?? '').trim().toLowerCase() !== 'minor';
+
 export function validateDossier(slugs, rawValidators, { resolutions: rawResolutions = [], minValidators = 3 } = {}) {
   const resolutions = (rawResolutions ?? []).filter((r) => r && typeof r === 'object');
   const earlierBlocking = new Map();
   for (const v of rawValidators ?? []) {
     for (const m of Array.isArray(v?.matches) ? v.matches : []) {
       for (const c of Array.isArray(m?.data_checks) ? m.data_checks : []) {
-        if (c?.severity !== 'blocking') continue;
+        if (!c || typeof c !== 'object' || !isBlocking(c)) continue;
         const key = `${v.validator}|${m.slug}`;
         earlierBlocking.set(key, [...(earlierBlocking.get(key) ?? []), c]);
       }
@@ -170,7 +181,8 @@ export function validateDossier(slugs, rawValidators, { resolutions: rawResoluti
       return { ...m, data_checks: [...own, ...carried] };
     }),
   }));
-  const resolved = new Set(resolutions.map((r) => `${r.slug}|${r.field}`));
+  const key = (slug, field, found) => `${slug}|${field ?? '(fără câmp)'}|${JSON.stringify(found ?? null)}`;
+  const resolved = new Set(resolutions.filter((r) => r && typeof r === 'object').map((r) => key(r.slug, r.field, r.found)));
   const out = {};
   for (const slug of slugs) {
     const per = validators.map((v) => {
@@ -183,7 +195,7 @@ export function validateDossier(slugs, rawValidators, { resolutions: rawResoluti
     });
     const incomplete = per.filter((p) => p.missing_sources.length);
     const checks = per.flatMap((p) => p.checks);
-    const openDisputes = checks.filter((c) => c.severity === 'blocking' && !resolved.has(`${slug}|${c.field}`));
+    const openDisputes = checks.filter((c) => isBlocking(c) && !resolved.has(key(slug, c.field, c.found)));
 
     let status;
     let reason;
@@ -197,7 +209,9 @@ export function validateDossier(slugs, rawValidators, { resolutions: rawResoluti
       reason = incomplete.map((p) => `${p.validator} fără ${p.missing_sources.join(', ')}`).join('; ') + ' — se reia validarea';
     } else if (openDisputes.length) {
       status = 'disputed';
-      reason = openDisputes.map((d) => `${d.field}: noi ${d.ours}, ${d.validator} ${d.found} (${d.source})`).join('; ') + ' — se lămurește din sursa primară';
+      reason = openDisputes.map((d) => (d.field
+        ? `${d.field}: noi ${d.ours}, ${d.validator} ${d.found} (${d.source})`
+        : `${d.validator}: dispută fără câmp („${d.found}") — se reia validatorul, cu câmpul numit`)).join('; ') + ' — se lămurește din sursa primară';
     } else {
       status = 'validated';
       reason = `${validators.length}/${validators.length} validatori, toate sursele` +
@@ -229,7 +243,7 @@ function supports(prob, odds) {
  * @param {object[]} votes
  * @param {{ dossier?: object, minVotes?: number }} opts
  */
-export function reconcile(picks, rawVotes, { dossier = null, minVotes = 2 } = {}) {
+export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}) {
   const votes = mergeByName(rawVotes, 'voter', 'predictions');
   // picks-<data>.json e scris de agent: o cotă sau o șansă scrisă ca text
   // ("1.81") ar trece altfel tacit pe pragul de 50% și ar ieși din biletul sigur.
@@ -350,7 +364,19 @@ export function buildSafeSlip(legs, {
   // „sigur" urmărește șansa; valoarea are pârghia ei. Bazinul e plafonat la 30.
   // Plafonul taie după șansă, nu după EV: altfel, cu peste 30 de leguri
   // eligibile, cele mai sigure ar ieși din căutare înainte de a fi încercate.
-  const cand = [...eligible].sort((a, b) => b.prob - a.prob || b.prob * b.odds - a.prob * a.odds).slice(0, 30);
+  // Plafonul se umple pe rânduri (cel mai sigur leg al fiecărui meci, apoi al
+  // doilea...): altfel câteva meciuri cu multe linii ar ocupa toate cele 30 de
+  // locuri, iar biletul n-ar mai avea destule meciuri distincte.
+  const byProb = (a, b) => b.prob - a.prob || b.prob * b.odds - a.prob * a.odds;
+  const groups = new Map();
+  for (const l of [...eligible].sort(byProb)) groups.set(l.slug, [...(groups.get(l.slug) ?? []), l]);
+  const cand = [];
+  for (let r = 0; cand.length < 30; r++) {
+    const row = [...groups.values()].map((g) => g[r]).filter(Boolean);
+    if (!row.length) break;
+    cand.push(...row.slice(0, 30 - cand.length));
+  }
+  cand.sort(byProb);
   let best = null;
   let reach = 1; // cea mai mare cotă atinsă sub țintă, pentru motivul refuzului
   const dfs = (i, cur, o, p, slugs) => {
@@ -404,7 +430,7 @@ export function buildSafeSlip(legs, {
 export function settleCount({ official: rawOfficial, others: rawOthers = [], line: rawLine, side }) {
   // Cifrele vin din JSON scris de agent: „11" sau „8.5" ca text se citesc ca numere,
   // nu ca „lipsește statistica oficială".
-  const toNum = (x) => (typeof x === 'string' && x.trim() !== '' ? Number(x) : x);
+  const toNum = (x) => (typeof x === 'string' && x.trim() !== '' ? Number(x.trim().replace(',', '.')) : x);
   const official = toNum(rawOfficial);
   const line = toNum(rawLine);
   const others = (Array.isArray(rawOthers) ? rawOthers : [])
