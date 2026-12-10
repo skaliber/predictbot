@@ -43,13 +43,20 @@ afișezi valorile: `env | grep -iE "predict|dollar|playerelo" | sed 's/=.*/=<hid
 **În sandbox-ul cloud, `fetch` din Node trece prin proxy doar cu
 `NODE_USE_ENV_PROXY=1`** (plus `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`).
 Fără ele, cererea pleacă direct și API-ul răspunde `401 INVALID_API_KEY` sau
-conexiunea eșuează. Pune-le pe **fiecare** comandă care cheamă un API:
+conexiunea eșuează. Pune-le pe **fiecare** comandă care cheamă un API. Fiecare
+apel Bash pornește un shell nou, deci un `export` dintr-un apel anterior nu se
+păstrează: pune `export`-ul în același apel cu comenzile, sau prefixul pe fiecare.
 
 ```bash
 export NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt
 node scripts/betslips.js --hours=48 --hours-min=0 --markets=all > "$TMP/report.json"
 node scripts/fiveDollarOdds.js --report="$TMP/report.json" --out=data/external/5dollar-<data>.json
 ```
+
+Dacă cheia PredictCamp e salvată doar ca secret de rețea al mediului (proxy-ul o
+injectează, dar nu există în env), rulează cu `PREDICT_KEY=dummy`: codul trimite
+`X-Api-Key` doar când are o valoare, iar proxy-ul înlocuiește placeholder-ul.
+Fără nicio valoare, toate cererile dau `401 INVALID_API_KEY` — nu e o eroare de cod.
 
 **Local, pe Mac (OpenCode):** `set -a; source ~/.local/secrets/.env; set +a`,
 apoi comenzile direct — numele din fișier sunt cele canonice de mai sus.
@@ -63,7 +70,7 @@ rulării locale.
 
 ```bash
 TMP=$(mktemp -d)
-NODE_USE_ENV_PROXY=1 node scripts/betslips.js \
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/betslips.js \
   --hours=48 --legs=3 --slips=2 --stake=50 --top=6 --markets=all > "$TMP/report.json"
 node scripts/betslips.js --from="$TMP/report.json" --markdown   # tabelele, fără o nouă rulare
 ```
@@ -141,7 +148,7 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
    verificarea face parte din pas, nu e un extra.
 
 ```bash
-NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" --all \
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/matchDetail.js --report="$TMP/report.json" --all \
   --out="$TMP/detail.json" --markdown
 ```
 
@@ -248,7 +255,7 @@ raport", iar betslips se rulează din nou cu o fereastră care îl conține.
    pentru `crossCheck`).
 
 ```bash
-NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/matchDetail.js --report="$TMP/report.json" \
   --scores24-form="data/external/scores24-form-$DATE.json" --out="$TMP/detail.json" --markdown
 ```
 
@@ -393,7 +400,7 @@ scurtă: sita cu rezervele și legurile din bilete (max. 8 meciuri). Nu îl rula
 niciodată pe tot slate-ul.
 
 ```bash
-NODE_USE_ENV_PROXY=1 node scripts/fiveDollarOdds.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/fiveDollarOdds.js --report="$TMP/report.json" \
   --out=data/external/5dollar-<YYYY-MM-DD>.json
 ```
 
@@ -438,7 +445,7 @@ probabilități 1X2 provizorii cu zile înainte și **lineup-based** după ce se
 anunță echipele (~20 min înainte de start).
 
 ```bash
-NODE_USE_ENV_PROXY=1 node scripts/playerElo.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/playerElo.js --report="$TMP/report.json" \
   --out=data/external/playerelo-<YYYY-MM-DD>.json
 ```
 
@@ -1023,7 +1030,8 @@ sau voturile) și cu `detail.json` și scrie `review-<data>-v<N>.json`:
 - `sources_checked` listează doar ce a deschis efectiv. Dacă a eșuat o sursă,
   nu o trece: meciul rămâne `incomplete` și se reia, nu se presupune.
 
-După validatori: `node scripts/reviewPanel.js --date=<data> --pipeline=data/pipeline/<data> --markdown`. Un meci
+După validatori: `node scripts/reviewPanel.js --date=<data> --pipeline=data/pipeline/<data> --detail="$TMP/detail.json" --markdown`
+(fără `--detail` ora și liga apar „—" și niciun leg pe goluri nu intră în buildere). Un meci
 `disputed` îl lămurești tu din **sursa primară**: întâi statistica oficială
 PredictCamp, apoi comunicatul clubului sau echipa oficială. Notezi în
 `review-<data>-resolutions.json`
@@ -1241,9 +1249,11 @@ Pentru meciurile respinse după verificare, adaugă în motiv argumentul concret
   League)"), rândurile în ordine cronologică. Utilizatorul caută meciul la casă
   după ligă și oră: „Genk – Oud-Heverlee" fără ligă nu s-a găsit (10 dec 2026).
   Helper: `src/lib/matchInfo.js` (`kickoffRo`, `leagueLabel`, `matchCells`).
-  `reviewPanel --markdown`, `marketSelector --markdown` și `matchDetail
-  --markdown` le scot deja; `reviewPanel` le ia din `--detail`, deci rulează-l
-  mereu cu el.
+  Toate `--markdown`-urile le scot deja (`betslips`, tabelul de decizii,
+  `crossCheck`, `matchDetail`, `matchPipeline`, `marketSelector`,
+  `reviewPanel`); `reviewPanel` le ia din `--detail`, deci rulează-l mereu cu
+  el. Singura excepție de la ordinea cronologică e **sita**: rândurile rămân
+  în ordinea locului (coloana „Loc"), pentru că „primele 2 / 3" depind de ea.
 - Unde casa folosește alt nume decât PredictCamp (Keshla = Shamakhi FK,
   Saburtalo = Iberia 1999, Girnik = Kryvbas), scrie-l în paranteză.
 - Coloanele biletelor: Ora (RO) · Liga · Meci · Pick · Cotă · Model % · Edge · Tier · Susținere.

@@ -559,6 +559,8 @@ test('crossCheck --markdown: sita recântărită apare și când doar un meci ne
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /\*\*Sita recântărită\*\*/);
   assert.match(r.stdout, /4\. Hb – Ab — \*\*1\*\* 80% \(neverificat\)/);
+  assert.match(r.stdout, /\| Ora \(RO\) \| Liga \| Meci \| Pick-ul nostru \|/);
+  assert.match(r.stdout, /\| sâm 12\.12, 17:00 \| — \| Ha – Aa \| \*\*1\*\* \|/);
   assert.ok(!/Nicio contestare serioasă/.test(r.stdout));
 });
 

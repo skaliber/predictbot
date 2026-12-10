@@ -19,6 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildMatchRecord, pipelineGate, picksFromRecords, STAGES } from '../src/bot/matchPipeline.js';
+import { matchIndex, matchCells, byKickoff } from '../src/lib/matchInfo.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
@@ -79,24 +80,28 @@ fs.writeFileSync(path.join(outDir, 'index.json'), JSON.stringify(index, null, 2)
 
 if (args.markdown) {
   const mark = { ok: '✅', partial: '◐', unavailable: '—', skipped: '·', missing: '❌' };
+  // Fiecare tabel începe cu „Ora (RO) | Liga | Meci", cronologic, fără slug-uri.
+  const idx = matchIndex(records);
+  const cells = (slug, label) => { const c = matchCells(slug, idx, label); return `${c.when} | ${c.league} | ${c.name}`; };
+  const sorted = (rows) => [...rows].sort(byKickoff(idx));
   const L = [`### Pipeline ${date}: ${records.length} meciuri, ${gate.complete ? 'toate etapele făcute' : `${gate.incomplete} incomplete`}`, '',
-    `| Meci | ${STAGES.join(' | ')} | valoare | sigur | fără cotă | respins |`, `|---|${STAGES.map(() => '---').join('|')}|---|---|---|---|`];
-  for (const r of records) {
-    L.push(`| ${r.match.home ?? r.slug} – ${r.match.away ?? ''} | ${STAGES.map((k) => mark[r.stages[k].status] ?? r.stages[k].status).join(' | ')} | ${r.summary.candidat_valoare} | ${r.summary.candidat_sigur} | ${r.summary.fara_cota} | ${r.summary.respins} |`);
+    `| Ora (RO) | Liga | Meci | ${STAGES.join(' | ')} | valoare | sigur | fără cotă | respins |`, `|---|---|---|${STAGES.map(() => '---').join('|')}|---|---|---|---|`];
+  for (const r of sorted(records)) {
+    L.push(`| ${cells(r.slug)} | ${STAGES.map((k) => mark[r.stages[k].status] ?? r.stages[k].status).join(' | ')} | ${r.summary.candidat_valoare} | ${r.summary.candidat_sigur} | ${r.summary.fara_cota} | ${r.summary.respins} |`);
   }
   L.push('', '`✅` făcut · `◐` parțial · `—` sursa n-are date (motiv în JSON) · `·` în afara listei scurte · `❌` lipsă, blochează panelul');
   if (picks.length) {
-    L.push('', '### Candidați din matrice', '', '| Meci | Selecție | Tip | Cotă | Sursa cotei | Șansă prudentă | EV |', '|---|---|---|---|---|---|---|');
-    for (const p of picks) L.push(`| ${p.label.split(':')[0]} | ${p.selection} | ${p.kind} | ${p.odds}${p.odds_estimated ? '*' : ''} | ${p.odds_source} | ${Math.round(p.prob * 1000) / 10}% | ${p.ev_pct}% |`);
+    L.push('', '### Candidați din matrice', '', '| Ora (RO) | Liga | Meci | Selecție | Tip | Cotă | Sursa cotei | Șansă prudentă | EV |', '|---|---|---|---|---|---|---|---|---|');
+    for (const p of sorted(picks)) L.push(`| ${cells(p.slug, p.label)} | ${p.selection} | ${p.kind} | ${p.odds}${p.odds_estimated ? '*' : ''} | ${p.odds_source} | ${Math.round(p.prob * 1000) / 10}% | ${p.ev_pct}% |`);
     L.push('', '`*` cotă calculată din 1X2 — se verifică la casă.');
   }
   if (index.no_odds_high.length) {
-    L.push('', '### Șansă ≥ 80%, fără cotă găsită', '', '| Meci | Selecție | Șansă prudentă | Cotă minimă pentru valoare |', '|---|---|---|---|');
-    for (const x of index.no_odds_high) L.push(`| ${x.slug} | ${x.selection} | ${Math.round(x.prob * 1000) / 10}% | ${x.min_odds} |`);
+    L.push('', '### Șansă ≥ 80%, fără cotă găsită', '', '| Ora (RO) | Liga | Meci | Selecție | Șansă prudentă | Cotă minimă pentru valoare |', '|---|---|---|---|---|---|');
+    for (const x of sorted(index.no_odds_high)) L.push(`| ${cells(x.slug)} | ${x.selection} | ${Math.round(x.prob * 1000) / 10}% | ${x.min_odds} |`);
   }
   if (!gate.complete) {
     L.push('', '### Etape lipsă (blochează panelul)', '');
-    for (const b of gate.blocking) L.push(`- ${b.slug} · **${b.stage}**: ${b.reason}`);
+    for (const b of gate.blocking) L.push(`- ${matchCells(b.slug, idx).name} · **${b.stage}**: ${b.reason}`);
   }
   process.stdout.write(`${L.join('\n')}\n`);
 }

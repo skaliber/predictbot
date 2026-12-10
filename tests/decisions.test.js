@@ -97,6 +97,10 @@ test('decideAll: un rând pentru FIECARE meci, inclusiv excluse, ordonat după o
   assert.deepEqual(s.unverified, ['slip', 'late']);
   const md = decisionsMarkdown(rows);
   assert.equal(md.split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| Ora') && !l.startsWith('|---')).length, 4);
+  // Tabelul începe cu Ora (RO) | Liga | Meci, cronologic, cu ziua în celulă.
+  assert.match(md, /\| Ora \(RO\) \| Liga \| Meci \|/);
+  const body = md.split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| Ora') && !l.startsWith('|---'));
+  assert.deepEqual(body.map((l) => l.split(' | ')[0]), ['| dum 06.12, 12:00', '| dum 06.12, 13:00', '| dum 06.12, 14:00', '| dum 06.12, 21:00']);
 });
 
 test('crossCheck raportează meciurile de pe lista obligatorie fără a doua opinie', () => {

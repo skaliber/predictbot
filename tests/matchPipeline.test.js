@@ -171,6 +171,9 @@ test('scripturile cap-coadă: matchPipeline scrie JSON per meci; reviewPanel cer
   const r2 = run('--markdown');
   assert.equal(r2.status, 0, r2.stderr);
   assert.match(r2.stdout, /Candidați din matrice/);
+  // Fiecare tabel începe cu Ora (RO) | Liga | Meci și nu arată slug-uri ca nume.
+  for (const h of r2.stdout.split('\n').filter((l) => /^\| [^-|]/.test(l) && /Meci/.test(l))) assert.match(h, /^\| Ora \(RO\) \| Liga \| Meci \|/);
+  assert.ok(!r2.stdout.split('\n').some((l) => /^\| (a|b) [|–]/.test(l)), 'niciun rând nu începe cu slug-ul');
   const rec = JSON.parse(fs.readFileSync(path.join(out, date, 'a.json'), 'utf8'));
   assert.equal(rec.complete, true);
   assert.ok(rec.markets.length >= 18);

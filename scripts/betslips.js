@@ -19,6 +19,7 @@ import {
 import { decideAll, decisionSummary, decisionsMarkdown, verifyList } from '../src/bot/decisions.js';
 import { picksFromSelection } from '../src/bot/marketSelector.js';
 import { marketSelectionMarkdown } from '../src/bot/marketReport.js';
+import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
 
 function parseArgs() {
   const a = { _: [] };
@@ -58,16 +59,17 @@ if (args.markets !== undefined && args.markets !== 'all') {
 }
 const allMarkets = args.markets === 'all';
 
-const ro = (d) => new Date(d).toLocaleString('ro-RO', {
-  timeZone: 'Europe/Bucharest', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-});
+// Tabelele încep cu „Ora (RO) | Liga | Meci" (regula din SKILL.md, Pasul 4).
+const cells = (m) => `${kickoffRo(m?.kickoff)} | ${leagueLabel(m?.league)} | ${m?.home} – ${m?.away}`;
+const byTime = (get) => (a, b) => (Date.parse(get(a)?.kickoff ?? '') || Infinity) - (Date.parse(get(b)?.kickoff ?? '') || Infinity);
 
 function sieveMarkdown(sv, total) {
   const L = [];
   L.push(`## Sita — ${sv.play.length} din ${total} meciuri`);
   L.push('');
   if (!sv.play.length) { L.push('> Niciun meci peste prag azi.'); return L.join('\n'); }
-  L.push('| # | Meci | Ligă | Ora | Pick | Șansă | Cotă corectă | Cota ta | Marja casei | Sursă | Notă |');
+  // Ordinea e locul în sită (cel mai sigur sus): „primele 2 / 3" de mai jos depind de ea.
+  L.push('| Ora (RO) | Liga | Meci | Loc | Pick | Șansă | Cotă corectă | Cota ta | Marja casei | Sursă | Notă |');
   L.push('|---|---|---|---|---|---|---|---|---|---|---|');
   // În raport, câmpurile sitei sunt aplatizate direct pe obiect.
   sv.play.forEach((s, i) => {
@@ -77,7 +79,7 @@ function sieveMarkdown(sv, total) {
     // Cota corectă vine din ACELEAȘI cote, fără marjă — deci diferența e pur
     // marja casei pe acel rezultat, nu un semnal de valoare.
     const margin = mine ? ((s.fairOdds / mine - 1) * 100).toFixed(1) + '%' : '—';
-    L.push(`| ${i + 1} | ${c.match.home} – ${c.match.away} | ${c.match.league} | ${ro(c.match.kickoff)} | **${s.pick}** | ` +
+    L.push(`| ${cells(c.match)} | ${i + 1} | **${s.pick}** | ` +
       `${(s.prob * 100).toFixed(0)}% | ${s.fairOdds.toFixed(2)} | ${mine ? mine.toFixed(2) : '—'} | ${margin} | ${s.source} | ${s.notes.join('; ') || '—'} |`);
   });
   L.push('');
@@ -104,7 +106,7 @@ function sieveMarkdown(sv, total) {
     L.push('');
     L.push(`<details><summary>Lasă (${sv.leave.length})</summary>`);
     L.push('');
-    for (const c of sv.leave.slice(0, 20)) L.push(`- ${c.match.home} – ${c.match.away} (${c.match.league}): ${c.reason}`);
+    for (const c of sv.leave.slice(0, 20)) L.push(`- ${kickoffRo(c.match.kickoff)} · ${leagueLabel(c.match.league)} · ${c.match.home} – ${c.match.away}: ${c.reason}`);
     if (sv.leave.length > 20) L.push(`- _… încă ${sv.leave.length - 20} (lista completă în JSON, \`sieve.leave\`)_`);
     L.push('</details>');
   }
@@ -127,16 +129,16 @@ function markdown(report) {
   for (const s of report.slips) {
     L.push(`### Tabel ${s.id} — ${s.stake_ron} RON`);
     L.push('');
-    L.push('| Meci | Ligă | Ora | Pick | Cotă | Model | Edge | Tier | Susținere |');
+    L.push('| Ora (RO) | Liga | Meci | Pick | Cotă | Model | Edge | Tier | Susținere |');
     L.push('|---|---|---|---|---|---|---|---|---|');
-    for (const l of s.legs) {
+    for (const l of [...s.legs].sort(byTime((x) => x.match))) {
       const p = l.pick;
       const cons = l.support.consensus;
       // Consensul e pe 1X2: lângă un pick pe goluri ar părea că susține golurile.
       const sup = !cons?.available ? '—'
         : p.market === '1x2' ? `${cons.models_for}/${cons.models_count} ${cons.signal}`
           : `1X2: ${cons.models_for}/${cons.models_count} (nu e pe piața aleasă)`;
-      L.push(`| ${l.match.home} – ${l.match.away} | ${l.match.league} | ${ro(l.match.kickoff)} | **${p.selection}** | ${p.odds?.toFixed(2) ?? '—'} | ${p.prob_pct}% | ${Number.isFinite(p.edge_pct) ? `${p.edge_pct > 0 ? '+' : ''}${p.edge_pct}pp` : '—'} | ${l.tier} | ${sup} |`);
+      L.push(`| ${cells(l.match)} | **${p.selection}** | ${p.odds?.toFixed(2) ?? '—'} | ${p.prob_pct}% | ${Number.isFinite(p.edge_pct) ? `${p.edge_pct > 0 ? '+' : ''}${p.edge_pct}pp` : '—'} | ${l.tier} | ${sup} |`);
     }
     L.push('');
     const parts = [`Probabilitate combinată: **${s.combined_prob_pct}%** — sursa: ${s.prob_source}`];
@@ -151,11 +153,11 @@ function markdown(report) {
   if (report.excluded.length) {
     L.push('### Excluse');
     L.push('');
-    L.push('| Meci | Ligă | Motiv |');
-    L.push('|---|---|---|');
-    for (const e of report.excluded.slice(0, 15)) {
+    L.push('| Ora (RO) | Liga | Meci | Motiv |');
+    L.push('|---|---|---|---|');
+    for (const e of report.excluded.slice(0, 15).sort(byTime((x) => x.match))) {
       const why = e.flags.filter((f) => f.severity === 'exclude').map((f) => f.message).join(' ') || e.no_bet_reason || '—';
-      L.push(`| ${e.match.home} – ${e.match.away} | ${e.match.league} | ${why} |`);
+      L.push(`| ${cells(e.match)} | ${why} |`);
     }
     if (report.excluded.length > 15) L.push('', `_… încă ${report.excluded.length - 15} excluse — motivul fiecăruia e în tabelul de decizii de mai jos._`);
     L.push('');

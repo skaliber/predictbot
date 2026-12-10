@@ -14,6 +14,7 @@ import { crossCheck } from '../src/bot/externalCheck.js';
 import { decisionsMarkdown } from '../src/bot/decisions.js';
 import { mergeFiveDollar } from '../src/bot/fiveDollarCheck.js';
 import { mergePlayerElo } from '../src/bot/playerEloCheck.js';
+import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const [k, v] = s.slice(2).split('='); return [k, v ?? true]; }));
@@ -38,13 +39,14 @@ const res = crossCheck(report, external, { top: Number(args.top ?? 4) });
 function markdown() {
   const name = new Map((report.sieve?.play ?? []).map((p) => [p.slug, `${p.match.home} – ${p.match.away}`]));
   const L = [`## A doua opinie — ${[args.external && 'scores24', args.fivedollar && 'Bet365 (5DollarFootballAPI)', args.playerelo && 'PlayerElo'].filter(Boolean).join(' + ')}`, ''];
-  L.push('| Meci | Pick-ul nostru | Verdict | Pentru | Împotrivă |');
-  L.push('|---|---|---|---|---|');
-  for (const p of report.sieve?.play ?? []) {
+  L.push('| Ora (RO) | Liga | Meci | Pick-ul nostru | Verdict | Pentru | Împotrivă |');
+  L.push('|---|---|---|---|---|---|---|');
+  const t = (p) => Date.parse(p.match?.kickoff ?? '') || Infinity;
+  for (const p of [...(report.sieve?.play ?? [])].sort((a, b) => t(a) - t(b))) {
     const w = res.weighed[p.slug];
     // Fără scores24 / FotMob citite, verdictul nu poate fi „verificat": o spunem pe rând
     const verdict = w.verified ? w.verdict : `${w.verdict} — **neverificat** (presa / lotul n-au fost citite)`;
-    L.push(`| ${name.get(p.slug)} | **${p.pick}** | ${verdict} | ${w.pro.join('; ') || '—'} | ${w.contra.join('; ') || '—'} |`);
+    L.push(`| ${kickoffRo(p.match?.kickoff)} | ${leagueLabel(p.match?.league)} | ${name.get(p.slug)} | **${p.pick}** | ${verdict} | ${w.pro.join('; ') || '—'} | ${w.contra.join('; ') || '—'} |`);
   }
   L.push('');
   const b = res.sieve_balanced;

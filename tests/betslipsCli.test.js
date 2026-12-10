@@ -50,6 +50,9 @@ test('--from=<report.json> --markdown: prezintă un raport salvat, fără rețea
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Ha – Aa/);
+  // Sita începe cu Ora (RO) | Liga | Meci: sâmbătă 12.12, 17:00 în România.
+  assert.match(r.stdout, /\| Ora \(RO\) \| Liga \| Meci \| Loc \| Pick \|/);
+  assert.match(r.stdout, /\| sâm 12\.12, 17:00 \| L \| Ha – Aa \| 1 \| \*\*1\*\* \|/);
   assert.match(r.stdout, /Niciun bilet\. Doar 0 candidați/);
   // 12 dec 2026 e sâmbătă: reperul de weekend nu primește nota „în timpul săptămânii"
   assert.ok(!/în timpul săptămânii/.test(r.stdout));
