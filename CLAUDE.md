@@ -104,7 +104,10 @@ oaspetele favorit contra pieței (Italia–Belgia, Ungaria–Ucraina), cauza e
 diferența Elo (Belgia +78, Ucraina +70), nu un bug. Regula de pauză lungă
 (×0.97 doar pe gazdă) rămâne asimetrică pe cluburi până se măsoară pe istoric.
 
-Fără `PREDICTCAMP_API_KEY` toate endpoint-urile de date întorc `401 INVALID_API_KEY`.
+Fără cheie toate endpoint-urile de date întorc `401 INVALID_API_KEY`. Cheia se citește din
+`PREDICT_KEY` (numele din mediul proiectului), apoi din `PREDICTCAMP_API_KEY` (`.env` vechi,
+VPS) — `resolveApiKey` în `src/config.js`. În sandbox, Node trece prin proxy doar cu
+`NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`.
 Testele **nu** ating rețeaua — rulează pe `tests/fixtures/match-bundle.json`.
 
 ## Skill-uri instalate (`.claude/skills/`, commit-uite pentru sandbox)
@@ -205,6 +208,10 @@ care joacă cu rezervele (`rotation[]` în JSON, `level: heavy` sau ≥5 schimb�
 primește `EXTERNAL_ROTATION` cu `severity: exclude`. Pick-ul iese din sită, iar
 biletul cu el primește `do_not_play`. Piețele de goluri nu sunt atinse.
 
+**Tabelele prezentate** (`src/lib/matchInfo.js`): orice tabel cu meciuri începe cu
+`Ora (RO) | Liga | Meci`, cronologic, liga cu țara în față (`leagueLabel`). Niciodată
+slug-uri. `reviewPanel --markdown` le ia din `--detail`.
+
 **Panelul de review** (`src/bot/reviewPanel.js`, `scripts/reviewPanel.js`,
 Pasul 3d în SKILL.md). Are trei etape, cu agenți separați:
 
@@ -254,7 +261,8 @@ Cotele pe goluri citite la casă intră prin `data/external/odds-<data>.json`.
 
 **Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,
 `src/bot/fiveDollarCheck.js`, `scripts/fiveDollarOdds.js`). Cheia e
-`FIVE_DOLAR_APIKEY` (cu un singur L, așa e setată în env). Planul Free are **60
+`FIVE_DOLLAR_APIKEY` (cu doi de L, așa e setată în env; vechiul `FIVE_DOLAR_APIKEY` e
+acceptat ca rezervă). Planul Free are **60
 de cereri/oră pe tot contul** și acoperă doar top-5 ligi. De aceea scriptul
 rulează doar pe lista scurtă de după motor (sita + legurile, max. 8 meciuri):
 ~10 cereri, cache pe disc și oprire singură la `--max-calls`, la rezervă sau la
@@ -358,6 +366,6 @@ npm run serve                                      # HTTP API pe PORT (3081)
    **3081**, cu procese PM2 proprii (`predictbot-api`, `predictbot-crawler`).
    Nu atinge DosarJust, SEAP, pretbox sau PredictCamp. Detalii de conectare,
    harta porturilor și pașii de deploy: **[.claude/server.md](.claude/server.md)**.
-5. **Secretele nu se commit-ează.** `PREDICTCAMP_API_KEY` trăiește doar în
+5. **Secretele nu se commit-ează.** Cheia PredictCamp (`PREDICT_KEY` / `PREDICTCAMP_API_KEY`) trăiește doar în
    `/var/www/predictbot/.env` (chmod 600) și în `.env`-ul local.
 6. Commit: `tip(modul): descriere` — ex. `feat(models): adaugă Glicko-2`.

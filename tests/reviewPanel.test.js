@@ -1045,3 +1045,42 @@ test('scripts/reviewPanel: valoarea pe piață nevalidată merge în umbră; sig
   assert.ok(out.safe_unpriced[0].break_even_odds > 1);
   assert.ok(JSON.parse(grid.stdout).includes('AH 1 -2.5'));
 });
+
+test('scripts/reviewPanel --markdown: tabelele au Ora (RO) | Liga | Meci, din --detail, în ordine cronologică', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const date = '2026-12-10';
+  const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-md-'));
+  try {
+    const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+    write(`picks-${date}.json`, [
+      { slug: 'late', selection: '1X', prob: 0.85, odds: 1.3, label: 'Genk – OHL: 1X' },
+      { slug: 'early', selection: 'X2', prob: 0.86, odds: 1.3, label: 'Celje – Olympiacos: X2' },
+    ]);
+    const v = (id) => ({ validator: id, matches: ['late', 'early'].map((slug) => ({ slug, sources_checked: [...REQUIRED_SOURCES], data_checks: [] })) });
+    for (const id of ['v1', 'v2', 'v3']) write(`review-${date}-${id}.json`, v(id));
+    for (const id of ['a1', 'a2', 'a3']) {
+      write(`vote-${date}-${id}.json`, { voter: id, predictions: [
+        { slug: 'late', probs: { '1X': 0.86, X2: 0.4 } }, { slug: 'early', probs: { X2: 0.87, '1X': 0.4 } }] });
+    }
+    const detailFile = path.join(dir, 'detail.json');
+    fs.writeFileSync(detailFile, JSON.stringify({ matches: {
+      late: { match: { home: 'Genk', away: 'OHL', league: 'First Division A', kickoff: '2026-12-11T19:45:00Z' } },
+      early: { match: { home: 'Celje', away: 'Olympiacos', league: 'Europa League', kickoff: '2026-12-10T17:45:00Z' } },
+    } }));
+    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline', `--detail=${detailFile}`, '--markdown'], { encoding: 'utf8', timeout: 10000 });
+    assert.equal(r.status, 0, r.stderr);
+    const md = r.stdout;
+    assert.match(md, /\| Ora \(RO\) \| Liga \| Meci \| Pick \| Cotă \| Noi \|/);
+    const rows = md.split('\n').filter((l) => /^\| (joi|vin) /.test(l));
+    assert.ok(rows.length >= 4, md);
+    const decision = md.slice(md.indexOf('Etapa 2–3'));
+    const first = decision.split('\n').find((l) => /^\| (joi|vin) /.test(l));
+    assert.match(first, /^\| joi 10\.12, 19:45 \| Europa League \| Celje – Olympiacos \| X2 \|/, 'cronologic: Celje înaintea lui Genk');
+    assert.match(md, /\| vin 11\.12, 21:45 \| Belgia – First Division A \(Jupiler Pro League\) \| Genk – OHL \| 1X \|/);
+    assert.ok(!/\| (late|early) \|/.test(md), 'slug-urile nu mai apar ca nume de meci');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

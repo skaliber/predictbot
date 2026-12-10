@@ -20,7 +20,7 @@ test('--hours-min: fereastra invalidă oprește scriptul cu cod 2, înainte de r
   const script = fileURLToPath(new URL('../scripts/betslips.js', import.meta.url));
   for (const argv of [['--hours=24', '--hours-min=30'], ['--hours-min=abc'], ['--hours=24', '--hours-min=-1'], ['--hours-min'], ['--hours-min=']]) {
     const r = spawnSync(process.execPath, [script, ...argv], {
-      encoding: 'utf8', timeout: 10000, env: { ...process.env, PREDICTCAMP_API_KEY: '' },
+      encoding: 'utf8', timeout: 10000, env: { ...process.env, PREDICTCAMP_API_KEY: '', PREDICT_KEY: '' },
     });
     assert.equal(r.status, 2, `${argv.join(' ')} → cod ${r.status}, stderr: ${r.stderr}`);
     assert.match(r.stderr, /fereastră invalidă/);
@@ -45,7 +45,7 @@ test('--from=<report.json> --markdown: prezintă un raport salvat, fără rețea
     slips: [], build: { incomplete: 'Doar 0 candidați eligibili.' }, excluded: [],
     decisions: [],
   }));
-  const r = spawnSync(process.execPath, [script, `--from=${f}`, '--markdown'], { encoding: 'utf8', timeout: 10000, env: { ...process.env, PREDICTCAMP_API_KEY: '' } });
+  const r = spawnSync(process.execPath, [script, `--from=${f}`, '--markdown'], { encoding: 'utf8', timeout: 10000, env: { ...process.env, PREDICTCAMP_API_KEY: '', PREDICT_KEY: '' } });
   const bad = spawnSync(process.execPath, [script, `--from=${path.join(dir, 'lipsa.json')}`], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);

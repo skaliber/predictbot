@@ -1,12 +1,25 @@
 import 'dotenv/config';
 
+/**
+ * Cheia PredictCamp. Numele canonic e `PREDICT_KEY` (așa e setată în mediul
+ * proiectului / sandbox-ul cloud); `PREDICTCAMP_API_KEY` rămâne acceptat pentru
+ * `.env`-urile existente (VPS). Prima valoare nevidă câștigă.
+ */
+export function resolveApiKey(env = process.env) {
+  for (const name of ['PREDICT_KEY', 'PREDICTCAMP_API_KEY']) {
+    const v = env[name]?.trim();
+    if (v) return v;
+  }
+  return undefined;
+}
+
 const num = (v, d) => (v === undefined || v === '' || Number.isNaN(Number(v)) ? d : Number(v));
 
 export const config = {
   api: {
     baseUrl: (process.env.PREDICTCAMP_API_BASE_URL || 'https://predictcamp.ro/api/public/v1').replace(/\/$/, ''),
     fallbackBaseUrl: (process.env.PREDICTCAMP_FALLBACK_BASE_URL || 'https://predictcamp.ro/api').replace(/\/$/, ''),
-    apiKey: process.env.PREDICTCAMP_API_KEY?.trim() || undefined,
+    apiKey: resolveApiKey(),
     locale: process.env.PREDICTCAMP_LOCALE || 'ro',
     timeoutMs: num(process.env.API_TIMEOUT_MS, 15000),
     retries: num(process.env.API_RETRIES, 2),

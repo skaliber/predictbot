@@ -294,12 +294,12 @@ test('matchDetail --markdown: endpoint picat apare ca „eroare", granular arat�
     const script = fileURLToPath(new URL('../scripts/matchDetail.js', import.meta.url));
     const res = await new Promise((resolve, reject) => execFile(process.execPath,
       [script, `--report=${reportPath}`, '--slugs=lask,lipsa', '--markdown'],
-      { env: { ...process.env, PREDICTCAMP_API_BASE_URL: `http://127.0.0.1:${port}`, PREDICTCAMP_API_KEY: 'test', API_RETRIES: '0' }, timeout: 20000 },
+      { env: { ...process.env, PREDICTCAMP_API_BASE_URL: `http://127.0.0.1:${port}`, PREDICTCAMP_API_KEY: 'test', PREDICT_KEY: '', API_RETRIES: '0' }, timeout: 20000 },
       // slug-ul „lipsa" nu e în raport → ieșire 1, dar tabelul se scrie tot
       (err, stdout, stderr) => (err && err.code !== 1 ? reject(new Error(`${err.message}\n${stderr}`)) : resolve({ stdout, code: err?.code ?? 0 }))));
     assert.equal(res.code, 1, 'un meci cu eroare completă dă cod de ieșire 1');
     const out = res.stdout;
-    const row = out.split('\n').find((l) => l.startsWith('| LASK'));
+    const row = out.split('\n').find((l) => l.includes('| LASK'));
     assert.ok(row, out);
     assert.match(row, /over_2_5 63\.4% \(brut 80%\)/);
     assert.match(row, /eroare: totals UPSTREAM_DOWN/);

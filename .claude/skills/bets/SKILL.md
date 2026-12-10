@@ -27,64 +27,43 @@ apoi în chatbot și verifică presa — **acolo e avantajul lui, nu în model.*
 `npm install` s-ar putea să lipsească (`ERR_MODULE_NOT_FOUND: dotenv`) — rulează-l
 întâi.
 
-**În sandbox-ul cloud, cheia o injectează proxy-ul**, dar `fetch` din Node
-trece prin proxy doar cu `NODE_USE_ENV_PROXY=1`. Fără variabila asta, cererea
-pleacă direct, fără cheie, și API-ul răspunde `401 INVALID_API_KEY`. Cheia din
-comandă e doar un placeholder, ca motorul să nu se oprească la validare:
+**Numele cheilor, așa cum sunt setate în mediul proiectului** (sandbox cloud,
+`~/.local/secrets/.env` pe Mac) și citite direct de cod — nu mai trebuie
+redenumite în comenzi:
+
+| Serviciu | Variabila (canonică) | Acceptat și (vechi) | Unde o citește codul |
+|---|---|---|---|
+| PredictCamp | `PREDICT_KEY` | `PREDICTCAMP_API_KEY` (`.env` pe VPS) | `src/config.js` → `resolveApiKey` |
+| 5DollarFootballAPI (Bet365) | `FIVE_DOLLAR_APIKEY` (doi de L) | `FIVE_DOLAR_APIKEY` | `src/lib/fiveDollar.js` → `apiKey` |
+| PlayerElo | `PLAYERELO_API_KEY` | — | `src/lib/playerElo.js` |
+
+Dacă sunt setate ambele nume, câștigă cel canonic. Verifică ce există fără să
+afișezi valorile: `env | grep -iE "predict|dollar|playerelo" | sed 's/=.*/=<hidden>/'`.
+
+**În sandbox-ul cloud, `fetch` din Node trece prin proxy doar cu
+`NODE_USE_ENV_PROXY=1`** (plus `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`).
+Fără ele, cererea pleacă direct și API-ul răspunde `401 INVALID_API_KEY` sau
+conexiunea eșuează. Pune-le pe **fiecare** comandă care cheamă un API:
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY=dummy node scripts/betslips.js --hours=48 --top=6
+export NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt
+node scripts/betslips.js --hours=48 --hours-min=0 --markets=all > "$TMP/report.json"
+node scripts/fiveDollarOdds.js --report="$TMP/report.json" --out=data/external/5dollar-<data>.json
 ```
 
-Pune `NODE_USE_ENV_PROXY=1` pe **fiecare** comandă care cheamă API-ul
-(`betslips.js`, `settle.js`, `report.js`). Dacă tot primești 401 cu el setat,
-proxy-ul nu injectează cheia în sesiunea asta. Atunci verifică sursele de mai
-jos, în ordinea asta:
+**Local, pe Mac (OpenCode):** `set -a; source ~/.local/secrets/.env; set +a`,
+apoi comenzile direct — numele din fișier sunt cele canonice de mai sus.
 
-1. `.env` local (`cat .env 2>/dev/null | grep -c PREDICTCAMP_API_KEY`) — dacă
-   există, motorul o ia singur, nu mai faci nimic.
-2. Variabilă de mediu a proiectului numită **`PREDICT_KEY`** (nu `SSH_KEY`,
-   nu `PREDICTCAMP_API_KEY` direct — așa apare setată din sandbox-urile cloud
-   ale acestui proiect). Dacă există, pasez-o motorului fără s-o afișez:
-   `PREDICTCAMP_API_KEY="$PREDICT_KEY" node scripts/betslips.js ...`.
-
-**Local, pe Mac, când rulezi în OpenCode:** secretele stau în
-`~/.local/secrets/.env` (nu se commit-ează). Cheile din el:
-`PREDICT_KEY` (PredictCamp), `FIVE_DOLLAR_APIKEY` (cu doi de L),
-`PLAYERELO_API_KEY` și `SSH_KEY`. Le încarci în shell fără să le afișezi:
-
-```bash
-set -a; source ~/.local/secrets/.env; set +a
-PREDICTCAMP_API_KEY="$PREDICT_KEY" node scripts/betslips.js --hours=48 --top=6
-FIVE_DOLAR_APIKEY="$FIVE_DOLLAR_APIKEY" node scripts/fiveDollarOdds.js --report=...
-node scripts/playerElo.js --report=...        # PLAYERELO_API_KEY are deja numele bun
-```
-
-Numele nu coincid întotdeauna: `PREDICT_KEY` → `PREDICTCAMP_API_KEY`, iar
-`FIVE_DOLLAR_APIKEY` (din fișier) → `FIVE_DOLAR_APIKEY` (cerut de script, un
-singur L).
-
-3. Dacă niciuna nu există, **nu** încerca SSH pe server (`62.171.157.32`) ca
-   să iei cheia din `/var/www/predictbot/.env` — sandbox-ul cloud n-are cheia
-   SSH `new_contabo` (`~/.ssh/` e gol), deci încercarea eșuează oricum. Cere-i
-   direct utilizatorului `PREDICTCAMP_API_KEY` sau rezultatul rulării locale.
-
-**Forma folosită în comenzile de mai jos:** `PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}"`.
-În sandbox (fără `PREDICT_KEY`) dă placeholder-ul, iar proxy-ul pune cheia;
-cu `PREDICT_KEY` setat, dă cheia reală. **Dacă cheia e doar în `.env`** (VPS,
-local fără `PREDICT_KEY`), scoate prefixul `PREDICTCAMP_API_KEY=…` din comenzi:
-`dotenv` nu suprascrie o variabilă deja setată, iar placeholder-ul ar câștiga
-(401 pe toate cererile).
-
-Nu presupune numele variabilei — dacă `PREDICT_KEY` lipsește, caută cu
-`env | grep -iE "predict|api" | sed 's/=.*/=<hidden>/'` (fără să afișezi
-valoarea) înainte să întrebi utilizatorul.
+Dacă nu există nicio cheie PredictCamp, **nu** încerca SSH pe server
+(`62.171.157.32`) ca s-o iei din `/var/www/predictbot/.env` — sandbox-ul cloud
+n-are cheia SSH `new_contabo`. Cere-i utilizatorului cheia sau rezultatul
+rulării locale.
 
 ## Pasul 1 — rulează motorul
 
 ```bash
 TMP=$(mktemp -d)
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/betslips.js \
+NODE_USE_ENV_PROXY=1 node scripts/betslips.js \
   --hours=48 --legs=3 --slips=2 --stake=50 --top=6 --markets=all > "$TMP/report.json"
 node scripts/betslips.js --from="$TMP/report.json" --markdown   # tabelele, fără o nouă rulare
 ```
@@ -162,7 +141,7 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
    verificarea face parte din pas, nu e un extra.
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/matchDetail.js --report="$TMP/report.json" --all \
+NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" --all \
   --out="$TMP/detail.json" --markdown
 ```
 
@@ -269,7 +248,7 @@ raport", iar betslips se rulează din nou cu o fereastră care îl conține.
    pentru `crossCheck`).
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/matchDetail.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" \
   --scores24-form="data/external/scores24-form-$DATE.json" --out="$TMP/detail.json" --markdown
 ```
 
@@ -418,7 +397,7 @@ NODE_USE_ENV_PROXY=1 node scripts/fiveDollarOdds.js --report="$TMP/report.json" 
   --out=data/external/5dollar-<YYYY-MM-DD>.json
 ```
 
-- Cheia e în env, ca `FIVE_DOLAR_APIKEY`. Dacă lipsește, scriptul iese cu codul
+- Cheia e în env, ca `FIVE_DOLLAR_APIKEY` (sau vechiul `FIVE_DOLAR_APIKEY`). Dacă lipsește, scriptul iese cu codul
   3 și pasul se sare. Spune asta în raport și nu inventa cote.
 - Cost per rulare: 1–3 cereri pentru lista meciurilor (ferestre de 24h) + 1
   cerere per candidat, deci ~10 din 60. Rezumatul de pe stdout arată câte
@@ -1255,8 +1234,19 @@ Pentru meciurile respinse după verificare, adaugă în motiv argumentul concret
 
 
 - **Tabele separate, numerotate** (Tabel 1, Tabel 2) — nu un tabel combinat.
-- Coloane: Meci · Ligă · Ora · Pick · Cotă · Model % · Edge · Tier · Susținere.
-- **Ligă mereu vizibilă** — pentru găsit pe Betano.
+- **Orice tabel cu meciuri începe cu `Ora (RO) | Liga | Meci`** — pick-uri,
+  bilete, buildere, sigure fără cotă, sugestii, reverificări. Niciodată
+  slug-uri. Ora e a României, cu ziua („vin 11.12, 21:45"), liga cu țara în
+  față când numele n-o spune („Belgia – First Division A (Jupiler Pro
+  League)"), rândurile în ordine cronologică. Utilizatorul caută meciul la casă
+  după ligă și oră: „Genk – Oud-Heverlee" fără ligă nu s-a găsit (10 dec 2026).
+  Helper: `src/lib/matchInfo.js` (`kickoffRo`, `leagueLabel`, `matchCells`).
+  `reviewPanel --markdown`, `marketSelector --markdown` și `matchDetail
+  --markdown` le scot deja; `reviewPanel` le ia din `--detail`, deci rulează-l
+  mereu cu el.
+- Unde casa folosește alt nume decât PredictCamp (Keshla = Shamakhi FK,
+  Saburtalo = Iberia 1999, Girnik = Kryvbas), scrie-l în paranteză.
+- Coloanele biletelor: Ora (RO) · Liga · Meci · Pick · Cotă · Model % · Edge · Tier · Susținere.
 - Sub fiecare tabel: probabilitate combinată, cotă combinată, retur potențial.
 - Secțiune de avertismente per bilet, din flag-urile `exclude`/`downgrade`.
 - Concis, potrivit pentru ecran de telefon. Fără preambul.

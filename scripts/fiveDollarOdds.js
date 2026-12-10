@@ -24,7 +24,7 @@ if (!args.report || !args.out) {
 }
 const key = apiKey();
 if (!key) {
-  process.stderr.write('Lipsește FIVE_DOLAR_APIKEY — pasul 5DollarFootballAPI se sare.\n');
+  process.stderr.write('Lipsește FIVE_DOLLAR_APIKEY — pasul 5DollarFootballAPI se sare.\n');
   process.exit(3);
 }
 

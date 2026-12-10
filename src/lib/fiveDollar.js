@@ -12,8 +12,8 @@
  *   - răspunsurile se țin în cache pe disc (data/cache/), ca o rulare repetată
  *     în aceeași oră să nu mai consume buget.
  *
- * Cheia: `FIVE_DOLAR_APIKEY` (numele din env-ul proiectului), cu fallback pe
- * `FIVE_DOLLAR_APIKEY`. În sandbox-ul cloud, fetch din Node trece prin proxy
+ * Cheia: `FIVE_DOLLAR_APIKEY` (cu doi de L, numele din env-ul proiectului), cu
+ * fallback pe vechiul `FIVE_DOLAR_APIKEY`. În sandbox-ul cloud, fetch din Node trece prin proxy
  * doar cu `NODE_USE_ENV_PROXY=1`.
  */
 import { cached } from './cache.js';
@@ -26,7 +26,7 @@ export class BudgetExhausted extends Error {
 }
 
 export function apiKey(env = process.env) {
-  return env.FIVE_DOLAR_APIKEY || env.FIVE_DOLLAR_APIKEY || null;
+  return env.FIVE_DOLLAR_APIKEY?.trim() || env.FIVE_DOLAR_APIKEY?.trim() || null;
 }
 
 /**
@@ -38,7 +38,7 @@ export function apiKey(env = process.env) {
  * @param {boolean} [o.useCache=true]
  */
 export function createClient({ key, maxCalls = 20, reserve = 10, fetchImpl = globalThis.fetch, useCache = true, baseUrl } = {}) {
-  if (!key) throw new Error('5DollarFootballAPI: lipsește cheia (FIVE_DOLAR_APIKEY).');
+  if (!key) throw new Error('5DollarFootballAPI: lipsește cheia (FIVE_DOLLAR_APIKEY).');
   const state = { calls: 0, cacheHits: 0, remaining: null, limit: null, reset: null, stopped: null };
 
   async function raw(path, query = {}) {
