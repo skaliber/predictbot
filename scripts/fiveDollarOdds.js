@@ -13,8 +13,8 @@
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { createClient, apiKey, BudgetExhausted } from '../src/lib/fiveDollar.js';
-import { shortlist, windowsFor, pairFixtures, marketFromOdds } from '../src/bot/fiveDollarCheck.js';
+import { createClient, apiKey } from '../src/lib/fiveDollar.js';
+import { shortlist, collectFiveDollar } from '../src/bot/fiveDollarCheck.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const [k, v] = s.slice(2).split('='); return [k, v ?? true]; }));
@@ -32,36 +32,8 @@ const report = JSON.parse(readFileSync(args.report, 'utf8'));
 const items = shortlist(report, { max: Number(args.max ?? 8) });
 // FIVE_DOLLAR_BASE_URL: doar pentru teste cu server local
 const client = createClient({ key, baseUrl: process.env.FIVE_DOLLAR_BASE_URL || undefined, maxCalls: Number(args['max-calls'] ?? 20), reserve: Number(args.reserve ?? 10) });
-const matches = {};
-let stopped = null;
-
-try {
-  const fixtures = [];
-  for (const [s, e] of windowsFor(items)) fixtures.push(...(await client.fixturesWindow(s, e)).fixtures);
-  const pairs = pairFixtures(items, fixtures);
-  for (const it of items) {
-    const fx = pairs.get(it.slug);
-    if (!fx) {
-      matches[it.slug] = { found: false, reason: 'meciul nu apare în ligile acoperite de planul cheii (Free: top-5 europene) sau potrivirea e ambiguă' };
-      continue;
-    }
-    if (stopped) { matches[it.slug] = { found: false, fixture_id: fx.id, reason: `buget oprit: ${stopped}` }; continue; }
-    try {
-      const market = marketFromOdds(await client.fixtureOdds(fx.id));
-      matches[it.slug] = market
-        ? { found: true, fixture_id: fx.id, league: fx.league, kickoff_utc: fx.kickoff_utc, teams: { home: fx.home, away: fx.away }, market }
-        : { found: false, fixture_id: fx.id, reason: 'Bet365 n-are cote pe meciul ăsta' };
-    } catch (err) {
-      if (!(err instanceof BudgetExhausted)) throw err;
-      stopped = err.message;
-      matches[it.slug] = { found: false, fixture_id: fx.id, reason: `buget oprit: ${stopped}` };
-    }
-  }
-} catch (err) {
-  if (!(err instanceof BudgetExhausted)) throw err;
-  stopped = err.message;
-  for (const it of items) matches[it.slug] ??= { found: false, reason: `buget oprit: ${stopped}` };
-}
+// Bugetul oprit la a doua fereastră nu mai șterge perechile din prima (vezi collectFiveDollar).
+const { matches, stopped } = await collectFiveDollar(items, client);
 
 const out = {
   source: '5dollarfootballapi',

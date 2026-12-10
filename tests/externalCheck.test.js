@@ -19,8 +19,8 @@ test('parseExternalPick: formulările scores24 → vocabularul nostru', () => {
     ['Both Teams to Score – (Yes)', 'BTTS Yes'],
     ['Both Teams to Score - No', 'BTTS No'],
     ['Dresden will not score goal', '2 Under 0.5'],
-    ['Total Corners - Over 9.5', null],
-    ['Yellow cards Over 4.5', null],
+    ['Total Corners - Over 9.5', 'Corners Over 9.5'],
+    ['Yellow cards Over 4.5', 'Cards Over 4.5'],
     ['Draw', 'X'],
   ];
   for (const [raw, want] of cases) assert.equal(parseExternalPick(raw, names), want, raw);
@@ -278,4 +278,213 @@ test('rotație: pick-ul exclus iese din sită, iar biletul cu el nu se joacă', 
   assert.equal(st.suggested_stake_ron, 0);
   assert.equal(st.do_not_play, true);
   assert.deepEqual(st.excluded_legs, ['Como–Cremonese (1)']);
+});
+
+/* ---------- Review: comparația cu sursele externe (9 dec 2026) ---------- */
+
+test('cornere / cartonașe: se parsează totalul pe meci; pe echipă rămâne netradus', async () => {
+  const { classifyExternalPick } = await import('../src/bot/externalCheck.js');
+  const n = { home: ['Real Betis'], away: ['Como'] };
+  assert.equal(parseExternalPick('Total Corners - Under 10.5', n), 'Corners Under 10.5');
+  assert.equal(parseExternalPick('You can back Total Corners - Over 9.5 in the match', n), 'Corners Over 9.5');
+  assert.equal(parseExternalPick('Total Cards Over 4.5', n), 'Cards Over 4.5');
+  const team = classifyExternalPick('Como Team Total Corners - Under 6.5', n);
+  assert.equal(team.selection, null);
+  assert.match(team.why, /pe echipă/);
+  assert.equal(parseExternalPick('Real Betis Team Total Yellow Cards - Over 1.5', n), null);
+});
+
+test('relation pe cornere: aceeași semantică de linie ca la goluri, doar implicația logică contează', () => {
+  // Over 9.5 = {10, 11, …}; Under 8.5 = {…, 8}: disjuncte
+  assert.equal(relation('Corners Over 9.5', 'Corners Under 8.5'), 'contradicts');
+  assert.equal(relation('Corners Over 9.5', 'Corners Under 9.5'), 'contradicts');
+  // Under 10.5 = {…, 10}: 10 cornere le câștigă pe amândouă → nu e contrazicere
+  assert.equal(relation('Corners Over 9.5', 'Corners Under 10.5'), 'orthogonal');
+  assert.equal(relation('Corners Over 9.5', 'Corners Over 8.5'), 'agrees_weaker');
+  assert.equal(relation('Corners Over 9.5', 'Corners Over 10.5'), 'agrees');
+  assert.equal(relation('Corners Over 9.5', 'Corners Over 9.5'), 'agrees');
+  assert.equal(relation('Cards Under 4.5', 'Cards Over 4.5'), 'contradicts');
+  // dimensiuni diferite: fără comparație
+  assert.equal(relation('Corners Over 9.5', 'Over 2.5'), 'unknown');
+  assert.equal(relation('Corners Over 9.5', 'Cards Over 9.5'), 'unknown');
+  assert.equal(relation('Cornere Peste 9.5', 'Corners Under 8.5'), 'contradicts', 'vocabularul românesc');
+});
+
+test('weighPick: pick pe cornere contrazis de scores24 → EXTERNAL_CONTRADICTS, nu „neutru"', () => {
+  const ext = { found: true, news_found: true, picks: [{ section: 'Corners Prediction', kind: 'main', raw: 'Total Corners - Under 8.5', odds: 1.8 }] };
+  const w = weighPick('Corners Over 9.5', ext, { home: 'Real Betis', away: 'Como' });
+  assert.ok(w.flags.some((f) => f.code === 'EXTERNAL_CONTRADICTS' && f.severity === 'downgrade'));
+  assert.equal(w.verdict, 'prudență');
+  // linie mai largă în direcția opusă: compatibil, fără downgrade
+  const wide = weighPick('Corners Over 9.5', { found: true, news_found: true, picks: [{ kind: 'main', raw: 'Total Corners - Under 10.5' }] }, { home: 'Real Betis', away: 'Como' });
+  assert.ok(!wide.flags.some((f) => f.severity === 'downgrade'));
+  assert.equal(wide.relations[0].relation, 'orthogonal');
+});
+
+test('weighPick: când nimic nu se poate compara → EXTERNAL_NOT_COMPARED (notă), nu tăcere', () => {
+  const ext = { found: true, news_found: true, picks: [{ kind: 'main', raw: 'Total Goals - Over 2.5' }] };
+  const w = weighPick('Corners Over 9.5', ext, { home: 'Real Betis', away: 'Como' });
+  const f = w.flags.find((x) => x.code === 'EXTERNAL_NOT_COMPARED');
+  assert.equal(f?.severity, 'note');
+  assert.equal(w.relations[0].relation, 'unknown');
+  // un pick comparabil (aceeași dimensiune) nu primește nota
+  assert.ok(!weighPick('Over 1.5', ext, { home: 'Real Betis', away: 'Como' }).flags.some((x) => x.code === 'EXTERNAL_NOT_COMPARED'));
+});
+
+test('pick-urile scores24 netraduse nu dispar: „to avoid defeat", șansa dublă scrisă direct, listă `unparsed`', () => {
+  const n = { home: ['Southampton'], away: ['Burnley'] };
+  assert.equal(parseExternalPick('Southampton to avoid defeat', n), '1X');
+  assert.equal(parseExternalPick('Burnley to avoid defeat', n), 'X2');
+  assert.equal(parseExternalPick('This gives reason to back Double Chance - X2', n), 'X2');
+  assert.equal(parseExternalPick('Double Chance - 1X', {}), '1X');
+  assert.equal(parseExternalPick('Double Chance - 12', {}), '12');
+  assert.equal(parseExternalPick('Total Goals - Over 12.5', {}), 'Over 12.5', '12 din linie nu e „12"');
+  const ext = { found: true, news_found: true, picks: [
+    { kind: 'main', raw: 'Southampton to win' },
+    { kind: 'main', raw: 'Cologne or draw' },
+    { kind: 'main', raw: 'Southampton Team Total Goals - Over 1.5 in the First Half' },
+  ] };
+  const w = weighPick('1', ext, { home: 'Southampton', away: 'Burnley' });
+  assert.deepEqual(w.unparsed.map((u) => u.raw), ['Cologne or draw', 'Southampton Team Total Goals - Over 1.5 in the First Half']);
+  const f = w.flags.find((x) => x.code === 'EXTERNAL_UNPARSED');
+  assert.equal(f?.severity, 'note');
+  assert.match(f.message, /Cologne or draw/);
+  assert.match(f.message, /repriză/);
+});
+
+test('partea echipei: derby-uri și nume alternative — tokenii comuni nu decid, egalitatea dă null', async () => {
+  const { whichTeam } = await import('../src/bot/externalCheck.js');
+  const md = { home: ['Atletico Madrid'], away: ['Real Madrid'] };
+  assert.equal(parseExternalPick('Real Madrid to win', md), '2');
+  assert.equal(parseExternalPick('Atlético Madrid to win', md), '1');
+  assert.equal(parseExternalPick('Real Madrid or draw', md), 'X2');
+  assert.equal(parseExternalPick('Draw No Bet - Real Madrid', md), 'DNB 2');
+  assert.equal(whichTeam('Madrid to win', md), null, '„madrid" e pe ambele părți');
+  const mc = { home: ['Manchester United'], away: ['Manchester City'] };
+  assert.equal(parseExternalPick('Manchester City to win', mc), '2');
+  assert.equal(parseExternalPick('Manchester United to win', mc), '1');
+  assert.equal(parseExternalPick('City to win', mc), '2');
+  assert.equal(whichTeam('Arsenal to beat Chelsea', { home: ['Arsenal'], away: ['Chelsea'] }), null, 'ambele la fel de specific → nu ghicim');
+  // echipă nerecunoscută + „or draw" / „draw no bet" nu devine niciodată egal
+  const kn = { home: ['1. FC Köln'], away: ['Bayern Munich'] };
+  assert.equal(parseExternalPick('Cologne or draw', kn), null);
+  assert.equal(parseExternalPick('Cologne draw no bet', kn), null);
+  assert.equal(parseExternalPick('Cologne to avoid defeat', kn), null);
+  assert.equal(parseExternalPick('Draw', kn), 'X');
+  assert.equal(parseExternalPick('Köln or draw', kn), '1X', 'diacriticele nu contează');
+});
+
+test('weighPick: numele FotMob devin alias-uri pentru pick-urile scores24', () => {
+  const fm = { ok: true, home: { name: 'Bodø/Glimt' }, away: { name: 'Internazionale' } };
+  const ext = { found: true, news_found: true, picks: [{ kind: 'main', raw: 'Glimt to win' }], fotmob: fm };
+  // numele noastre nu conțin „Glimt" → doar alias-ul FotMob îl recunoaște
+  const w = weighPick('1', ext, { home: 'FK Bodo', away: 'Inter' });
+  assert.equal(w.relations[0]?.selection, '1');
+  assert.equal(w.relations[0]?.relation, 'agrees');
+});
+
+test('pariuri combinate și echipa doar menționată: nu devin totaluri pe echipă', () => {
+  const n = { home: ['Barcelona'], away: ['Getafe'] };
+  assert.equal(parseExternalPick('Barcelona to win and Over 2.5', n), '1 & Over 2.5');
+  assert.equal(parseExternalPick('Barcelona win & both teams to score', n), '1 & BTTS Yes');
+  assert.equal(parseExternalPick('Total Over 2.5 in the Barcelona match', n), 'Over 2.5');
+  assert.equal(parseExternalPick('Over 2.5 goals in Mainz 05 vs Augsburg', { home: ['Mainz 05'], away: ['Augsburg'] }), 'Over 2.5');
+  assert.equal(parseExternalPick('Barcelona Team Total Goals - Over 1.5', n), '1 Over 1.5');
+  assert.equal(parseExternalPick('Getafe over 0.5 goals (individual total)', n), '2 Over 0.5');
+  assert.equal(parseExternalPick('Given both teams\' motivation and form, Both Teams to Score', n), 'BTTS Yes', '„and" din frază, o singură piață');
+  assert.equal(parseExternalPick('Barcelona to win and Corners Over 9.5', n), null, 'combinat pe dimensiuni diferite → netradus');
+  // combinatul se compară ca intersecție: „1 & Over 2.5" implică victoria gazdei
+  assert.equal(relation('2', '1 & Over 2.5'), 'contradicts');
+  assert.equal(relation('1', '1 & BTTS Yes'), 'agrees', 'ei merg mai agresiv în direcția noastră');
+  assert.equal(relation('Over 2.5', '1 & Over 2.5'), 'agrees');
+});
+
+test('fotmobAbsences: „Back in training", „Day to day", „Late fitness test" sunt incerți, nu absenți', async () => {
+  const { fotmobAbsences } = await import('../src/bot/externalCheck.js');
+  const abs = fotmobAbsences({ home: { starters_market_value: 11e6, unavailable: [
+    { name: 'A', type: 'injury', expected_return: 'Back in training', market_value: 2e6 },
+    { name: 'B', type: 'injury', expected_return: 'Day to day', market_value: 2e6 },
+    { name: 'C', type: 'injury', expected_return: 'Late fitness test', market_value: 2e6 },
+    { name: 'D', type: 'injury', expected_return: 'Late January 2027', market_value: 2e6 },
+  ] } });
+  assert.deepEqual(abs.map((x) => [x.player, x.status]), [['A', 'doubtful'], ['B', 'doubtful'], ['C', 'doubtful'], ['D', 'out']]);
+  // trei „Back in training" pe partea pick-ului nu mai fac EXTERNAL_KEY_ABSENCE
+  const fm = { ok: true, home: { name: 'H', starters_market_value: 11e6, unavailable: ['X', 'Y', 'Z'].map((name) => ({ name, type: 'injury', expected_return: 'Back in training', market_value: 2e6 })) }, away: { name: 'A' } };
+  const w = weighPick('1', { found: true, news_found: true, fotmob: fm }, { home: 'H', away: 'A' });
+  assert.ok(!w.flags.some((f) => f.code === 'EXTERNAL_KEY_ABSENCE'));
+  assert.ok(w.flags.some((f) => f.code === 'EXTERNAL_DOUBTFUL'));
+});
+
+test('FotMob: orientarea după nume bate `swapped` lipsă sau greșit; ambiguitatea e semnalată', async () => {
+  const { fotmobOrientation } = await import('../src/bot/externalCheck.js');
+  // pagina FotMob are Como gazdă, la noi gazda e Real Betis; agentul n-a pus `swapped`
+  const fm = { ok: true, kickoff_utc: '2026-12-09T17:45:00Z',
+    home: { name: 'Como', starters_market_value: 1.1e8, unavailable: [{ name: 'Moise Kean', type: 'injury', expected_return: 'Unknown', market_value: 3e7 }] },
+    away: { name: 'Real Betis', starters_market_value: 1.1e8, unavailable: [] } };
+  const o = fotmobOrientation(fm, { home: ['Real Betis'], away: ['Como'] });
+  assert.equal(o.how, 'names');
+  assert.equal(o.fm.home.name, 'Real Betis');
+  assert.equal(o.overrode, true);
+  const w = weighPick('1', { found: false, tried: ['x'], fotmob: fm }, { home: 'Real Betis', away: 'Como', kickoff: '2026-12-09T17:45:00Z' });
+  assert.ok(!w.flags.some((f) => f.code === 'EXTERNAL_KEY_ABSENCE'), 'Kean e la adversar, nu la Betis');
+  assert.ok(w.pro.some((p) => /Moise Kean/.test(p)));
+  assert.ok(w.flags.some((f) => f.code === 'FOTMOB_ORIENTATION'), 'contrazicerea cu `swapped` e notată');
+  // `swapped: true` corect → niciun conflict
+  assert.equal(fotmobOrientation({ ...fm, swapped: true }, { home: ['Real Betis'], away: ['Como'] }).overrode, false);
+  // nume care nu decid → rămâne `swapped` manual, cu notă
+  const amb = fotmobOrientation({ ok: true, home: { name: 'Alpha' }, away: { name: 'Beta' } }, { home: ['Gamma'], away: ['Delta'] });
+  assert.equal(amb.how, 'ambiguous');
+  const wa = weighPick('1', { found: true, news_found: true, fotmob: { ok: true, home: { name: 'Alpha' }, away: { name: 'Beta' } } }, { home: 'Gamma', away: 'Delta' });
+  assert.ok(wa.flags.some((f) => f.code === 'FOTMOB_ORIENTATION'));
+});
+
+test('data paginii: FotMob / scores24 la peste o zi de meciul nostru sunt alt meci — ignorate', () => {
+  const ctx = { home: 'Real Betis', away: 'Como', kickoff: '2026-12-09T17:45:00Z' };
+  const fm = { ok: true, kickoff_utc: '2026-10-01T18:00:00Z', home: { name: 'Real Betis', starters_market_value: 1.1e8,
+    unavailable: [{ name: 'Isco', type: 'injury', market_value: 3e7 }] }, away: { name: 'Como' } };
+  const w = weighPick('1', { found: false, tried: ['x'], fotmob: fm }, ctx);
+  assert.ok(w.flags.some((f) => f.code === 'FOTMOB_WRONG_DATE'));
+  assert.ok(!w.flags.some((f) => f.code === 'EXTERNAL_KEY_ABSENCE'), 'absențele altui meci nu contează');
+  assert.equal(w.verified, false);
+  assert.equal(w.verdict, 'negăsit');
+  // ±1 zi (fus orar, reprogramare) încă e același meci
+  assert.equal(weighPick('1', { found: false, fotmob: { ...fm, kickoff_utc: '2026-12-10T12:00:00Z' } }, ctx).verified, true);
+
+  const s24 = { found: true, news_found: true, match_date: '2026-12-05', editor_pick: { raw: 'Como to win' } };
+  const ws = weighPick('1', s24, ctx);
+  assert.ok(ws.flags.some((f) => f.code === 'EXTERNAL_WRONG_DATE'));
+  assert.ok(!ws.flags.some((f) => f.code === 'EXTERNAL_CONTRADICTS'), 'pick-ul de pe pagina altui meci nu contrazice');
+  assert.equal(ws.verified, false);
+  assert.equal(weighPick('1', { ...s24, match_date: '2026-12-10' }, ctx).verified, true, 'o zi diferență e tolerată');
+});
+
+test('mișcarea pieței pe 1X / X2 / 12 / DNB: sumă de-vigată, DNB fără egal; mesajul spune că sunt case diferite', async () => {
+  const { resultProb } = await import('../src/bot/externalCheck.js');
+  // cote 2 / 4 / 4 → exact [0.50, 0.25, 0.25]; 4 / 4 / 2 → [0.25, 0.25, 0.50]
+  const ctx = { home: 'A', away: 'B', marketOdds: [2, 4, 4] };
+  const ext = { found: true, news_found: true, odds_1x2: [4, 4, 2] };
+  const move = (sel) => weighPick(sel, ext, ctx);
+  assert.equal(move('1X').market_move_pp, -25); // 0.75 → 0.50
+  assert.equal(move('X2').market_move_pp, 25); // 0.50 → 0.75
+  assert.equal(move('12').market_move_pp, 0); // 0.75 → 0.75
+  assert.equal(move('DNB 1').market_move_pp, -33.3); // 0.5/0.75 → 0.25/0.75
+  assert.equal(move('DNB 2').market_move_pp, 33.3);
+  const f = move('1X').flags.find((x) => x.code === 'EXTERNAL_MARKET_MOVED');
+  assert.equal(f?.severity, 'downgrade');
+  assert.match(f.message, /altă casă/);
+  assert.ok(!move('X2').flags.some((x) => x.code === 'EXTERNAL_MARKET_MOVED'));
+  assert.equal(move('Over 2.5').market_move_pp, undefined, 'piețele de goluri nu au cote 1X2');
+  assert.ok(Math.abs(resultProb('DNB 1', [0.5, 0.25, 0.25]) - 2 / 3) < 1e-12);
+  assert.equal(resultProb('BTTS Yes', [0.5, 0.25, 0.25]), null);
+});
+
+test('fotmobLineupNote: last_xi cere reverificare, iar golurile necunoscute nu devin „0 goluri"', async () => {
+  const { fotmobLineupNote } = await import('../src/bot/externalCheck.js');
+  const t = (name) => ({ name, formation: '4-3-3', avg_rating: null, by_line: { att: { avg_rating: null, goals: null }, def: { avg_rating: null } } });
+  const n = fotmobLineupNote({ lineup_type: 'last_xi', home: t('A'), away: t('B') });
+  assert.match(n.message, /ultimul 11 de start/);
+  assert.match(n.message, /Reverifică aproape de start/);
+  assert.doesNotMatch(n.message, /\b0 goluri/);
+  assert.match(n.message, /– goluri/);
+  assert.match(fotmobLineupNote({ lineup_type: 'unknown', home: t('A'), away: t('B') }).message, /necunoscut/);
 });

@@ -8,7 +8,7 @@ process.env.PREDICTBOT_CACHE_DIR = mkdtempSync(path.join(tmpdir(), 'pe-cache-'))
 
 const { createClient, dailyAllowance, daysLeftInMonth, parseUsage, listRows, BudgetExhausted } = await import('../src/lib/playerElo.js');
 const {
-  normProbs, normFixture, normScorelines, normPrediction, goalMarkets, playerEloProb, pairPlayerElo, weighPlayerElo, mergePlayerElo,
+  normProbs, normFixture, normScorelines, parseScorelines, kindFromName, normPrediction, goalMarkets, playerEloProb, pairPlayerElo, weighPlayerElo, mergePlayerElo,
 } = await import('../src/bot/playerEloCheck.js');
 const { crossCheck } = await import('../src/bot/externalCheck.js');
 
@@ -103,8 +103,8 @@ test('normScorelines + goalMarkets: din scoruri exacte (probabilități sau cote
   const g = goalMarkets(sl);
   close(g.over(2.5), 0.3);
   close(g.btts, 0.5);
-  // cote zecimale în dicționar
-  const odds = normScorelines({ '1-0': 5, '2-1': 5, '0-0': 2.5 });
+  // cote zecimale în dicționar — tipul vine din numele cheii-sursă (ex. „scoreline_odds")
+  const odds = normScorelines({ '1-0': 5, '2-1': 5, '0-0': 2.5 }, { kind: 'odds' });
   close(odds.reduce((a, r) => a + r[2], 0), 1);
   close(goalMarkets(odds).over(2.5), 0.2 / 0.8);
   assert.equal(goalMarkets([]), null);
@@ -165,4 +165,63 @@ test('pairPlayerElo + crossCheck: pick-ul nostru rămâne, lineup-based contra �
 test('normScorelines: procente (suma ≈ 100) nu sunt confundate cu cote', () => {
   const sl = normScorelines([{ score: '1-0', probability: 40 }, { score: '2-1', probability: 35 }, { score: '0-0', probability: 25 }]);
   close(sl.find(([h, a]) => h === 2 && a === 1)[2], 0.35);
+});
+
+test('normScorelines: cote sau probabilități după NUMELE câmpului, nu după sumă (9 cote cu suma 96)', () => {
+  const odds = { '1-0': 7, '0-0': 9, '1-1': 6.5, '0-1': 10, '2-0': 9.5, '2-1': 9, '1-2': 13, '2-2': 15, '3-0': 17 };
+  assert.equal(Object.values(odds).reduce((a, b) => a + b, 0), 96, 'suma pică în intervalul „procente" al vechii euristici');
+  const inv = Object.values(odds).map((o) => 1 / o), s = inv.reduce((a, b) => a + b, 0);
+  // dicționar sub o cheie cu „odds" în nume
+  const p = normPrediction({ data: { scoreline_odds: odds } });
+  close(p.scorelines.find(([h, a]) => h === 1 && a === 0)[2], (1 / 7) / s);
+  assert.equal(p.format_warning, undefined);
+  // același lucru pe rânduri cu câmp `odds`
+  const rows = normScorelines(Object.entries(odds).map(([score, o]) => ({ score, odds: o })));
+  close(rows[0][2], (1 / 7) / s);
+  // câmp `pct` / `probability` → probabilități, chiar dacă valorile arată ca niște cote
+  const pr = normScorelines([{ score: '1-0', pct: 7 }, { score: '0-0', pct: 9 }]);
+  close(pr[0][2], 7 / 16);
+  // fără nume: valori > 1 nu se ghicesc → [] + format_warning
+  const amb = parseScorelines(odds);
+  assert.deepEqual(amb.rows, []);
+  assert.match(amb.format_warning, /cote sau procente/);
+  const ambP = normPrediction({ scorelines: odds });
+  assert.deepEqual(ambP.scorelines, []);
+  assert.match(ambP.format_warning, /cote sau procente/);
+  // fără nume, dar toate ≤ 1 → sigur probabilități
+  close(parseScorelines({ '1-0': 0.6, '0-0': 0.4 }).rows[0][2], 0.6);
+  assert.equal(kindFromName('scoreline_odds'), 'odds');
+  assert.equal(kindFromName('scoreline_probabilities'), 'prob');
+  assert.equal(kindFromName('scorelines'), null);
+});
+
+test('client: reverificarea nu primește din cache predicția provizorie după anunțarea echipelor', async () => {
+  let lineup = false;
+  const calls = [];
+  const fetchImpl = fakeFetch((u) => (u.pathname.endsWith('/usage')
+    ? { body: { used: 0, cap: 500, remaining: 500 } }
+    : u.pathname.includes('/prediction')
+      ? { body: { prediction: { home: 50, draw: 30, away: 20 }, basis: lineup ? 'lineup' : 'provisional' } }
+      : { body: { data: [{ id: 5, lineup_prediction_available: lineup }] } }), calls);
+  const isLineup = (b) => normPrediction(b).lineup_based;
+  // dimineața: provizoriu, intră în cache
+  const a = createClient({ key: 'k', fetchImpl });
+  assert.equal(normPrediction(await a.fixturePrediction(501)).lineup_based, false);
+  assert.equal((await a.fixturesPage('2026-12-10', 0))[0].lineup_prediction_available, false);
+  lineup = true;
+  // fără accept/fresh: cache-ul (30 min / 3h) dă tot datele vechi — exact problema
+  const b = createClient({ key: 'k', fetchImpl });
+  assert.equal(normPrediction(await b.fixturePrediction(501)).lineup_based, false);
+  assert.equal(b.state.calls, 0);
+  // accept: răspunsul provizoriu din cache e respins și cerut din nou
+  const c = createClient({ key: 'k', fetchImpl });
+  assert.equal(normPrediction(await c.fixturePrediction(501, { accept: isLineup })).lineup_based, true);
+  assert.deepEqual([c.state.calls, c.state.cacheRejected], [1, 1]);
+  // fresh pe client: și lista de meciuri vine nouă
+  const d = createClient({ key: 'k', fetchImpl, fresh: true });
+  assert.equal((await d.fixturesPage('2026-12-10', 0))[0].lineup_prediction_available, true);
+  assert.equal(d.state.calls, 1);
+  // bugetul zilei se respectă și la fresh
+  const e = createClient({ key: 'k', fetchImpl, fresh: true, maxCalls: 0 });
+  await assert.rejects(e.fixturePrediction(501), BudgetExhausted);
 });

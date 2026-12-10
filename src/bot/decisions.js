@@ -53,6 +53,9 @@ const isGoalPick = (c) => Boolean(c.pick && c.pick.market && c.pick.market !== '
 /** Trebuie verificat complet înainte să-l respingi sau să-l pui pe bilet? */
 export function needsVerification(c, opts = {}) {
   const o = { ...VERIFY, ...opts };
+  // Sita, legurile și rezervele se verifică mereu, chiar dacă motorul a exclus
+  // pick-ul lui de model: sita ordonează pe piață (report.verify_mandatory).
+  if (opts.mandatory?.has?.(c.slug)) return true;
   if (c.excluded) return false;
   const fav = favourite(c);
   if (fav && fav.prob >= o.favMin) return true;
@@ -103,26 +106,31 @@ export function ruleReasons(c, opts = {}) {
 /**
  * Decizia pe un meci.
  * @param {object} c candidat din raportul /bets
- * @param {{ onSlip?: Set<string>, inSieve?: Set<string>, verified?: Map<string, object>|null }} ctx
+ * @param {{ onSlip?: Set<string>, inSieve?: Set<string>, verified?: Map<string, object>|null, unverified?: Map<string, string>|null }} ctx
  *   `verified`: slug → verdictul celei de-a doua opinii (din crossCheck), dacă există.
+ *   `unverified`: slug → de ce n-a putut fi verificat (pagină nedeschisă, alt meci, doar cote…).
  */
-export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verified = null } = {}, opts = {}) {
+export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verified = null, unverified = null } = {}, opts = {}) {
   const fav = favourite(c);
   const reasons = ruleReasons(c, opts);
   const verify = needsVerification(c, opts);
-  const v = verified?.get(c.slug) ?? null;
+  // O intrare marcată explicit `verified: false` (doar 5Dollar / PlayerElo, pagină respinsă)
+  // nu e o verificare: presa și lotul n-au fost citite.
+  const raw = verified?.get(c.slug) ?? null;
+  const v = raw && raw.verified !== false ? raw : null;
+  const why = unverified?.get?.(c.slug) ?? null;
   let decision;
-  if (c.excluded) decision = 'exclus';
-  else if (onSlip.has(c.slug)) decision = 'pe bilet';
+  if (onSlip.has(c.slug)) decision = 'pe bilet';
   else if (inSieve.has(c.slug)) decision = 'în sită';
+  else if (c.excluded) decision = 'exclus';
   else if (verify && !v) decision = 'de verificat';
   else if (verify) decision = 'respins după verificare';
   else decision = 'respins pe reguli';
   if (v) {
     if (v.verdict) reasons.push(`a doua opinie: ${v.verdict}`);
     for (const x of (v.contra ?? []).slice(0, 2)) reasons.push(`contra: ${x}`);
-  } else if (verify && !c.excluded) {
-    reasons.push('NEVERIFICAT încă în presă / lot — obligatoriu înainte de răspuns');
+  } else if (verify && (!c.excluded || onSlip.has(c.slug) || inSieve.has(c.slug))) {
+    reasons.push(`NEVERIFICAT încă în presă / lot${why ? ` (${why})` : ''} — obligatoriu înainte de răspuns`);
   } else if (!c.excluded) {
     reasons.push('sub pragurile de verificare: respins pe date, fără presă');
   }
@@ -145,14 +153,15 @@ export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verifi
 }
 
 /** Câte un rând pentru fiecare meci din raport (candidați + excluși), după ora de start. */
-export function decideAll(report, { verified = null } = {}, opts = {}) {
+export function decideAll(report, { verified = null, unverified = null } = {}, opts = {}) {
   const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
   const onSlip = new Set((report.slips ?? []).flatMap((s) => s.legs.map((l) => l.slug)));
   const inSieve = new Set((report.sieve?.play ?? []).map((p) => p.slug));
+  const mandatory = new Set(report.verify_mandatory ?? []);
   return all
     .slice()
     .sort((a, b) => String(a.match?.kickoff).localeCompare(String(b.match?.kickoff)))
-    .map((c) => decideMatch(c, { onSlip, inSieve, verified }, opts));
+    .map((c) => decideMatch(c, { onSlip, inSieve, verified, unverified }, { ...opts, mandatory }));
 }
 
 /** Rezumatul: câte pe fiecare decizie + ce a rămas neverificat. */

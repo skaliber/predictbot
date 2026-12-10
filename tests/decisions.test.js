@@ -104,18 +104,67 @@ test('crossCheck raportează meciurile de pe lista obligatorie fără a doua opi
   };
   report.verify_list = verifyList(report.candidates);
   assert.deepEqual(report.verify_list, ['a', 'b']);
-  const res = crossCheck(report, { matches: { a: { found: false, tried: ['x'] } } });
+  const res = crossCheck(report, { matches: { a: { found: true, news_found: true } } });
   assert.deepEqual(res.unverified, ['b']);
   const byslug = Object.fromEntries(res.decisions.map((d) => [d.slug, d.decision]));
   assert.equal(byslug.a, 'în sită');
   assert.equal(byslug.b, 'de verificat');
   assert.equal(byslug.c, 'respins pe reguli');
-  const done = crossCheck(report, { matches: { a: { found: false }, b: { found: false } } });
+  // „căutat, negăsit" pe scores24, fără FotMob: presa și lotul n-au fost citite → tot neverificat, cu motiv
+  const tried = crossCheck(report, { matches: { a: { found: true }, b: { found: false, tried: ['/en/predictions/soccer'] } } });
+  assert.deepEqual(tried.unverified, ['b']);
+  assert.match(tried.unverified_reasons.b, /negăsit pe scores24/);
+  // pagina scores24 găsită (sau FotMob valid) = verificat
+  const done = crossCheck(report, { matches: { a: { found: true }, b: { found: false, fotmob: { ok: true, home: { name: 'H-b' }, away: { name: 'A-b' } } } } });
   assert.deepEqual(done.unverified, []);
   assert.equal(done.decisions.find((d) => d.slug === 'b').decision, 'respins după verificare');
+});
+
+test('poarta de verificare: o intrare creată doar de 5Dollar / PlayerElo nu e verificare', async () => {
+  const { mergeFiveDollar } = await import('../src/bot/fiveDollarCheck.js');
+  const { mergePlayerElo } = await import('../src/bot/playerEloCheck.js');
+  const report = { candidates: [cand('a', [0.7, 0.18, 0.12], null), cand('b', [0.7, 0.18, 0.12], null), cand('c', [0.7, 0.18, 0.12], null)], sieve: { play: [] }, slips: [] };
+  report.verify_list = ['a', 'b', 'c'];
+  const s24 = { source: 'scores24', matches: { a: { found: true, news_found: true } } };
+  const ext = mergePlayerElo(mergeFiveDollar(s24, { matches: { b: { found: false, reason: 'buget oprit: 429' } } }),
+    { matches: { c: { found: true, prediction: null } } });
+  const r = crossCheck(report, ext);
+  assert.deepEqual(r.unverified, ['b', 'c']);
+  assert.match(r.unverified_reasons.b, /scores24 nedeschis/);
+  assert.match(r.unverified_reasons.b, /Bet365/);
+  assert.match(r.unverified_reasons.c, /PlayerElo/);
+  const row = (slug) => r.decisions.find((d) => d.slug === slug);
+  assert.equal(row('a').decision, 'respins după verificare');
+  for (const slug of ['b', 'c']) {
+    assert.equal(row(slug).decision, 'de verificat');
+    assert.equal(row(slug).verified, false);
+    assert.ok(!row(slug).reasons.some((x) => /a doua opinie/.test(x)), 'nu pretinde o opinie care n-a fost citită');
+    assert.ok(row(slug).reasons.some((x) => /NEVERIFICAT/.test(x)));
+  }
+  const md = decisionsMarkdown(r.decisions);
+  assert.match(md, /2 meciuri peste pragurile de verificare n-au încă a doua opinie/);
+  // decideMatch respinge și o intrare marcată explicit neverificată, chiar dacă ajunge în hartă
+  const d = decideMatch(report.candidates[1], { verified: new Map([['b', { verified: false, verdict: 'neutru' }]]) });
+  assert.equal(d.decision, 'de verificat');
 });
 
 test('pragurile implicite sunt cele documentate în SKILL.md', () => {
   assert.equal(VERIFY.favMin, 0.60);
   assert.equal(VERIFY.goalMin, 65);
+});
+
+test('sita: un meci exclus de motor dar #1 în sită se verifică și apare „în sită", nu „exclus"', () => {
+  const c = {
+    slug: 'cvm', excluded: true, tier: 'EXCLUDED',
+    match: { home: 'A', away: 'B', kickoff: '2026-12-10T18:00:00Z' },
+    pick: { selection: '2', market: '1x2', prob_pct: 55 },
+    flags: [{ code: 'CONSENSUS_VS_MARKET', severity: 'exclude', message: 'x' }],
+    sieve_inputs: { market: [0.74, 0.16, 0.10], model: [0.3, 0.25, 0.45] },
+  };
+  assert.equal(needsVerification(c), false, 'fără listă obligatorie rămâne cum era');
+  assert.equal(needsVerification(c, { mandatory: new Set(['cvm']) }), true);
+  const [row] = decideAll({ candidates: [], excluded: [c], sieve: { play: [{ slug: 'cvm' }] }, verify_mandatory: ['cvm'] });
+  assert.equal(row.decision, 'în sită');
+  assert.equal(row.verify, true);
+  assert.ok(row.reasons.some((r) => /NEVERIFICAT/.test(r)));
 });

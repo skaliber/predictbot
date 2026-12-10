@@ -9,7 +9,8 @@ process.env.PREDICTBOT_CACHE_DIR = mkdtempSync(path.join(tmpdir(), 'fd-cache-'))
 
 const { createClient, apiKey, BudgetExhausted } = await import('../src/lib/fiveDollar.js');
 const {
-  shortlist, windowsFor, pairFixtures, marketFromOdds, marketProb, weighFiveDollar, mergeFiveDollar, DRIFT_PP,
+  shortlist, windowsFor, pairFixtures, pairFixturesDetailed, teamSimilarity, leagueCompatible, collectFiveDollar,
+  marketFromOdds, marketProb, weighFiveDollar, mergeFiveDollar, DRIFT_PP,
 } = await import('../src/bot/fiveDollarCheck.js');
 const { crossCheck } = await import('../src/bot/externalCheck.js');
 
@@ -205,4 +206,110 @@ test('crossCheck cu 5Dollar: pick-ul rămâne al nostru, legul contestat de Bet3
   assert.ok(leg.flags.some((f) => f.code === 'BET365_MODEL_GAP'), 'modelul 68% vs piață ~40%');
   assert.equal(r.stakes[0].suggested_stake_ron, 25);
   assert.equal(r.weighed.benfica.bet365.market_prob > 0.8, true);
+});
+
+test('marketFromOdds fără Bet365: numește casa reală, iar flag-urile nu mai spun „Bet365"', () => {
+  const body = oddsBody().data;
+  body.bookmakers[0] = { ...body.bookmakers[0], name: 'Unibet', slug: 'unibet' };
+  const m = marketFromOdds(body);
+  assert.deepEqual([m.bookmaker, m.bookmaker_name, m.is_bet365], ['unibet', 'Unibet', false]);
+  const w = weighFiveDollar('2', { found: true, market: m });
+  assert.equal(w.bookmaker, 'Unibet');
+  assert.ok(w.flags.some((f) => f.code === 'FIVEDOLLAR_NOT_BET365'));
+  for (const f of w.flags.filter((x) => x.code.startsWith('BET365_'))) {
+    assert.doesNotMatch(f.message, /Bet365/, f.code);
+    assert.match(f.message, /Unibet/, f.code);
+  }
+  assert.ok([...w.pro, ...w.contra].every((x) => !/Bet365/.test(x)));
+  // Bet365 prezent, chiar dacă nu e primul în listă → Bet365, fără nota de casă înlocuitoare
+  const both = marketFromOdds({ bookmakers: [{ slug: 'unibet', odds: body.bookmakers[0].odds }, oddsBody().data.bookmakers[0]] });
+  assert.deepEqual([both.bookmaker, both.bookmaker_name, both.is_bet365], ['bet365', 'Bet365', true]);
+  assert.ok(!weighFiveDollar('1', { found: true, market: both }).flags.some((f) => f.code === 'FIVEDOLLAR_NOT_BET365'));
+});
+
+const fx = (id, home, away, kickoff, league) => ({ id, teams: { home: { name: home }, away: { name: away } }, kickoff_utc: kickoff, ...(league ? { league: { name: league } } : {}) });
+const item = (slug, home, away, kickoff, league) => ({ slug, home, away, kickoff, league, selections: [] });
+
+test('teamSimilarity: un singur token generic comun (oraș) nu e potrivire', () => {
+  assert.equal(teamSimilarity('Union Berlin', 'Hertha Berlin'), 0);
+  assert.equal(teamSimilarity('Real Madrid', 'Atletico Madrid'), 0);
+  assert.equal(teamSimilarity('Borussia Dortmund', 'Borussia Monchengladbach'), 0);
+  assert.equal(teamSimilarity('Bayern Munich', 'FC Bayern München'), 0.5, 'token distinctiv comun → rămâne');
+  assert.equal(teamSimilarity('Benfica', 'Sport Lisboa e Benfica'), 1);
+});
+
+test('leagueCompatible: aceeași ligă cu nume diferite da, alt nivel nu', () => {
+  assert.equal(leagueCompatible('Champions League', 'UEFA Champions League'), true);
+  assert.equal(leagueCompatible('LaLiga', 'La Liga'), true);
+  assert.equal(leagueCompatible('Primera Division', 'LaLiga'), true);
+  assert.equal(leagueCompatible('Bundesliga', '2. Bundesliga'), false);
+  assert.equal(leagueCompatible('Serie A', 'Serie B'), false);
+  assert.equal(leagueCompatible('Premier League', 'Championship'), false);
+  assert.equal(leagueCompatible(null, 'Serie A'), true, 'necunoscut → nu filtrează');
+});
+
+test('pairFixturesDetailed: not_covered / name_mismatch / ambiguous / league_mismatch, cu cel mai bun candidat', () => {
+  const ko = '2026-12-12T14:30:00Z';
+  const items = [
+    item('ok', 'Union Berlin', 'VfL Wolfsburg', ko, 'Bundesliga'),
+    item('mismatch', 'Union Berlin', 'Mainz 05', ko, 'Bundesliga'),
+    item('none', 'Kolos Kovalivka', 'Polissya Zhytomyr', ko, 'Ukrainian Premier League'),
+    item('amb', 'Lecce', 'Atalanta', ko),
+    item('league', 'Bochum', 'Paderborn', ko, '2. Bundesliga'),
+  ];
+  const fixtures = [
+    fx(1, '1. FC Union Berlin', 'Wolfsburg', '2026-12-12T14:30:00Z', 'Bundesliga'),
+    fx(2, 'Hertha Berlin', 'Mainz', '2026-12-12T14:30:00Z', 'Bundesliga'),
+    fx(3, 'Lecce', 'Atalanta', '2026-12-12T14:30:00Z'),
+    fx(4, 'US Lecce', 'Atalanta BC', '2026-12-12T17:30:00Z'),
+    fx(5, 'VfL Bochum', 'SC Paderborn 07', '2026-12-12T12:00:00Z', 'Bundesliga'),
+  ];
+  const d = pairFixturesDetailed(items, fixtures);
+  assert.equal(d.get('ok').status, 'paired');
+  assert.equal(d.get('ok').fixture.id, 1);
+  // Hertha Berlin – Mainz: „Berlin" singur nu e Union Berlin → nepotrivit, cu candidatul arătat
+  assert.equal(d.get('mismatch').status, 'name_mismatch');
+  assert.equal(d.get('mismatch').best.home, 'Hertha Berlin', 'capcana arătată ca cel mai apropiat candidat, nu lipită');
+  assert.equal(d.get('mismatch').best.score, 0);
+  assert.equal(d.get('none').status, 'not_covered');
+  assert.equal(d.get('amb').status, 'ambiguous');
+  assert.deepEqual(d.get('amb').candidates.map((c) => c.id).sort(), [3, 4]);
+  assert.equal(d.get('league').status, 'league_mismatch');
+  assert.equal(d.get('league').best.id, 5);
+  // pairFixtures păstrează doar perechile sigure
+  assert.deepEqual([...pairFixtures(items, fixtures).keys()], ['ok']);
+});
+
+test('collectFiveDollar: bugetul oprit la a doua fereastră păstrează perechile din prima', async () => {
+  const items = [
+    item('d1', 'Benfica', 'Famalicao', '2026-11-30T20:15:00Z'),
+    item('d2', 'Holstein Kiel', '1. FC Köln', '2026-12-02T18:00:00Z'),
+    item('free', 'Kolos Kovalivka', 'Polissya', '2026-11-30T15:00:00Z'),
+  ];
+  let windows = 0;
+  const client = {
+    async fixturesWindow() {
+      if (++windows > 1) throw new BudgetExhausted('429 de la 5DollarFootballAPI');
+      return { fixtures: [fx(11, 'SL Benfica', 'FC Famalicão', '2026-11-30T20:15:00Z')] };
+    },
+    async fixtureOdds(id) { assert.equal(id, 11); return oddsBody().data; },
+  };
+  const { matches, stopped } = await collectFiveDollar(items, client);
+  assert.match(stopped, /429/);
+  assert.equal(matches.d1.found, true, 'perechea din prima fereastră rămâne, cu cote');
+  assert.equal(matches.d1.fixture_id, 11);
+  assert.equal(matches.d2.status, 'budget');
+  assert.match(matches.d2.reason, /buget oprit/);
+  assert.equal(matches.free.status, 'not_covered', 'fereastra lui a venit: motivul real, nu bugetul');
+});
+
+test('collectFiveDollar: bugetul oprit la cote păstrează perechea și spune de ce lipsesc cotele', async () => {
+  const items = [item('a', 'Lecce', 'Atalanta', '2026-11-30T17:30:00Z'), item('b', 'Benfica', 'Famalicao', '2026-11-30T20:15:00Z')];
+  const client = {
+    async fixturesWindow() { return { fixtures: [fx(1, 'Lecce', 'Atalanta', '2026-11-30T17:30:00Z'), fx(2, 'Benfica', 'Famalicao', '2026-11-30T20:15:00Z')] }; },
+    async fixtureOdds(id) { if (id === 2) throw new BudgetExhausted('buget de rulare atins (1 cereri)'); return oddsBody().data; },
+  };
+  const { matches } = await collectFiveDollar(items, client);
+  assert.equal(matches.a.found, true);
+  assert.deepEqual([matches.b.found, matches.b.status, matches.b.fixture_id], [false, 'budget', 2]);
 });
