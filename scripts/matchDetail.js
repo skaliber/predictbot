@@ -32,7 +32,7 @@ import { granularFreq } from '../src/bot/screening.js';
 import { granularSheet, granularCheck, safeCandidates } from '../src/bot/granularSheet.js';
 import { fallbackGranular, formForMatch } from '../src/bot/granularFallback.js';
 import { cornerInput } from '../src/models/corners.js';
-import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
+import { kickoffRo, leagueLabel, mdCell } from '../src/lib/matchInfo.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -175,14 +175,17 @@ if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2));
 if (args.markdown) {
   // Ora (RO) și liga în față, la fiecare rând: utilizatorul caută meciul la casă după ele.
   // Un „|" în numele ligii ar rupe coloanele.
-  const when = (d) => `${kickoffRo(d.match?.kickoff)} | ${leagueLabel(d.match?.league).replace(/\|/g, '/')}`;
+  const when = (d) => `${kickoffRo(d.match?.kickoff)} | ${mdCell(leagueLabel(d.match?.league))}`;
+  // Cronologic, ca orice tabel cu meciuri; fără oră la final.
+  const t = (d) => Date.parse(d.match?.kickoff ?? '') || Infinity;
+  const rows = Object.entries(out.matches).sort(([, a], [, b]) => t(a) - t(b));
   const L = ['| Ora (RO) | Liga | Meci | Favorit | Calcul propriu | H2H | Formă G / O | Granular | Totaluri | Handicap −1.5 (PC / al meu) |', '|---|---|---|---|---|---|---|---|---|---|'];
   // Un endpoint eșuat nu e „fără date": îl scriem explicit, ca „eroare: <endpoint> <cod>".
   const errCell = (d, ...keys) => {
     const e = keys.filter((k) => d.errors?.[k] !== undefined).map((k) => `eroare: ${k} ${d.errors[k]}`);
     return e.length ? e.join('; ') : null;
   };
-  for (const [slug, d] of Object.entries(out.matches)) {
+  for (const [slug, d] of rows) {
     if (d.error) {
       const name = d.match ? `${d.match.home} – ${d.match.away}` : slug;
       L.push(`| ${when(d)} | ${name} | eroare: ${d.error} | | | | | | |`);
@@ -216,7 +219,7 @@ if (args.markdown) {
   L.push('', '### Granular complet', '',
     '| Ora (RO) | Liga | Meci | Sursă | Pe teren (G acasă / O deplasare) | Formă ppg | Clasament | Pick motor vs granular | Linii frecvente (≥85%, Wilson ≥65) | Atenție |',
     '|---|---|---|---|---|---|---|---|---|---|');
-  for (const d of Object.values(out.matches)) {
+  for (const [, d] of rows) {
     if (d.error || !d.match) continue;
     const gs = d.granular_sheet;
     const src = { predictcamp: 'PredictCamp', scores24: 'scores24 (brut)', predictcamp_one_sided: '⚠️ PredictCamp unilateral', none: '⚠️ lipsă' }[d.granular_source] ?? d.granular_source;

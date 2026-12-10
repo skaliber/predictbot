@@ -23,7 +23,7 @@ const LEAGUE_LABEL = {
   'Primeira Liga': 'Portugalia – Primeira Liga', 'Liga Portugal': 'Portugalia – Primeira Liga',
   'First Division A': 'Belgia – First Division A (Jupiler Pro League)', 'Pro League': 'Belgia – Jupiler Pro League',
   'Super Lig': 'Turcia – Süper Lig', 'Süper Lig': 'Turcia – Süper Lig', '1. Lig': 'Turcia – 1. Lig',
-  Ekstraklasa: 'Polonia – Ekstraklasa', 'Ligat HaAl': 'Israel – Ligat HaAl',
+  Ekstraklasa: 'Polonia – Ekstraklasa', 'Ligat HaAl': 'Israel – Ligat HaAl', "Ligat ha'Al": 'Israel – Ligat HaAl',
   'Ukrainian Premier League': 'Ucraina – Premier League', 'Azerbaijan Premier League': 'Azerbaidjan – Premier League',
   'Liga I': 'România – Liga 1', 'Liga 1': 'România – Liga 1', 'Liga II': 'România – Liga 2', 'Liga 2': 'România – Liga 2',
   'Scottish Premiership': 'Scoția – Premiership',
@@ -34,6 +34,11 @@ const LEAGUE_LABEL = {
 export function leagueLabel(league) {
   if (!league) return '—';
   return LEAGUE_LABEL[league] ?? league;
+}
+
+/** O celulă de tabel markdown: „|" scăpat, fără rânduri noi, „—" pentru gol. */
+export function mdCell(x) {
+  return String(x ?? '—').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 }
 
 const DAYS = ['dum', 'lun', 'mar', 'mie', 'joi', 'vin', 'sâm'];
@@ -97,4 +102,4 @@ export function byKickoff(index) {
   };
 }
 
-export default { leagueLabel, kickoffRo, matchIndex, matchCells, byKickoff };
+export default { leagueLabel, kickoffRo, matchIndex, matchCells, byKickoff, mdCell };

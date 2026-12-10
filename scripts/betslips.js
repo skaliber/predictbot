@@ -19,7 +19,7 @@ import {
 import { decideAll, decisionSummary, decisionsMarkdown, verifyList } from '../src/bot/decisions.js';
 import { picksFromSelection } from '../src/bot/marketSelector.js';
 import { marketSelectionMarkdown } from '../src/bot/marketReport.js';
-import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
+import { kickoffRo, leagueLabel, mdCell } from '../src/lib/matchInfo.js';
 
 function parseArgs() {
   const a = { _: [] };
@@ -60,7 +60,7 @@ if (args.markets !== undefined && args.markets !== 'all') {
 const allMarkets = args.markets === 'all';
 
 // Tabelele încep cu „Ora (RO) | Liga | Meci" (regula din SKILL.md, Pasul 4).
-const cells = (m) => `${kickoffRo(m?.kickoff)} | ${leagueLabel(m?.league)} | ${m?.home} – ${m?.away}`;
+const cells = (m) => `${kickoffRo(m?.kickoff)} | ${mdCell(leagueLabel(m?.league))} | ${m?.home && m?.away ? mdCell(`${m.home} – ${m.away}`) : '—'}`;
 const byTime = (get) => (a, b) => (Date.parse(get(a)?.kickoff ?? '') || Infinity) - (Date.parse(get(b)?.kickoff ?? '') || Infinity);
 
 function sieveMarkdown(sv, total) {
@@ -157,7 +157,7 @@ function markdown(report) {
     L.push('|---|---|---|---|');
     for (const e of report.excluded.slice(0, 15).sort(byTime((x) => x.match))) {
       const why = e.flags.filter((f) => f.severity === 'exclude').map((f) => f.message).join(' ') || e.no_bet_reason || '—';
-      L.push(`| ${cells(e.match)} | ${why} |`);
+      L.push(`| ${cells(e.match)} | ${mdCell(why)} |`);
     }
     if (report.excluded.length > 15) L.push('', `_… încă ${report.excluded.length - 15} excluse — motivul fiecăruia e în tabelul de decizii de mai jos._`);
     L.push('');

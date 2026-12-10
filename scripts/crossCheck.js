@@ -14,7 +14,7 @@ import { crossCheck } from '../src/bot/externalCheck.js';
 import { decisionsMarkdown } from '../src/bot/decisions.js';
 import { mergeFiveDollar } from '../src/bot/fiveDollarCheck.js';
 import { mergePlayerElo } from '../src/bot/playerEloCheck.js';
-import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
+import { kickoffRo, leagueLabel, mdCell } from '../src/lib/matchInfo.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const [k, v] = s.slice(2).split('='); return [k, v ?? true]; }));
@@ -46,7 +46,7 @@ function markdown() {
     const w = res.weighed[p.slug];
     // Fără scores24 / FotMob citite, verdictul nu poate fi „verificat": o spunem pe rând
     const verdict = w.verified ? w.verdict : `${w.verdict} — **neverificat** (presa / lotul n-au fost citite)`;
-    L.push(`| ${kickoffRo(p.match?.kickoff)} | ${leagueLabel(p.match?.league)} | ${name.get(p.slug)} | **${p.pick}** | ${verdict} | ${w.pro.join('; ') || '—'} | ${w.contra.join('; ') || '—'} |`);
+    L.push(`| ${kickoffRo(p.match?.kickoff)} | ${mdCell(leagueLabel(p.match?.league))} | ${mdCell(name.get(p.slug))} | **${p.pick}** | ${mdCell(verdict)} | ${mdCell(w.pro.join('; ') || '—')} | ${mdCell(w.contra.join('; ') || '—')} |`);
   }
   L.push('');
   const b = res.sieve_balanced;

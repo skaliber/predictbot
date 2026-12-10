@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kickoffRo, leagueLabel, matchIndex, matchCells, byKickoff } from '../src/lib/matchInfo.js';
+import { kickoffRo, leagueLabel, matchIndex, matchCells, byKickoff, mdCell } from '../src/lib/matchInfo.js';
 import { resolveApiKey } from '../src/config.js';
 
 test('kickoffRo: ora României, cu ziua în română (iarnă UTC+2, vară UTC+3)', () => {
@@ -63,4 +63,11 @@ test('resolveApiKey: PREDICT_KEY (numele din env-ul proiectului), apoi PREDICTCA
   assert.equal(w.length, 1);
   assert.match(w[0], /valori diferite/);
   assert.ok(!/secret/.test(w[0]), 'avertismentul nu conține cheile');
+});
+
+test('mdCell: „|" scăpat, rând nou → spațiu, gol → „—"', () => {
+  assert.equal(mdCell('a | b\nc'), 'a \\| b c');
+  assert.equal(mdCell(null), '—');
+  assert.equal(mdCell(0), '0');
+  assert.equal(leagueLabel("Ligat ha'Al"), 'Israel – Ligat HaAl');
 });

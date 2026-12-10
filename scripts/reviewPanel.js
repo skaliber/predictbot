@@ -313,16 +313,18 @@ if (!args.markdown) {
   const mc = (slug, label) => matchCells(slug, idx, label);
   const head3 = (slug, label) => { const c = mc(slug, label); return `${cell(c.when)} | ${cell(c.league)} | ${cell(c.name)}`; };
   const sel = (r) => r.selection ?? r.label;
+  // Eticheta pick-ului dă numele meciului când --detail lipsește sau nu-l are: niciodată slug-ul.
+  const labelOf = new Map(picks.map((p) => [p.slug, p.label]));
   const sorted = (rows) => [...rows].sort(byKickoff(idx));
   const L = [`## Panel de review — ${date} (${out.stage})`, ''];
   L.push(`Validatori: ${out.counts.validators} · votanți: ${out.counts.votes} · pick-uri: ${picks.length}`, '');
   if (!detail) L.push('_fără --detail: ora și liga lipsesc din tabele (rulează cu --detail=<matchDetail.json>)_', '');
   if (out.stale_votes.length) L.push(`**Voturi ignorate** (date înainte de ultima validare/rezolvare — se votează din nou): ${out.stale_votes.join(', ')}`, '');
   L.push('### Etapa 1 — dosarul de date', '', '| Ora (RO) | Liga | Meci | Stare | Detaliu |', '|---|---|---|---|---|');
-  for (const { slug, d } of sorted(Object.entries(dossier).map(([slug, d]) => ({ slug, d })))) L.push(`| ${head3(slug)} | ${d.status} | ${cell(d.reason)} |`);
+  for (const { slug, d } of sorted(Object.entries(dossier).map(([slug, d]) => ({ slug, d })))) L.push(`| ${head3(slug, labelOf.get(slug))} | ${d.status} | ${cell(d.reason)} |`);
   if (out.invalid_picks.length) {
     L.push('', '**Pick-uri invalide** (corectează picks-<data>.json):');
-    for (const r of out.invalid_picks) L.push(`- ${cell(mc(r.slug).name)} (${r.slug}): ${r.selection} — ${r.reason}`);
+    for (const r of out.invalid_picks) L.push(`- ${cell(mc(r.slug, r.label ?? labelOf.get(r.slug)).name)} (${r.slug}): ${r.selection} — ${r.reason}`);
   }
   if (votes.length) {
     L.push('', '### Etapa 2–3 — vot orb și decizie', '', '| Ora (RO) | Liga | Meci | Pick | Cotă | Noi | Votanți | Final | EV | Verdict |', '|---|---|---|---|---|---|---|---|---|---|');
@@ -331,7 +333,7 @@ if (!args.markdown) {
     }
     if (out.panel_suggestions.length) {
       L.push('', '**Găsite de votanți, nu de noi** (trec întâi prin motor și pragul de cotă):', '', '| Ora (RO) | Liga | Meci | Pick | Votanți | Mediană |', '|---|---|---|---|---|---|');
-      for (const s of sorted(out.panel_suggestions)) L.push(`| ${head3(s.slug)} | ${cell(s.selection)} | ${s.voters.join(', ')} | ${pct(s.median_prob)} |`);
+      for (const s of sorted(out.panel_suggestions)) L.push(`| ${head3(s.slug, labelOf.get(s.slug))} | ${cell(s.selection)} | ${s.voters.join(', ')} | ${pct(s.median_prob)} |`);
     }
     if (out.cross_excluded.length) {
       L.push('', '**Scoase de a doua opinie** (rotație: fără 1X2 / dublă șansă pe echipa cu rezervele; neverificat: presa / lotul necitite):', '', '| Ora (RO) | Liga | Meci | Pick | Motiv |', '|---|---|---|---|---|');
@@ -344,7 +346,7 @@ if (!args.markdown) {
       if (out.value_held_by_gate.length) L.push('');
       for (const h of out.value_held_by_gate) L.push(`- _reținut de granular: ${cell(h.label ?? h.selection)} — confirmat cu EV > 0, dar fără granular utilizabil (vezi la Sigure)_`);
       const both = out.value_also_in_builders;
-      if (both.length) L.push('', `_⚠️ și leg în builderele sigure: ${both.map((v) => `${cell(mc(v.slug).name)} (${cell(v.selection)})`).join(', ')} — miza pe același rezultat se adună; spune-o utilizatorului_`);
+      if (both.length) L.push('', `_⚠️ și leg în builderele sigure: ${both.map((v) => `${cell(mc(v.slug, labelOf.get(v.slug)).name)} (${cell(v.selection)})`).join(', ')} — miza pe același rezultat se adună; spune-o utilizatorului_`);
     } else {
       L.push(stage !== 'decided' ? `_decizie provizorie (${stage})_`
         : valueHeld ? `_niciun pick de valoare care să treacă de granular (${valueHeld} reținute — vezi mai jos, la Sigure)_`

@@ -1082,5 +1082,10 @@ test('scripts/reviewPanel --markdown: tabelele au Ora (RO) | Liga | Meci, din --
     assert.match(first, /^\| joi 10\.12, 19:45 \| Europa League \| Celje – Olympiacos \| X2 \|/, 'cronologic: Celje înaintea lui Genk');
     assert.match(md, /\| vin 11\.12, 21:45 \| Belgia – First Division A \(Jupiler Pro League\) \| Genk – OHL \| 1X \|/);
     assert.ok(!/\| (late|early) \|/.test(md), 'slug-urile nu mai apar ca nume de meci');
+    // Fără --detail: ora și liga „—", numele din eticheta pick-ului, și în dosarul din Etapa 1.
+    const bare = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline', '--markdown'], { encoding: 'utf8', timeout: 10000 });
+    assert.equal(bare.status, 0, bare.stderr);
+    assert.match(bare.stdout, /\| — \| — \| Celje – Olympiacos \| validated/);
+    assert.ok(!/\b(late|early)\b/.test(bare.stdout), 'niciun slug, nici fără --detail');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

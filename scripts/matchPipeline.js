@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildMatchRecord, pipelineGate, picksFromRecords, STAGES } from '../src/bot/matchPipeline.js';
-import { matchIndex, matchCells, byKickoff } from '../src/lib/matchInfo.js';
+import { matchIndex, matchCells, byKickoff, mdCell } from '../src/lib/matchInfo.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
@@ -82,7 +82,7 @@ if (args.markdown) {
   const mark = { ok: '✅', partial: '◐', unavailable: '—', skipped: '·', missing: '❌' };
   // Fiecare tabel începe cu „Ora (RO) | Liga | Meci", cronologic, fără slug-uri.
   const idx = matchIndex(records);
-  const cells = (slug, label) => { const c = matchCells(slug, idx, label); return `${c.when} | ${c.league} | ${c.name}`; };
+  const cells = (slug, label) => { const c = matchCells(slug, idx, label); return `${c.when} | ${mdCell(c.league)} | ${mdCell(c.name)}`; };
   const sorted = (rows) => [...rows].sort(byKickoff(idx));
   const L = [`### Pipeline ${date}: ${records.length} meciuri, ${gate.complete ? 'toate etapele făcute' : `${gate.incomplete} incomplete`}`, '',
     `| Ora (RO) | Liga | Meci | ${STAGES.join(' | ')} | valoare | sigur | fără cotă | respins |`, `|---|---|---|${STAGES.map(() => '---').join('|')}|---|---|---|---|`];

@@ -1,5 +1,5 @@
 import { MODEL_GAP_PP } from './sieve.js';
-import { kickoffRo, leagueLabel } from '../lib/matchInfo.js';
+import { kickoffRo, leagueLabel, mdCell } from '../lib/matchInfo.js';
 
 /**
  * Decizia pe FIECARE meci din slate, cu motivul ei — nu doar sita.
@@ -234,7 +234,8 @@ export function decisionsMarkdown(rows) {
     const form = r.form ? `${r.form.home ?? '?'} / ${r.form.away ?? '?'}` : '—';
     const h2h = r.h2h ? `${r.h2h.home_wins}-${r.h2h.draws}-${r.h2h.away_wins} (n=${r.h2h.n})` : '—';
     const pick = r.pick ? `${r.pick.selection} ${Math.round(r.pick.prob_pct)}%${r.pick.odds ? ` @${Number(r.pick.odds).toFixed(2)}` : ''} · ${r.tier}` : '—';
-    L.push(`| ${kickoffRo(r.match?.kickoff)} | ${leagueLabel(r.match?.league)} | ${r.match?.home ?? r.slug} – ${r.match?.away ?? ''} | ${fav} | ${mod} | ${form} | ${h2h} | ${pick} | **${r.decision}** | ${r.reasons.join('; ')} |`);
+    const name = r.match?.home && r.match?.away ? `${r.match.home} – ${r.match.away}` : '—';
+    L.push(`| ${kickoffRo(r.match?.kickoff)} | ${mdCell(leagueLabel(r.match?.league))} | ${mdCell(name)} | ${fav} | ${mod} | ${form} | ${h2h} | ${pick} | **${r.decision}** | ${mdCell(r.reasons.join('; '))} |`);
   }
   return L.join('\n');
 }
