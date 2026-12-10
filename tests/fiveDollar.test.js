@@ -50,9 +50,11 @@ function fakeFetch(routes, calls) {
   };
 }
 
-test('apiKey: numele din env-ul proiectului (FIVE_DOLAR_APIKEY), cu fallback', () => {
+test('apiKey: numele din env-ul proiectului (FIVE_DOLLAR_APIKEY), cu fallback pe FIVE_DOLAR_APIKEY', () => {
   assert.equal(apiKey({ FIVE_DOLAR_APIKEY: 'a' }), 'a');
   assert.equal(apiKey({ FIVE_DOLLAR_APIKEY: 'b' }), 'b');
+  assert.equal(apiKey({ FIVE_DOLLAR_APIKEY: 'b', FIVE_DOLAR_APIKEY: 'a' }), 'b');
+  assert.equal(apiKey({ FIVE_DOLLAR_APIKEY: '  ', FIVE_DOLAR_APIKEY: 'a' }), 'a');
   assert.equal(apiKey({}), null);
 });
 

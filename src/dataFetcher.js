@@ -12,6 +12,7 @@
  * pe /matches și /matches/{slug} — de acolo vine edge-ul real al botului.
  *   GET /matches/{slug}/ml-1x2            — probabilități ML calibrate
  *   GET /bots                             — catalogul de boți
+ *   GET /lab/models, /matches/{slug}/lab  — ProphitBet Lab, experimental (src/bot/labCheck.js)
  */
 import config from './config.js';
 import log from './lib/log.js';
@@ -220,6 +221,27 @@ export async function getMatchStats(slug) {
   return request(`/matches/${encodeURIComponent(slug)}/stats`);
 }
 
+/* ---------- ProphitBet Lab (experimental) — vezi src/bot/labCheck.js ---------- */
+
+/** Modelele de laborator publicate (lista se schimbă singură: nu o hardcoda). */
+export async function getLabModels() {
+  return request('/lab/models', { query: { locale: config.api.locale } });
+}
+
+export async function getLabModel(id) {
+  return request(`/lab/models/${encodeURIComponent(id)}`, { query: { locale: config.api.locale } });
+}
+
+/** Performanța pe meciuri decontate: Δ log loss față de piață / ML 1X2 / ansamblu. */
+export async function getLabModelEvaluation(id) {
+  return request(`/lab/models/${encodeURIComponent(id)}/evaluation`, { query: { locale: config.api.locale } });
+}
+
+/** Ultima predicție dinainte de start a fiecărui model activ; `frozen` după start. */
+export async function getMatchLab(slug) {
+  return request(`/matches/${encodeURIComponent(slug)}/lab`, { query: { locale: config.api.locale } });
+}
+
 /** `from`/`to` din API acceptă doar YYYY-MM-DD, nu ISO 8601 complet. */
 export function toApiDate(value) {
   const d = value instanceof Date ? value : new Date(value);
@@ -326,5 +348,5 @@ export async function getFootballDataFixtures({ competition, dateFrom, dateTo } 
 export default {
   toApiDate, listMatches, listMatchesWithMeta, listMatchesPage, MAX_PAGE_LIMIT, getMatch,
   getGranularStats, getCornerCardTrends, getMatchStats, getMatchTotals, limiter, DEFAULT_INCLUDE, extractOdds, getMatchModels, getMatchContext, getBotPredictions,
-  getMl1x2, listBots, getUpcomingMatches, getUpcomingMatchesWithMeta, fetchMatchBundle, getFootballDataFixtures, ApiError,
+  getMl1x2, listBots, getLabModels, getLabModel, getLabModelEvaluation, getMatchLab, getUpcomingMatches, getUpcomingMatchesWithMeta, fetchMatchBundle, getFootballDataFixtures, ApiError,
 };

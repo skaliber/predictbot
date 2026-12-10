@@ -32,7 +32,7 @@ care ajung la concluzii diferite pe același meci — fiecare cu reasoning expli
 git clone git@github.com:skaliber/predictbot.git
 cd predictbot
 npm install
-cp .env.example .env    # completează PREDICTCAMP_API_KEY
+cp .env.example .env    # completează PREDICT_KEY (sau vechiul PREDICTCAMP_API_KEY)
 npm test
 ```
 

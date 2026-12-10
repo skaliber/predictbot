@@ -14,6 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { matchIndex, matchCells, byKickoff } from '../src/lib/matchInfo.js';
 import { validateDossier, reconcile, buildSafeBuilders, granularGate, isGoalsSelection, voteGrid } from '../src/bot/reviewPanel.js';
 import { breakEvenOdds } from '../src/bot/slipValue.js';
 import { sideOf } from '../src/bot/externalCheck.js';
@@ -306,42 +307,54 @@ if (!args.markdown) {
 } else {
   const pct = (x) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`);
   const cell = (x) => String(x ?? '—').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  // Regula de prezentare: fiecare tabel are „Ora (RO) | Liga | Meci" (src/lib/matchInfo.js),
+  // din fișa matchDetail (--detail). Fără ea, numele vine din etichetă, ora și liga sunt „—".
+  const idx = matchIndex(detail);
+  const mc = (slug, label) => matchCells(slug, idx, label);
+  const head3 = (slug, label) => { const c = mc(slug, label); return `${cell(c.when)} | ${cell(c.league)} | ${cell(c.name)}`; };
+  const sel = (r) => r.selection ?? r.label;
+  // Eticheta pick-ului dă numele meciului când --detail lipsește sau nu-l are: niciodată slug-ul.
+  const labelOf = new Map(picks.map((p) => [p.slug, p.label]));
+  const sorted = (rows) => [...rows].sort(byKickoff(idx));
   const L = [`## Panel de review — ${date} (${out.stage})`, ''];
   L.push(`Validatori: ${out.counts.validators} · votanți: ${out.counts.votes} · pick-uri: ${picks.length}`, '');
+  if (!detail) L.push('_fără --detail: ora și liga lipsesc din tabele (rulează cu --detail=<matchDetail.json>)_', '');
   if (out.stale_votes.length) L.push(`**Voturi ignorate** (date înainte de ultima validare/rezolvare — se votează din nou): ${out.stale_votes.join(', ')}`, '');
-  L.push('### Etapa 1 — dosarul de date', '', '| Meci | Stare | Detaliu |', '|---|---|---|');
-  for (const [slug, d] of Object.entries(dossier)) L.push(`| ${cell(slug)} | ${d.status} | ${cell(d.reason)} |`);
+  L.push('### Etapa 1 — dosarul de date', '', '| Ora (RO) | Liga | Meci | Stare | Detaliu |', '|---|---|---|---|---|');
+  for (const { slug, d } of sorted(Object.entries(dossier).map(([slug, d]) => ({ slug, d })))) L.push(`| ${head3(slug, labelOf.get(slug))} | ${d.status} | ${cell(d.reason)} |`);
   if (out.invalid_picks.length) {
     L.push('', '**Pick-uri invalide** (corectează picks-<data>.json):');
-    for (const r of out.invalid_picks) L.push(`- ${r.slug}: ${r.selection} — ${r.reason}`);
+    for (const r of out.invalid_picks) L.push(`- ${cell(mc(r.slug, r.label ?? labelOf.get(r.slug)).name)}: ${r.selection} — ${r.reason}`);
   }
   if (votes.length) {
-    L.push('', '### Etapa 2–3 — vot orb și decizie', '', '| Meci | Pick | Cotă | Noi | Votanți | Final | EV | Verdict |', '|---|---|---|---|---|---|---|---|');
-    for (const r of decision.rows) {
-      L.push(`| ${cell(r.slug)} | ${cell(r.label)} | ${r.odds ?? '—'} | ${pct(r.our_prob)} | ${r.votes.map((b) => `${cell(b.voter)} ${pct(b.prob)}`).join(', ')} | ${pct(r.final_prob)} | ${r.ev === null ? '—' : `${(r.ev * 100).toFixed(1)}%`} | **${r.verdict}** — ${cell(r.reason)} |`);
+    L.push('', '### Etapa 2–3 — vot orb și decizie', '', '| Ora (RO) | Liga | Meci | Pick | Cotă | Noi | Votanți | Final | EV | Verdict |', '|---|---|---|---|---|---|---|---|---|---|');
+    for (const r of sorted(decision.rows)) {
+      L.push(`| ${head3(r.slug, r.label)} | ${cell(sel(r))} | ${r.odds ?? '—'} | ${pct(r.our_prob)} | ${r.votes.map((b) => `${cell(b.voter)} ${pct(b.prob)}`).join(', ')} | ${pct(r.final_prob)} | ${r.ev === null ? '—' : `${(r.ev * 100).toFixed(1)}%`} | **${r.verdict}** — ${cell(r.reason)} |`);
     }
     if (out.panel_suggestions.length) {
-      L.push('', '**Găsite de votanți, nu de noi** (trec întâi prin motor și pragul de cotă):');
-      for (const s of out.panel_suggestions) L.push(`- ${s.slug}: ${s.selection} — ${s.voters.join(', ')}, median ${pct(s.median_prob)}`);
+      L.push('', '**Găsite de votanți, nu de noi** (trec întâi prin motor și pragul de cotă):', '', '| Ora (RO) | Liga | Meci | Pick | Votanți | Mediană |', '|---|---|---|---|---|---|');
+      for (const s of sorted(out.panel_suggestions)) L.push(`| ${head3(s.slug, labelOf.get(s.slug))} | ${cell(s.selection)} | ${s.voters.join(', ')} | ${pct(s.median_prob)} |`);
     }
     if (out.cross_excluded.length) {
-      L.push('', '**Scoase de a doua opinie** (rotație: fără 1X2 / dublă șansă pe echipa cu rezervele; neverificat: presa / lotul necitite):');
-      for (const r of out.cross_excluded) L.push(`- ${cell(r.label ?? r.selection)} (${cell(r.slug)}) — ${r.reason === 'unverified' ? 'neverificat' : 'rotație'}`);
+      L.push('', '**Scoase de a doua opinie** (rotație: fără 1X2 / dublă șansă pe echipa cu rezervele; neverificat: presa / lotul necitite):', '', '| Ora (RO) | Liga | Meci | Pick | Motiv |', '|---|---|---|---|---|');
+      for (const r of sorted(out.cross_excluded)) L.push(`| ${head3(r.slug, r.label)} | ${cell(sel(r))} | ${r.reason === 'unverified' ? 'neverificat' : 'rotație'} |`);
     } else if (!out.cross_checked) L.push('', '_fără --cross: excluderile din crossCheck (rotație) nu sunt aplicate — rulează cu --cross=<crossCheck.json>_');
     L.push('', '### Valoare — prioritate (confirmate de panel, EV > 0)');
     if (out.value_bets.length) {
-      for (const v of out.value_bets) L.push(`- ${cell(v.label)} @${v.odds} — șansă ${pct(v.prob)}, EV +${v.ev_pct}%`);
+      L.push('', '| Ora (RO) | Liga | Meci | Pick | Cotă | Șansă | EV |', '|---|---|---|---|---|---|---|');
+      for (const v of sorted(out.value_bets)) L.push(`| ${head3(v.slug, v.label)} | ${cell(sel(v))} | ${v.odds} | ${pct(v.prob)} | +${v.ev_pct}% |`);
+      if (out.value_held_by_gate.length) L.push('');
       for (const h of out.value_held_by_gate) L.push(`- _reținut de granular: ${cell(h.label ?? h.selection)} — confirmat cu EV > 0, dar fără granular utilizabil (vezi la Sigure)_`);
       const both = out.value_also_in_builders;
-      if (both.length) L.push(`_⚠️ și leg în builderele sigure: ${both.map((v) => `${cell(v.slug)} (${cell(v.selection)})`).join(', ')} — miza pe același rezultat se adună; spune-o utilizatorului_`);
+      if (both.length) L.push('', `_⚠️ și leg în builderele sigure: ${both.map((v) => `${cell(mc(v.slug, labelOf.get(v.slug)).name)} (${cell(v.selection)})`).join(', ')} — miza pe același rezultat se adună; spune-o utilizatorului_`);
     } else {
       L.push(stage !== 'decided' ? `_decizie provizorie (${stage})_`
         : valueHeld ? `_niciun pick de valoare care să treacă de granular (${valueHeld} reținute — vezi mai jos, la Sigure)_`
           : '_niciun pick de valoare confirmat_');
     }
     if (out.value_unvalidated.length) {
-      L.push('', '**Umbră — piețe nevalidate** (confirmate, EV > 0, dar fără dovadă walk-forward: se notează, nu se joacă ca valoare):');
-      for (const v of out.value_unvalidated) L.push(`- ${cell(v.label)} @${v.odds} — șansă ${pct(v.prob)}, EV +${v.ev_pct}%`);
+      L.push('', '**Umbră — piețe nevalidate** (confirmate, EV > 0, dar fără dovadă walk-forward: se notează, nu se joacă ca valoare):', '', '| Ora (RO) | Liga | Meci | Pick | Cotă | Șansă | EV |', '|---|---|---|---|---|---|---|');
+      for (const v of sorted(out.value_unvalidated)) L.push(`| ${head3(v.slug, v.label)} | ${cell(sel(v))} | ${v.odds} | ${pct(v.prob)} | +${v.ev_pct}% |`);
     }
     L.push('', '### Sigure — buildere de 2–3 (leguri ≥ 80%, majoritatea votanților ≥ 80%; EV negativ doar notat)');
     if (out.provisional_no_cross) L.push('_⚠️ PROVIZORIU: fără --cross, rotația și meciurile neverificate nu sunt scoase — nu prezenta builderele ca finale_');
@@ -351,16 +364,17 @@ if (!args.markdown) {
     for (const d of gate.dropped.filter(relevant)) L.push(`- scos (fără granular utilizabil): ${cell(d.label ?? d.selection)} — ${d.reason}`);
     if (safe.builders.length) {
       for (const b of safe.builders) {
-        L.push(`- **Builder ${b.id}**: ${b.legs.map((l) => `${cell(l.label)} @${l.odds} (${pct(l.prob)}${l.margin_note ? `, ${l.margin_note}` : ''})`).join(' + ')} → cotă ${b.odds}, șansă ${pct(b.prob)}` +
-          (b.margin_note ? ` — _${b.margin_note}_` : `, EV +${b.ev_pct}%`));
+        L.push('', `**Builder ${b.id}** → cotă ${b.odds}, șansă ${pct(b.prob)}` + (b.margin_note ? ` — _${b.margin_note}_` : `, EV +${b.ev_pct}%`), '',
+          '| Ora (RO) | Liga | Meci | Pick | Cotă | Șansă | Notă |', '|---|---|---|---|---|---|---|');
+        for (const l of sorted(b.legs)) L.push(`| ${head3(l.slug, l.label)} | ${cell(sel(l))} | ${l.odds} | ${pct(l.prob)} | ${cell(l.margin_note ?? '—')} |`);
       }
-      if (safe.leftover.length) L.push(`- rămase în afara builderelor: ${safe.leftover.map((l) => `${cell(l.label)} @${l.odds}`).join(', ')}`);
+      if (safe.leftover.length) L.push('', `- rămase în afara builderelor: ${safe.leftover.map((l) => `${cell(mc(l.slug, l.label).name)} ${cell(sel(l))} @${l.odds}`).join(', ')}`);
     } else {
       L.push(`_${safe.reason}_`);
     }
     if (out.safe_unpriced.length) {
-      L.push('', '**Sigure fără cotă** (citește cota la casă; intră în builder doar la o cotă ≥ break-even):');
-      for (const u of out.safe_unpriced) L.push(`- ${cell(u.label)} — șansă ${pct(u.prob)}, break-even @${u.break_even_odds}`);
+      L.push('', '**Sigure fără cotă** (citește cota la casă; intră în builder doar la o cotă ≥ cota minimă):', '', '| Ora (RO) | Liga | Meci | Pick | Șansă | Cota minimă |', '|---|---|---|---|---|---|');
+      for (const u of sorted(out.safe_unpriced)) L.push(`| ${head3(u.slug, u.label)} | ${cell(sel(u))} | ${pct(u.prob)} | ${u.break_even_odds} |`);
     }
   }
   process.stdout.write(`${L.join('\n')}\n`);

@@ -1,12 +1,28 @@
 import 'dotenv/config';
 
+/**
+ * Cheia PredictCamp. Numele canonic e `PREDICT_KEY` (așa e setată în mediul
+ * proiectului / sandbox-ul cloud); `PREDICTCAMP_API_KEY` rămâne acceptat pentru
+ * `.env`-urile existente (VPS). Prima valoare nevidă câștigă.
+ */
+export function resolveApiKey(env = process.env, warn = (m) => process.stderr.write(`${m}\n`)) {
+  const canon = env.PREDICT_KEY?.trim();
+  const legacy = env.PREDICTCAMP_API_KEY?.trim();
+  // Pe VPS cheia admin (cu market_odds) e în .env ca PREDICTCAMP_API_KEY; un
+  // PREDICT_KEY moștenit din shell/PM2 ar înlocui-o pe tăcute. Avertizăm, fără valori.
+  if (canon && legacy && canon !== legacy) {
+    warn('config: PREDICT_KEY și PREDICTCAMP_API_KEY sunt setate cu valori diferite — se folosește PREDICT_KEY');
+  }
+  return canon || legacy || undefined;
+}
+
 const num = (v, d) => (v === undefined || v === '' || Number.isNaN(Number(v)) ? d : Number(v));
 
 export const config = {
   api: {
     baseUrl: (process.env.PREDICTCAMP_API_BASE_URL || 'https://predictcamp.ro/api/public/v1').replace(/\/$/, ''),
     fallbackBaseUrl: (process.env.PREDICTCAMP_FALLBACK_BASE_URL || 'https://predictcamp.ro/api').replace(/\/$/, ''),
-    apiKey: process.env.PREDICTCAMP_API_KEY?.trim() || undefined,
+    apiKey: resolveApiKey(),
     locale: process.env.PREDICTCAMP_LOCALE || 'ro',
     timeoutMs: num(process.env.API_TIMEOUT_MS, 15000),
     retries: num(process.env.API_RETRIES, 2),

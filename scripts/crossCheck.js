@@ -14,6 +14,7 @@ import { crossCheck } from '../src/bot/externalCheck.js';
 import { decisionsMarkdown } from '../src/bot/decisions.js';
 import { mergeFiveDollar } from '../src/bot/fiveDollarCheck.js';
 import { mergePlayerElo } from '../src/bot/playerEloCheck.js';
+import { kickoffRo, leagueLabel, mdCell, slugName } from '../src/lib/matchInfo.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const [k, v] = s.slice(2).split('='); return [k, v ?? true]; }));
@@ -36,27 +37,29 @@ const external = args.playerelo ? mergePlayerElo(withFd, readJson(args.playerelo
 const res = crossCheck(report, external, { top: Number(args.top ?? 4) });
 
 function markdown() {
-  const name = new Map((report.sieve?.play ?? []).map((p) => [p.slug, `${p.match.home} – ${p.match.away}`]));
+  const nm0 = (slug, m) => (m?.home && m?.away ? `${m.home} – ${m.away}` : slugName(slug));
+  const name = new Map((report.sieve?.play ?? []).map((p) => [p.slug, nm0(p.slug, p.match)]));
   const L = [`## A doua opinie — ${[args.external && 'scores24', args.fivedollar && 'Bet365 (5DollarFootballAPI)', args.playerelo && 'PlayerElo'].filter(Boolean).join(' + ')}`, ''];
-  L.push('| Meci | Pick-ul nostru | Verdict | Pentru | Împotrivă |');
-  L.push('|---|---|---|---|---|');
-  for (const p of report.sieve?.play ?? []) {
+  L.push('| Ora (RO) | Liga | Meci | Pick-ul nostru | Verdict | Pentru | Împotrivă |');
+  L.push('|---|---|---|---|---|---|---|');
+  const t = (p) => Date.parse(p.match?.kickoff ?? '') || Infinity;
+  for (const p of [...(report.sieve?.play ?? [])].sort((a, b) => t(a) - t(b))) {
     const w = res.weighed[p.slug];
     // Fără scores24 / FotMob citite, verdictul nu poate fi „verificat": o spunem pe rând
     const verdict = w.verified ? w.verdict : `${w.verdict} — **neverificat** (presa / lotul n-au fost citite)`;
-    L.push(`| ${name.get(p.slug)} | **${p.pick}** | ${verdict} | ${w.pro.join('; ') || '—'} | ${w.contra.join('; ') || '—'} |`);
+    L.push(`| ${kickoffRo(p.match?.kickoff)} | ${mdCell(leagueLabel(p.match?.league))} | ${mdCell(name.get(p.slug))} | **${p.pick}** | ${mdCell(verdict)} | ${mdCell(w.pro.join('; ') || '—')} | ${mdCell(w.contra.join('; ') || '—')} |`);
   }
   L.push('');
   const b = res.sieve_balanced;
   if (b.excluded?.length) {
     L.push('**Scoase din sită** (echipa joacă cu rezervele, fără 1X2 pe ea):');
-    for (const slug of b.excluded) L.push(`- ${name.get(slug) ?? slug}`);
+    for (const slug of b.excluded) L.push(`- ${name.get(slug) ?? slugName(slug)}`);
     L.push('');
   }
   if (b.moved_down.length || b.excluded?.length || b.unverified?.length) {
     L.push('**Sita recântărită** (aceleași pick-uri; cele cu prudență coboară, cele neverificate rămân cu ele în ordinea pieței, cele excluse ies):');
     const unv = new Set(b.unverified ?? []);
-    b.play.forEach((p, i) => L.push(`${i + 1}. ${name.get(p.slug) ?? p.slug} — **${p.pick}** ${(p.prob * 100).toFixed(0)}%${p.caution ? ' ⚠️' : unv.has(p.slug) ? ' (neverificat)' : ''}`));
+    b.play.forEach((p, i) => L.push(`${i + 1}. ${name.get(p.slug) ?? slugName(p.slug)} — **${p.pick}** ${(p.prob * 100).toFixed(0)}%${p.caution ? ' ⚠️' : unv.has(p.slug) ? ' (neverificat)' : ''}`));
     const parts = [];
     if (b.slip2) parts.push(`primele 2: **${(b.slip2 * 100).toFixed(0)}%**`);
     if (b.slip3) parts.push(`primele 3: **${(b.slip3 * 100).toFixed(0)}%**`);
@@ -78,9 +81,9 @@ function markdown() {
   const peb = external.playerelo_budget;
   if (peb) L.push('', `_PlayerElo: ${peb.calls} cereri (${peb.cache_hits ?? 0} din cache), buget azi ${peb.allowance_today ?? '?'}, cotă lunară rămasă: ${peb.usage?.remaining ?? '?'}${peb.stopped ? ` — oprit: ${peb.stopped}` : ''}._`);
   if (res.unverified.length) {
-    const nm = new Map([...(report.candidates ?? []), ...(report.excluded ?? [])].map((c) => [c.slug, `${c.match.home} – ${c.match.away} (${c.match.league})`]));
+    const nm = new Map([...(report.candidates ?? []), ...(report.excluded ?? [])].map((c) => [c.slug, `${nm0(c.slug, c.match)}${c.match?.league ? ` (${leagueLabel(c.match.league)})` : ''}`]));
     L.push('', `**⚠️ NEVERIFICATE (${res.unverified.length} din ${res.verify_list.length} de pe lista obligatorie)** — deschide-le în browser înainte de răspuns:`);
-    for (const slug of res.unverified) L.push(`- ${nm.get(slug) ?? slug}${res.unverified_reasons?.[slug] ? ` — ${res.unverified_reasons[slug]}` : ''}`);
+    for (const slug of res.unverified) L.push(`- ${nm.get(slug) ?? slugName(slug)}${res.unverified_reasons?.[slug] ? ` — ${res.unverified_reasons[slug]}` : ''}`);
   } else if (res.verify_list.length) {
     L.push('', `_Toate cele ${res.verify_list.length} meciuri de pe lista obligatorie au fost citite (scores24 și/sau FotMob)._`);
   }

@@ -18,7 +18,7 @@ ssh -i ~/.ssh/new_contabo root@62.171.157.32
 
 ```text
 /var/www/predictbot          # repo clonat din git@github.com:skaliber/predictbot.git
-/var/www/predictbot/.env     # secrete (chmod 600) — PREDICTCAMP_API_KEY
+/var/www/predictbot/.env     # secrete (chmod 600) — PREDICTCAMP_API_KEY (numele vechi, acceptat; canonic e PREDICT_KEY)
 ```
 
 Serverul are deja acces SSH la GitHub ca `skaliber`, deci `git clone`/`git pull`
@@ -87,7 +87,7 @@ ssh -i ~/.ssh/new_contabo root@62.171.157.32 'cd /var/www/predictbot && node src
 
 ## Secrete
 
-`PREDICTCAMP_API_KEY` trăiește **doar** în `/var/www/predictbot/.env` (chmod 600).
+`PREDICTCAMP_API_KEY` (sau `PREDICT_KEY`, numele canonic — `resolveApiKey` le citește pe amândouă) trăiește **doar** în `/var/www/predictbot/.env` (chmod 600).
 Nu se commit-ează niciodată — `.env` e în `.gitignore`. Dacă o cheie ajunge
 într-un commit, în chat sau într-un log, se revocă și se regenerează din
 PredictCamp, nu se „curăță" din istoric.

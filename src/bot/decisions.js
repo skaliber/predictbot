@@ -1,4 +1,5 @@
 import { MODEL_GAP_PP } from './sieve.js';
+import { kickoffRo, leagueLabel, mdCell } from '../lib/matchInfo.js';
 
 /**
  * Decizia pe FIECARE meci din slate, cu motivul ei — nu doar sita.
@@ -213,8 +214,7 @@ export function decisionSummary(rows) {
     unverified: rows.filter((r) => r.decision === 'de verificat' || (r.reasons ?? []).some((x) => String(x).startsWith('NEVERIFICAT'))).map((r) => r.slug) };
 }
 
-// Ziua și ora: pe o fereastră de 48h, ora singură e ambiguă.
-const ro = (d) => new Date(d).toLocaleString('ro-RO', { timeZone: 'Europe/Bucharest', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const kick = (r) => Date.parse(r.match?.kickoff ?? '') || Infinity;
 
 /** Tabelul markdown cu toate meciurile. */
 export function decisionsMarkdown(rows) {
@@ -223,9 +223,10 @@ export function decisionsMarkdown(rows) {
   L.push(Object.entries(s.counts).map(([k, v]) => `${k}: **${v}**`).join(' · '));
   if (s.unverified.length) L.push('', `> ⚠️ ${s.unverified.length} meciuri peste pragurile de verificare n-au încă a doua opinie. Nu răspunde până nu sunt verificate.`);
   L.push('');
-  L.push('| Ora | Ligă | Meci | Favorit (piață) | Model | Formă G / O | H2H g-x-o | Pick motor | Decizie | Motiv |');
+  // Ziua și ora (pe o fereastră de 48h ora singură e ambiguă), liga cu țara, cronologic.
+  L.push('| Ora (RO) | Liga | Meci | Favorit (piață) | Model | Formă G / O | H2H g-x-o | Pick motor | Decizie | Motiv |');
   L.push('|---|---|---|---|---|---|---|---|---|---|');
-  for (const r of rows) {
+  for (const r of [...rows].sort((a, b) => kick(a) - kick(b))) {
     const f = r.favourite;
     // Fără cote, favoritul e al modelului: se spune în celulă (coloana e „piață").
     const fav = f ? `${f.side} ${pct(f.prob)}%${f.odds ? ` @${Number(f.odds).toFixed(2)}` : ''}${f.source === 'model' ? ' (model, fără cote)' : ''}` : '—';
@@ -233,7 +234,8 @@ export function decisionsMarkdown(rows) {
     const form = r.form ? `${r.form.home ?? '?'} / ${r.form.away ?? '?'}` : '—';
     const h2h = r.h2h ? `${r.h2h.home_wins}-${r.h2h.draws}-${r.h2h.away_wins} (n=${r.h2h.n})` : '—';
     const pick = r.pick ? `${r.pick.selection} ${Math.round(r.pick.prob_pct)}%${r.pick.odds ? ` @${Number(r.pick.odds).toFixed(2)}` : ''} · ${r.tier}` : '—';
-    L.push(`| ${r.match?.kickoff ? ro(r.match.kickoff) : '—'} | ${r.match?.league ?? '—'} | ${r.match?.home} – ${r.match?.away} | ${fav} | ${mod} | ${form} | ${h2h} | ${pick} | **${r.decision}** | ${r.reasons.join('; ')} |`);
+    const name = r.match?.home && r.match?.away ? `${r.match.home} – ${r.match.away}` : '—';
+    L.push(`| ${kickoffRo(r.match?.kickoff)} | ${mdCell(leagueLabel(r.match?.league))} | ${mdCell(name)} | ${fav} | ${mod} | ${form} | ${h2h} | ${pick} | **${r.decision}** | ${mdCell(r.reasons.join('; ') || '—')} |`);
   }
   return L.join('\n');
 }

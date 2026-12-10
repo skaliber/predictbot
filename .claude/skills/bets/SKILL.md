@@ -27,64 +27,50 @@ apoi în chatbot și verifică presa — **acolo e avantajul lui, nu în model.*
 `npm install` s-ar putea să lipsească (`ERR_MODULE_NOT_FOUND: dotenv`) — rulează-l
 întâi.
 
-**În sandbox-ul cloud, cheia o injectează proxy-ul**, dar `fetch` din Node
-trece prin proxy doar cu `NODE_USE_ENV_PROXY=1`. Fără variabila asta, cererea
-pleacă direct, fără cheie, și API-ul răspunde `401 INVALID_API_KEY`. Cheia din
-comandă e doar un placeholder, ca motorul să nu se oprească la validare:
+**Numele cheilor, așa cum sunt setate în mediul proiectului** (sandbox cloud,
+`~/.local/secrets/.env` pe Mac) și citite direct de cod — nu mai trebuie
+redenumite în comenzi:
+
+| Serviciu | Variabila (canonică) | Acceptat și (vechi) | Unde o citește codul |
+|---|---|---|---|
+| PredictCamp | `PREDICT_KEY` | `PREDICTCAMP_API_KEY` (`.env` pe VPS) | `src/config.js` → `resolveApiKey` |
+| 5DollarFootballAPI (Bet365) | `FIVE_DOLLAR_APIKEY` (doi de L) | `FIVE_DOLAR_APIKEY` | `src/lib/fiveDollar.js` → `apiKey` |
+| PlayerElo | `PLAYERELO_API_KEY` | — | `src/lib/playerElo.js` |
+
+Dacă sunt setate ambele nume, câștigă cel canonic. Verifică ce există fără să
+afișezi valorile: `env | grep -iE "predict|dollar|playerelo" | sed 's/=.*/=<hidden>/'`.
+
+**În sandbox-ul cloud, `fetch` din Node trece prin proxy doar cu
+`NODE_USE_ENV_PROXY=1`** (plus `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`).
+Fără ele, cererea pleacă direct și API-ul răspunde `401 INVALID_API_KEY` sau
+conexiunea eșuează. Pune-le pe **fiecare** comandă care cheamă un API. Fiecare
+apel Bash pornește un shell nou, deci un `export` dintr-un apel anterior nu se
+păstrează: pune `export`-ul în același apel cu comenzile, sau prefixul pe fiecare.
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY=dummy node scripts/betslips.js --hours=48 --top=6
+export NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt
+node scripts/betslips.js --hours=48 --hours-min=0 --markets=all > "$TMP/report.json"
+node scripts/fiveDollarOdds.js --report="$TMP/report.json" --out=data/external/5dollar-<data>.json
 ```
 
-Pune `NODE_USE_ENV_PROXY=1` pe **fiecare** comandă care cheamă API-ul
-(`betslips.js`, `settle.js`, `report.js`). Dacă tot primești 401 cu el setat,
-proxy-ul nu injectează cheia în sesiunea asta. Atunci verifică sursele de mai
-jos, în ordinea asta:
+Dacă cheia PredictCamp e salvată doar ca secret de rețea al mediului (proxy-ul o
+injectează, dar nu există în env), rulează cu `PREDICT_KEY=dummy`: codul trimite
+`X-Api-Key` doar când are o valoare, iar proxy-ul înlocuiește placeholder-ul.
+Fără nicio valoare, toate cererile dau `401 INVALID_API_KEY` — nu e o eroare de cod.
 
-1. `.env` local (`cat .env 2>/dev/null | grep -c PREDICTCAMP_API_KEY`) — dacă
-   există, motorul o ia singur, nu mai faci nimic.
-2. Variabilă de mediu a proiectului numită **`PREDICT_KEY`** (nu `SSH_KEY`,
-   nu `PREDICTCAMP_API_KEY` direct — așa apare setată din sandbox-urile cloud
-   ale acestui proiect). Dacă există, pasez-o motorului fără s-o afișez:
-   `PREDICTCAMP_API_KEY="$PREDICT_KEY" node scripts/betslips.js ...`.
+**Local, pe Mac (OpenCode):** `set -a; source ~/.local/secrets/.env; set +a`,
+apoi comenzile direct — numele din fișier sunt cele canonice de mai sus.
 
-**Local, pe Mac, când rulezi în OpenCode:** secretele stau în
-`~/.local/secrets/.env` (nu se commit-ează). Cheile din el:
-`PREDICT_KEY` (PredictCamp), `FIVE_DOLLAR_APIKEY` (cu doi de L),
-`PLAYERELO_API_KEY` și `SSH_KEY`. Le încarci în shell fără să le afișezi:
-
-```bash
-set -a; source ~/.local/secrets/.env; set +a
-PREDICTCAMP_API_KEY="$PREDICT_KEY" node scripts/betslips.js --hours=48 --top=6
-FIVE_DOLAR_APIKEY="$FIVE_DOLLAR_APIKEY" node scripts/fiveDollarOdds.js --report=...
-node scripts/playerElo.js --report=...        # PLAYERELO_API_KEY are deja numele bun
-```
-
-Numele nu coincid întotdeauna: `PREDICT_KEY` → `PREDICTCAMP_API_KEY`, iar
-`FIVE_DOLLAR_APIKEY` (din fișier) → `FIVE_DOLAR_APIKEY` (cerut de script, un
-singur L).
-
-3. Dacă niciuna nu există, **nu** încerca SSH pe server (`62.171.157.32`) ca
-   să iei cheia din `/var/www/predictbot/.env` — sandbox-ul cloud n-are cheia
-   SSH `new_contabo` (`~/.ssh/` e gol), deci încercarea eșuează oricum. Cere-i
-   direct utilizatorului `PREDICTCAMP_API_KEY` sau rezultatul rulării locale.
-
-**Forma folosită în comenzile de mai jos:** `PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}"`.
-În sandbox (fără `PREDICT_KEY`) dă placeholder-ul, iar proxy-ul pune cheia;
-cu `PREDICT_KEY` setat, dă cheia reală. **Dacă cheia e doar în `.env`** (VPS,
-local fără `PREDICT_KEY`), scoate prefixul `PREDICTCAMP_API_KEY=…` din comenzi:
-`dotenv` nu suprascrie o variabilă deja setată, iar placeholder-ul ar câștiga
-(401 pe toate cererile).
-
-Nu presupune numele variabilei — dacă `PREDICT_KEY` lipsește, caută cu
-`env | grep -iE "predict|api" | sed 's/=.*/=<hidden>/'` (fără să afișezi
-valoarea) înainte să întrebi utilizatorul.
+Dacă nu există nicio cheie PredictCamp, **nu** încerca SSH pe server
+(`62.171.157.32`) ca s-o iei din `/var/www/predictbot/.env` — sandbox-ul cloud
+n-are cheia SSH `new_contabo`. Cere-i utilizatorului cheia sau rezultatul
+rulării locale.
 
 ## Pasul 1 — rulează motorul
 
 ```bash
 TMP=$(mktemp -d)
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/betslips.js \
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/betslips.js \
   --hours=48 --legs=3 --slips=2 --stake=50 --top=6 --markets=all > "$TMP/report.json"
 node scripts/betslips.js --from="$TMP/report.json" --markdown   # tabelele, fără o nouă rulare
 ```
@@ -162,7 +148,7 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
    verificarea face parte din pas, nu e un extra.
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/matchDetail.js --report="$TMP/report.json" --all \
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/matchDetail.js --report="$TMP/report.json" --all \
   --out="$TMP/detail.json" --markdown
 ```
 
@@ -269,7 +255,7 @@ raport", iar betslips se rulează din nou cu o fereastră care îl conține.
    pentru `crossCheck`).
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/matchDetail.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/matchDetail.js --report="$TMP/report.json" \
   --scores24-form="data/external/scores24-form-$DATE.json" --out="$TMP/detail.json" --markdown
 ```
 
@@ -334,6 +320,45 @@ piață, scoring și compunerea biletelor.
 
 **Nu reimplementa pașii ăștia cu apeluri MCP separate.** Motorul are acces la
 aceleași date, plus modelele locale (Dixon-Coles, Monte Carlo 10k, Kelly).
+
+### Pasul 1c — Lab (experimental): modelele ProphitBet, doar pe ligile acoperite
+
+`matchDetail` face pasul singur (`src/bot/labCheck.js`); nu-l chema separat.
+Întâi citește `GET /lab/models` (cache 1 h). Apoi, **doar** pentru meciurile
+din ligile cu modele `active`, cere `GET /matches/{slug}/lab`. Celelalte meciuri
+nu costă nicio cerere și merg pe fluxul obișnuit. `--no-lab` sare pasul.
+
+Ce primești, în `detail.json → matches[slug].lab` și în secțiunea
+„### Lab (experimental)" din `--markdown`:
+- câte un rând pe **algoritm** (o ligă poate avea mai multe modele), cu 1 / X / 2 și
+  1X / 12 / X2. Modelele **nu se mediază** și nu există „consens lab";
+- `issued_at` și `frozen` (devine adevărat la start; după aceea nu se mai
+  schimbă);
+- Δ log loss față de piață, din `/lab/models/{id}/evaluation`. Spune „mai bun
+  decât piața" doar dacă **tot** intervalul e sub 0. Cu `n = 0` (10 dec 2026)
+  scrie „încă fără meciuri decontate";
+- `notice`-ul PredictCamp, afișat întotdeauna.
+
+Forma reală a răspunsului (10 dec 2026): `probabilities: { 1, X, 2 }`,
+`double_chance: { 1X, 12, X2 }`, `model_id`, `issued_at`. Algoritmul vine din
+`/lab/models`. Meciul din `/matches` **nu are `league_id`**, deci legătura se
+face prin `LAB_LEAGUE_NAMES` (id → `league_name`). Acoperirea vine mereu din
+`/lab/models`. O ligă nouă fără nume în dicționar apare în
+`detail.lab.unmapped_leagues`: adaug-o în `LAB_LEAGUE_NAMES`, cu test.
+
+**Cum îl cântărești:**
+- Lab e **informație, nu sursă de pick**. Nu intră în minimul surselor din
+  selector, în EV, în miză sau în verdictul panelului. Feed-ul nu are cote,
+  deci nu calcula nici edge, nici valoare din el.
+- În prezentare apare ca bloc separat, marcat „Lab (experimental)", cu
+  notice-ul. Dacă modelele Lab sunt toate de cealaltă parte față de pick-ul
+  nostru 1X2, spune-o ca notă („modelele de laborator văd altfel; nevalidat").
+  Nu coborî pick-ul din cauza asta până nu există `n` decontat și un interval
+  Δ sub 0.
+- `available: false` (`feed_disabled` / `validation_pending`), `models: []`
+  și 404 înseamnă „nu există date", nu eroare. Un model suspendat dispare
+  singur.
+- Fără limbaj de pariu în blocul Lab: sunt probabilități, nu recomandări.
 
 ## Pasul 2 — citește flag-urile, nu doar scorurile
 
@@ -414,11 +439,11 @@ scurtă: sita cu rezervele și legurile din bilete (max. 8 meciuri). Nu îl rula
 niciodată pe tot slate-ul.
 
 ```bash
-NODE_USE_ENV_PROXY=1 node scripts/fiveDollarOdds.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/fiveDollarOdds.js --report="$TMP/report.json" \
   --out=data/external/5dollar-<YYYY-MM-DD>.json
 ```
 
-- Cheia e în env, ca `FIVE_DOLAR_APIKEY`. Dacă lipsește, scriptul iese cu codul
+- Cheia e în env, ca `FIVE_DOLLAR_APIKEY` (sau vechiul `FIVE_DOLAR_APIKEY`). Dacă lipsește, scriptul iese cu codul
   3 și pasul se sare. Spune asta în raport și nu inventa cote.
 - Cost per rulare: 1–3 cereri pentru lista meciurilor (ferestre de 24h) + 1
   cerere per candidat, deci ~10 din 60. Rezumatul de pe stdout arată câte
@@ -459,7 +484,7 @@ probabilități 1X2 provizorii cu zile înainte și **lineup-based** după ce se
 anunță echipele (~20 min înainte de start).
 
 ```bash
-NODE_USE_ENV_PROXY=1 node scripts/playerElo.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/playerElo.js --report="$TMP/report.json" \
   --out=data/external/playerelo-<YYYY-MM-DD>.json
 ```
 
@@ -1044,7 +1069,8 @@ sau voturile) și cu `detail.json` și scrie `review-<data>-v<N>.json`:
 - `sources_checked` listează doar ce a deschis efectiv. Dacă a eșuat o sursă,
   nu o trece: meciul rămâne `incomplete` și se reia, nu se presupune.
 
-După validatori: `node scripts/reviewPanel.js --date=<data> --pipeline=data/pipeline/<data> --markdown`. Un meci
+După validatori: `node scripts/reviewPanel.js --date=<data> --pipeline=data/pipeline/<data> --detail="$TMP/detail.json" --markdown`
+(fără `--detail` ora și liga apar „—" și niciun leg pe goluri nu intră în buildere). Un meci
 `disputed` îl lămurești tu din **sursa primară**: întâi statistica oficială
 PredictCamp, apoi comunicatul clubului sau echipa oficială. Notezi în
 `review-<data>-resolutions.json`
@@ -1253,10 +1279,26 @@ decizie și motiv. Dacă e lung, trimite-l ca fișier, dar **trimite-l mereu**.
 Pentru meciurile respinse după verificare, adaugă în motiv argumentul concret
 (absență, H2H, dezacord model–piață, calculul propriu), cu cifre.
 
+**Pe ligile acoperite de Lab** (Pasul 1c), adaugă blocul „Lab (experimental)"
+din `matchDetail --markdown` sub meciul respectiv, cu notice-ul. Pe celelalte
+ligi nu există bloc și nici nu-l pomenești.
 
 - **Tabele separate, numerotate** (Tabel 1, Tabel 2) — nu un tabel combinat.
-- Coloane: Meci · Ligă · Ora · Pick · Cotă · Model % · Edge · Tier · Susținere.
-- **Ligă mereu vizibilă** — pentru găsit pe Betano.
+- **Orice tabel cu meciuri începe cu `Ora (RO) | Liga | Meci`** — pick-uri,
+  bilete, buildere, sigure fără cotă, sugestii, reverificări. Niciodată
+  slug-uri. Ora e a României, cu ziua („vin 11.12, 21:45"), liga cu țara în
+  față când numele n-o spune („Belgia – First Division A (Jupiler Pro
+  League)"), rândurile în ordine cronologică. Utilizatorul caută meciul la casă
+  după ligă și oră: „Genk – Oud-Heverlee" fără ligă nu s-a găsit (10 dec 2026).
+  Helper: `src/lib/matchInfo.js` (`kickoffRo`, `leagueLabel`, `matchCells`).
+  Toate `--markdown`-urile le scot deja (`betslips`, tabelul de decizii,
+  `crossCheck`, `matchDetail`, `matchPipeline`, `marketSelector`,
+  `reviewPanel`); `reviewPanel` le ia din `--detail`, deci rulează-l mereu cu
+  el. Singura excepție de la ordinea cronologică e **sita**: rândurile rămân
+  în ordinea locului (coloana „Loc"), pentru că „primele 2 / 3" depind de ea.
+- Unde casa folosește alt nume decât PredictCamp (Keshla = Shamakhi FK,
+  Saburtalo = Iberia 1999, Girnik = Kryvbas), scrie-l în paranteză.
+- Coloanele biletelor: Ora (RO) · Liga · Meci · Pick · Cotă · Model % · Edge · Tier · Susținere.
 - Sub fiecare tabel: probabilitate combinată, cotă combinată, retur potențial.
 - Secțiune de avertismente per bilet, din flag-urile `exclude`/`downgrade`.
 - Concis, potrivit pentru ecran de telefon. Fără preambul.
@@ -1301,10 +1343,15 @@ reverificările și anunță-l la fiecare**, ca să nu trebuiască să-și amint
 3. **Cash out doar cu motiv concret**: rotație `heavy`, jucător-cheie scos din
    echipă, cotă mutată ≥ 5pp. Altfel, păstrează: cash out-ul include și el marja
    casei.
-4. **Anunță la fiecare verificare**, pe toate canalele cerute de utilizator: aici
-   în chat, un email în același fir și o notificare de o linie cu verdictul (ex.
-   „Loko–Levski Sub 2.5: echipe confirmate, rămâne valabil"). Ultima verificare
-   include rezultatele finale ale tuturor biletelor.
+4. **Anunță fiecare verificare pe email, nu în chat** (cerința utilizatorului,
+   10 dec 2026). Trimite cu Gmail (`send_message`) la adresa utilizatorului,
+   cu subiect `[PredictBot] Reverificare HH:MM RO — <verdict scurt>` și un tabel
+   HTML `Ora (RO) | Liga | Meci | Leg | Verdict | Cifre`, câte un rând pe leg
+   (ex. „Loko–Levski Sub 2.5: echipe confirmate, rămâne valabil"). În chat scrii
+   doar o linie: că emailul a plecat. Ultima verificare trimite rezultatele
+   finale ale tuturor biletelor (scor, câștigat / pierdut, câștig, bilanțul
+   zilei). Prompt-ul fiecărei verificări programate spune explicit „anunță pe
+   email", ca să nu se piardă regula între sesiuni. Adresa nu se scrie în repo.
 
 ## Miză și bankroll
 
