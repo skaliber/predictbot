@@ -23,7 +23,7 @@ export const VERIFY = {
   favMin: 0.60,
   /** Pick pe goluri / BTTS de la care merită verificat pentru bilet. */
   goalMin: 65,
-  /** Prag sub care un leg 1X2 nu e „de siguranță" (cota ~1.30). */
+  /** Prag sub care un leg 1X2 nu e „de siguranță" (cota corectă ~1.25). */
   safeLeg: 0.80,   // același prag ca buildSafeBuilders (minLegProb)
   /** Diferența model–piață care se raportează ca dezacord. */
   gapPp: MODEL_GAP_PP,
@@ -86,7 +86,8 @@ export function ruleReasons(c, opts = {}) {
   if (!fav) r.push('fără cote și fără model: nu se poate cântări');
   else if (fav.prob < 0.55) r.push(`meci deschis: favoritul (${fav.side}) are doar ${pct(fav.prob)}% — 1X2 nu e leg de bilet`);
   else if (fav.prob < o.favMin) r.push(`favorit (${fav.side}) la ${pct(fav.prob)}% — pică ~${100 - pct(fav.prob)}% din cazuri`);
-  else if (fav.prob < o.safeLeg) r.push(`favorit (${fav.side}) la ${pct(fav.prob)}%, sub pragul de leg sigur (${pct(o.safeLeg)}%)`);
+  // Comparăm pe procentul afișat: 79.6% apare „80%" și nu trebuie să fie „sub 80%".
+  else if (pct(fav.prob) < pct(o.safeLeg)) r.push(`favorit (${fav.side}) la ${pct(fav.prob)}%, sub pragul de leg sigur (${pct(o.safeLeg)}%)`);
   else r.push(`favorit (${fav.side}) la ${pct(fav.prob)}%`);
   if (fav?.model_prob != null && fav.source === 'piață' && Math.abs(fav.model_prob - fav.prob) * 100 >= o.gapPp) {
     r.push(`modelul dă ${pct(fav.model_prob)}% vs piață ${pct(fav.prob)}% — dezacord`);
@@ -96,7 +97,7 @@ export function ruleReasons(c, opts = {}) {
   // Duplicat doar când pick-ul nostru e chiar favoritul sitei (același 1X2).
   const sameSide = c.pick?.market === '1x2' && c.pick?.selection === c.sieve?.pick;
   for (const n of c.sieve?.notes ?? []) if (/^favoritul (pieței|modelului):/.test(n) && !(sameSide && fl.includes('POOR_FORM_PICK'))) r.push(n);
-  if (fl.includes('DOUBLE_FALLBACK')) r.push('ambele echipe pe forțe de rezervă (fallback) — 1X2 nu e de încredere');
+  if (fl.includes('DOUBLE_FALLBACK')) r.push(isGoalPick(c) ? 'ambele echipe pe forțe de rezervă (fallback) — pick-ul pe goluri rămâne, dar neconfirmat de Dixon-Coles' : 'ambele echipe pe forțe de rezervă (fallback) — 1X2 nu e de încredere');
   if (fl.includes('BAD_MARKET_SEGMENT')) r.push('segment slab pe istoric (cupă / ligă cu marjă mare)');
   if (fl.includes('HIGH_MARGIN')) r.push('marja casei e mare');
   if (fl.includes('CONSENSUS_VS_MARKET')) r.push('consensul modelelor contrazice piața (piața câștigă de regulă)');

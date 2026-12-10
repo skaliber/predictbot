@@ -71,7 +71,10 @@ export function rankSlate(matches, { top = 4, minProb = 0.5 } = {}) {
   const scored = matches.map((m) => {
     const s = sieveScore(m);
     if (!s) return { ...m, sieve: null };
-    const extra = (m.sieve?.notes ?? []).filter((n) => !s.notes.includes(n) && !/^model(ul)? /.test(n));
+    // Notele sitei se refac; forma favoritului rămâne doar dacă favoritul e același.
+    const samePick = m.sieve?.pick === undefined || m.sieve.pick === s.pick;
+    const extra = (m.sieve?.notes ?? []).filter((n) => !s.notes.includes(n) && !/^(model(ul)? |fără cote)/.test(n)
+      && (samePick || !/^favoritul /.test(n)));
     return { ...m, sieve: { ...s, notes: [...s.notes, ...extra] } };
   }).filter((m) => m.sieve);
   scored.sort((a, b) => b.sieve.score - a.sieve.score);
