@@ -125,7 +125,7 @@ test('reconcile: sugestiile votanților cer ≥2 voturi, meci validat, și nu du
   assert.equal(s[0].median_prob, 0.87);
 });
 
-test('buildSafeSlip: biletul din 9 dec (4 leguri ≥80%) ajunge la ~2.13', () => {
+test('buildSafeSlip: din legurile de pe 9 dec, cel sub 80% iese, iar biletul se oprește la prima cotă ≥ 1.6', () => {
   const legs = [
     { slug: 'kolos', selection: 'Under 3.5', prob: 0.78, odds: 1.33 }, // sub 80% → nu intră
     { slug: 'slovan', selection: 'Under 4.5', prob: 0.87, odds: 1.21 },
@@ -208,4 +208,38 @@ test('probFor: în voturi doar fracții — procentele se ignoră, nu se citesc 
   assert.equal(probFor({ 'Over 2.5': 64 }, 'Over 2.5'), null);
   assert.equal(probFor({ 'Over 2.5': 1 }, 'Under 2.5'), 0);
   assert.equal(probFor({ 1: 50, X: 25 }, '1X'), null);
+});
+
+test('reconcile: majoritatea votanților peste prag, dar mediana finală sub prag → half_stake, nu confirmed', () => {
+  // la 1.81 pragul e 55.2%; [0.40, 0.50, 0.56, 0.57] → mediana 0.53, EV negativ
+  const { rows } = reconcile([{ ...pick, prob: 0.5 }], [
+    vote('a1', { 'Corners Over 9.5': 0.56 }), vote('a2', { 'Corners Over 9.5': 0.57 }), vote('a3', { 'Corners Over 9.5': 0.4 }),
+  ], { dossier: okDossier() });
+  assert.equal(rows[0].final_prob, 0.53);
+  assert.ok(rows[0].ev < 0);
+  assert.equal(rows[0].verdict, 'half_stake');
+});
+
+test('validateDossier: validatorul reluat (fișier nou, același nume) înlocuiește intrarea incompletă', () => {
+  const vs = [
+    validator('v1'), validator('v2', { sources: ALL.filter((x) => x !== 'fotmob') }), validator('v3'),
+    validator('v2'), // reluarea, scrisă în review-<data>-v4.json
+  ];
+  const d = validateDossier(['a'], vs);
+  assert.equal(d.a.status, 'validated');
+  assert.match(d.a.reason, /^3\/3 validatori/);
+});
+
+test('validateDossier: două fișiere cu același validator nu fac din 2 validatori 3', () => {
+  const d = validateDossier(['a'], [validator('v1'), validator('v1'), validator('v2')]);
+  assert.equal(d.a.status, 'incomplete');
+  assert.match(d.a.reason, /2\/3 validatori/);
+});
+
+test('reconcile: același votant în două fișiere contează o singură dată', () => {
+  const { rows } = reconcile([pick], [
+    vote('a1', { 'Corners Over 9.5': 0.7 }), vote('a1', { 'Corners Over 9.5': 0.7 }),
+  ], { dossier: okDossier() });
+  assert.equal(rows[0].verdict, 'insufficient_votes');
+  assert.equal(rows[0].votes.length, 1);
 });

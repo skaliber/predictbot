@@ -17,7 +17,7 @@ test('sieveMarkdown citește câmpurile aplatizate din raport, nu de sub .sieve'
 test('--hours-min: fereastra invalidă oprește scriptul cu cod 2, înainte de rețea', async () => {
   const { spawnSync } = await import('node:child_process');
   const script = new URL('../scripts/betslips.js', import.meta.url).pathname;
-  for (const argv of [['--hours=24', '--hours-min=30'], ['--hours-min=abc'], ['--hours=24', '--hours-min=-1']]) {
+  for (const argv of [['--hours=24', '--hours-min=30'], ['--hours-min=abc'], ['--hours=24', '--hours-min=-1'], ['--hours-min'], ['--hours-min=']]) {
     const r = spawnSync(process.execPath, [script, ...argv], {
       encoding: 'utf8', timeout: 10000, env: { ...process.env, PREDICTCAMP_API_KEY: '' },
     });

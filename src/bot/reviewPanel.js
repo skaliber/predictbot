@@ -104,7 +104,27 @@ export function coverageGaps(sourcesChecked) {
  * resolutions: [{ slug, field, resolved_value, source, note }] — orchestratorul
  *   recitește sursa primară (statistica oficială PredictCamp întâi) și notează aici.
  */
-export function validateDossier(slugs, validators, { resolutions = [], minValidators = 3 } = {}) {
+/**
+ * Un agent reluat (validator sau votant) scrie un fișier nou cu același nume
+ * doar pentru meciurile refăcute. Îl comasăm după nume: pe fiecare slug câștigă
+ * ultima intrare. Altfel reluarea ar număra ca agent în plus, iar intrarea veche
+ * incompletă ar bloca meciul pentru totdeauna; două fișiere cu același nume nu
+ * pot face din doi agenți trei.
+ */
+export function mergeByName(entries, nameKey, listKey) {
+  const byName = new Map();
+  for (const e of entries ?? []) {
+    const name = e?.[nameKey];
+    const prev = byName.get(name) ?? { ...e, [listKey]: [] };
+    const bySlug = new Map(prev[listKey].map((m) => [m.slug, m]));
+    for (const m of e?.[listKey] ?? []) bySlug.set(m.slug, m);
+    byName.set(name, { ...prev, [nameKey]: name, [listKey]: [...bySlug.values()] });
+  }
+  return [...byName.values()];
+}
+
+export function validateDossier(slugs, rawValidators, { resolutions = [], minValidators = 3 } = {}) {
+  const validators = mergeByName(rawValidators, 'validator', 'matches');
   const resolved = new Set(resolutions.map((r) => `${r.slug}|${r.field}`));
   const out = {};
   for (const slug of slugs) {
@@ -164,7 +184,8 @@ function supports(prob, odds) {
  * @param {object[]} votes
  * @param {{ dossier?: object, minVotes?: number }} opts
  */
-export function reconcile(picks, votes, { dossier = null, minVotes = 2 } = {}) {
+export function reconcile(picks, rawVotes, { dossier = null, minVotes = 2 } = {}) {
+  const votes = mergeByName(rawVotes, 'voter', 'predictions');
   const rows = picks.map((pick) => {
     const d = dossier?.[pick.slug];
     const ballots = votes.map((v) => {
@@ -187,9 +208,14 @@ export function reconcile(picks, votes, { dossier = null, minVotes = 2 } = {}) {
     } else if (voted.length < minVotes) {
       verdict = 'insufficient_votes';
       reason = `doar ${voted.length} voturi din ${votes.length} — nu poate fi SAFE`;
-    } else if (yes * 2 > voted.length) {
+    } else if (yes * 2 > voted.length && finalProb !== null && supports(finalProb, pick.odds)) {
       verdict = 'confirmed';
       reason = `${yes}/${voted.length} votanți îl susțin`;
+    } else if (yes * 2 > voted.length) {
+      // Majoritatea votanților e peste prag, dar mediana finală (cu noi) nu:
+      // EV-ul recalculat e negativ, deci nu poate fi confirmat.
+      verdict = 'half_stake';
+      reason = `${yes}/${voted.length} votanți îl susțin, dar mediana finală e sub pragul cotei — miză pe jumătate sau rezervă`;
     } else if (yes >= 1) {
       verdict = 'half_stake';
       reason = `doar ${yes}/${voted.length} votanți îl susțin — miză pe jumătate sau rezervă`;
@@ -310,4 +336,4 @@ export function settleCount({ official, others = [], line, side }) {
   };
 }
 
-export default { validateDossier, reconcile, buildSafeSlip, probFor, median, asFraction, coverageGaps, settleCount, REQUIRED_SOURCES };
+export default { validateDossier, reconcile, mergeByName, buildSafeSlip, probFor, median, asFraction, coverageGaps, settleCount, REQUIRED_SOURCES };

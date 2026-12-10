@@ -22,8 +22,11 @@ function parseArgs() {
 }
 
 const args = parseArgs();
-const hoursAhead = Number(args.hours ?? 48);
-const hoursMin = Number(args['hours-min'] ?? 2);
+// `--hours-min` fără valoare dă `true` (→ 1) și `--hours-min=` dă '' (→ 0):
+// le tratăm ca invalide, nu ca o fereastră aleasă tacit.
+const numArg = (v, dflt) => (v === undefined ? dflt : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+const hoursAhead = numArg(args.hours, 48);
+const hoursMin = numArg(args['hours-min'], 2);
 if (!Number.isFinite(hoursAhead) || !Number.isFinite(hoursMin) || hoursMin < 0 || hoursMin >= hoursAhead) {
   console.error(`fereastră invalidă: --hours-min=${args['hours-min'] ?? 2} trebuie să fie un număr ≥ 0 și sub --hours=${args.hours ?? 48}`);
   process.exit(2);

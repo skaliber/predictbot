@@ -650,8 +650,10 @@ După validatori: `node scripts/reviewPanel.js --date=<data> --markdown`. Un mec
 PredictCamp, apoi comunicatul clubului sau echipa oficială. Notezi în
 `review-<data>-resolutions.json`
 (`[{ slug, field, resolved_value, source, note }]`). Un meci `incomplete` se
-trimite din nou validatorului care a sărit sursa. Niciun meci nu trece la vot
-fără `validated`.
+trimite din nou validatorului care a sărit sursa. Acesta scrie un fișier nou
+(`review-<data>-v<N+1>.json`) cu **același** `validator` și doar meciurile
+refăcute: intrarea lui veche pe acele meciuri e înlocuită, nu numărată ca un
+validator în plus. Niciun meci nu trece la vot fără `validated`.
 
 ### Etapa 2 — vot orb (3 votanți)
 
@@ -674,8 +676,9 @@ alegerile lor proprii, inclusiv pe piețe pe care noi nu le-am ales.
 
 `node scripts/reviewPanel.js --date=<data> --markdown`:
 
-- `confirmed`: majoritatea votanților dă peste pragul cotei (1/cotă). Probabilitatea
-  finală e **mediana** dintre noi și ei. Pe ea se recalculează EV-ul.
+- `confirmed`: majoritatea votanților dă peste pragul cotei (1/cotă) **și**
+  probabilitatea finală, **mediana** dintre noi și ei, rămâne peste prag. Pe ea
+  se recalculează EV-ul; dacă mediana cade sub prag, verdictul e `half_stake`.
 - `half_stake`: o minoritate susține, deci miză pe jumătate sau rezervă.
   `dropped`: nimeni nu susține. `not_validated`: datele nu au trecut etapa 1.
 - „Găsite de votanți, nu de noi” (≥ 2 votanți): nu se adaugă direct. Trec

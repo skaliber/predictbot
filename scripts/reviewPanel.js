@@ -46,7 +46,7 @@ const safe = buildSafeSlip(safeLegs);
 
 const out = {
   date,
-  stage: !validators.length ? 'awaiting_validators' : !votes.length ? 'awaiting_votes' : 'decided',
+  stage: new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators' : !votes.length ? 'awaiting_votes' : 'decided',
   counts: { picks: picks.length, validators: validators.length, votes: votes.length },
   dossier, decision, safe_slip: safe,
 };
@@ -55,14 +55,15 @@ if (!args.markdown) {
   process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
 } else {
   const pct = (x) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`);
+  const cell = (x) => String(x ?? '—').replace(/\|/g, '\\|').replace(/\n/g, ' ');
   const L = [`## Panel de review — ${date} (${out.stage})`, ''];
   L.push(`Validatori: ${validators.length} · votanți: ${votes.length} · pick-uri: ${picks.length}`, '');
   L.push('### Etapa 1 — dosarul de date', '', '| Meci | Stare | Detaliu |', '|---|---|---|');
-  for (const [slug, d] of Object.entries(dossier)) L.push(`| ${slug} | ${d.status} | ${d.reason} |`);
+  for (const [slug, d] of Object.entries(dossier)) L.push(`| ${cell(slug)} | ${d.status} | ${cell(d.reason)} |`);
   if (votes.length) {
     L.push('', '### Etapa 2–3 — vot orb și decizie', '', '| Meci | Pick | Cotă | Noi | Votanți | Final | EV | Verdict |', '|---|---|---|---|---|---|---|---|');
     for (const r of decision.rows) {
-      L.push(`| ${r.slug} | ${r.label} | ${r.odds ?? '—'} | ${pct(r.our_prob)} | ${r.votes.map((b) => `${b.voter} ${pct(b.prob)}`).join(', ')} | ${pct(r.final_prob)} | ${r.ev === null ? '—' : `${(r.ev * 100).toFixed(1)}%`} | **${r.verdict}** — ${r.reason} |`);
+      L.push(`| ${cell(r.slug)} | ${cell(r.label)} | ${r.odds ?? '—'} | ${pct(r.our_prob)} | ${r.votes.map((b) => `${b.voter} ${pct(b.prob)}`).join(', ')} | ${pct(r.final_prob)} | ${r.ev === null ? '—' : `${(r.ev * 100).toFixed(1)}%`} | **${r.verdict}** — ${cell(r.reason)} |`);
     }
     if (decision.panel_suggestions.length) {
       L.push('', '**Găsite de votanți, nu de noi** (trec întâi prin motor și pragul de cotă):');
