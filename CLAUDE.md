@@ -204,6 +204,21 @@ care joacă cu rezervele (`rotation[]` în JSON, `level: heavy` sau ≥5 schimb�
 primește `EXTERNAL_ROTATION` cu `severity: exclude`. Pick-ul iese din sită, iar
 biletul cu el primește `do_not_play`. Piețele de goluri nu sunt atinse.
 
+**Panelul de review** (`src/bot/reviewPanel.js`, `scripts/reviewPanel.js`,
+Pasul 3d în SKILL.md). Are trei etape, cu agenți separați:
+
+1. Trei validatori reiau datele din **toate** sursele (`REQUIRED_SOURCES`).
+   Un meci trece mai departe doar `validated`: acoperire completă la toți și
+   nicio dispută blocantă nerezolvată.
+2. Trei votanți primesc dosarul validat și votează orb, fără pick-urile
+   noastre și fără voturile celorlalți.
+3. `reconcile` ia decizia: mediana dintre noi și ei, majoritate față de pragul
+   cotei.
+
+Biletul sigur (`buildSafeSlip`: leguri ≥ 80%, fiecare cel puțin pe zero, cota
+1.6–2.3) e o pârghie egală cu valoarea. Rezultatele pe cifre se reglează doar
+din `/matches/{slug}/stats` (`settleCount`).
+
 **Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,
 `src/bot/fiveDollarCheck.js`, `scripts/fiveDollarOdds.js`). Cheia e
 `FIVE_DOLAR_APIKEY` (cu un singur L, așa e setată în env). Planul Free are **60

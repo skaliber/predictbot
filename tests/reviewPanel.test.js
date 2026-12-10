@@ -1,0 +1,177 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  validateDossier, reconcile, buildSafeSlip, probFor, median, asFraction, coverageGaps, settleCount, REQUIRED_SOURCES,
+} from '../src/bot/reviewPanel.js';
+
+const ALL = [...REQUIRED_SOURCES];
+const validator = (name, { sources = ALL, checks = [], slug = 'a' } = {}) => ({
+  validator: name, matches: [{ slug, sources_checked: sources, data_checks: checks }],
+});
+const vote = (voter, probs, { picks = [], slug = 'a' } = {}) => ({ voter, predictions: [{ slug, probs, picks }] });
+const okDossier = (slug = 'a') => validateDossier([slug], [validator('v1', { slug }), validator('v2', { slug }), validator('v3', { slug })]);
+
+test('asFraction: procente și fracții', () => {
+  assert.equal(asFraction(64), 0.64);
+  assert.equal(asFraction(0.64), 0.64);
+  assert.equal(asFraction(140), null);
+  assert.equal(asFraction(undefined), null);
+});
+
+test('probFor: complement pe linie, BTTS, dublă șansă', () => {
+  assert.equal(probFor({ 'Over 2.5': 0.6 }, 'Under 2.5'), 0.4);
+  assert.equal(probFor({ 'Corners Over 9.5': 0.7 }, 'Corners Under 9.5'), 0.3);
+  assert.equal(probFor({ 'BTTS Yes': 0.55 }, 'BTTS No'), 0.45);
+  assert.equal(probFor({ 1: 0.5, X: 0.25, 2: 0.25 }, '1X'), 0.75);
+  assert.equal(probFor({ 'Over 2.5': 0.6 }, 'Under 3.5'), null, 'altă linie nu se deduce');
+});
+
+test('median: impar, par, ignoră lipsurile', () => {
+  assert.equal(median([0.7, 0.5, 0.6]), 0.6);
+  assert.equal(median([0.5, 0.7]), 0.6);
+  assert.equal(median([null, 0.4]), 0.4);
+  assert.equal(median([]), null);
+});
+
+test('coverageGaps: cere toate sursele, inclusiv corner-card-trends și presa', () => {
+  assert.deepEqual(coverageGaps(ALL), []);
+  assert.deepEqual(coverageGaps(ALL.filter((x) => x !== 'news')), ['news']);
+  assert.equal(coverageGaps(['scores24']).length, ALL.length - 1);
+});
+
+test('validateDossier: 3 validatori compleți, fără dispute → validated', () => {
+  assert.equal(okDossier().a.status, 'validated');
+});
+
+test('validateDossier: un validator care a sărit o sursă → incomplete, cu numele sursei', () => {
+  const d = validateDossier(['a'], [
+    validator('v1'), validator('v2', { sources: ALL.filter((x) => x !== 'fotmob') }), validator('v3'),
+  ]);
+  assert.equal(d.a.status, 'incomplete');
+  assert.match(d.a.reason, /v2 fără fotmob/);
+});
+
+test('validateDossier: un meci lipsă la un validator → incomplete', () => {
+  const d = validateDossier(['a', 'b'], [validator('v1'), validator('v2'), validator('v3')]);
+  assert.equal(d.b.status, 'incomplete');
+});
+
+test('validateDossier: disputa blocantă oprește meciul până la rezolvare', () => {
+  const vs = [
+    validator('v1', { checks: [{ field: 'corners_home', ours: 4, found: 6, source: 'predictcamp_stats', severity: 'blocking' }] }),
+    validator('v2'), validator('v3'),
+  ];
+  assert.equal(validateDossier(['a'], vs).a.status, 'disputed');
+  const fixed = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'corners_home', resolved_value: 6, source: 'predictcamp_stats' }] });
+  assert.equal(fixed.a.status, 'validated');
+});
+
+test('validateDossier: diferențele minore nu blochează', () => {
+  const d = validateDossier(['a'], [validator('v1', { checks: [{ field: 'kickoff', severity: 'minor' }] }), validator('v2'), validator('v3')]);
+  assert.equal(d.a.status, 'validated');
+  assert.equal(d.a.checks.length, 1);
+});
+
+const pick = { slug: 'a', selection: 'Corners Over 9.5', prob: 0.64, odds: 1.81 };
+
+test('reconcile: 3/3 voturi → confirmed, probabilitatea finală e mediana', () => {
+  const { rows } = reconcile([pick], [
+    vote('a1', { 'Corners Over 9.5': 0.6 }),
+    vote('a2', { 'Corners Over 9.5': 0.62 }),
+    vote('a3', { 'Corners Under 9.5': 0.35 }),
+  ], { dossier: okDossier() });
+  assert.equal(rows[0].verdict, 'confirmed');
+  // [0.64, 0.6, 0.62, 0.65] → (0.62 + 0.64) / 2
+  assert.equal(rows[0].final_prob, 0.63);
+  assert.equal(rows[0].ev, Math.round((1.81 * 0.63 - 1) * 1000) / 1000);
+});
+
+test('reconcile: fără dosar validat nu se votează, oricât de unanimi', () => {
+  const dossier = validateDossier(['a'], [validator('v1'), validator('v2', { sources: ['scores24'] }), validator('v3')]);
+  const { rows } = reconcile([pick], [
+    vote('a1', { 'Corners Over 9.5': 0.8 }), vote('a2', { 'Corners Over 9.5': 0.8 }), vote('a3', { 'Corners Over 9.5': 0.8 }),
+  ], { dossier });
+  assert.equal(rows[0].verdict, 'not_validated');
+  assert.match(rows[0].reason, /incomplete/);
+});
+
+test('reconcile: susținerea se măsoară față de pragul cotei', () => {
+  // la 1.81 pragul e 55.2%: 0.54 nu susține
+  const half = reconcile([pick], [
+    vote('a1', { 'Corners Over 9.5': 0.6 }), vote('a2', { 'Corners Over 9.5': 0.54 }), vote('a3', { 'Corners Over 9.5': 0.52 }),
+  ], { dossier: okDossier() });
+  assert.equal(half.rows[0].verdict, 'half_stake');
+  const none = reconcile([pick], [
+    vote('a1', { 'Corners Over 9.5': 0.5 }), vote('a2', { 'Corners Over 9.5': 0.45 }), vote('a3', { 'Corners Over 9.5': 0.4 }),
+  ], { dossier: okDossier() });
+  assert.equal(none.rows[0].verdict, 'dropped');
+});
+
+test('reconcile: prea puține voturi → insufficient_votes', () => {
+  const { rows } = reconcile([pick], [vote('a1', { 'Corners Over 9.5': 0.7 }), vote('a2', {})], { dossier: okDossier() });
+  assert.equal(rows[0].verdict, 'insufficient_votes');
+});
+
+test('reconcile: sugestiile votanților cer ≥2 voturi, meci validat, și nu dublează pick-urile noastre', () => {
+  const dossier = { ...okDossier('a'), ...validateDossier(['b'], [validator('v1', { slug: 'b', sources: [] })]) };
+  const { panel_suggestions: s } = reconcile([pick], [
+    { voter: 'a1', predictions: [{ slug: 'a', probs: { 'Under 4.5': 0.88 }, picks: ['Under 4.5', 'Corners Over 9.5'] }, { slug: 'b', probs: {}, picks: ['1'] }] },
+    { voter: 'a2', predictions: [{ slug: 'a', probs: { 'Under 4.5': 0.86 }, picks: ['Under 4.5'] }, { slug: 'b', probs: {}, picks: ['1'] }] },
+    vote('a3', { 'BTTS No': 0.6 }, { picks: ['BTTS No'] }),
+  ], { dossier });
+  assert.equal(s.length, 1);
+  assert.equal(s[0].selection, 'Under 4.5');
+  assert.deepEqual(s[0].voters, ['a1', 'a2']);
+  assert.equal(s[0].median_prob, 0.87);
+});
+
+test('buildSafeSlip: biletul din 9 dec (4 leguri ≥80%) ajunge la ~2.13', () => {
+  const legs = [
+    { slug: 'kolos', selection: 'Under 3.5', prob: 0.78, odds: 1.33 }, // sub 80% → nu intră
+    { slug: 'slovan', selection: 'Under 4.5', prob: 0.87, odds: 1.21 },
+    { slug: 'lask', selection: 'Over 1.5', prob: 0.88, odds: 1.15 },
+    { slug: 'psv', selection: 'Over 1.5', prob: 0.89, odds: 1.15 },
+    { slug: 'x', selection: 'Over 1.5', prob: 0.85, odds: 1.12 },
+  ];
+  const { slip } = buildSafeSlip(legs);
+  assert.ok(slip);
+  assert.ok(!slip.legs.some((l) => l.slug === 'kolos'));
+  assert.ok(slip.odds >= 1.6 && slip.odds <= 2.3);
+  const prob = slip.legs.reduce((p, l) => p * l.prob, 1);
+  assert.equal(slip.prob, Math.round(prob * 1000) / 1000);
+});
+
+test('buildSafeSlip: un leg sub cota corectă nu intră, oricât de „sigur"', () => {
+  const { slip, reason } = buildSafeSlip([
+    { slug: 'a', selection: 'Over 0.5', prob: 0.93, odds: 1.03 }, // sub minLegOdds
+    { slug: 'b', selection: '1', prob: 0.82, odds: 1.15 },        // 0.943 < 0.98
+  ]);
+  assert.equal(slip, null);
+  assert.match(reason, /Nu forțez/);
+});
+
+test('buildSafeSlip: un singur leg per meci', () => {
+  const { slip } = buildSafeSlip([
+    { slug: 'a', selection: 'Over 1.5', prob: 0.85, odds: 1.25 },
+    { slug: 'a', selection: 'Under 4.5', prob: 0.85, odds: 1.25 },
+    { slug: 'b', selection: 'Over 1.5', prob: 0.85, odds: 1.3 },
+  ]);
+  assert.equal(new Set(slip.legs.map((l) => l.slug)).size, slip.legs.length);
+});
+
+test('settleCount: Betis–Como 9 dec — oficial 11 cornere, FotMob 6 → câștigat, cu diferența raportată', () => {
+  const r = settleCount({ official: 11, others: [{ source: 'fotmob', value: 6 }], line: 8.5, side: 'Over' });
+  assert.equal(r.verdict, 'won');
+  assert.equal(r.mismatches.length, 1);
+  assert.match(r.reason, /fotmob 6/);
+});
+
+test('settleCount: fără statistică oficială nu dă verdict', () => {
+  const r = settleCount({ official: null, others: [{ source: 'fotmob', value: 6 }], line: 8.5, side: 'Over' });
+  assert.equal(r.verdict, 'unresolved');
+});
+
+test('settleCount: Sub pe linie', () => {
+  assert.equal(settleCount({ official: 3, line: 3.5, side: 'Under' }).verdict, 'won');
+  assert.equal(settleCount({ official: 4, line: 3.5, side: 'Under' }).verdict, 'lost');
+});

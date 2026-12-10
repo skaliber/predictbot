@@ -596,6 +596,111 @@ promovează nimic** — scores24 nu e validat pe istoricul nostru.
   contra modelului, știrile de pe scores24 sunt primul loc de verificat. Dacă
   n-ai găsit nimic relevant, spune explicit.
 
+## Pasul 3d — panelul de review: date validate, vot orb, apoi decizia
+
+Cerința utilizatorului (10 dec 2026), după ce am raportat greșit Betis–Como
+cornere Peste 8.5 (citisem un bloc parțial FotMob 4–2, oficial 6–5): **nicio
+cifră nu trece pe o singură citire.** Înainte de prezentare rulezi trei etape,
+cu agenți separați (tool-ul `Agent`, lansați în paralel, în același mesaj).
+Regulile de împăcare sunt cod testat (`src/bot/reviewPanel.js`,
+`tests/reviewPanel.test.js`), nu judecată din prompt.
+
+**Ce intră:** scrii `data/external/picks-<data>.json`, o listă
+`[{ slug, selection, prob, odds, label }]`, cu `prob` ca fracție. Pune în ea:
+- pick-urile de valoare din sită, cu probabilitatea verificată (pe goluri, cea
+  mai prudentă dintre motor și calculul propriu);
+- candidații siguri: liniile cu șansă ≥ 80% pe meciurile verificate (Peste 1.5,
+  Sub 3.5/4.5, dublă șansă), cu cota reală. Fără ei, biletul sigur nu are din
+  ce să se compună.
+
+Selecțiile se scriu ca în motor: `1`, `X`, `2`, `1X`, `X2`, `Over 2.5`,
+`Under 4.5`, `BTTS Yes`, `Corners Over 9.5`, `Cards Under 4.5`.
+
+### Etapa 1 — review de date (3 validatori)
+
+Fiecare validator primește **doar lista de slug-uri**. Nu primește raportul
+nostru și nici pick-urile. Reia el însuși, pe fiecare meci, **toate** sursele
+din `REQUIRED_SOURCES`:
+
+- PredictCamp: `/matches/{slug}`, `/models`, `/context`, `/granular-stats`,
+  `/corner-card-trends`;
+- MCP: `get_team_stats` și `get_team_standings` pe ambele echipe;
+- scores24, cu browserul și `scores24-extract.js`;
+- FotMob, cu browserul și `fotmob-extract.js`;
+- presa: MCP `search_news` plus știrile de pe scores24 și FotMob.
+
+5DollarFootballAPI și PlayerElo se citesc din cache, nu se cer din nou: au cote
+de cereri mici. Apoi validatorul compară cu `data/external/*-<data>.json` și cu
+`detail.json` și scrie `review-<data>-v<N>.json`:
+
+```json
+{ "validator": "v1",
+  "matches": [{ "slug": "...", "sources_checked": ["predictcamp_match", "..."],
+    "data_checks": [{ "field": "absences_home", "ours": "Salah apt", "found": "Salah OUT",
+                      "source": "fotmob", "severity": "blocking" }] }] }
+```
+
+- `blocking` = o cifră sau o știre care schimbă probabilitatea unui pick: lot,
+  absență, scor, statistică, cotă mutată ≥ 5pp, meci amânat. `minor` = restul.
+- `sources_checked` listează doar ce a deschis efectiv. Dacă a eșuat o sursă,
+  nu o trece: meciul rămâne `incomplete` și se reia, nu se presupune.
+
+După validatori: `node scripts/reviewPanel.js --date=<data> --markdown`. Un meci
+`disputed` îl lămurești tu din **sursa primară**: întâi statistica oficială
+PredictCamp, apoi comunicatul clubului sau echipa oficială. Notezi în
+`review-<data>-resolutions.json`
+(`[{ slug, field, resolved_value, source, note }]`). Un meci `incomplete` se
+trimite din nou validatorului care a sărit sursa. Niciun meci nu trece la vot
+fără `validated`.
+
+### Etapa 2 — vot orb (3 votanți)
+
+Alți trei agenți, lansați în paralel, primesc fiecare **dosarul validat**:
+datele, plus disputele rezolvate. Nu primesc pick-urile noastre, nu primesc
+voturile celorlalți și nu știu că mai votează și alții. Fiecare scrie
+`vote-<data>-a<N>.json`:
+
+```json
+{ "voter": "a1",
+  "predictions": [{ "slug": "...", "probs": { "1": 0.48, "X": 0.27, "2": 0.25, "Over 1.5": 0.78,
+     "Over 2.5": 0.52, "Over 3.5": 0.28, "BTTS Yes": 0.5, "Corners Over 9.5": 0.55,
+     "Cards Over 4.5": 0.45 }, "picks": ["Over 1.5"], "note": "2 rânduri, cu cifre" }] }
+```
+
+Grila e aceeași pentru toți, ca voturile să se poată compara. `picks` sunt
+alegerile lor proprii, inclusiv pe piețe pe care noi nu le-am ales.
+
+### Etapa 3 — decizia (tu, cu `reviewPanel`)
+
+`node scripts/reviewPanel.js --date=<data> --markdown`:
+
+- `confirmed`: majoritatea votanților dă peste pragul cotei (1/cotă). Probabilitatea
+  finală e **mediana** dintre noi și ei. Pe ea se recalculează EV-ul.
+- `half_stake`: o minoritate susține, deci miză pe jumătate sau rezervă.
+  `dropped`: nimeni nu susține. `not_validated`: datele nu au trecut etapa 1.
+- „Găsite de votanți, nu de noi” (≥ 2 votanți): nu se adaugă direct. Trec
+  întâi prin motor, `matchDetail` și pragul `minOdds`.
+- Prezinți în tabel și voturile, și motivul. Dacă votanții au schimbat
+  decizia, spui asta explicit.
+
+## Două pârghii: valoare și sigur
+
+Utilizatorul vrea **ambele** (10 dec 2026). Biletul de 4 leguri din 9 dec a
+intrat: Kolos Sub 3.5 @1.33, Slovan Sub 4.5 @1.21, LASK Peste 1.5 @1.15 și
+PSV Peste 1.5 @1.15, adică 2.13, fiecare leg peste 80%. Nu-l descuraja doar
+pentru că legurile au cote mici.
+
+- **Valoare**: simple sau duble pe pick-uri cu edge. Nu se grupează forțat în
+  bilete.
+- **Sigur**: `buildSafeSlip`, leguri `confirmed` cu șansă finală ≥ 80%, câte
+  unul per meci, compuse până la cota 1.6–2.3. Fiecare leg trebuie să fie cel
+  puțin pe zero (șansă × cotă ≥ 0.98): marja casei se înmulțește pe fiecare
+  leg, deci un leg sub cota corectă nu intră, oricât de „sigur” ar părea.
+  Arată șansa combinată și EV-ul, onest. Dacă nu ajunge la 1.6, spune-o: nu
+  forța.
+- La cash out: un bilet sigur pe drumul bun se păstrează. Cash out doar cu
+  motiv concret (Pasul 5).
+
 ## Piețele de goluri (Sub / Peste) — cum le alegi
 
 Pe 6 dec 2026, Lokomotiv Plovdiv – Levski Sub 2.5 @1.55 a fost cel mai bun
@@ -689,6 +794,12 @@ reverificările și anunță-l la fiecare**, ca să nu trebuiască să-și amint
      nu;
    - scorul legurilor deja jucate (`getMatch(slug).score_display`). Dacă un leg a
      pierdut, biletul e pierdut: spune-o scurt și nu mai verifica restul.
+   - **reglarea pe cifre** (cornere, cartonașe, goluri) se face doar din
+     statistica oficială PredictCamp (`/matches/{slug}/stats`), cu
+     `settleCount` din `src/bot/reviewPanel.js`. FotMob sau scores24 doar se
+     compară: dacă diferă, raportezi diferența. Fără statistica oficială,
+     verdictul e „nerezolvat”, nu câștigat sau pierdut. Pe 9 dec am anunțat
+     greșit Betis–Como cornere ca pierdut, din textul FotMob.
 3. **Cash out doar cu motiv concret**: rotație `heavy`, jucător-cheie scos din
    echipă, cotă mutată ≥ 5pp. Altfel, păstrează: cash out-ul include și el marja
    casei.

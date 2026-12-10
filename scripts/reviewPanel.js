@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+/**
+ * Panelul de review pentru /bets: dosarul validat (etapa 1), voturile oarbe
+ * (etapa 2) și decizia (etapa 3), plus biletul „sigur" din ce a trecut.
+ *
+ *   node scripts/reviewPanel.js --date=2026-12-10 [--dir=data/external] [--markdown]
+ *
+ * Citește din --dir:
+ *   picks-<data>.json              [{ slug, selection, prob, odds, label }] — pick-urile motorului
+ *   review-<data>-v*.json          validatorii (etapa 1)
+ *   review-<data>-resolutions.json disputele rezolvate din sursa primară (opțional)
+ *   vote-<data>-a*.json            votanții (etapa 2)
+ * Fără fișiere de vot, raportează doar starea dosarului.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { validateDossier, reconcile, buildSafeSlip } from '../src/bot/reviewPanel.js';
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => {
+  const [k, v] = a.replace(/^--/, '').split('=');
+  return [k, v ?? true];
+}));
+const date = args.date;
+if (!date) {
+  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD [--dir=data/external] [--markdown]');
+  process.exit(2);
+}
+const dir = args.dir ?? 'data/external';
+const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+const pickFiles = (re) => files.filter((f) => re.test(f)).sort().map(read);
+
+const picks = files.includes(`picks-${date}.json`) ? read(`picks-${date}.json`) : [];
+const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`));
+const resolutions = files.includes(`review-${date}-resolutions.json`) ? read(`review-${date}-resolutions.json`) : [];
+const votes = pickFiles(new RegExp(`^vote-${date}-a\\d+\\.json$`));
+
+const slugs = [...new Set([...picks.map((p) => p.slug), ...validators.flatMap((v) => (v.matches ?? []).map((m) => m.slug))])];
+const dossier = validateDossier(slugs, validators, { resolutions });
+const decision = votes.length ? reconcile(picks, votes, { dossier }) : { rows: [], panel_suggestions: [] };
+
+const safeLegs = decision.rows
+  .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.odds) && r.final_prob !== null)
+  .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, odds: r.odds }));
+const safe = buildSafeSlip(safeLegs);
+
+const out = {
+  date,
+  stage: !validators.length ? 'awaiting_validators' : !votes.length ? 'awaiting_votes' : 'decided',
+  counts: { picks: picks.length, validators: validators.length, votes: votes.length },
+  dossier, decision, safe_slip: safe,
+};
+
+if (!args.markdown) {
+  process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
+} else {
+  const pct = (x) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`);
+  const L = [`## Panel de review — ${date} (${out.stage})`, ''];
+  L.push(`Validatori: ${validators.length} · votanți: ${votes.length} · pick-uri: ${picks.length}`, '');
+  L.push('### Etapa 1 — dosarul de date', '', '| Meci | Stare | Detaliu |', '|---|---|---|');
+  for (const [slug, d] of Object.entries(dossier)) L.push(`| ${slug} | ${d.status} | ${d.reason} |`);
+  if (votes.length) {
+    L.push('', '### Etapa 2–3 — vot orb și decizie', '', '| Meci | Pick | Cotă | Noi | Votanți | Final | EV | Verdict |', '|---|---|---|---|---|---|---|---|');
+    for (const r of decision.rows) {
+      L.push(`| ${r.slug} | ${r.label} | ${r.odds ?? '—'} | ${pct(r.our_prob)} | ${r.votes.map((b) => `${b.voter} ${pct(b.prob)}`).join(', ')} | ${pct(r.final_prob)} | ${r.ev === null ? '—' : `${(r.ev * 100).toFixed(1)}%`} | **${r.verdict}** — ${r.reason} |`);
+    }
+    if (decision.panel_suggestions.length) {
+      L.push('', '**Găsite de votanți, nu de noi** (trec întâi prin motor și pragul de cotă):');
+      for (const s of decision.panel_suggestions) L.push(`- ${s.slug}: ${s.selection} — ${s.voters.join(', ')}, median ${pct(s.median_prob)}`);
+    }
+    L.push('', '### Biletul sigur (leguri ≥ 80%, fiecare la cotă corectă)');
+    L.push(safe.slip
+      ? `${safe.slip.legs.map((l) => `${l.label} @${l.odds}`).join(' + ')} → cotă ${safe.slip.odds}, șansă ${pct(safe.slip.prob)}, EV ${safe.slip.ev_pct}%`
+      : `_${safe.reason}_`);
+  }
+  process.stdout.write(`${L.join('\n')}\n`);
+}

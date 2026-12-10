@@ -1,0 +1,294 @@
+/**
+ * Panelul de review, în trei etape, fiecare cu agenți separați:
+ *
+ *  1. REVIEW DE DATE — trei validatori reiau, fiecare singur, datele din TOATE
+ *     sursele (REQUIRED_SOURCES) și raportează ce diferă de raportul nostru.
+ *     Un meci trece mai departe doar cu acoperire completă la toți și fără
+ *     dispute blocante nerezolvate (validateDossier).
+ *  2. VOT ORB — trei votanți primesc dosarul validat și votează fiecare
+ *     separat, fără să vadă pick-urile noastre sau voturile celorlalți.
+ *  3. DECIZIA NOASTRĂ — reconcile: mediana dintre noi și votanți, majoritate
+ *     față de pragul cotei, plus sugestiile lor care nu erau la noi.
+ *
+ * Lecția din 9 dec 2026: am raportat Betis–Como cornere Peste 8.5 ca pierdut,
+ * dintr-un bloc parțial de statistici citit de pe FotMob (4–2). Oficial erau
+ * 6–5. O singură sursă, citită o singură dată, a trecut fără control.
+ *
+ * Fișiere: data/external/review-<data>-v<N>.json (validatori),
+ * vote-<data>-a<N>.json (votanți), review-<data>-resolutions.json.
+ * Probabilitățile sunt fracții (0–1); procentele (0–100) se convertesc o dată.
+ */
+
+const round3 = (x) => Math.round(x * 1000) / 1000;
+
+/** Acceptă și procente: 64 → 0.64. */
+export function asFraction(p) {
+  if (!Number.isFinite(p)) return null;
+  const f = p > 1 ? p / 100 : p;
+  return f >= 0 && f <= 1 ? f : null;
+}
+
+/**
+ * Probabilitatea unei selecții din grila unui reviewer. Completează din
+ * complement când reviewerul a dat doar partea opusă (Sub = 1 − Peste pe
+ * aceeași linie, BTTS Nu = 1 − BTTS Da, 1X = 1 + X).
+ */
+export function probFor(probs, selection) {
+  if (!probs || !selection) return null;
+  const direct = asFraction(probs[selection]);
+  if (direct !== null) return direct;
+
+  const ou = /^(.*?)(Over|Under) (\d+(?:\.\d+)?)$/.exec(selection);
+  if (ou) {
+    const [, prefix, side, line] = ou;
+    const other = asFraction(probs[`${prefix}${side === 'Over' ? 'Under' : 'Over'} ${line}`]);
+    return other === null ? null : round3(1 - other);
+  }
+  if (selection === 'BTTS Yes' || selection === 'BTTS No') {
+    const other = asFraction(probs[selection === 'BTTS Yes' ? 'BTTS No' : 'BTTS Yes']);
+    return other === null ? null : round3(1 - other);
+  }
+  const dc = { '1X': ['1', 'X'], X2: ['X', '2'], 12: ['1', '2'] }[selection];
+  if (dc) {
+    const parts = dc.map((k) => asFraction(probs[k]));
+    return parts.every((x) => x !== null) ? round3(parts[0] + parts[1]) : null;
+  }
+  return null;
+}
+
+export function median(xs) {
+  const s = xs.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!s.length) return null;
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/**
+ * ETAPA 1 — review de date. Sursele pe care fiecare validator trebuie să le
+ * fi reluat EL ÎNSUȘI, pe fiecare meci. Un validator care doar recitește
+ * raportul nostru nu verifică nimic. Pentru 5DollarFootballAPI și PlayerElo
+ * (cote orare/lunare mici) se verifică răspunsul brut din cache, nu se cere
+ * din nou: de aceea nu sunt obligatorii, dar se raportează când sunt citite.
+ */
+export const REQUIRED_SOURCES = [
+  'predictcamp_match',              // GET /matches/{slug}: ora, statusul, market_odds
+  'predictcamp_models',             // /models: Poisson, DC, MC, Elo, ensemble, single_source
+  'predictcamp_context',            // /context: H2H, formă, absențe
+  'predictcamp_granular',           // /granular-stats: Peste/Sub, BTTS, goluri pe minut
+  'predictcamp_corner_card_trends', // /corner-card-trends (și „eligible: false" contează ca verificat)
+  'predictcamp_team_stats',         // MCP get_team_stats + get_team_standings, ambele echipe
+  'scores24',                       // predicția, cotele #odds, absențele
+  'fotmob',                         // ultimul XI / echipa oficială, accidentări
+  'news',                           // presă: MCP search_news + scores24/FotMob
+];
+
+/** Ce surse lipsesc din ce a declarat validatorul că a verificat. */
+export function coverageGaps(sourcesChecked) {
+  const have = new Set(sourcesChecked ?? []);
+  return REQUIRED_SOURCES.filter((s) => !have.has(s));
+}
+
+/**
+ * Dosarul validat: un meci trece la vot doar dacă TOȚI validatorii au acoperit
+ * toate sursele și nu rămâne nicio dispută blocantă nerezolvată.
+ *
+ * validator: { validator: "v1", matches: [{ slug, sources_checked: [...],
+ *              data_checks: [{ field, ours, found, source, severity: "blocking"|"minor" }] }] }
+ * resolutions: [{ slug, field, resolved_value, source, note }] — orchestratorul
+ *   recitește sursa primară (statistica oficială PredictCamp întâi) și notează aici.
+ */
+export function validateDossier(slugs, validators, { resolutions = [] } = {}) {
+  const resolved = new Set(resolutions.map((r) => `${r.slug}|${r.field}`));
+  const out = {};
+  for (const slug of slugs) {
+    const per = validators.map((v) => {
+      const m = (v.matches ?? []).find((x) => x.slug === slug);
+      return {
+        validator: v.validator,
+        missing_sources: m ? coverageGaps(m.sources_checked) : [...REQUIRED_SOURCES],
+        checks: (m?.data_checks ?? []).map((c) => ({ validator: v.validator, ...c })),
+      };
+    });
+    const incomplete = per.filter((p) => p.missing_sources.length);
+    const checks = per.flatMap((p) => p.checks);
+    const openDisputes = checks.filter((c) => c.severity === 'blocking' && !resolved.has(`${slug}|${c.field}`));
+
+    let status;
+    let reason;
+    if (!validators.length) {
+      status = 'incomplete'; reason = 'niciun validator';
+    } else if (incomplete.length) {
+      status = 'incomplete';
+      reason = incomplete.map((p) => `${p.validator} fără ${p.missing_sources.join(', ')}`).join('; ') + ' — se reia validarea';
+    } else if (openDisputes.length) {
+      status = 'disputed';
+      reason = openDisputes.map((d) => `${d.field}: noi ${d.ours}, ${d.validator} ${d.found} (${d.source})`).join('; ') + ' — se lămurește din sursa primară';
+    } else {
+      status = 'validated';
+      reason = `${validators.length}/${validators.length} validatori, toate sursele` +
+        (checks.length ? `; ${checks.length} diferențe minore/rezolvate` : '');
+    }
+    out[slug] = { status, reason, checks, resolutions: resolutions.filter((r) => r.slug === slug) };
+  }
+  return out;
+}
+
+/**
+ * Un votant susține pick-ul dacă îi dă o șansă peste pragul de rentabilitate
+ * al cotei (sau peste 50% când nu avem cotă).
+ */
+function supports(prob, odds) {
+  const bar = Number.isFinite(odds) && odds > 1 ? 1 / odds : 0.5;
+  return prob >= Math.max(0.5, bar);
+}
+
+/**
+ * ETAPA 2 + 3 — votul orb și decizia. Votanții primesc doar dosarul validat
+ * (fără pick-urile noastre și fără voturile celorlalți) și dau probabilități
+ * pe grila de piețe plus propriile alegeri. Aici se împacă determinist cu
+ * pick-urile motorului.
+ *
+ * vote: { voter: "a1", predictions: [{ slug, probs: {...}, picks: [...], note }] }
+ *
+ * @param {{ slug, selection, prob, odds?, label? }[]} picks  prob = fracție
+ * @param {object[]} votes
+ * @param {{ dossier?: object, minVotes?: number }} opts
+ */
+export function reconcile(picks, votes, { dossier = null, minVotes = 2 } = {}) {
+  const rows = picks.map((pick) => {
+    const d = dossier?.[pick.slug];
+    const ballots = votes.map((v) => {
+      const pred = (v.predictions ?? []).find((p) => p.slug === pick.slug);
+      const prob = pred ? probFor(pred.probs, pick.selection) : null;
+      return { voter: v.voter, prob, supports: prob === null ? null : supports(prob, pick.odds) };
+    });
+    const voted = ballots.filter((b) => b.prob !== null);
+    const yes = voted.filter((b) => b.supports).length;
+
+    const ours = asFraction(pick.prob);
+    const finalProb = median([ours, ...voted.map((b) => b.prob)]);
+    const ev = Number.isFinite(pick.odds) && finalProb !== null ? round3(pick.odds * finalProb - 1) : null;
+
+    let verdict;
+    let reason;
+    if (dossier && d?.status !== 'validated') {
+      verdict = 'not_validated';
+      reason = `datele nu sunt validate (${d?.status ?? 'lipsă din dosar'}${d?.reason ? `: ${d.reason}` : ''}) — nu se votează`;
+    } else if (voted.length < minVotes) {
+      verdict = 'insufficient_votes';
+      reason = `doar ${voted.length} voturi din ${votes.length} — nu poate fi SAFE`;
+    } else if (yes * 2 > voted.length) {
+      verdict = 'confirmed';
+      reason = `${yes}/${voted.length} votanți îl susțin`;
+    } else if (yes >= 1) {
+      verdict = 'half_stake';
+      reason = `doar ${yes}/${voted.length} votanți îl susțin — miză pe jumătate sau rezervă`;
+    } else {
+      verdict = 'dropped';
+      reason = `niciun votant nu îl susține (0/${voted.length})`;
+    }
+
+    return {
+      slug: pick.slug, selection: pick.selection, label: pick.label ?? pick.selection, odds: pick.odds ?? null,
+      our_prob: ours, votes: ballots, final_prob: finalProb === null ? null : round3(finalProb),
+      ev, verdict, reason,
+    };
+  });
+
+  // Ce au ales votanții independent și nu era la noi: ≥2 votanți pe aceeași
+  // selecție, pe meciuri validate. Nu se adaugă automat — trece întâi prin
+  // motor și prin pragul de cotă.
+  const ourKeys = new Set(picks.map((p) => `${p.slug}|${p.selection}`));
+  const tally = new Map();
+  for (const v of votes) {
+    for (const p of v.predictions ?? []) {
+      if (dossier && dossier[p.slug]?.status !== 'validated') continue;
+      for (const sel of new Set(p.picks ?? [])) {
+        const key = `${p.slug}|${sel}`;
+        if (ourKeys.has(key)) continue;
+        const t = tally.get(key) ?? { slug: p.slug, selection: sel, voters: [], probs: [] };
+        t.voters.push(v.voter);
+        const pr = probFor(p.probs, sel);
+        if (pr !== null) t.probs.push(pr);
+        tally.set(key, t);
+      }
+    }
+  }
+  const panelSuggestions = [...tally.values()]
+    .filter((t) => t.voters.length >= 2)
+    .map((t) => ({ ...t, median_prob: t.probs.length ? round3(median(t.probs)) : null }))
+    .sort((a, b) => b.voters.length - a.voters.length || (b.median_prob ?? 0) - (a.median_prob ?? 0));
+
+  return { rows, panel_suggestions: panelSuggestions };
+}
+
+/**
+ * Pârghia „sigur": un bilet din leguri cu șansă mare (≥ 80% implicit), fiecare
+ * la cotă cel puțin corectă, compus până la cota țintă. Exemplul de pe
+ * 9 dec 2026: Kolos Sub 3.5 @1.33, Slovan Sub 4.5 @1.21, LASK Peste 1.5 @1.15,
+ * PSV Peste 1.5 @1.15 → 2.13, toate peste 80%, a intrat.
+ *
+ * Marja casei se înmulțește pe fiecare leg, deci legul trebuie să fie cel puțin
+ * pe zero (prob × cotă ≥ 1 − toleranță). Un leg sub prag nu intră, oricât de
+ * „sigur" ar părea.
+ *
+ * @param {{ slug, selection, prob, odds, label? }[]} legs  prob = fracție, deja împăcată cu panelul
+ */
+export function buildSafeSlip(legs, {
+  minLegProb = 0.8, minLegOdds = 1.1, targetOdds = [1.6, 2.3], maxLegs = 5, evTolerance = 0.02,
+} = {}) {
+  const seen = new Set();
+  const pool = legs
+    .map((l) => ({ ...l, prob: asFraction(l.prob) }))
+    .filter((l) => l.prob !== null && Number.isFinite(l.odds))
+    .filter((l) => l.prob >= minLegProb && l.odds >= minLegOdds && l.prob * l.odds >= 1 - evTolerance)
+    .sort((a, b) => b.prob * b.odds - a.prob * a.odds || b.prob - a.prob)
+    .filter((l) => (seen.has(l.slug) ? false : seen.add(l.slug)));
+
+  const chosen = [];
+  let odds = 1;
+  for (const l of pool) {
+    if (chosen.length >= maxLegs || odds >= targetOdds[0]) break;
+    if (odds * l.odds > targetOdds[1]) continue;
+    chosen.push(l);
+    odds *= l.odds;
+  }
+  if (odds < targetOdds[0]) {
+    return { slip: null, reason: `doar ${pool.length} leguri ≥ ${Math.round(minLegProb * 100)}% la cotă corectă — nu ajung la ${targetOdds[0]}. Nu forțez.` };
+  }
+  const prob = chosen.reduce((p, l) => p * l.prob, 1);
+  return {
+    slip: {
+      legs: chosen,
+      odds: Math.round(odds * 100) / 100,
+      prob: round3(prob),
+      ev_pct: Math.round((odds * prob - 1) * 1000) / 10,
+    },
+    reason: null,
+  };
+}
+
+/**
+ * Reglarea unui pariu pe cifre (cornere, cartonașe, goluri). Sursa de verdict
+ * e statistica oficială PredictCamp (/matches/{slug}/stats). Celelalte surse
+ * doar se compară: o diferență se raportează, nu se alege „cifra care pare bună".
+ *
+ * @param {{ official: number|null, others?: { source: string, value: number }[], line: number, side: 'Over'|'Under' }} a
+ */
+export function settleCount({ official, others = [], line, side }) {
+  const mismatches = others.filter((o) => Number.isFinite(o.value) && o.value !== official);
+  if (!Number.isFinite(official)) {
+    return { verdict: 'unresolved', reason: 'lipsește statistica oficială — nu dau verdict din surse secundare', mismatches };
+  }
+  const won = side === 'Over' ? official > line : official < line;
+  return {
+    verdict: won ? 'won' : 'lost',
+    value: official,
+    reason: mismatches.length
+      ? `oficial ${official}; diferă: ${mismatches.map((m) => `${m.source} ${m.value}`).join(', ')} (de verificat sursa)`
+      : `oficial ${official}`,
+    mismatches,
+  };
+}
+
+export default { validateDossier, reconcile, buildSafeSlip, probFor, median, asFraction, coverageGaps, settleCount, REQUIRED_SOURCES };
