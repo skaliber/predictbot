@@ -39,8 +39,8 @@ test('matchCells: ora, liga, numele; fără index → numele din etichetă, apoi
   assert.equal(x.name, 'Celje – Olympiacos');
   assert.equal(x.when, '—');
   assert.equal(x.league, '—');
-  assert.equal(matchCells('nu-e', idx).name, 'nu-e');
-  assert.equal(matchCells('nu-e', null, 'Under 4.5').name, 'nu-e', 'eticheta fără „:" nu e un nume de meci');
+  assert.equal(matchCells('nu-e', idx).name, 'Nu E');
+  assert.equal(matchCells('nu-e', null, 'Under 4.5').name, 'Nu E', 'eticheta fără „:" nu e un nume de meci');
   assert.equal(matchCells('nu-e', null, 'Celje – Olympiacos: Scor 2:1').name, 'Celje – Olympiacos', 'selecția cu „:" nu intră în nume');
 });
 
@@ -70,4 +70,12 @@ test('mdCell: „|" scăpat, rând nou → spațiu, gol → „—"', () => {
   assert.equal(mdCell(null), '—');
   assert.equal(mdCell(0), '0');
   assert.equal(leagueLabel("Ligat ha'Al"), 'Israel – Ligat HaAl');
+});
+
+test('slugName: nume lizibil din slug, fără dată; gol → „—"', async () => {
+  const { slugName } = await import('../src/lib/matchInfo.js');
+  assert.equal(slugName('europa-league-nk-celje-vs-olympiacos-2026-12-10'), 'Europa League Nk Celje – Olympiacos');
+  assert.equal(slugName('ghost-slug'), 'Ghost Slug');
+  assert.equal(slugName(''), '—');
+  assert.equal(slugName(undefined), '—');
 });

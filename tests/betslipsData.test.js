@@ -304,7 +304,8 @@ test('matchDetail --markdown: endpoint picat apare ca „eroare", granular arat�
     assert.match(row, /over_2_5 63\.4% \(brut 80%\)/);
     assert.match(row, /eroare: totals UPSTREAM_DOWN/);
     assert.ok(!/\| \? \|/.test(out), 'slug lipsă nu se afișează ca „?"');
-    assert.match(out, /\| lipsa \| eroare: nu e în raport/);
+    assert.match(out, /\| Lipsa \| eroare: nu e în raport/);
+    assert.ok(!/\| lipsa \|/.test(out), "slug-ul brut nu apare ca nume");
   } finally { server.close(); }
 });
 

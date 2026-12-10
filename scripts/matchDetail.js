@@ -32,7 +32,7 @@ import { granularFreq } from '../src/bot/screening.js';
 import { granularSheet, granularCheck, safeCandidates } from '../src/bot/granularSheet.js';
 import { fallbackGranular, formForMatch } from '../src/bot/granularFallback.js';
 import { cornerInput } from '../src/models/corners.js';
-import { kickoffRo, leagueLabel, mdCell } from '../src/lib/matchInfo.js';
+import { kickoffRo, leagueLabel, mdCell, slugName } from '../src/lib/matchInfo.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -176,6 +176,8 @@ if (args.markdown) {
   // Ora (RO) și liga în față, la fiecare rând: utilizatorul caută meciul la casă după ele.
   // Un „|" în numele ligii ar rupe coloanele.
   const when = (d) => `${kickoffRo(d.match?.kickoff)} | ${mdCell(leagueLabel(d.match?.league))}`;
+  // Numele meciului: niciodată slug-ul brut; „|" din nume sau din texte nu rupe coloanele.
+  const nameOf = (slug, d) => mdCell(d.match?.home && d.match?.away ? `${d.match.home} – ${d.match.away}` : slugName(slug));
   // Cronologic, ca orice tabel cu meciuri; fără oră la final.
   const t = (d) => Date.parse(d.match?.kickoff ?? '') || Infinity;
   const rows = Object.entries(out.matches).sort(([, a], [, b]) => t(a) - t(b));
@@ -187,8 +189,7 @@ if (args.markdown) {
   };
   for (const [slug, d] of rows) {
     if (d.error) {
-      const name = d.match ? `${d.match.home} – ${d.match.away}` : slug;
-      L.push(`| ${when(d)} | ${name} | eroare: ${d.error} | | | | | | |`);
+      L.push(`| ${when(d)} | ${nameOf(slug, d)} | ${mdCell(`eroare: ${d.error}`)} | | | | | | |`);
       continue;
     }
     const f = d.favourite ? `${d.favourite.side} ${Math.round(d.favourite.prob * 100)}%` : '—';
@@ -211,20 +212,20 @@ if (args.markdown) {
     const h2h = d.h2h ? `${d.h2h.record} (n=${d.h2h.n}, P2.5 ${d.h2h.over25_pct}%)` : (errCell(d, 'context') ?? '—');
     const form = (d.form ? `${d.form.home} / ${d.form.away}` : (errCell(d, 'context') ?? '? / ?'))
       + (d.form_fallback ? ` (scores24 ppg ${d.form_fallback.home_ppg ?? '?'} / ${d.form_fallback.away_ppg ?? '?'})` : '');
-    L.push(`| ${when(d)} | ${d.match.home} – ${d.match.away} | ${f} | ${ov} | ${h2h} | ${form} | ${gr} | ${tg} | ${fh} |`);
+    L.push(`| ${when(d)} | ${nameOf(slug, d)} | ${f} | ${mdCell(ov)} | ${mdCell(h2h)} | ${mdCell(form)} | ${mdCell(gr)} | ${mdCell(tg)} | ${mdCell(fh)} |`);
     const other = errCell(d, 'models', 'trends');
-    if (other) L.push(`| ${when(d)} | ↳ ${d.match.home} – ${d.match.away} | ${other} | | | | | | |`);
+    if (other) L.push(`| ${when(d)} | ↳ ${nameOf(slug, d)} | ${mdCell(other)} | | | | | | |`);
   }
   // A doua tabelă: fișa granular completă, pe meci.
   L.push('', '### Granular complet', '',
     '| Ora (RO) | Liga | Meci | Sursă | Pe teren (G acasă / O deplasare) | Formă ppg | Clasament | Pick motor vs granular | Linii frecvente (≥85%, Wilson ≥65) | Atenție |',
     '|---|---|---|---|---|---|---|---|---|---|');
-  for (const [, d] of rows) {
+  for (const [slug, d] of rows) {
     if (d.error || !d.match) continue;
     const gs = d.granular_sheet;
     const src = { predictcamp: 'PredictCamp', scores24: 'scores24 (brut)', predictcamp_one_sided: '⚠️ PredictCamp unilateral', none: '⚠️ lipsă' }[d.granular_source] ?? d.granular_source;
     if (!gs || !gs.markets || !Object.keys(gs.markets).length) {
-      L.push(`| ${when(d)} | ${d.match.home} – ${d.match.away} | ${src} | ${errCell(d, 'granular') ?? 'fără granular'}${d.granular_fallback_note ? ` — ${d.granular_fallback_note}` : ''} | | | | | |`);
+      L.push(`| ${when(d)} | ${nameOf(slug, d)} | ${mdCell(src)} | ${mdCell(`${errCell(d, 'granular') ?? 'fără granular'}${d.granular_fallback_note ? ` — ${d.granular_fallback_note}` : ''}`)} | | | | | |`);
       continue;
     }
     const v = (x) => (x && Number.isFinite(x.scored_per_match) && Number.isFinite(x.conceded_per_match)
@@ -240,14 +241,15 @@ if (args.markdown) {
       : `${ck.selection} ${ck.entry ? `${ck.entry.freq_pct}%${ck.entry.calibrated ? '' : ' brut'}${iv(ck.entry)}, n=${ck.entry.n ?? '?'}` : 'lipsă'} vs ${d.engine_pick.prob_pct}% → ${ck.signals.map((x) => x.code.replace('GRANULAR_', '')).join(', ')}`;
     const safeL = d.granular_safe.map((x) => `${x.selection} ${x.freq_pct}%${x.calibrated ? '' : '*'} (≥${x.ci_low}, n=${x.n})`).join(', ') || '—';
     const warn = [...gs.warnings, ...(d.granular_fallback_note ? [d.granular_fallback_note] : [])];
-    L.push(`| ${when(d)} | ${d.match.home} – ${d.match.away} | ${src} | ${v(gs.home_at_home)} / ${v(gs.away_away)} | ${ppg} | ${tbl} | ${pick} | ${safeL} | ${warn.join('; ') || '—'} |`);
+    L.push(`| ${when(d)} | ${nameOf(slug, d)} | ${mdCell(src)} | ${v(gs.home_at_home)} / ${v(gs.away_away)} | ${ppg} | ${mdCell(tbl)} | ${mdCell(pick)} | ${mdCell(safeL)} | ${mdCell(warn.join('; ') || '—')} |`);
   }
   if (out.granular_needs_fallback.length) {
     // Cele deja căutate (found:false) se reiau la start − 55 min; restul cer extragerea.
     const tried = out.granular_needs_fallback.filter((s) => /^scores24 negăsit/.test(out.matches[s]?.granular_fallback_note ?? ''));
     const todo = out.granular_needs_fallback.filter((s) => !tried.includes(s));
-    if (todo.length) L.push('', `**Fără granular utilizabil (cere extragerea scores24):** ${todo.join(', ')}`);
-    if (tried.length) L.push('', `**Negăsite pe scores24 (reîncearcă la start − 55 min):** ${tried.join(', ')}`);
+    const names = (xs) => xs.map((s) => nameOf(s, out.matches[s] ?? {})).join(', ');
+    if (todo.length) L.push('', `**Fără granular utilizabil (cere extragerea scores24):** ${names(todo)} _(slug-urile în JSON, \`granular_needs_fallback\`)_`);
+    if (tried.length) L.push('', `**Negăsite pe scores24 (reîncearcă la start − 55 min):** ${names(tried)}`);
   }
   L.push('', '`*` = frecvență brută (necalibrată). Liniile frecvente NU sunt pick-uri: trec prin calculul propriu, cotă (`minOdds`) și panel.');
   process.stdout.write(`${L.join('\n')}\n`);

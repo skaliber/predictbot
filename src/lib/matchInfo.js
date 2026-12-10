@@ -82,14 +82,28 @@ export function matchIndex(...sources) {
 /**
  * Celulele „Ora (RO)", „Liga", „Meci" pentru un slug. Fără date în index,
  * numele vine din eticheta pick-ului („Home – Away: X2" → „Home – Away") sau
- * din slug, iar ora și liga rămân „—".
+ * din slug făcut lizibil (`slugName`), iar ora și liga rămân „—". Niciodată slug-ul brut.
  */
+/**
+ * Un nume lizibil din slug, când nu există altă sursă: data de la final iese,
+ * „-vs-" devine „ – ", cratimele devin spații, cuvintele încep cu majusculă.
+ * „europa-league-nk-celje-vs-olympiacos-2026-12-10" → „Europa League Nk Celje – Olympiacos".
+ * Prefixul ligii nu se poate separa sigur de gazdă, deci rămâne în nume.
+ */
+export function slugName(slug) {
+  if (typeof slug !== 'string' || !slug.trim()) return '—';
+  const words = (x) => x.split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+  const core = slug.replace(/-\d{4}-\d{2}-\d{2}$/, '');
+  const i = core.indexOf('-vs-');
+  return i > 0 ? `${words(core.slice(0, i))} – ${words(core.slice(i + 4))}` : words(core);
+}
+
 export function matchCells(slug, index, label) {
   const m = index?.get?.(slug);
   // Primul „: " separă meciul de selecție; selecția poate conține „:" (scor corect 2:1).
   const cut = typeof label === 'string' ? label.indexOf(': ') : -1;
   const fromLabel = cut > 0 ? label.slice(0, cut).trim() : null;
-  const name = m?.home && m?.away ? `${m.home} – ${m.away}` : fromLabel || slug || '—';
+  const name = m?.home && m?.away ? `${m.home} – ${m.away}` : fromLabel || slugName(slug);
   return { when: kickoffRo(m?.kickoff), league: leagueLabel(m?.league), name, kickoff: m?.kickoff ?? null };
 }
 
@@ -102,4 +116,4 @@ export function byKickoff(index) {
   };
 }
 
-export default { leagueLabel, kickoffRo, matchIndex, matchCells, byKickoff, mdCell };
+export default { leagueLabel, kickoffRo, matchIndex, matchCells, byKickoff, mdCell, slugName };

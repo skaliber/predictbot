@@ -3,7 +3,7 @@
  * pe meci (sigur / valoare / umbră / nimic, cu motiv) și, sub el, motivul pe
  * fiecare familie de piață. Fără calcule aici — doar formatare.
  */
-import { kickoffRo, leagueLabel } from '../lib/matchInfo.js';
+import { kickoffRo, leagueLabel, slugName } from '../lib/matchInfo.js';
 
 const pct = (x) => (Number.isFinite(x) ? `${Math.round(x * 100)}%` : '—');
 const cell = (x) => String(x ?? '—').replace(/\|/g, '\\|').replace(/\n/g, ' ');
@@ -16,7 +16,7 @@ export function marketSelectionMarkdown(ms, { families = true } = {}) {
   // Cronologic: utilizatorul pune biletele în ordinea meciurilor.
   const t = (r) => Date.parse(r.match?.kickoff ?? '') || Infinity;
   for (const r of [...rows].sort((a, b) => t(a) - t(b))) {
-    const name = r.match ? `${r.match.home} – ${r.match.away}` : r.slug;
+    const name = r.match?.home && r.match?.away ? `${r.match.home} – ${r.match.away}` : slugName(r.slug);
     const safe = r.safe ? `**${r.safe.selection}** ${pct(r.safe.prob)} ${odd(r.safe)}${r.safe.market_status === 'unvalidated' ? ' ⚠️ nevalidat' : ''}` : '—';
     const val = r.value ? `**${r.value.selection}** ${odd(r.value)} EV +${r.value.ev_pct}%` : '—';
     const sh = r.value_unvalidated ? `${r.value_unvalidated.selection} ${odd(r.value_unvalidated)} EV +${r.value_unvalidated.ev_pct}%` : '—';
@@ -30,7 +30,7 @@ export function marketSelectionMarkdown(ms, { families = true } = {}) {
     L.push('', '<details><summary>Motivul pe fiecare piață</summary>', '');
     for (const r of rows) {
       if (!r.decisions?.length) continue;
-      L.push(`**${cell(r.match ? `${r.match.home} – ${r.match.away}` : r.slug)}**`);
+      L.push(`**${cell(r.match?.home && r.match?.away ? `${r.match.home} – ${r.match.away}` : slugName(r.slug))}**`);
       for (const d of r.decisions) L.push(`- ${cell(d.family)}: ${d.decision} — ${cell(d.reason)}`);
       L.push('');
     }

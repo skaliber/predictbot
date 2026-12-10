@@ -599,3 +599,21 @@ test('weighPick: rotație masivă scoate și dubla șansă / DNB pe partea rotit
   for (const sel of ['2', 'X2', 'DNB 2']) assert.equal(weighPick(sel, rot, ctx).verdict, 'exclus', sel);
   assert.notEqual(weighPick('Over 1.5', rot, ctx).verdict, 'exclus');
 });
+
+test('crossCheck --markdown: un rând din sită fără `match` nu crapă și nu arată slug-ul brut', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const script = fileURLToPath(new URL('../scripts/crossCheck.js', import.meta.url));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-'));
+  const play = [{ slug: 'cupa-x-vs-y-2026-12-12', pick: '1', prob: 0.8 }, { slug: 'a', pick: '1', prob: 0.8, match: { home: 'Ha', away: 'Aa', kickoff: '2026-12-12T15:00:00Z' } }];
+  fs.writeFileSync(path.join(dir, 'r.json'), JSON.stringify({ sieve: { play }, slips: [], candidates: [], excluded: [] }));
+  fs.writeFileSync(path.join(dir, 'e.json'), JSON.stringify({ source: 'scores24', matches: {} }));
+  const r = spawnSync(process.execPath, [script, `--report=${path.join(dir, 'r.json')}`, `--external=${path.join(dir, 'e.json')}`, '--markdown'], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /\| — \| — \| Cupa X – Y \| \*\*1\*\* \|/);
+  assert.ok(!r.stdout.includes('cupa-x-vs-y'), 'slug-ul brut nu apare');
+});

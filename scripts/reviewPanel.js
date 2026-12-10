@@ -324,7 +324,7 @@ if (!args.markdown) {
   for (const { slug, d } of sorted(Object.entries(dossier).map(([slug, d]) => ({ slug, d })))) L.push(`| ${head3(slug, labelOf.get(slug))} | ${d.status} | ${cell(d.reason)} |`);
   if (out.invalid_picks.length) {
     L.push('', '**Pick-uri invalide** (corectează picks-<data>.json):');
-    for (const r of out.invalid_picks) L.push(`- ${cell(mc(r.slug, r.label ?? labelOf.get(r.slug)).name)} (${r.slug}): ${r.selection} — ${r.reason}`);
+    for (const r of out.invalid_picks) L.push(`- ${cell(mc(r.slug, r.label ?? labelOf.get(r.slug)).name)}: ${r.selection} — ${r.reason}`);
   }
   if (votes.length) {
     L.push('', '### Etapa 2–3 — vot orb și decizie', '', '| Ora (RO) | Liga | Meci | Pick | Cotă | Noi | Votanți | Final | EV | Verdict |', '|---|---|---|---|---|---|---|---|---|---|');

@@ -80,7 +80,7 @@ function sieveMarkdown(sv, total) {
     // marja casei pe acel rezultat, nu un semnal de valoare.
     const margin = mine ? ((s.fairOdds / mine - 1) * 100).toFixed(1) + '%' : '—';
     L.push(`| ${cells(c.match)} | ${i + 1} | **${s.pick}** | ` +
-      `${(s.prob * 100).toFixed(0)}% | ${s.fairOdds.toFixed(2)} | ${mine ? mine.toFixed(2) : '—'} | ${margin} | ${s.source} | ${s.notes.join('; ') || '—'} |`);
+      `${(s.prob * 100).toFixed(0)}% | ${s.fairOdds.toFixed(2)} | ${mine ? mine.toFixed(2) : '—'} | ${margin} | ${mdCell(s.source)} | ${mdCell(s.notes.join('; ') || '—')} |`);
   });
   L.push('');
   const parts = [];
@@ -106,7 +106,7 @@ function sieveMarkdown(sv, total) {
     L.push('');
     L.push(`<details><summary>Lasă (${sv.leave.length})</summary>`);
     L.push('');
-    for (const c of sv.leave.slice(0, 20)) L.push(`- ${kickoffRo(c.match.kickoff)} · ${leagueLabel(c.match.league)} · ${c.match.home} – ${c.match.away}: ${c.reason}`);
+    for (const c of sv.leave.slice(0, 20)) L.push(`- ${kickoffRo(c.match?.kickoff)} · ${leagueLabel(c.match?.league)} · ${c.match?.home && c.match?.away ? `${c.match.home} – ${c.match.away}` : '—'}: ${c.reason}`);
     if (sv.leave.length > 20) L.push(`- _… încă ${sv.leave.length - 20} (lista completă în JSON, \`sieve.leave\`)_`);
     L.push('</details>');
   }
@@ -147,7 +147,7 @@ function markdown(report) {
     else parts.push('_cote indisponibile pentru toate legurile — returul nu poate fi calculat_');
     L.push(parts.join(' · '));
     L.push('');
-    const warned = s.legs.flatMap((l) => l.flags.filter((f) => f.severity !== 'note').map((f) => `- **${l.match.home}–${l.match.away}**: ${f.message}`));
+    const warned = s.legs.flatMap((l) => l.flags.filter((f) => f.severity !== 'note').map((f) => `- **${l.match?.home && l.match?.away ? `${l.match.home}–${l.match.away}` : '—'}**: ${f.message}`));
     if (warned.length) { L.push('**Avertismente:**'); L.push(...warned); L.push(''); }
   }
   if (report.excluded.length) {

@@ -235,7 +235,7 @@ export function decisionsMarkdown(rows) {
     const h2h = r.h2h ? `${r.h2h.home_wins}-${r.h2h.draws}-${r.h2h.away_wins} (n=${r.h2h.n})` : '—';
     const pick = r.pick ? `${r.pick.selection} ${Math.round(r.pick.prob_pct)}%${r.pick.odds ? ` @${Number(r.pick.odds).toFixed(2)}` : ''} · ${r.tier}` : '—';
     const name = r.match?.home && r.match?.away ? `${r.match.home} – ${r.match.away}` : '—';
-    L.push(`| ${kickoffRo(r.match?.kickoff)} | ${mdCell(leagueLabel(r.match?.league))} | ${mdCell(name)} | ${fav} | ${mod} | ${form} | ${h2h} | ${pick} | **${r.decision}** | ${mdCell(r.reasons.join('; '))} |`);
+    L.push(`| ${kickoffRo(r.match?.kickoff)} | ${mdCell(leagueLabel(r.match?.league))} | ${mdCell(name)} | ${fav} | ${mod} | ${form} | ${h2h} | ${pick} | **${r.decision}** | ${mdCell(r.reasons.join('; ') || '—')} |`);
   }
   return L.join('\n');
 }
