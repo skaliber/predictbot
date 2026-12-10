@@ -679,6 +679,15 @@ export function weighPick(ours, extIn, { home, away, kickoff = null, marketOdds 
     }
     const oppRot = rotationOf(rotExt, side === 'home' ? 'away' : 'home');
     if (oppRot) out.pro.push(`rotație la adversar${Number.isFinite(oppRot.changes) ? ` (${oppRot.changes} schimbări)` : ''}`);
+  } else {
+    // Piață fără parte (goluri, colțuri): regula de excludere nu se aplică, dar rotația se spune.
+    const rots = ['home', 'away'].map((t) => [t, rotationOf(rotExt, t)]).filter(([, r]) => r);
+    if (rots.length) {
+      const txt = rots.map(([t, r]) => `${t === 'home' ? 'gazda' : 'oaspetele'} ${Number.isFinite(r.changes) ? `${r.changes} schimbări` : (r.heavy ? 'rotație masivă' : 'rotație')}`).join(', ');
+      out.flags.push(flag('EXTERNAL_ROTATION_NOTE', 'note',
+        `Rotație pe meci (${txt}) — piața „${ours}" nu e de rezultat, deci nu se exclude; ține cont la goluri.`, { rotation: rots.map(([t, r]) => ({ team: t, ...r })) }));
+      out.contra.push(`rotație pe meci: ${txt}`);
+    }
   }
 
   const doubtful = abs.filter((x) => x.status === 'doubtful');

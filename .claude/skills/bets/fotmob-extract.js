@@ -152,7 +152,8 @@
         url: String(href).split('#')[0],
         match_id: g.matchId ?? null,
         league: g.leagueName ?? null,
-        league_id: g.leagueId ?? g.parentLeagueId ?? null,
+        // leagueId e id-ul de sezon (943229); parentLeagueId e liga (73 = Europa League)
+        league_id: g.parentLeagueId ?? g.leagueId ?? null,
         round: g.leagueRoundName ?? null,
         kickoff_utc: box['Match Date']?.utcTime ?? null,
         date_confirmed: box['Match Date']?.isDateCorrect ?? null,

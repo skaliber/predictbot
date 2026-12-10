@@ -311,6 +311,10 @@ test('rotație: sub prag e doar notă, iar piețele de goluri nu se exclud', () 
   assert.ok(!light.flags.some((x) => x.severity === 'exclude'));
   const goals = weighPick('Over 1.5', { found: true, rotation: [{ team: 'home', changes: 11 }] }, ctx);
   assert.ok(!goals.flags.some((x) => x.severity === 'exclude'), 'regula e doar pentru 1X2');
+  // … dar rotația pe un meci cu pick pe goluri se spune (notă), nu dispare
+  const gn = goals.flags.find((x) => x.code === 'EXTERNAL_ROTATION_NOTE');
+  assert.equal(gn?.severity, 'note');
+  assert.match(gn.message, /gazda 11 schimbări/);
 });
 
 test('rotație: pick-ul exclus iese din sită, iar biletul cu el nu se joacă', () => {

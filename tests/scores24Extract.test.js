@@ -239,3 +239,24 @@ test('parsePick: „choose" doar la persoana întâi; „this bet" lasă loc tip
   assert.equal(P.parsePick('We see no need to complicate the prediction and choose Total Goals - Over 2.5 at odds of 1.35*.').raw, 'Total Goals - Over 2.5');
   assert.equal(P.parsePick("We're backing this bet at 1.67*. Total over 2.5 @ 1.67").raw, 'Total over 2.5');
 });
+
+test('formatele din 10 dec 2026: Editors\', off script, forecast, pick-uri fără cotă', () => {
+  assert.equal(P.sectionKind("⭐ Editors' Prediction"), 'editor');
+  assert.equal(P.sectionKind('📌 Editorial Prediction'), 'editor');
+  assert.equal(P.sectionKind('👀 If the match goes off script'), 'alternative');
+  assert.equal(P.sectionKind("👀 If the match doesn't go to plan"), 'alternative');
+  assert.equal(P.sectionKind('🚀 Bet on player stats'), 'player_prop');
+  assert.equal(P.sectionKind('🚀 Player props'), 'player_prop');
+  for (const [body, raw] of [
+    ['Both sides are physical. Bet: Total Yellow Cards - Over 3.5.', 'Total Yellow Cards - Over 3.5'],
+    ['Lots of crosses expected. The bet is Total Corners - Over 8.5.', 'Total Corners - Over 8.5'],
+    ['Prediction - Total Yellow Cards - Under 5.5.', 'Total Yellow Cards - Under 5.5'],
+    ['For this match, our pick is Total Yellow Cards - Over 2.5.', 'Total Yellow Cards - Over 2.5'],
+  ]) assert.deepEqual(P.parsePick(body), { raw, odds: null }, body);
+  assert.equal(P.parsePick('A reliable option for the match is Total Corners - Under 10.5 at 1.40*').raw, 'Total Corners - Under 10.5');
+  // secțiunile noi ajung în picks (înainte erau sărite de filtrul pe titlu)
+  const txt = ['🚩 Corner kicks forecast', 'We expect a tight game. We\'re backing Total Corners - Under 10.5 at 1.40*',
+    '👀 If the match goes off script', 'Bet: Sunderland to win at 4.20*'].join('\n');
+  const page = P.parsePage({ text: txt, headings: H(['H2', '🚩 Corner kicks forecast'], ['H2', '👀 If the match goes off script']) });
+  assert.deepEqual(page.picks.map((p) => [p.kind, p.raw]), [['main', 'Total Corners - Under 10.5'], ['alternative', 'Sunderland to win']]);
+});

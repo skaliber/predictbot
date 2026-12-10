@@ -234,6 +234,10 @@ const out = {
   cross_excluded: crossBlocked.map((r) => ({ slug: r.slug, selection: r.selection, label: r.label,
     reason: crossUnverified.includes(r.slug) ? 'unverified' : 'rotation' })),
   cross_checked: args.cross !== undefined,
+  // Fără --cross, valoarea și builderele nu au trecut prin excluderile de rotație: provizorii.
+  provisional_no_cross: stage === 'decided' && args.cross === undefined,
+  // Sugestiile votanților, fără meciurile rămase neverificate sau pick-urile scoase pentru rotație.
+  panel_suggestions: decision.panel_suggestions.filter((s) => !blockedBy(s)),
   value_held_by_gate: (stage === 'decided' ? valueHeldRows : []).map((r) => ({ slug: r.slug, selection: r.selection, label: r.label })),
   // Doar legurile care chiar au intrat într-un builder (nu leftover / sub 80% la mediană).
   value_also_in_builders: safe.builders.flatMap((b) => b.legs).filter((l) => valueKeys.has(`${l.slug}|${l.selection}`)).map((l) => ({ slug: l.slug, selection: l.selection })),
@@ -259,9 +263,9 @@ if (!args.markdown) {
     for (const r of decision.rows) {
       L.push(`| ${cell(r.slug)} | ${cell(r.label)} | ${r.odds ?? '—'} | ${pct(r.our_prob)} | ${r.votes.map((b) => `${cell(b.voter)} ${pct(b.prob)}`).join(', ')} | ${pct(r.final_prob)} | ${r.ev === null ? '—' : `${(r.ev * 100).toFixed(1)}%`} | **${r.verdict}** — ${cell(r.reason)} |`);
     }
-    if (decision.panel_suggestions.length) {
+    if (out.panel_suggestions.length) {
       L.push('', '**Găsite de votanți, nu de noi** (trec întâi prin motor și pragul de cotă):');
-      for (const s of decision.panel_suggestions) L.push(`- ${s.slug}: ${s.selection} — ${s.voters.join(', ')}, median ${pct(s.median_prob)}`);
+      for (const s of out.panel_suggestions) L.push(`- ${s.slug}: ${s.selection} — ${s.voters.join(', ')}, median ${pct(s.median_prob)}`);
     }
     if (out.cross_excluded.length) {
       L.push('', '**Scoase de a doua opinie** (rotație: fără 1X2 / dublă șansă pe echipa cu rezervele; neverificat: presa / lotul necitite):');
@@ -279,6 +283,7 @@ if (!args.markdown) {
           : '_niciun pick de valoare confirmat_');
     }
     L.push('', '### Sigure — buildere de 2–3 (leguri ≥ 80%, majoritatea votanților ≥ 80%; EV negativ doar notat)');
+    if (out.provisional_no_cross) L.push('_⚠️ PROVIZORIU: fără --cross, rotația și meciurile neverificate nu sunt scoase — nu prezenta builderele ca finale_');
     const shownUnchecked = goalsUnchecked.filter(relevant);
     if (shownUnchecked.length) L.push(`_⚠️ fără --detail: legurile pe goluri (${shownUnchecked.map((l) => cell(l.label ?? l.selection)).join(', ')}) nu intră nici în buildere, nici la valoare, până nu rulezi cu --detail=<matchDetail.json>_`);
     else if (gate.unchecked) L.push('_fără --detail: niciun leg pe goluri de verificat_');

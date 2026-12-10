@@ -50,11 +50,13 @@
     sectionKind(title) {
       const t = String(title);
       // Apostroful poate fi tipografic: „⭐️ Editor’s Prediction" (dec 2026)
-      if (/Editor['’]?s (Pick|Prediction)|Editorial Prediction/i.test(t)) return 'editor';
-      if (/Different Turn|Alternative|go to plan/i.test(t)) return 'alternative';
+      // „⭐ Editors' Prediction" (apostroful după s), „📌 Editorial Prediction"
+      if (/Editor['’]?s['’]? (Pick|Prediction)|Editorial (Pick|Prediction)/i.test(t)) return 'editor';
+      // „If the match doesn't go to plan" / „… goes off script" / „… Takes a Different Turn"
+      if (/Different Turn|Alternative|go to plan|off script/i.test(t)) return 'alternative';
       // Titlurile noi au emoji și altă formulare (dec 2026): „🎯 Safe bet", „😱 Risky bet", „🚀 Player stats bet"
       if (/High[- ]Risk|Risky bet/i.test(t)) return 'high_risk';
-      if (/Player (Prop|stats)/i.test(t)) return 'player_prop';
+      if (/Player (Prop|stats)|Bet on player/i.test(t)) return 'player_prop';
       if (/Safer? Bet/i.test(t)) return 'safer';
       return 'main';
     },
@@ -70,7 +72,7 @@
      */
     parsePick(body) {
       const b = String(body ?? '').replace(/ /g, ' ');
-      const KEY = /^.*\b(?:backing|we back|go with|bet on|recommend|pick is|opt for|bet is|choice is|(?:we|i|and)\s+choose|option is|bet for the match is)\s+(?:to\s+(?:back|go with)\s+)?/i;
+      const KEY = /^.*\b(?:backing|we back|go with|bet on|recommend|pick is|opt for|bet is|choice is|(?:we|i|and)\s+choose|option is|option for the (?:match|game) is|pick for the (?:match|game) is|suggest(?:\s+considering)?|bet for the match is)\s+(?:to\s+(?:back|go with)\s+)?/i;
       const clean = (s) => s.trim()
         // doar ce urmează după ULTIMUL cuvânt-cheie și după ultima propoziție încheiată
         // („vulnerable at the back recently, … Our pick is X" → „X")
@@ -104,6 +106,13 @@
       // „👉Prediction: Craiova Handicap (+2,5)" — fără cotă
       const nm = b.match(/👉\s*Prediction:\s*([^\n]+)/i);
       if (nm) return { raw: clean(nm[1].replace(/\(odds[^)]*\)/i, '')), odds: null };
+      // fără cotă (dec 2026): „Bet: Total Yellow Cards - Over 3.5.", „The bet is Total Corners - Over 8.5.",
+      // „Prediction - Total Yellow Cards - Under 5.5.", „… our pick is Total Yellow Cards - Over 2.5."
+      const nc = b.match(/(?:\bBet\s*:|\bPrediction\s*[-–:]|\bbet is|\bpick is)\s*((?:[^.\n]|\.(?=\d))+)\./i);
+      if (nc) {
+        const raw = clean(nc[1]);
+        if (raw && !/^(?:this|that|the) (?:bet|option|pick)$/i.test(raw)) return { raw, odds: null };
+      }
       return null;
     },
 
@@ -189,7 +198,7 @@
         const kind = P.sectionKind(s.title);
         if (kind === 'editor') { editorBlock = s.body; continue; }
         if (/Lineups|Will this prediction|Other predictions|Head-to-Head|Latest news|Correct Score/i.test(s.title)) continue;
-        if (!/Prediction$|Bet$|Different Turn/i.test(s.title)) continue;
+        if (kind === 'main' && !/Prediction$|Bet$|forecast|props|stats/i.test(s.title)) continue;
         const p = P.parsePick(s.body);
         if (p) picks.push({ section: s.title, kind, ...p });
       }

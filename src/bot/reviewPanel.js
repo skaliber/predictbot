@@ -323,6 +323,8 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
 
     let verdict;
     let reason;
+    // „Susține" = probabilitatea votantului peste pragul cotei (1/cotă; 50% fără cotă), nu „votează pick-ul".
+    const thrTxt = Number.isFinite(pick.odds) && pick.odds > 1 ? `${Math.round(100 / pick.odds)}%` : '50%, fără cotă';
     if (dossier && d?.status !== 'validated') {
       verdict = 'not_validated';
       reason = `datele nu sunt validate (${d?.status ?? 'lipsă din dosar'}${d?.reason ? `: ${d.reason}` : ''}) — nu se votează`;
@@ -347,18 +349,18 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
       reason = `doar ${voted.length} voturi din ${votes.length} — nu poate fi SAFE`;
     } else if (yes * 2 > voted.length && finalProb !== null && supports(finalProb, pick.odds)) {
       verdict = 'confirmed';
-      reason = `${yes}/${voted.length} votanți îl susțin`;
+      reason = `${yes}/${voted.length} votanți peste pragul cotei (${thrTxt})`;
     } else if (yes * 2 > voted.length) {
       // Majoritatea votanților e peste prag, dar mediana finală (cu noi) nu:
       // EV-ul recalculat e negativ, deci nu poate fi confirmat.
       verdict = 'half_stake';
-      reason = `${yes}/${voted.length} votanți îl susțin, dar mediana finală e sub pragul cotei — miză pe jumătate sau rezervă`;
+      reason = `${yes}/${voted.length} votanți peste pragul cotei (${thrTxt}), dar mediana finală e sub prag — miză pe jumătate sau rezervă`;
     } else if (yes >= 1) {
       verdict = 'half_stake';
-      reason = `doar ${yes}/${voted.length} votanți îl susțin — miză pe jumătate sau rezervă`;
+      reason = `doar ${yes}/${voted.length} votanți peste pragul cotei (${thrTxt}) — miză pe jumătate sau rezervă`;
     } else {
       verdict = 'dropped';
-      reason = `niciun votant nu îl susține (0/${voted.length})`;
+      reason = `0/${voted.length} votanți peste pragul cotei (${thrTxt})`;
     }
 
     // Pe un meci nevalidat sau fără șansa noastră nu există decizie: nici șansă
