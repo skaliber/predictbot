@@ -10,7 +10,7 @@ import { devig } from '../betting/odds.js';
 import log from '../lib/log.js';
 import {
   classifyFallback, formSummary, formVeto, competitionFilter,
-  consensusVsMarket, isSingleSource, granularMarkets, marketRealityCheck, tierFor, safetyScore, flag,
+  consensusVsMarket, isSingleSource, granularMarkets, granularFreq, GRANULAR_KEYS, marketRealityCheck, tierFor, safetyScore, flag,
 } from './screening.js';
 
 const SIDE_OF = { '1': 'home', X: 'draw', '2': 'away' };
@@ -156,8 +156,22 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
     if (granularError) {
       // deja semnalat ca GRANULAR_FETCH_FAILED (downgrade) — nu dublăm penalizarea
     } else if (!altMarkets.length) {
-      flags.push(flag('NO_GRANULAR', 'downgrade',
-        'Piață alternativă fără confirmare din granular-stats — probabilitățile brute de model nu sunt suficiente.'));
+      // Două cazuri diferite, cu același efect (fără confirmare → nu SAFE):
+      //  - granular are frecvența pieței, dar corectată nu se abate ≥10pp de la
+      //    media ligii (de când API-ul trage spre medie, e cazul obișnuit);
+      //  - granular nu are deloc date pentru piață.
+      const row = (granular?.prediction_summary?.markets ?? [])
+        .find((m) => GRANULAR_KEYS[m?.market]?.market === analysis.market);
+      const freq = row ? granularFreq(row) : null;
+      if (Number.isFinite(freq) && Number.isFinite(row.league_baseline_pct)) {
+        flags.push(flag('GRANULAR_NEUTRAL', 'downgrade',
+          `granular-stats are date pe „${row.market}": ${freq}% (corectat), media ligii ${row.league_baseline_pct}%, ` +
+          `n=${row.sample_size ?? '?'} — nu se abate de la medie, deci nu confirmă și nu contrazice pick-ul.`,
+          { market: row.market, freq_pct: freq, league_baseline_pct: row.league_baseline_pct, sample_size: row.sample_size ?? null }));
+      } else {
+        flags.push(flag('NO_GRANULAR', 'downgrade',
+          'granular-stats nu are date pentru piața aleasă — probabilitățile de model nu sunt confirmate.'));
+      }
     } else if (!aligned) {
       const contra = altMarkets.find((m) => m.market === analysis.market);
       if (contra) {

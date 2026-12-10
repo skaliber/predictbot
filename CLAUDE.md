@@ -221,6 +221,18 @@ apoi **builderele sigure** (`buildSafeBuilders`: leguri confirmate ≥ 80%, cât
 arată ca notă. Un vot dat înainte de ultima validare/rezolvare nu se numără. Rezultatele pe cifre se reglează doar
 din `/matches/{slug}/stats` (`settleCount`).
 
+**Fișa granular completă** (`src/bot/granularSheet.js`,
+`src/bot/granularFallback.js`, `.claude/skills/bets/scores24-form-extract.js`,
+Pasul 1b). `matchDetail` citește tot `/granular-stats`: liniile de goluri,
+reprizele, totalurile pe echipă, colțurile, cartonașele, terenul și forma.
+Doar golurile pe meci și BTTS sunt calibrate; restul e frecvență brută și nu
+confirmă singur. Când PredictCamp n-are granular sau e unilateral (o echipă
+fără istoric, tipic în cupe), rezerva vine de pe scores24: ultimele 10 meciuri
+ale fiecărei echipe, în forma răspunsului PredictCamp. Extragerea se
+folosește doar dacă echipele și data se potrivesc cu meciul nostru.
+`GRANULAR_NEUTRAL` înseamnă că frecvența e la media ligii, nu că lipsesc
+datele.
+
 **Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,
 `src/bot/fiveDollarCheck.js`, `scripts/fiveDollarOdds.js`). Cheia e
 `FIVE_DOLAR_APIKEY` (cu un singur L, așa e setată în env). Planul Free are **60

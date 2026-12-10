@@ -129,6 +129,88 @@ NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" \
   --out="$TMP/detail.json" --markdown
 ```
 
+### Pasul 1b — fișa granular completă, pe fiecare meci de pe listă
+
+`matchDetail` scoate a doua tabelă, **Granular complet** (`granular_sheet`,
+`granular_check`, `granular_safe` în JSON, din `src/bot/granularSheet.js`).
+Motorul citește doar Peste 2.5 și BTTS. Fișa citește tot răspunsul
+`/granular-stats`:
+- liniile de goluri 0.5–4.5, calibrate;
+- reprizele (Sub 0.5 / 1.5 / 2.5 pe repriză);
+- totalurile pe echipă;
+- colțurile 6.5–12.5 și cartonașele 2.5–6.5;
+- „marchează gazda / oaspetele";
+- împărțirea acasă / deplasare;
+- forma și clasamentul.
+
+**Pașii de analiză, în ordine:**
+
+1. **Sursa.** Coloana „Sursă":
+   - `PredictCamp`: normal.
+   - `⚠️ PredictCamp unilateral`: o echipă nu are istoric în baza lor (tipic
+     în cupe, cu echipe din ligi neacoperite), deci liniile „pe meci" vin din
+     meciurile unei singure echipe. **Nu le folosi**: cere sursa de rezervă
+     (mai jos).
+   - `⚠️ lipsă`: la fel.
+   - `scores24 (brut)`: rezerva, frecvențe necalibrate.
+2. **Calibrat sau brut.** Liniile de goluri pe meci și BTTS sunt calibrate
+   spre media ligii (`shrunk_pct`). Restul e frecvență brută, marcată `*`:
+   reprizele, totalurile pe echipă, colțurile, cartonașele și tot ce vine de
+   pe scores24. O linie brută **nu confirmă singură** (`GRANULAR_RAW_ONLY`):
+   are nevoie de încă o sursă în aceeași direcție (calculul propriu,
+   totalurile PredictCamp, scores24, așezarea).
+3. **Eșantion și interval.** Fiecare linie are n și intervalul Wilson 95%.
+   Pe n=20, 60% înseamnă un interval de aproximativ 39–78%. Spune cifra
+   cu intervalul, nu doar procentul.
+4. **Pe teren.** Gazda **acasă** și oaspetele **în deplasare**, nu media
+   generală. Dacă media pe teren diferă cu mult de cea generală, spune-o.
+5. **Pick-ul motorului vs linia lui** (`granular_check`):
+   - `LINE_AGAINST`: granularul e sub 50% când noi suntem peste. Downgrade.
+   - `LINE_LOWER`: granularul e cu ≥15pp sub estimarea noastră. Downgrade.
+   - `LINE_AGREES`: apropiate. Spune „consistent cu tendința", nu „validat".
+   - `ONE_SIDED`: linie dintr-o singură echipă, nu contează.
+6. **Liniile frecvente** (`granular_safe`): frecvență ≥85%, Wilson de jos
+   ≥65%, n ≥10, câte o linie pe familie (cea mai strânsă care trece).
+   **Nu sunt pick-uri.** Sunt candidați pentru builderele sigure: intră în
+   `picks-<data>.json` doar după calculul propriu și pragul `minOdds`, apoi
+   trec prin panel. O linie la 100% fără cotă de jucat nu se propune.
+7. **Nu înmulți frecvențe** între piețe sau între leguri. Pentru un builder,
+   șansa vine din panel (`final_prob`), nu din produsul frecvențelor.
+8. **Ora de start schimbată** (`kickoff_changed_at`): verifică pe scores24 /
+   FotMob că e același meci, înainte de orice.
+
+#### Sursa de rezervă: scores24, când PredictCamp n-are granular
+
+Pentru meciurile din `granular_needs_fallback` (lipsă sau unilateral):
+
+1. Deschide pagina meciului pe scores24 (aceeași ca la Pasul 3), **fără**
+   sufixul `-prediction`: `…/en/soccer/m-DD-MM-YYYY-<gazdă>-<oaspete>`.
+2. Rulează `.claude/skills/bets/scores24-form-extract.js` cu
+   `await page.evaluate(src)`. Extractorul citește starea paginii și cere încă
+   5 meciuri pe echipă, prin aceeași cerere ca butonul „Show more". Întoarce
+   ultimele 10 meciuri terminate ale fiecărei echipe: scor final și pauză,
+   colțuri, galbene, xG.
+3. Scrie `data/external/scores24-form-<data>.json` ca
+   `{ "<slug-ul nostru>": <rezultatul extractorului> }` și rulează din nou:
+
+```bash
+NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" \
+  --scores24-form="data/external/scores24-form-$DATE.json" --out="$TMP/detail.json" --markdown
+```
+
+Reguli, toate în cod (`src/bot/granularFallback.js`, testat):
+- extragerea se folosește doar dacă **ambele echipe** se potrivesc pe nume și
+  startul e la cel mult 36h de al nostru. Altfel apare
+  `scores24 respins: <motiv>`. O pagină greșită nu dă fișa altui meci;
+- dacă gazda și oaspetele sunt inversate pe pagină, codul le întoarce singur;
+- minimum 5 meciuri pe echipă. Meciurile cu prelungiri ies din liniile de
+  goluri;
+- cartonașele sunt **doar galbene**: „Peste" e corect, „Sub" nu se dă;
+- totul e brut: nimic de pe scores24 nu confirmă singur.
+
+FootyStats nu e o sursă: din sandbox dă doar challenge Cloudflare (403), ca
+Forebet. Nu încerca să-l ocolești.
+
 ### Cum ordonează sita — validat
 
 Pur după **probabilitatea pieței de-vigată**. Pe 320 de zile cu ~36 de meciuri,
@@ -192,6 +274,11 @@ Flag-urile care cer **comentariu explicit în răspuns**:
   Peste X.5, nu o slăbește. Nu-l trata ca pe o slăbiciune.
 - `GRANULAR_CONTRADICTS` — modelul zice una, tendințele istorice alta. Spune
   ambele cifre și lasă utilizatorul să decidă.
+- `GRANULAR_NEUTRAL` — granular-stats are date pe piață, dar frecvența corectată
+  nu se abate ≥10pp de la media ligii. Nu confirmă și nu contrazice. Efectul e
+  ca la `NO_GRANULAR` (downgrade), dar spune-l corect: „la media ligii", nu
+  „fără date". De când API-ul trage frecvența spre medie (`shrunk_pct`), e
+  cazul obișnuit; `NO_GRANULAR` rămâne doar pentru lipsa reală.
 - `NO_GRANULAR_FOR_MARKET` — granular-stats are date, dar nu pentru piața aleasă.
   La fel de neconfirmat ca lipsa totală de date. Nu-l prezenta ca validat.
   Motorul judecă granularul pe frecvența **corectată** (`shrunk_pct`, brutul
@@ -809,7 +896,7 @@ Un pick Sub/Peste intră în discuție doar dacă **toate** sursele de mai jos m
 | Sursă | Ce verifici | Unde |
 |---|---|---|
 | Motorul | pick ≥ 65% | `pick.prob_pct` |
-| Granular | nu există `GRANULAR_CONTRADICTS`; frecvența corectată e de aceeași parte | `matchDetail` → `granular` |
+| Granular | nu există `GRANULAR_CONTRADICTS`; frecvența corectată e de aceeași parte; `granular_check` fără `LINE_AGAINST` / `LINE_LOWER` | `matchDetail` → `granular`, `granular_check` |
 | Calculul propriu | sub 10pp față de motor (`ownProbFor` acoperă 1.5 / 2.5 / 3.5) | `matchDetail` → `own` |
 | Totaluri PredictCamp | linia 2.5 de aceeași parte | `matchDetail` → `totals_goals` |
 | H2H | `over25_pct` nu contrazice pick-ul (cu n ≥ 4) | `matchDetail` → `h2h` |

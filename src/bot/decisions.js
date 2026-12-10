@@ -92,6 +92,7 @@ export function ruleReasons(c, opts = {}) {
   if (isGoalPick(c)) {
     const sel = `${c.pick.selection} ${Math.round(c.pick.prob_pct)}%`;
     if (fl.includes('GRANULAR_CONTRADICTS')) r.push(`pick-ul pe goluri (${sel}) e contrazis de tendința istorică`);
+    else if (fl.includes('GRANULAR_NEUTRAL')) r.push(`granular pe ${sel} e la media ligii — nu confirmă`);
     else if (fl.includes('NO_GRANULAR') || fl.includes('NO_GRANULAR_FOR_MARKET')) r.push(`pick-ul pe goluri (${sel}) nu are confirmare granulară`);
     else if (c.pick.prob_pct < o.goalMin) r.push(`pick-ul pe goluri (${sel}) e sub ${o.goalMin}% și fără cotă`);
     else r.push(`pick-ul pe goluri (${sel}) e plauzibil, dar fără cotă de piață`);

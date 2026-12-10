@@ -1,0 +1,258 @@
+{
+ "data": {
+  "edges": [
+   {
+    "cursor": "MjAyNjEwMzExNzMwMDBfdHNfNHd5cm40aDZuMjIxcTg2",
+    "node": {
+     "id": "ts_4wyrn4h6n221q86",
+     "match_date": "2026-10-31T17:30:00.000000Z",
+     "teams": [
+      {
+       "id": "24336",
+       "slug": "rc-celta-de-vigo-b",
+       "name": "Celta de Vigo B",
+       "short_name": "Celta",
+       "country": {
+        "slug": "spain",
+        "name": "Spain",
+        "iso": "ESP",
+        "logo": "https://static.scores24.live/upload/country/origin/8c2/ccb/97d222132bbd6c7aad4c0d0eb47444346b.png"
+       },
+       "temporarily_qualified": false,
+       "national_team": false
+      },
+      {
+       "id": "2850",
+       "slug": "cordoba-cf",
+       "name": "Cordoba CF",
+       "short_name": "Cordoba",
+       "country": {
+        "slug": "spain",
+        "name": "Spain",
+        "iso": "ESP",
+        "logo": "https://static.scores24.live/upload/country/origin/8c2/ccb/97d222132bbd6c7aad4c0d0eb47444346b.png"
+       },
+       "temporarily_qualified": false,
+       "national_team": false
+      }
+     ],
+     "result_score": "2:2",
+     "result_scores": [
+      {
+       "type": "HT",
+       "value": "1:1"
+      },
+      {
+       "type": "FT",
+       "value": "2:2"
+      }
+     ],
+     "slug": "01-11-2026-celta-de-vigo-b-cordoba-cf",
+     "sport_slug": "soccer",
+     "league_slug": "spain-laliga-2-",
+     "unique_tournament": {
+      "name": "Segunda División",
+      "short_name": "Segunda División",
+      "slug": "spain-laliga-2-",
+      "logo": "https://static.scores24.live/static/bk/froala/97c/e33/2dabbab3e1a5e1d1bf7e508117e50e5eb6.webp",
+      "isActual": true
+     },
+     "country": {
+      "slug": "spain",
+      "name": "Spain",
+      "iso": "ESP",
+      "logo": "https://static.scores24.live/upload/country/origin/8c2/ccb/97d222132bbd6c7aad4c0d0eb47444346b.png"
+     },
+     "status": {
+      "code": "100",
+      "name": "Ended"
+     },
+     "is_live": false,
+     "is_finished": true,
+     "minute": null,
+     "winner": 3,
+     "has_standings": true,
+     "has_h2h": true,
+     "has_statistic": true,
+     "has_playoff": false,
+     "has_comments": true,
+     "has_prediction": true,
+     "has_short_prediction": false,
+     "has_odds": true,
+     "statistic": {
+      "type": null,
+      "items": [
+       {
+        "type": "yellow_cards",
+        "name": null,
+        "team1_value": "3",
+        "team1_percent": null,
+        "team1_total": null,
+        "team2_value": "2",
+        "team2_percent": null,
+        "team2_total": null
+       },
+       {
+        "type": "corner_kicks",
+        "name": null,
+        "team1_value": "4",
+        "team1_percent": null,
+        "team1_total": null,
+        "team2_value": "7",
+        "team2_percent": null,
+        "team2_total": null
+       },
+       {
+        "type": "fouls",
+        "name": null,
+        "team1_value": "13",
+        "team1_percent": null,
+        "team1_total": null,
+        "team2_value": "10",
+        "team2_percent": null,
+        "team2_total": null
+       },
+       {
+        "type": "xg",
+        "name": null,
+        "team1_value": "1.34",
+        "team1_percent": null,
+        "team1_total": null,
+        "team2_value": "1.13",
+        "team2_percent": null,
+        "team2_total": null
+       }
+      ]
+     },
+     "cursor_paginate": "MjAyNjEwMzExNzMwMDBfdHNfNHd5cm40aDZuMjIxcTg2",
+     "type": "",
+     "cards": [],
+     "lang_slug": "en"
+    }
+   },
+   {
+    "cursor": "MjAyNjEwMjcyMDAwMDBfdHNfMjN4bXZraHl2N24ycWc4",
+    "node": {
+     "id": "ts_23xmvkhyv7n2qg8",
+     "match_date": "2026-10-27T20:00:00.000000Z",
+     "teams": [
+      {
+       "id": "615604",
+       "slug": "cd-atletico-paso-2",
+       "name": "Atletico Paso",
+       "short_name": "",
+       "country": {
+        "slug": "spain",
+        "name": "Spain",
+        "iso": "ESP",
+        "logo": "https://static.scores24.live/upload/country/origin/8c2/ccb/97d222132bbd6c7aad4c0d0eb47444346b.png"
+       },
+       "temporarily_qualified": false,
+       "national_team": false
+      },
+      {
+       "id": "2850",
+       "slug": "cordoba-cf",
+       "name": "Cordoba CF",
+       "short_name": "Cordoba",
+       "country": {
+        "slug": "spain",
+        "name": "Spain",
+        "iso": "ESP",
+        "logo": "https://static.scores24.live/upload/country/origin/8c2/ccb/97d222132bbd6c7aad4c0d0eb47444346b.png"
+       },
+       "temporarily_qualified": false,
+       "national_team": false
+      }
+     ],
+     "result_score": "3:1",
+     "result_scores": [
+      {
+       "type": "HT",
+       "value": "0:1"
+      },
+      {
+       "type": "FT",
+       "value": "3:1"
+      }
+     ],
+     "slug": "27-10-2026-atletico-paso-cordoba-cf",
+     "sport_slug": "soccer",
+     "league_slug": "spain-copa-del-rey",
+     "unique_tournament": {
+      "name": "Copa del Rey",
+      "short_name": "Spain Cup",
+      "slug": "spain-copa-del-rey",
+      "logo": "https://static.scores24.live/static/bk/froala/c8c/655/67053a0ac3c395e38b9c1062d146d6eccf.webp",
+      "isActual": true
+     },
+     "country": {
+      "slug": "spain",
+      "name": "Spain",
+      "iso": "ESP",
+      "logo": "https://static.scores24.live/upload/country/origin/8c2/ccb/97d222132bbd6c7aad4c0d0eb47444346b.png"
+     },
+     "status": {
+      "code": "100",
+      "name": "Ended"
+     },
+     "is_live": false,
+     "is_finished": true,
+     "minute": null,
+     "winner": 1,
+     "has_standings": false,
+     "has_h2h": true,
+     "has_statistic": true,
+     "has_playoff": true,
+     "has_comments": true,
+     "has_prediction": true,
+     "has_short_prediction": false,
+     "has_odds": true,
+     "statistic": {
+      "type": null,
+      "items": [
+       {
+        "type": "yellow_cards",
+        "name": null,
+        "team1_value": "1",
+        "team1_percent": null,
+        "team1_total": null,
+        "team2_value": "3",
+        "team2_percent": null,
+        "team2_total": null
+       },
+       {
+        "type": "corner_kicks",
+        "name": null,
+        "team1_value": "4",
+        "team1_percent": null,
+        "team1_total": null,
+        "team2_value": "7",
+        "team2_percent": null,
+        "team2_total": null
+       },
+       {
+        "type": "fouls",
+        "name": null,
+        "team1_value": "15",
+        "team1_percent": null,
+        "team1_total": null,
+        "team2_value": "12",
+        "team2_percent": null,
+        "team2_total": null
+       }
+      ]
+     },
+     "cursor_paginate": "MjAyNjEwMjcyMDAwMDBfdHNfMjN4bXZraHl2N24ycWc4",
+     "type": "",
+     "cards": [],
+     "lang_slug": "en"
+    }
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": true,
+   "endCursor": "MjAyNjEwMTAxNjMwMDBfdHNfZG4xbTFnaGx6N2twbW9l"
+  }
+ }
+}

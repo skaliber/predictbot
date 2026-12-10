@@ -104,7 +104,20 @@ test('analyseMatch: LASK — brut 80 vs 57.8, corectat 63.4 ⇒ fără confirmar
     fakeApi({ granular }));
   assert.equal(r.pick.selection, 'Over 2.5');
   assert.equal(r.support.granular_aligned, null, 'delta 5.6 < 10: nu confirmă');
+  // are date, deci nu „lipsă": neutru, cu cifrele, același efect (downgrade)
+  assert.ok(!codes(r).includes('NO_GRANULAR'));
+  const f = r.flags.find((x) => x.code === 'GRANULAR_NEUTRAL');
+  assert.equal(f.severity, 'downgrade');
+  assert.match(f.message, /63\.4% \(corectat\), media ligii 57\.8%/);
+});
+
+test('analyseMatch: granular fără piața aleasă ⇒ NO_GRANULAR (lipsă reală)', async () => {
+  const granular = { prediction_summary: { markets: [] } };
+  const r = await withFetch(() => analyseMatch(listing, { simulations: 500, personalityId: 'statisticianul' }),
+    fakeApi({ granular }));
+  assert.equal(r.pick.selection, 'Over 2.5');
   assert.ok(codes(r).includes('NO_GRANULAR'));
+  assert.ok(!codes(r).includes('GRANULAR_NEUTRAL'));
 });
 
 // ---- 2. trunchierea pe paginare ----

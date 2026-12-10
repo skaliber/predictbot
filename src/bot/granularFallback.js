@@ -1,0 +1,227 @@
+/**
+ * Granular-stats de rezervă, din ultimele meciuri ale echipelor (scores24),
+ * când PredictCamp nu are date pe ligă sau pe una dintre echipe.
+ *
+ * Ieșirea are FORMA răspunsului PredictCamp /granular-stats, ca să treacă prin
+ * aceeași fișă (src/bot/granularSheet.js) și aceleași reguli. Diferențe, toate
+ * marcate în obiect:
+ *  - nu există `shrunk_pct` și nici `league_baseline_pct`: totul e frecvență
+ *    BRUTĂ, deci `calibrated: false` în fișă și nicio linie nu confirmă singură;
+ *  - `cards` = doar galbene (scores24 nu dă roșiile pe meci) → `cards_kind`;
+ *  - meciurile cu prelungiri/penalty-uri ies din liniile de goluri (scorul FT
+ *    poate include prelungirile).
+ *
+ * Reguli identice cu PredictCamp, verificate pe răspunsul lor real:
+ *  - linia pe meci = media simplă dintre procentul gazdei (meciurile ei) și al
+ *    oaspetelui (meciurile lui); `hits` și `sample_size` sunt sumele;
+ *  - frecvențele nu sunt probabilități și nu se înmulțesc între piețe.
+ */
+import { wilson } from './granularSheet.js';
+import { nameSimilarity } from '../lib/teamMatch.js';
+
+const r1 = (x) => Math.round(x * 10) / 10;
+const GOAL_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
+const TEAM_LINES = [0.5, 1.5, 2.5, 3.5];
+const CORNER_LINES = [6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5];
+const CARD_LINES = [2.5, 3.5, 4.5, 5.5, 6.5];
+
+/** Un meci din perspectiva echipei: goluri marcate/primite, la pauză și final. */
+export function perspective(e, teamSlug) {
+  const side = e.home_slug === teamSlug ? 0 : e.away_slug === teamSlug ? 1 : null;
+  if (side === null || !Array.isArray(e.ft)) return null;
+  const o = 1 - side;
+  const ht = Array.isArray(e.ht) ? e.ht : null;
+  return {
+    slug: e.slug,
+    date: e.date,
+    venue: side === 0 ? 'home' : 'away',
+    gf: e.ft[side], ga: e.ft[o],
+    ht_total: ht ? ht[0] + ht[1] : null,
+    sh_total: ht ? e.ft[0] + e.ft[1] - ht[0] - ht[1] : null,
+    corners_total: Array.isArray(e.corners) ? e.corners[0] + e.corners[1] : null,
+    yellow_total: Array.isArray(e.yellow) ? e.yellow[0] + e.yellow[1] : null,
+    extra_time: Boolean(e.extra_time),
+    tournament: e.tournament ?? null,
+  };
+}
+
+/** Frecvență pe o listă: câte îndeplinesc condiția, din câte au valoarea. */
+function freq(rows, val, test) {
+  const have = rows.filter((r) => val(r) !== null && val(r) !== undefined);
+  const hits = have.filter((r) => test(val(r))).length;
+  return { n: have.length, hits, pct: have.length ? r1((hits / have.length) * 100) : null };
+}
+
+/** Linie pe meci: media procentelor celor două echipe, sumele lui hits / n. */
+function matchLine(H, A, val, test, line) {
+  const h = freq(H, val, test), a = freq(A, val, test);
+  const parts = [h.pct, a.pct].filter((x) => x !== null);
+  if (!parts.length) return null;
+  const n = h.n + a.n, hits = h.hits + a.hits;
+  return {
+    kind: 'historical_frequency', line,
+    home_pct: h.pct, away_pct: a.pct,
+    avg_pct: r1(parts.reduce((s, x) => s + x, 0) / parts.length),
+    sample_size: n, hits, wilson_ci_95_pct: wilson(hits, n),
+    sample_matches: { home: h.n, away: a.n },
+  };
+}
+
+function teamLines(rows, key) {
+  return TEAM_LINES.map((line) => {
+    const f = freq(rows, (r) => r[key], (v) => v > line);
+    return f.n ? { line, pct: f.pct, kind: 'historical_frequency', sample_size: f.n, hits: f.hits, wilson_ci_95_pct: wilson(f.hits, f.n) } : null;
+  }).filter(Boolean);
+}
+
+function summary(rows, scope) {
+  if (!rows.length) return null;
+  const n = rows.length;
+  const s = (f) => rows.reduce((a, r) => a + f(r), 0);
+  const pct = (f) => r1((rows.filter(f).length / n) * 100);
+  return {
+    scope,
+    win_pct: pct((r) => r.gf > r.ga),
+    avg_goals: r1(s((r) => r.gf + r.ga) / n),
+    scored_per_match: r1(s((r) => r.gf) / n),
+    conceded_per_match: r1(s((r) => r.ga) / n),
+    btts_pct: pct((r) => r.gf > 0 && r.ga > 0),
+    clean_sheet_pct: pct((r) => r.ga === 0),
+    failed_to_score_pct: pct((r) => r.gf === 0),
+    sample_size: n,
+  };
+}
+
+const points = (r) => (r.gf > r.ga ? 3 : r.gf === r.ga ? 1 : 0);
+const result = (r) => (r.gf > r.ga ? 'W' : r.gf === r.ga ? 'D' : 'L');
+
+/**
+ * @param {{ home:{slug,name}, away:{slug,name}, home_matches:object[], away_matches:object[],
+ *           match_slug?:string, kickoff_utc?:string, url?:string }} form  ieșirea scores24-form-extract.js
+ * @param {{ n?: number, minPerTeam?: number }} [opts]
+ * @returns {object|null}  obiect în forma PredictCamp /granular-stats, sau null fără date
+ */
+export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
+  if (!form?.home?.slug || !form?.away?.slug) return null;
+  const warnings = [];
+  const rowsFor = (list, slug, who) => {
+    const all = (Array.isArray(list) ? list : [])
+      .filter((e) => e && e.finished !== false && e.slug !== form.match_slug)
+      .map((e) => perspective(e, slug)).filter(Boolean);
+    // dubluri (același meci de două ori) și cel mult n, cele mai noi
+    const seen = new Set();
+    const rows = all.filter((r) => (seen.has(r.slug) ? false : seen.add(r.slug)))
+      .sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''))).slice(0, n);
+    const skipped = (Array.isArray(list) ? list.length : 0) - all.length;
+    if (skipped > 0) warnings.push(`${who}: ${skipped} meciuri fără echipa „${slug}" sau neterminate, ignorate`);
+    const et = rows.filter((r) => r.extra_time).length;
+    if (et) warnings.push(`${who}: ${et} meciuri cu prelungiri scoase din liniile de goluri`);
+    return rows;
+  };
+  const H = rowsFor(form.home_matches, form.home.slug, 'gazda');
+  const A = rowsFor(form.away_matches, form.away.slug, 'oaspetele');
+  if (H.length < minPerTeam || A.length < minPerTeam) {
+    warnings.push(`eșantion insuficient: gazda ${H.length}, oaspetele ${A.length} (minim ${minPerTeam} pe echipă)`);
+    return { source: 'scores24', ok: false, warnings, sample_matches: { home: H.length, away: A.length } };
+  }
+  // Goluri: fără meciurile cu prelungiri.
+  const HG = H.filter((r) => !r.extra_time), AG = A.filter((r) => !r.extra_time);
+  const total = (r) => r.gf + r.ga;
+
+  const over = GOAL_LINES.map((l) => matchLine(HG, AG, total, (v) => v > l, l));
+  const under = GOAL_LINES.map((l) => matchLine(HG, AG, total, (v) => v < l, l));
+  const half = [];
+  for (const [key, val] of [['fh', (r) => r.ht_total], ['2h', (r) => r.sh_total]]) {
+    for (const l of [0, 1, 2]) {
+      const m = matchLine(HG, AG, val, (v) => v < l + 0.5, l + 0.5);
+      if (m) half.push({ market: `under_${l}_5_${key}`, ...m });
+    }
+  }
+  const btts = matchLine(HG, AG, (r) => (r.gf > 0 && r.ga > 0 ? 1 : 0), (v) => v === 1, null);
+  const o25 = over[2];
+
+  const corners = CORNER_LINES.map((l) => matchLine(H, A, (r) => r.corners_total, (v) => v > l, l)).filter(Boolean);
+  const cards = CARD_LINES.map((l) => matchLine(H, A, (r) => r.yellow_total, (v) => v > l, l)).filter(Boolean);
+  const cornerN = { home: H.filter((r) => r.corners_total !== null).length, away: A.filter((r) => r.corners_total !== null).length };
+  if (cornerN.home < minPerTeam || cornerN.away < minPerTeam) warnings.push(`colțuri doar pe ${cornerN.home} / ${cornerN.away} meciuri`);
+
+  const willScore = (own, opp) => {
+    const scored = freq(own, (r) => r.gf, (v) => v > 0).pct;
+    const oppCs = freq(opp, (r) => r.ga, (v) => v === 0).pct;
+    return { periods: { overall: { scored_pct: scored, opponent_clean_sheet_pct: oppCs } } };
+  };
+  const recent5 = (rows) => rows.slice(0, 5);
+  const form5 = (rows) => ({
+    ppg: r1(recent5(rows).reduce((s, r) => s + points(r), 0) / Math.max(1, recent5(rows).length)),
+    ppg_last_n: recent5(rows).length,
+    // ordinea PredictCamp: cel mai vechi primul
+    results: recent5(rows).map(result).reverse(),
+  });
+
+  return {
+    source: 'scores24',
+    ok: true,
+    calibrated: false,
+    match_slug: form.match_slug ?? null,
+    match_date: form.kickoff_utc ?? null,
+    url: form.url ?? null,
+    warnings,
+    frequency_note: 'Frecvențe brute din ultimele meciuri (scores24), fără calibrare spre media ligii. Nu sunt probabilități și nu se înmulțesc între piețe.',
+    sample_matches: { home: H.length, away: A.length },
+    prediction_summary: {
+      markets: [
+        o25 && { market: 'over_2_5', value_pct: o25.avg_pct, sample_size: o25.sample_size, hits: o25.hits, wilson_ci_95_pct: o25.wilson_ci_95_pct, kind: 'historical_frequency' },
+        btts && { market: 'btts', value_pct: btts.avg_pct, sample_size: btts.sample_size, hits: btts.hits, wilson_ci_95_pct: btts.wilson_ci_95_pct, kind: 'historical_frequency' },
+      ].filter(Boolean),
+    },
+    team_comparison: {
+      home: { overall: summary(H, 'overall'), home: summary(H.filter((r) => r.venue === 'home'), 'home'), away: summary(H.filter((r) => r.venue === 'away'), 'away') },
+      away: { overall: summary(A, 'overall'), home: summary(A.filter((r) => r.venue === 'home'), 'home'), away: summary(A.filter((r) => r.venue === 'away'), 'away') },
+    },
+    current_form: { results_order: 'oldest_first', competition_scope: 'all_competitions', home: form5(H), away: form5(A) },
+    goals_scored: {
+      home: { full_time: { avg_per_match: r1(HG.reduce((s, r) => s + r.gf, 0) / HG.length), over_lines: teamLines(HG, 'gf') } },
+      away: { full_time: { avg_per_match: r1(AG.reduce((s, r) => s + r.gf, 0) / AG.length), over_lines: teamLines(AG, 'gf') } },
+    },
+    goals_conceded: {
+      home: { full_time: { avg_per_match: r1(HG.reduce((s, r) => s + r.ga, 0) / HG.length), over_lines: teamLines(HG, 'ga') } },
+      away: { full_time: { avg_per_match: r1(AG.reduce((s, r) => s + r.ga, 0) / AG.length), over_lines: teamLines(AG, 'ga') } },
+    },
+    over_under_btts: { sample_scope: 'overall', over: over.filter(Boolean), under: under.filter(Boolean), half },
+    corners: corners.length ? { sample_scope: 'overall', full_time: { over_lines: corners } } : null,
+    cards: cards.length ? { sample_scope: 'overall', cards_kind: 'yellow_only', full_time: { over_lines: cards } } : null,
+    will_score_home: willScore(HG, AG),
+    will_score_away: willScore(AG, HG),
+    league_table_position: null,
+  };
+}
+
+/**
+ * Extragerea scores24 e chiar meciul nostru? Fără verificarea asta, o pagină
+ * greșită (alt adversar, altă rundă) ar da fișa altui meci.
+ *  - ambele echipe trebuie să se potrivească pe nume (≥ 0.6: „Real Oviedo" vs
+ *    „Real Betis" dă 0.5 și e respins);
+ *  - dacă potrivirea e încrucișată, gazda și oaspetele se inversează;
+ *  - startul nu poate fi la mai mult de 36h de al nostru.
+ * @returns {{ ok: boolean, reason?: string, form?: object, swapped?: boolean }}
+ */
+export const FORM_MATCH = { minSim: 0.6, maxHours: 36 };
+export function formForMatch(form, match) {
+  if (!form || !match) return { ok: false, reason: 'lipsește extragerea sau meciul' };
+  if (form.ok === false) return { ok: false, reason: `extragerea a eșuat: ${form.error ?? (form.warnings ?? []).join('; ')}` };
+  const fh = form.home?.name ?? form.home?.slug, fa = form.away?.name ?? form.away?.slug;
+  const straight = Math.min(nameSimilarity(fh, match.home), nameSimilarity(fa, match.away));
+  const crossed = Math.min(nameSimilarity(fh, match.away), nameSimilarity(fa, match.home));
+  if (Math.max(straight, crossed) < FORM_MATCH.minSim || straight === crossed) {
+    return { ok: false, reason: `echipele nu se potrivesc: scores24 „${fh} – ${fa}" vs „${match.home} – ${match.away}"` };
+  }
+  const k1 = Date.parse(form.kickoff_utc ?? ''), k2 = Date.parse(match.kickoff ?? match.match_date ?? '');
+  if (!Number.isFinite(k1) || !Number.isFinite(k2)) return { ok: false, reason: 'data meciului lipsește (scores24 sau a noastră) — nu pot confirma că e același meci' };
+  const hours = Math.abs(k1 - k2) / 3.6e6;
+  if (hours > FORM_MATCH.maxHours) return { ok: false, reason: `alt meci: startul scores24 e la ${Math.round(hours)}h de al nostru` };
+  const swapped = crossed > straight;
+  const f = swapped ? { ...form, home: form.away, away: form.home, home_matches: form.away_matches, away_matches: form.home_matches } : form;
+  return { ok: true, form: f, swapped };
+}
+
+export default { fallbackGranular, perspective, formForMatch };

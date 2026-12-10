@@ -1,0 +1,628 @@
+{
+ "ok": true,
+ "source": "scores24",
+ "url": "https://scores24.live/en/soccer/m-13-12-2026-cordoba-cf-castellon",
+ "match_slug": "13-12-2026-cordoba-cf-castellon",
+ "kickoff_utc": "2026-12-13T17:30:00.000000Z",
+ "home": {
+  "slug": "cordoba-cf",
+  "name": "Cordoba CF"
+ },
+ "away": {
+  "slug": "cd-castellon",
+  "name": "Castellon"
+ },
+ "home_matches": [
+  {
+   "slug": "06-12-2026-cordoba-cf-las-palmas",
+   "date": "2026-12-07T17:30:00.000000Z",
+   "home_slug": "cordoba-cf",
+   "away_slug": "las-palmas-ud",
+   "home": "Cordoba CF",
+   "away": "Las Palmas",
+   "finished": true,
+   "ft": [
+    4,
+    1
+   ],
+   "ht": [
+    0,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    3,
+    3
+   ],
+   "yellow": [
+    0,
+    3
+   ],
+   "xg": [
+    3.2,
+    1.17
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "29-11-2026-cadiz-cordoba-cf",
+   "date": "2026-11-29T17:30:00.000000Z",
+   "home_slug": "cadiz-cf",
+   "away_slug": "cordoba-cf",
+   "home": "Cadiz",
+   "away": "Cordoba CF",
+   "finished": true,
+   "ft": [
+    1,
+    3
+   ],
+   "ht": [
+    1,
+    1
+   ],
+   "extra_time": false,
+   "corners": [
+    2,
+    7
+   ],
+   "yellow": [
+    3,
+    4
+   ],
+   "xg": [
+    1.45,
+    1.47
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "22-11-2026-cordoba-cf-real-oviedo",
+   "date": "2026-11-22T13:00:00.000000Z",
+   "home_slug": "cordoba-cf",
+   "away_slug": "real-oviedo",
+   "home": "Cordoba CF",
+   "away": "Real Oviedo",
+   "finished": true,
+   "ft": [
+    3,
+    0
+   ],
+   "ht": [
+    1,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    7,
+    4
+   ],
+   "yellow": [
+    3,
+    5
+   ],
+   "xg": [
+    2.08,
+    0.34
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "15-11-2026-mallorca-cordoba-cf",
+   "date": "2026-11-14T17:30:00.000000Z",
+   "home_slug": "rcd-mallorca",
+   "away_slug": "cordoba-cf",
+   "home": "Mallorca",
+   "away": "Cordoba CF",
+   "finished": true,
+   "ft": [
+    3,
+    3
+   ],
+   "ht": [
+    0,
+    1
+   ],
+   "extra_time": false,
+   "corners": [
+    8,
+    3
+   ],
+   "yellow": [
+    1,
+    5
+   ],
+   "xg": [
+    1.6,
+    2.21
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "08-11-2026-cordoba-cf-ceuta",
+   "date": "2026-11-07T17:30:00.000000Z",
+   "home_slug": "cordoba-cf",
+   "away_slug": "ad-ceuta",
+   "home": "Cordoba CF",
+   "away": "Ceuta",
+   "finished": true,
+   "ft": [
+    3,
+    0
+   ],
+   "ht": [
+    2,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    11,
+    5
+   ],
+   "yellow": [
+    3,
+    2
+   ],
+   "xg": [
+    1.4,
+    1.94
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "01-11-2026-celta-de-vigo-b-cordoba-cf",
+   "date": "2026-10-31T17:30:00.000000Z",
+   "home_slug": "rc-celta-de-vigo-b",
+   "away_slug": "cordoba-cf",
+   "home": "Celta de Vigo B",
+   "away": "Cordoba CF",
+   "finished": true,
+   "ft": [
+    2,
+    2
+   ],
+   "ht": [
+    1,
+    1
+   ],
+   "extra_time": false,
+   "corners": [
+    4,
+    7
+   ],
+   "yellow": [
+    3,
+    2
+   ],
+   "xg": [
+    1.34,
+    1.13
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "27-10-2026-atletico-paso-cordoba-cf",
+   "date": "2026-10-27T20:00:00.000000Z",
+   "home_slug": "cd-atletico-paso-2",
+   "away_slug": "cordoba-cf",
+   "home": "Atletico Paso",
+   "away": "Cordoba CF",
+   "finished": true,
+   "ft": [
+    3,
+    1
+   ],
+   "ht": [
+    0,
+    1
+   ],
+   "extra_time": false,
+   "corners": [
+    4,
+    7
+   ],
+   "yellow": [
+    1,
+    3
+   ],
+   "xg": null,
+   "tournament": "spain-copa-del-rey"
+  },
+  {
+   "slug": "25-10-2026-cordoba-cf-sd-eibar",
+   "date": "2026-10-24T12:00:00.000000Z",
+   "home_slug": "cordoba-cf",
+   "away_slug": "sd-eibar",
+   "home": "Cordoba CF",
+   "away": "SD Eibar",
+   "finished": true,
+   "ft": [
+    2,
+    0
+   ],
+   "ht": [
+    0,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    16,
+    3
+   ],
+   "yellow": [
+    5,
+    2
+   ],
+   "xg": [
+    2.42,
+    1.23
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "18-10-2026-leganes-cordoba-cf",
+   "date": "2026-10-16T18:30:00.000000Z",
+   "home_slug": "cd-leganes",
+   "away_slug": "cordoba-cf",
+   "home": "Leganes",
+   "away": "Cordoba CF",
+   "finished": true,
+   "ft": [
+    0,
+    1
+   ],
+   "ht": [
+    0,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    4,
+    7
+   ],
+   "yellow": [
+    2,
+    2
+   ],
+   "xg": [
+    1.15,
+    2.52
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "11-10-2026-club-deportivo-eldense-cordoba-cf",
+   "date": "2026-10-10T16:30:00.000000Z",
+   "home_slug": "club-deportivo-eldense",
+   "away_slug": "cordoba-cf",
+   "home": "Club Deportivo Eldense",
+   "away": "Cordoba CF",
+   "finished": true,
+   "ft": [
+    2,
+    1
+   ],
+   "ht": [
+    0,
+    1
+   ],
+   "extra_time": false,
+   "corners": [
+    6,
+    4
+   ],
+   "yellow": [
+    3,
+    3
+   ],
+   "xg": [
+    2.77,
+    1.34
+   ],
+   "tournament": "spain-laliga-2-"
+  }
+ ],
+ "away_matches": [
+  {
+   "slug": "08-11-2026-castellon-sd-eibar",
+   "date": "2026-12-09T20:00:00.000000Z",
+   "home_slug": "cd-castellon",
+   "away_slug": "sd-eibar",
+   "home": "Castellon",
+   "away": "SD Eibar",
+   "finished": true,
+   "ft": [
+    2,
+    0
+   ],
+   "ht": [
+    2,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    4,
+    2
+   ],
+   "yellow": [
+    2,
+    1
+   ],
+   "xg": [
+    1.37,
+    0.86
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "06-12-2026-castellon-almeria",
+   "date": "2026-12-06T15:15:00.000000Z",
+   "home_slug": "cd-castellon",
+   "away_slug": "ud-almeria",
+   "home": "Castellon",
+   "away": "Almeria",
+   "finished": true,
+   "ft": [
+    2,
+    0
+   ],
+   "ht": [
+    0,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    5,
+    4
+   ],
+   "yellow": [
+    5,
+    2
+   ],
+   "xg": null,
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "02-12-2026-cultural-leonesa-castellon",
+   "date": "2026-12-02T19:00:00.000000Z",
+   "home_slug": "cultural-leonesa",
+   "away_slug": "cd-castellon",
+   "home": "Cultural Leonesa",
+   "away": "Castellon",
+   "finished": true,
+   "ft": [
+    0,
+    4
+   ],
+   "ht": [
+    0,
+    1
+   ],
+   "extra_time": false,
+   "corners": [
+    5,
+    5
+   ],
+   "yellow": [
+    1,
+    1
+   ],
+   "xg": null,
+   "tournament": "spain-copa-del-rey"
+  },
+  {
+   "slug": "29-11-2026-mallorca-castellon",
+   "date": "2026-11-29T15:15:00.000000Z",
+   "home_slug": "rcd-mallorca",
+   "away_slug": "cd-castellon",
+   "home": "Mallorca",
+   "away": "Castellon",
+   "finished": true,
+   "ft": [
+    0,
+    0
+   ],
+   "ht": [
+    0,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    2,
+    3
+   ],
+   "yellow": [
+    3,
+    2
+   ],
+   "xg": [
+    0.46,
+    1.18
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "22-11-2026-castellon-club-deportivo-eldense",
+   "date": "2026-11-21T17:30:00.000000Z",
+   "home_slug": "cd-castellon",
+   "away_slug": "club-deportivo-eldense",
+   "home": "Castellon",
+   "away": "Club Deportivo Eldense",
+   "finished": true,
+   "ft": [
+    2,
+    0
+   ],
+   "ht": [
+    1,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    9,
+    1
+   ],
+   "yellow": [
+    4,
+    4
+   ],
+   "xg": [
+    0.88,
+    0.45
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "15-11-2026-real-valladolid-castellon",
+   "date": "2026-11-14T13:00:00.000000Z",
+   "home_slug": "real-valladolid",
+   "away_slug": "cd-castellon",
+   "home": "Real Valladolid",
+   "away": "Castellon",
+   "finished": true,
+   "ft": [
+    0,
+    1
+   ],
+   "ht": [
+    0,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    3,
+    9
+   ],
+   "yellow": [
+    4,
+    3
+   ],
+   "xg": [
+    0.59,
+    1.92
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "01-11-2026-burgos-cf-castellon",
+   "date": "2026-11-01T17:30:00.000000Z",
+   "home_slug": "burgos-cf",
+   "away_slug": "cd-castellon",
+   "home": "Burgos CF",
+   "away": "Castellon",
+   "finished": true,
+   "ft": [
+    1,
+    1
+   ],
+   "ht": [
+    1,
+    1
+   ],
+   "extra_time": false,
+   "corners": [
+    1,
+    1
+   ],
+   "yellow": [
+    3,
+    4
+   ],
+   "xg": [
+    0.56,
+    0.26
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "29-10-2026-conquense-castellon",
+   "date": "2026-10-29T19:00:00.000000Z",
+   "home_slug": "ub-conquense",
+   "away_slug": "cd-castellon",
+   "home": "Conquense",
+   "away": "Castellon",
+   "finished": true,
+   "ft": [
+    0,
+    3
+   ],
+   "ht": [
+    0,
+    2
+   ],
+   "extra_time": false,
+   "corners": [
+    4,
+    6
+   ],
+   "yellow": [
+    1,
+    2
+   ],
+   "xg": null,
+   "tournament": "spain-copa-del-rey"
+  },
+  {
+   "slug": "25-10-2026-castellon-sporting-gijon",
+   "date": "2026-10-25T17:30:00.000000Z",
+   "home_slug": "cd-castellon",
+   "away_slug": "sporting-gijon",
+   "home": "Castellon",
+   "away": "Sporting Gijon",
+   "finished": true,
+   "ft": [
+    4,
+    0
+   ],
+   "ht": [
+    2,
+    0
+   ],
+   "extra_time": false,
+   "corners": [
+    2,
+    3
+   ],
+   "yellow": [
+    1,
+    2
+   ],
+   "xg": [
+    1.18,
+    0.86
+   ],
+   "tournament": "spain-laliga-2-"
+  },
+  {
+   "slug": "18-10-2026-las-palmas-castellon",
+   "date": "2026-10-17T19:00:00.000000Z",
+   "home_slug": "las-palmas-ud",
+   "away_slug": "cd-castellon",
+   "home": "Las Palmas",
+   "away": "Castellon",
+   "finished": true,
+   "ft": [
+    0,
+    3
+   ],
+   "ht": [
+    0,
+    2
+   ],
+   "extra_time": false,
+   "corners": [
+    3,
+    6
+   ],
+   "yellow": [
+    7,
+    1
+   ],
+   "xg": [
+    0.19,
+    2.33
+   ],
+   "tournament": "spain-laliga-2-"
+  }
+ ],
+ "warnings": []
+}
