@@ -5,7 +5,9 @@
  * cartonașe, totaluri și handicap PredictCamp, plus calculul propriu
  * (src/bot/ownEstimate.js) — ca nicio alegere să nu se bazeze pe un singur model.
  *
- *   node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--slugs=a,b] [--markdown]
+ *   node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--all | --slugs=a,b] [--markdown]
+ *
+ * `--all` = fiecare meci din raport (pipeline-ul /bets cere fișa pe toate, nu doar pe `verify_list`).
  *
  * Costă 5 cereri PredictCamp per meci (models, context, granular, trends, totals).
  *
@@ -24,7 +26,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals } from '../src/dataFetcher.js';
-import { verifyList, favourite } from '../src/bot/decisions.js';
+import { favourite, detailSlugs } from '../src/bot/decisions.js';
 import { splitLambdas, ownMarkets, ownGap, isCrossLeague } from '../src/bot/ownEstimate.js';
 import { granularFreq } from '../src/bot/screening.js';
 import { granularSheet, granularCheck, safeCandidates } from '../src/bot/granularSheet.js';
@@ -35,7 +37,7 @@ const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
   .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
 if (!args.report) {
-  process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--slugs=a,b] [--scores24-form=<fișier.json>] [--markdown]\n');
+  process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--all | --slugs=a,b] [--scores24-form=<fișier.json>] [--markdown]\n');
   process.exit(2);
 }
 // Un fișier lipsă sau stricat: o linie clară și cod 1, nu un stack trace.
@@ -48,7 +50,7 @@ const readJson = (f, what) => {
 const report = readJson(args.report, '--report');
 const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
 const s24form = args['scores24-form'] ? readJson(args['scores24-form'], '--scores24-form') : {};
-const slugs = args.slugs ? String(args.slugs).split(',') : (report.verify_list ?? verifyList(all));
+const slugs = detailSlugs(report, { slugs: args.slugs || null, all: Boolean(args.all) });
 
 const safe = async (fn) => { try { return await fn(); } catch (e) { return { error: e.code ?? e.status ?? e.message }; } };
 const data = (x) => (x && !x.error ? (x.data ?? x) : null);
@@ -138,6 +140,7 @@ function digest(c, raw) {
       over15: r1(own.over15), over25: r1(own.over25), over35: r1(own.over35), under35: r1(own.under35), under45: r1(own.under45),
       btts: r1(own.btts_yes),
       home_minus_1_5: r1(own.handicap.home_minus_1_5), away_minus_1_5: r1(own.handicap.away_minus_1_5),
+      home_over_1_5: r1(own.team_totals.home_over_1_5), away_over_1_5: r1(own.team_totals.away_over_1_5),
     } : null,
     // În cupele europene / naționale echipele vin din ligi diferite: mediile de goluri nu se
     // compară fără o corecție de forță, deci diferența față de piață nu e un semnal.

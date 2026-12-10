@@ -7,3 +7,4 @@ data/cache/
 .DS_Store
 data/cache/
 data/external/
+data/pipeline/

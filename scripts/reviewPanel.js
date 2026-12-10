@@ -3,7 +3,7 @@
  * Panelul de review pentru /bets: dosarul validat (etapa 1), voturile oarbe
  * (etapa 2) și decizia (etapa 3), plus biletul „sigur" din ce a trecut.
  *
- *   node scripts/reviewPanel.js --date=2026-12-10 [--dir=data/external] [--detail=<matchDetail.json>[,<alt.json>]] [--markdown]
+ *   node scripts/reviewPanel.js --date=2026-12-10 --pipeline=data/pipeline/2026-12-10 [--dir=data/external] [--detail=<matchDetail.json>[,<alt.json>]] [--markdown]
  *
  * Citește din --dir:
  *   picks-<data>.json              [{ slug, selection, prob, odds, label }] — pick-urile motorului
@@ -17,6 +17,7 @@ import path from 'node:path';
 import { validateDossier, reconcile, buildSafeBuilders, granularGate, isGoalsSelection, voteGrid } from '../src/bot/reviewPanel.js';
 import { breakEvenOdds } from '../src/bot/slipValue.js';
 import { sideOf } from '../src/bot/externalCheck.js';
+import { picksCoverage, explainUnpicked } from '../src/bot/matchPipeline.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -26,7 +27,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }));
 const date = args.date;
 if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD [--dir=data/external] [--detail=a.json,b.json] [--cross=cross.json] [--grid] [--markdown]');
+  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD --pipeline=data/pipeline/<data> | --no-pipeline [--dir=data/external] [--detail=a.json,b.json] [--cross=cross.json] [--grid] [--markdown]');
   process.exit(2);
 }
 if (args.dir !== undefined && (typeof args.dir !== 'string' || !args.dir)) {
@@ -87,6 +88,39 @@ if (badPick >= 0) {
 if (args.grid) {
   process.stdout.write(`${JSON.stringify(voteGrid(picks))}\n`);
   process.exit(0);
+}
+// Gate-ul pipeline-ului (scripts/matchPipeline.js): fără toate etapele făcute pe
+// fiecare meci, panelul nu pornește. Pick-urile le scrie selectorul; fiecare
+// candidat al matricei care lipsește din ele trebuie să aibă motivul selectorului
+// (selector-<data>.json), altfel e o scăpare și panelul se oprește.
+// Excepția trebuie cerută explicit (--no-pipeline) și apare în raport.
+if (args.pipeline === undefined && !args['no-pipeline']) {
+  console.error(`lipsește --pipeline=data/pipeline/${date} (sau --no-pipeline, explicit): fiecare meci trebuie să treacă prin pipeline`);
+  process.exit(2);
+}
+let pipelineCoverage = null;
+if (typeof args.pipeline === 'string') {
+  const pdir = args.pipeline;
+  let index;
+  try { index = JSON.parse(fs.readFileSync(path.join(pdir, 'index.json'), 'utf8')); } catch (err) {
+    console.error(`nu pot citi ${path.join(pdir, 'index.json')}: ${err.message} — rulează întâi scripts/matchPipeline.js`);
+    process.exit(1);
+  }
+  if (!index.gate?.complete) {
+    console.error(`pipeline incomplet: ${index.gate?.incomplete ?? '?'} meciuri cu etape lipsă — panelul nu pornește:`);
+    for (const b of index.gate?.blocking ?? []) console.error(`  ${b.slug} · ${b.stage}: ${b.reason}`);
+    process.exit(3);
+  }
+  const records = index.matches.map((m) => JSON.parse(fs.readFileSync(path.join(pdir, `${m.slug}.json`), 'utf8')));
+  const selector = files.includes(`selector-${date}.json`) ? read(`selector-${date}.json`) : null;
+  pipelineCoverage = explainUnpicked(picksCoverage(picks, records), selector);
+  const unexplained = pipelineCoverage.unpicked.filter((u) => !u.explained);
+  if (unexplained.length) {
+    console.error(`${unexplained.length} candidați ai pipeline-ului lipsesc din picks-${date}.json fără motiv de la selector:`);
+    for (const u of unexplained) console.error(`  ${u.slug} · ${u.selection} (${u.kind}): ${u.reason}`);
+    console.error('rulează marketSelector --write pe aceleași date, sau adaugă pick-ul și raportează-l ca abatere');
+    process.exit(3);
+  }
 }
 // Valoarea pe o piață fără dovadă walk-forward (selectorul o marchează `unvalidated`)
 // nu se promovează: rămâne în `value_unvalidated`, arătată separat.
@@ -232,6 +266,8 @@ const safe = stage === 'decided'
 const out = {
   date,
   stage,
+  // null = rulat cu --no-pipeline: pick-urile n-au fost verificate față de matrice.
+  pipeline: pipelineCoverage ? { ok: pipelineCoverage.ok, unpicked: pipelineCoverage.unpicked, extra: pipelineCoverage.extra } : null,
   counts: {
     picks: picks.length,
     validators: new Set(validators.map((v) => v.validator)).size,

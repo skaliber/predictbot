@@ -291,3 +291,11 @@ test('crossCheck: rotația ajunge în external_excluded și când pick-ul nostru
   assert.ok(row.reasons.some((r) => /scos de a doua opinie: „2"/.test(r)), row.reasons.join(' | '));
   assert.ok(res.weighed['m|Over 1.5'].flags.every((f) => f.code !== 'EXTERNAL_ROTATION'));
 });
+
+test('detailSlugs: --slugs explicit, --all = tot raportul, altfel verify_list', async () => {
+  const { detailSlugs } = await import('../src/bot/decisions.js');
+  const report = { candidates: [{ slug: 'a' }, { slug: 'b' }], excluded: [{ slug: 'c' }, { slug: 'a' }], verify_list: ['b'] };
+  assert.deepEqual(detailSlugs(report, { all: true }), ['a', 'b', 'c']);
+  assert.deepEqual(detailSlugs(report), ['b']);
+  assert.deepEqual(detailSlugs(report, { slugs: 'c,a', all: true }), ['c', 'a']);
+});

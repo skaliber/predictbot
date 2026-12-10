@@ -144,7 +144,12 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
    PlayerElo (500/lună) rulează doar pe sită + leguri (max. 8 meciuri).
    scores24, FotMob și PredictCamp n-au buget mic: pe ele verifici
    toată lista.
-4. **Nu răspunde cât timp `crossCheck` listează meciuri „NEVERIFICATE".**
+4. **Toate meciurile intră în pipeline** (Pasul 3c+): `matchDetail --all`,
+   apoi `matchPipeline`. Lista de mai sus spune unde verifici presa în
+   profunzime; matricea de piețe se face pe fiecare meci. `picks-<data>.json`
+   îl scrie selectorul (Pasul 3c-bis), iar panelul cere motiv pentru fiecare
+   candidat al matricei care lipsește din el.
+5. **Nu răspunde cât timp `crossCheck` listează meciuri „NEVERIFICATE".**
    Excepție: meciuri deja începute, pagini care nu se deschid și meciuri al
    căror lot **nu e încă publicat nicăieri** (ex. Liga II: scores24 n-are
    pagina, iar FotMob n-are încă XI și nici lista de indisponibili — motivul
@@ -157,7 +162,7 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
    verificarea face parte din pas, nu e un extra.
 
 ```bash
-NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/matchDetail.js --report="$TMP/report.json" \
+NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/matchDetail.js --report="$TMP/report.json" --all \
   --out="$TMP/detail.json" --markdown
 ```
 
@@ -866,6 +871,87 @@ promovează nimic** — scores24 nu e validat pe istoricul nostru.
   contra modelului, știrile de pe scores24 sunt primul loc de verificat. Dacă
   n-ai găsit nimic relevant, spune explicit.
 
+## Pasul 3c+ — pipeline-ul pe fiecare meci: etape + matricea de piețe
+
+Regula utilizatorului (10 dec 2026), după ce Sub 3.5 la Saburtalo (1.53) și
+Riga (1.56) și Sub 4.5 la Getafe (1.21) au rămas pe dinafară pentru că am dus
+la panel doar favoriți și duble șanse: **fiecare meci trece prin toate etapele,
+fiecare piață primește un rând evaluat în JSON, iar pick-urile pentru panel se
+generează din matrice, nu se aleg de mână.** Judecata ta rămâne (presa,
+lotul, ce prezinți), dar parcurgerea e completă și auditabilă.
+
+Cod: `src/bot/marketMatrix.js` (matricea), `src/bot/matchPipeline.js` (etape,
+gate, pick-uri), `scripts/matchPipeline.js`. Teste:
+`tests/marketMatrix.test.js`, `tests/matchPipeline.test.js`.
+
+```bash
+node scripts/matchPipeline.js --report="$TMP/report.json" --detail="$TMP/detail.json" \
+  --date=$DATE --markdown
+```
+
+Rulează-l după scores24 / FotMob (Pasul 3) și înainte de selector (Pasul
+3c-bis). Pipeline-ul **nu scrie pick-urile**: le scrie selectorul. Rolul lui e
+să garanteze că fiecare meci a trecut prin toate etapele și că fiecare piață
+are un rând evaluat, ca nimic să nu rămână pe dinafară fără motiv.
+
+**Etapele, pe fiecare meci din raport** (toate, nu doar `verify_list`):
+
+| etapă | ok când | `unavailable` (nu blochează) când |
+|---|---|---|
+| `engine` | meciul e în raport | — |
+| `detail` | e în `matchDetail` (rulat cu `--all`) | — |
+| `granular` | `granular_source` predictcamp / scores24 | rezerva scores24 căutată și negăsită |
+| `scores24` | pagina găsită | `found:false` cu `reason` sau `tried` |
+| `fotmob` | `fotmob.ok` | `ok:false` cu `reason` |
+| `news` | `news_found` / `news_summary`, sau absențele FotMob | `news_found:false`, `news_reason: "<motiv>"`, sau scores24 negăsit cu motiv |
+| `odds_1x2` | o cotă 1X2 reală | nicio casă n-o are |
+| `odds_goals` | o cotă reală pe Sub/Peste sau BTTS | `odds-<data>.json` are `{ "unavailable": "<motiv>" }` |
+| `bet365`, `playerelo` | opționale (`skipped` în afara listei scurte) | |
+
+O etapă `missing` blochează: scriptul iese cu 3, iar `reviewPanel` refuză să
+pornească. După start, etapele de browser lipsă
+devin `unavailable` („meciul a început").
+
+**Cotele pe goluri.** scores24 dă doar 1X2 și pick-urile editorului. Pentru
+fiecare meci, citește la casă (Betano, Superbet sau pagina de cote scores24)
+liniile Sub/Peste 1.5–4.5 și BTTS și scrie `data/external/odds-<data>.json`:
+
+```json
+{ "<slug>": { "source": "betano", "odds": { "Under 3.5": 1.56, "Over 1.5": 1.22, "BTTS No": 1.9 } },
+  "<alt-slug>": { "unavailable": "Betano n-are meciul" } }
+```
+
+**Matricea** (`markets[]` în `data/pipeline/<data>/<slug>.json`), pe fiecare
+selecție: 1X2, dublă șansă, Sub/Peste 0.5–4.5, BTTS, plus tot ce are fișa
+granular (reprize, totaluri pe echipă, colțuri, cartonașe), handicapurile .5
+PredictCamp și orice piață cu o cotă. Pe fiecare rând:
+- probabilitatea din fiecare sursă: piața de-vigată (PredictCamp și separat
+  scores24), Bet365, modelul motorului, totalurile / handicapul PredictCamp,
+  Monte Carlo, granularul **calibrat** (n ≥ 10) și calculul propriu;
+- `prob_eval` = **minimul** surselor (cel mai prudent). Cota pariului nu e
+  niciodată sursă pentru el. De-vigarea pe aceeași casă oprește „valoarea"
+  falsă dintre case (Saburtalo 1 la 8.3 la o casă și 6.45 corect la alta);
+- cea mai bună cotă reală (estimata din 1X2 doar fără alternativă, marcată);
+- verdictul, cu motivele scrise:
+
+| verdict | când |
+|---|---|
+| `candidat_valoare` | ≥2 surse, cotă, EV ≥ 3% |
+| `candidat_sigur` | ≥2 surse, cotă ≥ 1.05, șansă prudentă ≥ 80% (EV doar arătat) |
+| `fara_cota` | ≥2 surse, șansă ≥ 80%, nicio cotă: caută la casă, `min_odds` e pragul |
+| `respins` | o singură sursă, granular de goluri neutilizabil, granular calibrat < 50%, cotă < 1.05, excluderea motorului pe pick-ul lui, sau EV și șansă sub praguri |
+| `neevaluat` | nicio cifră pentru piață (handicap întreg, combinate, DNB) |
+
+`index.json` din același folder are gate-ul, totalurile, candidații și lista
+`no_odds_high` (șansă ≥ 80% fără cotă). În răspuns arăți tabelul de etape
+(`--markdown`).
+
+**Pipeline vs selector.** `reviewPanel --pipeline` compară candidații matricei
+cu `picks-<data>.json` (scris de selector). Fiecare candidat lipsă primește
+motivul selectorului din `selector-<data>.json` (decizia pe aceeași selecție
+sau pe familia ei, ori nota pe meci: rotație, pagină de altă dată). Le găsești
+în `pipeline.unpicked` și le spui în răspuns, cu motivul. Un candidat fără
+niciun motiv de la selector e o scăpare: panelul iese cu 3.
 ## Pasul 3c-bis — selectorul multi-piață scrie pick-urile
 
 Motorul rulează cu `--markets=all` la Pasul 1. După `matchDetail` (Pasul 1b),
@@ -916,12 +1002,9 @@ adăuga de mână doar un pick pe care selectorul l-a scos cu motiv. Îl
 raportezi separat, ca abatere.
 
 **Ce intră:** `data/external/picks-<data>.json`, o listă
-`[{ slug, selection, prob, odds, label }]`, cu `prob` ca fracție. Pune în ea:
-- pick-urile de valoare din sită, cu probabilitatea verificată (pe goluri, cea
-  mai prudentă dintre motor și calculul propriu);
-- candidații siguri: liniile cu șansă ≥ 80% pe meciurile verificate (Peste 1.5,
-  Sub 3.5/4.5, dublă șansă), cu cota reală. Fără ei, builderele sigure nu au din
-  ce să se compună.
+`[{ slug, selection, prob, odds, label }]`, cu `prob` ca fracție, scrisă de
+selector. `reviewPanel --pipeline` verifică că niciun candidat al matricei
+(Pasul 3c+) n-a lipsit fără motiv.
 
 Selecțiile se scriu ca în motor: `1`, `X`, `2`, `1X`, `X2`, `Over 2.5`,
 `Under 4.5`, `BTTS Yes`, `Corners Over 9.5`, `Cards Under 4.5`.
@@ -961,7 +1044,7 @@ sau voturile) și cu `detail.json` și scrie `review-<data>-v<N>.json`:
 - `sources_checked` listează doar ce a deschis efectiv. Dacă a eșuat o sursă,
   nu o trece: meciul rămâne `incomplete` și se reia, nu se presupune.
 
-După validatori: `node scripts/reviewPanel.js --date=<data> --markdown`. Un meci
+După validatori: `node scripts/reviewPanel.js --date=<data> --pipeline=data/pipeline/<data> --markdown`. Un meci
 `disputed` îl lămurești tu din **sursa primară**: întâi statistica oficială
 PredictCamp, apoi comunicatul clubului sau echipa oficială. Notezi în
 `review-<data>-resolutions.json`
@@ -1019,7 +1102,7 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 
 ### Etapa 3 — decizia (tu, cu `reviewPanel`)
 
-`node scripts/reviewPanel.js --date=<data> --detail="$TMP/detail.json" --cross="$TMP/cross.json" --markdown`:
+`node scripts/reviewPanel.js --date=<data> --pipeline=data/pipeline/<data> --detail="$TMP/detail.json" --cross="$TMP/cross.json" --markdown`:
 
 - `--cross` e JSON-ul `crossCheck` (Pasul 3b). `external_excluded` vine direct
   din `rotation[]`: fiecare echipă rotită masiv, pe orice meci, oricare ar fi

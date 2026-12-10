@@ -239,7 +239,7 @@ test('scripts/reviewPanel: fișierele se citesc în ordine numerică (v10 după 
   write(`review-${date}-v3.json`, validator('v3'));
   write(`review-${date}-v10.json`, validator('v2')); // reluarea lui v2
   const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
-  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
@@ -333,7 +333,7 @@ test('scripts/reviewPanel: fișier de vot fără nume → eroare; cu 2 votanți 
     write(`vote-${date}-a2.json`, vote('a2', { 'Over 1.5': 0.88 }));
     return { dir, write };
   };
-  const run = (dir) => spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const run = (dir) => spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
 
   const a = setup();
   a.write(`vote-${date}-a3.json`, { predictions: [] });
@@ -388,9 +388,9 @@ test('scripts/reviewPanel: un votant fără meciul pick-ului nu încheie votul; 
   write(`vote-${date}-a1.json`, vote('a1', { 'Over 1.5': 0.9 }));
   write(`vote-${date}-a2.json`, vote('a2', { 'Over 1.5': 0.88 }));
   write(`vote-${date}-a3.json`, { voter: 'a3', predictions: [] });
-  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
   write(`picks-${date}.json`, [null]);
-  const bad = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const bad = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
@@ -540,7 +540,7 @@ test('scripts/reviewPanel: un pick pe meci disputat sau fără vot pe linie țin
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
     const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
     setup(write);
-    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
     fs.rmSync(dir, { recursive: true, force: true });
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout);
@@ -592,7 +592,7 @@ test('scripts/reviewPanel: pick fără selecție → eroare; invalid_pick ține 
     write(`picks-${date}.json`, picks);
     for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
     for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, vote(a, { 'Over 1.5': 0.9 }));
-    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
     fs.rmSync(dir, { recursive: true, force: true });
     return r;
   };
@@ -649,7 +649,7 @@ test('scripts/reviewPanel: fără picks-<data>.json sau cu pick invalid înainte
     if (picks) write(`picks-${date}.json`, picks);
     for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
     if (votes) for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, vote(a, { 'Over 1.5': 0.9 }));
-    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
     fs.rmSync(dir, { recursive: true, force: true });
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout);
@@ -719,7 +719,7 @@ test('scripts/reviewPanel: listă de pick-uri goală → awaiting_picks; pick-ul
     write(`picks-${date}.json`, picks);
     for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
     if (votes) for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, vote(a, { 'Over 1.5': 0.9 }));
-    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
     fs.rmSync(dir, { recursive: true, force: true });
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout);
@@ -800,7 +800,7 @@ test('scripts/reviewPanel: un vot dat înainte de ultima rezolvare nu se număr�
   const old = new Date(Date.now() - 60000);
   for (const a of ['a1', 'a2', 'a3']) fs.utimesSync(path.join(dir, `vote-${date}-${a}.json`), old, old);
   write(`review-${date}-resolutions.json`, []);
-  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
@@ -833,9 +833,9 @@ test('scripts/reviewPanel: decizia finală are secțiunea de valoare și builder
   for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, { voter: a, predictions: slugs.map((slug) => ({ slug, probs })) });
   const detail = path.join(dir, 'detail.json');
   fs.writeFileSync(detail, JSON.stringify({ matches: { a: { granular_source: 'predictcamp' }, b: { granular_source: 'predictcamp' }, c: { granular_source: 'scores24' }, d: { granular_source: 'none' } } }));
-  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, `--detail=${detail}`], { encoding: 'utf8', timeout: 10000 });
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, `--detail=${detail}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
   // Fără --detail: legurile pe goluri (b, c) nu intră nici în buildere, nici la valoare; colțurile (a) da.
-  const r0 = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const r0 = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r0.status, 0, r0.stderr);
   const out0 = JSON.parse(r0.stdout);
@@ -904,8 +904,8 @@ test('scripts/reviewPanel: leg sigur cu EV negativ intră doar cu majoritatea vo
     { slug: 'q', probs: { '1': 0.85, X: 0.1, '2': 0.05 } },
     { slug: 'r', probs: { '1': 0.85, X: 0.1, '2': 0.05 } },
   ] }));
-  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
-  const bad = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--detail='], { encoding: 'utf8', timeout: 10000 });
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
+  const bad = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--detail=', '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
@@ -943,8 +943,8 @@ test('scripts/reviewPanel: un leg „confirmed" fără majoritatea votanților �
       return { slug, probs: { '1': p1, X: (1 - p1) / 2, '2': (1 - p1) / 2 } };
     }) });
   }
-  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
-  const missing = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${path.join(dir, 'nu-exista')}`], { encoding: 'utf8', timeout: 10000 });
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
+  const missing = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${path.join(dir, 'nu-exista')}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
@@ -980,8 +980,8 @@ test('scripts/reviewPanel --cross: 1X2 pe echipa cu rezervele iese din valoare �
   }
   const cross = path.join(dir, 'cross.json');
   fs.writeFileSync(cross, JSON.stringify({ external_excluded: [{ slug: 'bou', side: 'home', reason: 'rotation' }], unverified: ['f'] }));
-  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, `--cross=${cross}`], { encoding: 'utf8', timeout: 10000 });
-  const md = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--markdown'], { encoding: 'utf8', timeout: 10000 });
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, `--cross=${cross}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
+  const md = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--markdown', '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
@@ -1033,7 +1033,7 @@ test('scripts/reviewPanel: valoarea pe piață nevalidată merge în umbră; sig
   for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
   const probs = { 'Corners Over 9.5': 0.33, 'AH 1 -2.5': 0.08 };
   for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, vote(a, probs));
-  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline'], { encoding: 'utf8', timeout: 10000 });
   const grid = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--grid'], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);
