@@ -69,11 +69,16 @@ const pickFiles = (re, nameKey, listKey) => files.filter((f) => re.test(f)).sort
 });
 
 const picks = files.includes(`picks-${date}.json`) ? readList(`picks-${date}.json`) : [];
+const badPick = picks.findIndex((p) => !p || typeof p !== 'object' || Array.isArray(p));
+if (badPick >= 0) {
+  console.error(`${path.join(dir, `picks-${date}.json`)}: intrarea ${badPick} trebuie să fie un obiect { slug, selection, prob, odds }`);
+  process.exit(1);
+}
 const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`), 'validator', 'matches');
 const resolutions = files.includes(`review-${date}-resolutions.json`) ? readList(`review-${date}-resolutions.json`) : [];
 const votes = pickFiles(new RegExp(`^vote-${date}-a\\d+\\.json$`), 'voter', 'predictions');
 
-const slugs = [...new Set([...picks.map((p) => p.slug), ...validators.flatMap((v) => (v.matches ?? []).map((m) => m.slug))])];
+const slugs = [...new Set([...picks.map((p) => p.slug), ...validators.flatMap((v) => (v.matches ?? []).filter((m) => m && typeof m === 'object').map((m) => m.slug))])];
 const dossier = validateDossier(slugs, validators, { resolutions });
 const decision = votes.length ? reconcile(picks, votes, { dossier }) : { rows: [], panel_suggestions: [] };
 
@@ -81,8 +86,15 @@ const safeLegs = decision.rows
   .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.odds) && r.final_prob !== null)
   .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, odds: r.odds }));
 // Votanții rulează în paralel: până nu au scris toți trei, decizia e provizorie.
+// Se numără votanții care au votat efectiv fiecare meci validat din pick-uri,
+// nu doar numele de fișiere: un fișier gol sau parțial nu încheie votul.
+const votersOn = (slug) => new Set(votes
+  .filter((v) => (v.predictions ?? []).some((p) => p && typeof p === 'object' && p.slug === slug))
+  .map((v) => v.voter)).size;
+const pendingSlugs = [...new Set(picks.map((p) => p.slug))]
+  .filter((s) => dossier[s]?.status === 'validated' && votersOn(s) < 3);
 const stage = new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators'
-  : new Set(votes.map((v) => v.voter)).size < 3 ? 'awaiting_votes' : 'decided';
+  : new Set(votes.map((v) => v.voter)).size < 3 || pendingSlugs.length ? 'awaiting_votes' : 'decided';
 // Biletul sigur se compune doar din decizia finală, nu din una provizorie.
 const safe = stage === 'decided'
   ? buildSafeSlip(safeLegs)

@@ -21,11 +21,15 @@
 
 const round3 = (x) => Math.round(x * 1000) / 1000;
 
-/** Acceptă și procente: 64 → 0.64. */
+/**
+ * Doar fracții (0–1), ca în tot codul intern: conversia din procente se face
+ * o singură dată, la sursă (CLAUDE.md). Un „64" sau „1.2" scris din greșeală
+ * nu se ghicește — e invalid, iar pick-ul primește invalid_pick.
+ * Textul numeric („0,64") se citește ca număr.
+ */
 export function asFraction(p) {
-  if (!Number.isFinite(p)) return null;
-  const f = p > 1 ? p / 100 : p;
-  return f >= 0 && f <= 1 ? f : null;
+  const x = typeof p === 'string' && p.trim() !== '' ? Number(p.replace(',', '.')) : p;
+  return Number.isFinite(x) && x >= 0 && x <= 1 ? x : null;
 }
 
 /**
@@ -232,7 +236,9 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 2 } = {}
   // Virgula zecimală („1,81") se citește ca punct, nu cade tacit pe 50%.
   const num = (x) => (x === null || x === undefined || x === '' ? NaN
     : Number(typeof x === 'string' ? x.trim().replace(',', '.') : x));
-  const rows = picks.map((raw) => {
+  // picks-<data>.json e scris de agent: o intrare null nu trebuie să arunce.
+  const pickList = (Array.isArray(picks) ? picks : []).filter((p) => p && typeof p === 'object');
+  const rows = pickList.map((raw) => {
     const pick = { ...raw, odds: Number.isFinite(num(raw.odds)) ? num(raw.odds) : undefined, prob: num(raw.prob) };
     const d = dossier?.[pick.slug];
     const ballots = votes.map((v) => {
@@ -276,17 +282,19 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 2 } = {}
       reason = `niciun votant nu îl susține (0/${voted.length})`;
     }
 
+    // Pe un meci nevalidat sau fără șansa noastră nu există decizie: nici EV.
+    const decided = verdict !== 'not_validated' && verdict !== 'invalid_pick';
     return {
       slug: pick.slug, selection: pick.selection, label: pick.label ?? pick.selection, odds: pick.odds ?? null,
       our_prob: ours, votes: ballots, final_prob: finalProb === null ? null : round3(finalProb),
-      ev, verdict, reason,
+      ev: decided ? ev : null, verdict, reason,
     };
   });
 
   // Ce au ales votanții independent și nu era la noi: ≥2 votanți pe aceeași
   // selecție, pe meciuri validate. Nu se adaugă automat — trece întâi prin
   // motor și prin pragul de cotă.
-  const ourKeys = new Set(picks.map((p) => `${p.slug}|${p.selection}`));
+  const ourKeys = new Set(pickList.map((p) => `${p.slug}|${p.selection}`));
   const tally = new Map();
   for (const v of votes) {
     for (const p of v.predictions ?? []) {
@@ -340,7 +348,9 @@ export function buildSafeSlip(legs, {
   // Căutare completă (câte un leg per meci, max. maxLegs, cota în țintă):
   // cea mai mare șansă combinată, la egalitate cele mai puține leguri. Pârghia
   // „sigur" urmărește șansa; valoarea are pârghia ei. Bazinul e plafonat la 30.
-  const cand = eligible.slice(0, 30);
+  // Plafonul taie după șansă, nu după EV: altfel, cu peste 30 de leguri
+  // eligibile, cele mai sigure ar ieși din căutare înainte de a fi încercate.
+  const cand = [...eligible].sort((a, b) => b.prob - a.prob || b.prob * b.odds - a.prob * a.odds).slice(0, 30);
   let best = null;
   let reach = 1; // cea mai mare cotă atinsă sub țintă, pentru motivul refuzului
   const dfs = (i, cur, o, p, slugs) => {
@@ -391,7 +401,15 @@ export function buildSafeSlip(legs, {
  *
  * @param {{ official: number|null, others?: { source: string, value: number }[], line: number, side: 'Over'|'Under' }} a
  */
-export function settleCount({ official, others = [], line, side }) {
+export function settleCount({ official: rawOfficial, others: rawOthers = [], line: rawLine, side }) {
+  // Cifrele vin din JSON scris de agent: „11" sau „8.5" ca text se citesc ca numere,
+  // nu ca „lipsește statistica oficială".
+  const toNum = (x) => (typeof x === 'string' && x.trim() !== '' ? Number(x) : x);
+  const official = toNum(rawOfficial);
+  const line = toNum(rawLine);
+  const others = (Array.isArray(rawOthers) ? rawOthers : [])
+    .filter((o) => o && typeof o === 'object')
+    .map((o) => ({ ...o, value: toNum(o.value) }));
   const mismatches = others.filter((o) => Number.isFinite(o.value) && o.value !== official);
   if (!Number.isFinite(official)) {
     return { verdict: 'unresolved', reason: 'lipsește statistica oficială — nu dau verdict din surse secundare', mismatches };

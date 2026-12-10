@@ -11,8 +11,10 @@ const validator = (name, { sources = ALL, checks = [], slug = 'a' } = {}) => ({
 const vote = (voter, probs, { picks = [], slug = 'a' } = {}) => ({ voter, predictions: [{ slug, probs, picks }] });
 const okDossier = (slug = 'a') => validateDossier([slug], [validator('v1', { slug }), validator('v2', { slug }), validator('v3', { slug })]);
 
-test('asFraction: procente și fracții', () => {
-  assert.equal(asFraction(64), 0.64);
+test('asFraction: doar fracții — procentele și valorile peste 1 sunt invalide', () => {
+  assert.equal(asFraction(64), null);
+  assert.equal(asFraction(1.2), null);
+  assert.equal(asFraction('0,64'), 0.64);
   assert.equal(asFraction(0.64), 0.64);
   assert.equal(asFraction(140), null);
   assert.equal(asFraction(undefined), null);
@@ -417,4 +419,64 @@ test('buildSafeSlip: alege combinația cu șansa cea mai mare în țintă, nu or
   // A+B: 1.664, șansă 0.664 > A+C+B: 1.83, șansă 0.631
   assert.deepEqual(slip.legs.map((l) => l.slug).sort(), ['A', 'B']);
   assert.equal(slip.prob, 0.664);
+});
+
+test('buildSafeSlip: cu peste 30 de leguri eligibile, plafonul păstrează legurile cele mai sigure', () => {
+  // 30 de leguri cu EV mare, dar șansă mică, plus două foarte sigure cu EV mai mic.
+  const filler = Array.from({ length: 30 }, (_, i) => ({ slug: `f${i}`, selection: 'Over 1.5', prob: 0.81, odds: 1.6 }));
+  const { slip } = buildSafeSlip([
+    ...filler,
+    { slug: 'S1', selection: 'Over 0.5', prob: 0.97, odds: 1.27 },
+    { slug: 'S2', selection: 'Over 0.5', prob: 0.97, odds: 1.27 },
+  ]);
+  assert.deepEqual(slip.legs.map((l) => l.slug).sort(), ['S1', 'S2']);
+});
+
+test('reconcile: pick-uri null se ignoră; EV doar unde există decizie', () => {
+  const p = { slug: 'a', selection: 'Over 1.5', prob: 0.85, odds: 1.25 };
+  const votes = [vote('a1', { 'Over 1.5': 0.9 }), vote('a2', { 'Over 1.5': 0.9 }), vote('a3', { 'Over 1.5': 0.9 })];
+  let res;
+  assert.doesNotThrow(() => { res = reconcile([null, p], votes, { dossier: okDossier() }); });
+  assert.equal(res.rows.length, 1);
+  assert.ok(res.rows[0].ev !== null);
+  const nv = reconcile([p], votes, { dossier: validateDossier(['a'], [validator('v1')]) });
+  assert.equal(nv.rows[0].verdict, 'not_validated');
+  assert.equal(nv.rows[0].ev, null);
+  const inv = reconcile([{ ...p, prob: 'x' }], votes, { dossier: okDossier() });
+  assert.equal(inv.rows[0].verdict, 'invalid_pick');
+  assert.equal(inv.rows[0].ev, null);
+});
+
+test('settleCount: cifrele scrise ca text se citesc ca numere', () => {
+  const r = settleCount({ official: '11', others: [{ source: 'fotmob', value: '6' }], line: '8.5', side: 'Over' });
+  assert.equal(r.verdict, 'won');
+  assert.equal(r.mismatches.length, 1);
+});
+
+test('scripts/reviewPanel: un votant fără meciul pick-ului nu încheie votul; intrări null nu aruncă', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const date = '2026-12-10';
+  const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  write(`picks-${date}.json`, [{ slug: 'a', selection: 'Over 1.5', prob: 0.9, odds: 1.7 }]);
+  write(`review-${date}-v1.json`, { validator: 'v1', matches: [...validator('v1').matches, null] });
+  for (const v of ['v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
+  write(`vote-${date}-a1.json`, vote('a1', { 'Over 1.5': 0.9 }));
+  write(`vote-${date}-a2.json`, vote('a2', { 'Over 1.5': 0.88 }));
+  write(`vote-${date}-a3.json`, { voter: 'a3', predictions: [] });
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  write(`picks-${date}.json`, [null]);
+  const bad = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.dossier.a.status, 'validated');
+  assert.equal(out.stage, 'awaiting_votes');
+  assert.equal(out.safe_slip.slip, null);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /intrarea 0/);
 });
