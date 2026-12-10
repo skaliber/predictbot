@@ -197,7 +197,14 @@ export function validateDossier(slugs, rawValidators, { resolutions: rawResoluti
       return { ...m, data_checks: [...own, ...carried] };
     }),
   }));
-  const key = (slug, field, found) => `${slug}|${field ?? '(fără câmp)'}|${JSON.stringify(found ?? null)}`;
+  // Valorile sunt scrise de agenți diferiți: 4 și „4" (sau „ OUT ") sunt aceeași
+  // citire, altfel disputa n-ar mai fi găsită de rezolvare și ar rămâne deschisă.
+  const norm = (x) => {
+    const n = parseNum(x);
+    if (Number.isFinite(n)) return n;
+    return typeof x === 'string' ? x.trim() : x ?? null;
+  };
+  const key = (slug, field, found) => `${slug}|${field ?? '(fără câmp)'}|${JSON.stringify(norm(found))}`;
   const resolved = new Set(resolutions.filter((r) => r && typeof r === 'object').map((r) => key(r.slug, r.field, r.found)));
   const out = {};
   for (const slug of slugs) {
@@ -214,9 +221,12 @@ export function validateDossier(slugs, rawValidators, { resolutions: rawResoluti
     // O dispută fără câmp nu se rezolvă dintr-o notă: se reia validatorul, cu câmpul numit.
     const openDisputes = checks.filter((c) => isBlocking(c) && (!c.field || !resolved.has(key(slug, c.field, c.found))));
     // Rezolvări care dau dreptate validatorului: pick-ul nostru e calculat pe date greșite.
-    const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const same = (a, b) => JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+    // Pe aceeași dispută câștigă ultima rezolvare (ca la fișierele reluate): o
+    // intrare veche fără picks_updated nu ține meciul în stale_pick pentru totdeauna.
     const stale = checks.filter((c) => isBlocking(c) && c.field).flatMap((c) => resolutions
       .filter((r) => r && typeof r === 'object' && key(r.slug, r.field, r.found) === key(slug, c.field, c.found))
+      .slice(-1)
       .filter((r) => !same(r.resolved_value, c.ours) && r.picks_updated !== true)
       .map((r) => ({ ...r, ours: c.ours })));
 
@@ -279,7 +289,10 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
   // picks-<data>.json e scris de agent: o intrare null nu trebuie să arunce.
   const pickList = (Array.isArray(picks) ? picks : []).filter((p) => p && typeof p === 'object');
   const rows = pickList.map((raw) => {
-    const pick = { ...raw, odds: Number.isFinite(num(raw.odds)) ? num(raw.odds) : undefined, prob: num(raw.prob) };
+    // O cotă ≤ 1 (ex. 0 pus în loc de „lipsește") nu e cotă: pragul ar cădea pe
+    // 50%, iar EV-ul ar ieși −100% pe un pick „confirmed".
+    const odds = num(raw.odds);
+    const pick = { ...raw, odds: Number.isFinite(odds) && odds > 1 ? odds : undefined, prob: num(raw.prob) };
     const d = dossier?.[pick.slug];
     const ballots = votes.map((v) => {
       const pred = (v.predictions ?? []).find((p) => p.slug === pick.slug);

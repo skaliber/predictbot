@@ -599,3 +599,64 @@ test('validateDossier: rezolvarea care confirmă datele noastre validează direc
   const d = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'corners_home', found: 4, resolved_value: 6, source: 'predictcamp_stats' }] });
   assert.equal(d.a.status, 'validated');
 });
+
+test('validateDossier: 4 și „4" sunt aceeași citire — rezolvarea găsește disputa, ours egal nu dă stale_pick', () => {
+  const vs = [
+    validator('v1', { checks: [{ field: 'corners_home', ours: 6, found: 4, source: 'fotmob', severity: 'blocking' }] }),
+    validator('v2'), validator('v3'),
+  ];
+  const d = validateDossier(['a'], vs, { resolutions: [{ slug: 'a', field: 'corners_home', found: '4', resolved_value: '6', source: 'predictcamp_stats' }] });
+  assert.equal(d.a.status, 'validated');
+});
+
+test('validateDossier: pe aceeași dispută câștigă ultima rezolvare (picks_updated adăugat ulterior)', () => {
+  const vs = [
+    validator('v1', { checks: [{ field: 'absences_home', ours: 'Salah apt', found: 'Salah OUT', source: 'fotmob', severity: 'blocking' }] }),
+    validator('v2'), validator('v3'),
+  ];
+  const res = { slug: 'a', field: 'absences_home', found: 'Salah OUT', resolved_value: 'Salah OUT', source: 'club' };
+  assert.equal(validateDossier(['a'], vs, { resolutions: [res] }).a.status, 'stale_pick');
+  assert.equal(validateDossier(['a'], vs, { resolutions: [res, { ...res, picks_updated: true }] }).a.status, 'validated');
+});
+
+test('reconcile: o cotă ≤ 1 se tratează ca lipsă, nu ca prag de 50% cu EV −100%', () => {
+  const p = { slug: 'a', selection: 'Over 1.5', prob: 0.85, odds: 0 };
+  const votes = [vote('a1', { 'Over 1.5': 0.9 }), vote('a2', { 'Over 1.5': 0.9 }), vote('a3', { 'Over 1.5': 0.9 })];
+  const { rows } = reconcile([p], votes, { dossier: okDossier() });
+  assert.equal(rows[0].odds, null);
+  assert.equal(rows[0].ev, null);
+});
+
+test('scripts/reviewPanel: un pick pe meci disputat sau fără vot pe linie ține decizia provizorie', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const date = '2026-12-10';
+  const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
+  const run = (setup) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+    const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+    setup(write);
+    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+    fs.rmSync(dir, { recursive: true, force: true });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const both = (sl) => ({ slug: sl, sources_checked: ALL, data_checks: [] });
+  const disputed = run((write) => {
+    write(`picks-${date}.json`, [{ slug: 'a', selection: 'Over 1.5', prob: 0.9, odds: 1.3 }, { slug: 'b', selection: 'Over 1.5', prob: 0.9, odds: 1.3 }]);
+    write(`review-${date}-v1.json`, { validator: 'v1', matches: [both('a'), { ...both('b'), data_checks: [{ field: 'x', ours: 1, found: 2, source: 'fotmob', severity: 'blocking' }] }] });
+    for (const v of ['v2', 'v3']) write(`review-${date}-${v}.json`, { validator: v, matches: [both('a'), both('b')] });
+    for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, { voter: a, predictions: [{ slug: 'a', probs: { 'Over 1.5': 0.9 } }, { slug: 'b', probs: { 'Over 1.5': 0.9 } }] });
+  });
+  assert.equal(disputed.stage, 'awaiting_validation');
+  assert.equal(disputed.safe_slip.slip, null);
+  const noLine = run((write) => {
+    write(`picks-${date}.json`, [{ slug: 'a', selection: 'Under 4.5', prob: 0.9, odds: 1.3 }]);
+    for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, { validator: v, matches: [both('a')] });
+    for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, { voter: a, predictions: [{ slug: 'a', probs: { 'Over 1.5': 0.9 } }] });
+  });
+  assert.equal(noLine.decision.rows[0].verdict, 'insufficient_votes');
+  assert.equal(noLine.stage, 'awaiting_votes');
+});

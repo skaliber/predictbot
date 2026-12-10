@@ -630,8 +630,9 @@ din `REQUIRED_SOURCES`:
 - presa: MCP `search_news` plus știrile de pe scores24 și FotMob.
 
 5DollarFootballAPI și PlayerElo se citesc din cache, nu se cer din nou: au cote
-de cereri mici. Apoi validatorul compară cu `data/external/*-<data>.json` și cu
-`detail.json` și scrie `review-<data>-v<N>.json`:
+de cereri mici. Apoi validatorul compară cu `data/external/*-<data>.json` (fără
+`picks-`, `review-` și `vote-`: validatorul nu vede pick-urile, alți validatori
+sau voturile) și cu `detail.json` și scrie `review-<data>-v<N>.json`:
 
 ```json
 { "validator": "v1",

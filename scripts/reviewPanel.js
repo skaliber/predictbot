@@ -91,14 +91,22 @@ const safeLegs = decision.rows
 const votersOn = (slug) => new Set(votes
   .filter((v) => (v.predictions ?? []).some((p) => p && typeof p === 'object' && p.slug === slug))
   .map((v) => v.voter)).size;
-const pendingSlugs = [...new Set(picks.map((p) => p.slug))]
-  .filter((s) => dossier[s]?.status === 'validated' && votersOn(s) < 3);
+const pickSlugs = [...new Set(picks.map((p) => p.slug))];
+// Un pick pe un meci încă disputed / stale_pick / incomplete așteaptă rezolvarea
+// și revalidarea: decizia nu e finală până nu trece și el (sau nu e scos din picks).
+const unvalidated = pickSlugs.filter((s) => dossier[s]?.status !== 'validated');
+// `insufficient_votes` nu e o decizie: o grilă fără linia pick-ului cere un vot refăcut.
+const pendingSlugs = [...new Set([
+  ...pickSlugs.filter((s) => dossier[s]?.status === 'validated' && votersOn(s) < 3),
+  ...decision.rows.filter((r) => r.verdict === 'insufficient_votes').map((r) => r.slug),
+])];
 const stage = new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators'
-  : new Set(votes.map((v) => v.voter)).size < 3 || pendingSlugs.length ? 'awaiting_votes' : 'decided';
+  : unvalidated.length ? 'awaiting_validation'
+    : new Set(votes.map((v) => v.voter)).size < 3 || pendingSlugs.length ? 'awaiting_votes' : 'decided';
 // Biletul sigur se compune doar din decizia finală, nu din una provizorie.
 const safe = stage === 'decided'
   ? buildSafeSlip(safeLegs)
-  : { slip: null, reason: `decizie provizorie (${stage}) — biletul sigur se compune după toți votanții` };
+  : { slip: null, reason: `decizie provizorie (${stage}) — biletul sigur se compune după validarea tuturor meciurilor și toți votanții` };
 
 const out = {
   date,
