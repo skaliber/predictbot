@@ -24,7 +24,7 @@ export const VERIFY = {
   /** Pick pe goluri / BTTS de la care merită verificat pentru bilet. */
   goalMin: 65,
   /** Prag sub care un leg 1X2 nu e „de siguranță" (cota ~1.30). */
-  safeLeg: 0.75,
+  safeLeg: 0.80,   // același prag ca buildSafeBuilders (minLegProb)
   /** Diferența model–piață care se raportează ca dezacord. */
   gapPp: MODEL_GAP_PP,
 };
@@ -96,6 +96,7 @@ export function ruleReasons(c, opts = {}) {
   // Duplicat doar când pick-ul nostru e chiar favoritul sitei (același 1X2).
   const sameSide = c.pick?.market === '1x2' && c.pick?.selection === c.sieve?.pick;
   for (const n of c.sieve?.notes ?? []) if (/^favoritul (pieței|modelului):/.test(n) && !(sameSide && fl.includes('POOR_FORM_PICK'))) r.push(n);
+  if (fl.includes('DOUBLE_FALLBACK')) r.push('ambele echipe pe forțe de rezervă (fallback) — 1X2 nu e de încredere');
   if (fl.includes('BAD_MARKET_SEGMENT')) r.push('segment slab pe istoric (cupă / ligă cu marjă mare)');
   if (fl.includes('HIGH_MARGIN')) r.push('marja casei e mare');
   if (fl.includes('CONSENSUS_VS_MARKET')) r.push('consensul modelelor contrazice piața (piața câștigă de regulă)');

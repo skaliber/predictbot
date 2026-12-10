@@ -213,3 +213,10 @@ test('decideMatch: forma favoritului din sită rămâne când pick-ul nostru 1X2
   assert.ok(row.reasons.some((r) => /favoritul pieței: .*LDLWL/.test(r)));
   assert.ok(row.reasons.some((r) => /echipa pick-ului nostru are 0–1 victorii/.test(r)));
 });
+
+test('ruleReasons: pragul de leg sigur e 80%, ca în buildSafeBuilders', async () => {
+  const { VERIFY } = await import('../src/bot/decisions.js');
+  assert.equal(VERIFY.safeLeg, 0.8);
+  const r = ruleReasons(cand('s', [0.76, 0.14, 0.1], null));
+  assert.ok(r.some((x) => /sub pragul de leg sigur \(80%\)/.test(x)), r.join(' | '));
+});

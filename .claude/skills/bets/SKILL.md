@@ -205,6 +205,8 @@ Pentru meciurile din `granular_needs_fallback` (lipsă sau unilateral). Un meci
 care nu e pe `verify_list` (favorit sub 60%, pick pe goluri exclus), dar pe
 care vrei să-l pui în `picks-<data>.json`, îl aduci în fișă cu
 `matchDetail --slugs=<slug>`: fără fișă, panelul nu-l lasă în buildere.
+Meciul trebuie să fie în raportul dat la `--report`; altfel apare „nu e în
+raport", iar betslips se rulează din nou cu o fereastră care îl conține.
 
 1. Găsește pagina meciului pe scores24 din **pagina echipei**: o deschizi din
    linkul echipei de pe o pagină de meci sau din clasamentul ligii ei. Slug-ul
@@ -741,7 +743,7 @@ să putem măsura mai târziu dacă a doua opinie ajută):
                 "kickoff_utc": "2026-12-01T17:00:00Z", "date_confirmed": true, "lineup_type": "predicted",
                 "home": { "name": "…", "formation": "4-3-3", "avg_rating": 7.2, "by_line": { "att": { "avg_rating": 7.3, "goals": 12 }, "def": { "avg_rating": 7.0 } },
                           "starters_market_value": 15600000, "unavailable": [ { "name": "…", "type": "injury", "expected_return": "Unknown", "market_value": 1200000 } ] },
-                "away": { "…": "la fel" }, "form_last5": { "home": "WWDLW", "away": "LDDLL" } }
+                "away": { "…": "la fel" }, "form_last5": { "home": "WWDLW", "away": "LDDLL" }, "form_order": "oldest_first" }
   } } }
 ```
 
@@ -919,6 +921,14 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 
 - `--detail` e ieșirea `matchDetail` (cu `--scores24-form`, dacă ai folosit
   rezerva). Pick-uri din zile diferite: `--detail=a.json,b.json`.
+- **Voturile depind de ora fișierelor.** Un vot mai vechi decât ultimul fișier
+  `review-<data>-v*.json` / `-resolutions.json` a fost dat pe date schimbate
+  și nu se numără (apare la „Voturi ignorate"). Votantul votează din nou. Nu
+  copia directorul panelului cu `cp -r` fără `-p`: ora nouă face voturile
+  „vechi".
+- **Forma pe FotMob e de la cel mai vechi la cel mai nou** (`form_order:
+  oldest_first`), iar pe PredictCamp invers (`newest_first`). OFI: FotMob
+  `LLWWW` = PredictCamp `WWWLL`. Întoarce una dintre ele înainte să compari.
 - Builderele sigure se compun din șansă, nu din pragul cotei: un leg cu șansa
   finală ≥ 80% intră și când la valoare a ieșit `half_stake` / `dropped` pentru
   EV negativ (ex. 85% la 1.14), cu `margin_note`. Trebuie validat, votat de
@@ -964,8 +974,9 @@ lui** (`value_bets` și `safe_builders` din `reviewPanel`).
 
 - **Valoare (prioritate)**: pick-urile `confirmed` de panel cu EV > 0, după EV.
   Simple sau duble. Nu se grupează forțat în bilete.
-- **Sigure — buildere de 2–3** (`buildSafeBuilders`): leguri `confirmed` cu
-  șansa finală ≥ 80%, câte unul per meci (cel mai sigur), ordonate după șansă
+- **Sigure — buildere de 2–3** (`buildSafeBuilders`): leguri cu șansa finală
+  ≥ 80%, `confirmed` sau (la EV negativ) `half_stake` / `dropped` cu
+  majoritatea votanților ≥ 80%, câte unul per meci (cel mai sigur), ordonate după șansă
   și împărțite în buildere de 3 (sau 2, ca să nu rămână un leg singur), max.
   3 buildere. **Cerința utilizatorului (10 dec 2026): nu le exclude pentru
   marjă sau cotă mică.** Un pariu sigur la 1.20 se propune. EV-ul se arată

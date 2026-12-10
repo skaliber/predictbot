@@ -121,3 +121,12 @@ test('sieveScore: același favorit, dar ≥8pp diferență → „dezacord pe m�
   const b = sieveScore({ market: [0.83, 0.11, 0.06], model: [0.79, 0.13, 0.08] });
   assert.ok(b.notes.some((n) => /model de acord \(79%\)/.test(n)));
 });
+
+test('rankSlate: păstrează notele puse în afara sitei (forma favoritului)', () => {
+  const m = { slug: 'rs', market: [0.83, 0.11, 0.06], model: [0.8, 0.12, 0.08],
+    sieve: { notes: ['model de acord (80%)', 'favoritul pieței: Echipa aleasă are 0 victorii în ultimele 5 (LLLLL) — verifică presa'] } };
+  const { play } = rankSlate([m], { top: 4 });
+  const notes = play[0].sieve.notes;
+  assert.ok(notes.some((n) => /LLLLL/.test(n)));
+  assert.equal(notes.filter((n) => /^model de acord/.test(n)).length, 1, 'fără dubluri');
+});

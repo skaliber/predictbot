@@ -134,7 +134,10 @@ const out = { generated_at: new Date().toISOString(), matches: {} };
 for (const [i, slug] of slugs.entries()) {
   process.stderr.write(`matchDetail: ${i + 1}/${slugs.length} ${slug}\n`);
   const c = all.find((x) => x.slug === slug);
-  if (!c) { out.matches[slug] = { slug, error: 'nu e în raport' }; continue; }
+  if (!c) {
+    out.matches[slug] = { slug, error: 'nu e în raport — rulează betslips cu o fereastră (--hours / --league) care conține meciul' };
+    continue;
+  }
   const [models, context, granular, trends, totals] = await Promise.all([
     safe(() => getMatchModels(slug)), safe(() => getMatchContext(slug)), safe(() => getGranularStats(slug)),
     safe(() => getCornerCardTrends(slug)), safe(() => getMatchTotals(slug)),
@@ -218,4 +221,5 @@ if (args.markdown) {
   L.push('', '`*` = frecvență brută (necalibrată). Liniile frecvente NU sunt pick-uri: trec prin calculul propriu, cotă (`minOdds`) și panel.');
   process.stdout.write(`${L.join('\n')}\n`);
 } else if (!args.out) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
-process.stderr.write(`matchDetail: ${slugs.length} meciuri, ${Object.values(out.matches).filter((d) => d.errors && Object.keys(d.errors).length).length} cu erori parțiale\n`);
+const vals = Object.values(out.matches);
+process.stderr.write(`matchDetail: ${slugs.length} meciuri, ${vals.filter((d) => d.error).length} cu eroare, ${vals.filter((d) => !d.error && d.errors && Object.keys(d.errors).length).length} cu erori parțiale\n`);

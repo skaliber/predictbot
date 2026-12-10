@@ -66,7 +66,14 @@ export function sieveScore({ market, model }) {
  * Nu completează lista cu candidați sub `minProb`.
  */
 export function rankSlate(matches, { top = 4, minProb = 0.5 } = {}) {
-  const scored = matches.map((m) => ({ ...m, sieve: sieveScore(m) })).filter((m) => m.sieve);
+  // Recalculăm scorul, dar păstrăm notele adăugate în afara sitei (ex. forma
+  // favoritului, puse de betslips) — altfel ar dispărea din tabelul sitei.
+  const scored = matches.map((m) => {
+    const s = sieveScore(m);
+    if (!s) return { ...m, sieve: null };
+    const extra = (m.sieve?.notes ?? []).filter((n) => !s.notes.includes(n) && !/^model(ul)? /.test(n));
+    return { ...m, sieve: { ...s, notes: [...s.notes, ...extra] } };
+  }).filter((m) => m.sieve);
   scored.sort((a, b) => b.sieve.score - a.sieve.score);
   const play = [], leave = [];
   for (const m of scored) {

@@ -162,7 +162,9 @@
         lineup_type_raw: lu.lineupType ?? null,
         home: home ?? { name: g.homeTeam?.name ?? null },
         away: away ?? { name: g.awayTeam?.name ?? null },
+        // FotMob: cel mai vechi primul (invers față de PredictCamp, newest_first).
         form_last5: { home: form[0] ?? null, away: form[1] ?? null },
+        form_order: 'oldest_first',
         h2h: c.h2h?.summary ? { home_wins: c.h2h.summary[0], draws: c.h2h.summary[1], away_wins: c.h2h.summary[2], matches: c.h2h.matches?.length ?? null } : null,
         // Doar perioada întreagă; null înainte de start sau când structura nu e recunoscută.
         match_stats: ms.stats,
