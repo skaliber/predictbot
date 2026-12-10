@@ -316,3 +316,12 @@ test('granularUnconfirmed: motivul adevărat, nu „neutru" pe orice rând', () 
   assert.equal(granularUnconfirmed(g({ market: 'btts', shrunk_pct: 60, league_baseline_pct: 50, sample_size: 20 }), 'over_under').code, 'NO_GRANULAR');
   assert.equal(granularUnconfirmed(g({ market: 'btts', shrunk_pct: 60, league_baseline_pct: 50, sample_size: 20 }), 'over_under', [{ market: 'btts' }]).code, 'NO_GRANULAR_FOR_MARKET');
 });
+
+test('analyseMatch: 1X2 fără cote → NO_ODDS downgrade, nu SAFE', async () => {
+  const bare = { ...listing, market_odds: undefined };
+  const api = fakeApi({ matchBody: bare });
+  const onex2 = await withFetch(() => analyseMatch(bare, { simulations: 500, personalityId: 'forma-zilei' }), api);
+  assert.equal(onex2.pick.market, '1x2');
+  assert.equal(sev(onex2, 'NO_ODDS'), 'downgrade');
+  assert.notEqual(onex2.tier, 'SAFE');
+});

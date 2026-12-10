@@ -158,7 +158,16 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
       { failed, odds_from_listing: Boolean(bundle.market_odds_meta?.from_listing) }));
   }
   if (!bundle.market_odds) {
-    if (!matchFailed) flags.push(flag('NO_ODDS', 'note', 'Fără cote de piață pentru acest meci — edge-ul nu poate fi calculat.'));
+    if (!matchFailed) {
+      // Un 1X2 fără piață stă doar pe model, iar sursele „în acord" ale motorului
+      // (DC, MC, Poisson, PredictCamp) vin din același model de goluri —
+      // PredictCamp însuși le numără ca o singură familie (`goal_family`).
+      // Sita e validată pe piață, nu pe model: fără cote, 1X2 nu poate fi SAFE.
+      const is1x2 = analysis.market === '1x2';
+      flags.push(flag('NO_ODDS', is1x2 ? 'downgrade' : 'note', is1x2
+        ? 'Fără cote de piață — 1X2 ales doar pe model (surse din aceeași familie), deci nu poate fi SAFE până apar cotele.'
+        : 'Fără cote de piață pentru acest meci — edge-ul nu poate fi calculat.'));
+    }
   } else if (analysis.pick_unpriced) {
     flags.push(flag('NO_ODDS', 'note',
       `Fără cotă pentru „${analysis.selection}" (API-ul dă cote doar pe 1X2) — edge-ul nu poate fi calculat; ales doar pe încredere de model.`));

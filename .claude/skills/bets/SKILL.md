@@ -1094,6 +1094,9 @@ combinat, construiește-l, dar spune-i cifra.
   spune-o ca atare.
 - Nu prezenta un pick fără cote ca având „value" — fără cotă nu există edge,
   doar încredere de model. Motorul pune `NO_ODDS` exact pentru asta.
+  Pe 1X2, `NO_ODDS` e `downgrade`: sursele „în acord" (DC, MC, Poisson,
+  PredictCamp) sunt aceeași familie de model de goluri, deci un 1X2 fără piață
+  nu intră în SAFE până apar cotele. Pe goluri rămâne `note`.
 - Șansa și valoarea biletelor din motor folosesc pe fiecare leg minimul dintre
   piața de-vigată și model (`leg_probs[].prob_source`, `prob_source` pe bilet).
 
