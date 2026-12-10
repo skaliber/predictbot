@@ -378,3 +378,29 @@ test('analyseMatch: linie sub 50% pe eșantion mic → fără GRANULAR_LINE_AGAI
   assert.ok(!r.flags.some((f) => f.code === 'GRANULAR_LINE_AGAINST'));
   assert.equal(r.flags.find((f) => f.code === 'GRANULAR_SMALL_SAMPLE')?.severity, 'downgrade');
 });
+
+test('analyseMatch cu markets: selectorul rulează pe aceleași date, fără cereri în plus', async () => {
+  let calls = 0;
+  const api = fakeApi();
+  const counted = (...a) => { calls++; return api(...a); };
+  const plain = await withFetch(() => analyseMatch(listing, { simulations: 500 }), counted);
+  const before = calls;
+  const r = await withFetch(() => analyseMatch(listing, { simulations: 500, markets: true }), counted);
+  assert.equal(calls - before, before, 'același număr de cereri');
+  assert.equal(plain.market_selection, undefined);
+  assert.ok(r.selector_input?.dc, 'λ Dixon-Coles în intrare');
+  assert.ok(r.market_selection && typeof r.market_selection.summary === 'string');
+  assert.equal(r.market_selection.evaluations, undefined, 'raportul nu poartă toate evaluările');
+  assert.ok(Array.isArray(r.market_selection.decisions) && r.market_selection.decisions.length > 0);
+  assert.equal(r.pick?.selection, plain.pick?.selection, 'pick-ul motorului nu se schimbă');
+});
+
+test('analyseMatch cu markets pe un meci fără ensemble: exclus pentru motor, dar cu selecție din granular', async () => {
+  const r = await withFetch(() => analyseMatch({ ...listing, ensemble_prediction: null }, { simulations: 500, markets: true }), fakeApi());
+  assert.equal(r.excluded, true);
+  assert.ok(r.flags.some((f) => f.code === 'NO_ENSEMBLE'));
+  assert.ok(r.market_selection && !r.market_selection.error, JSON.stringify(r.market_selection?.error));
+  assert.equal(r.selector_input.dc, null);
+  const plain = await withFetch(() => analyseMatch({ ...listing, ensemble_prediction: null }, { simulations: 500 }), fakeApi());
+  assert.equal(plain.market_selection, undefined);
+});

@@ -17,6 +17,8 @@ import {
   analyseSlateReport, buildSlips, sieveSlate, STAKE, SLATE_LIMIT, truncationNotice, mandatoryVerifySlugs, mergeVerifyList,
 } from '../src/bot/betslips.js';
 import { decideAll, decisionSummary, decisionsMarkdown, verifyList } from '../src/bot/decisions.js';
+import { picksFromSelection } from '../src/bot/marketSelector.js';
+import { marketSelectionMarkdown } from '../src/bot/marketReport.js';
 
 function parseArgs() {
   const a = { _: [] };
@@ -31,7 +33,8 @@ const args = parseArgs();
 if (args.help || args.h) {
   // Fără --help, scriptul ar porni o rulare reală pe tot slate-ul (15–20 min).
   process.stdout.write(`node scripts/betslips.js --hours=48 [--hours-min=2] [--league=PL] [--legs=3] [--slips=2]
-  [--stake=50] [--min-tier=MODERATE] [--limit=500] [--top=6] [--markdown]
+  [--stake=50] [--min-tier=MODERATE] [--limit=500] [--top=6] [--markets=all] [--markdown]
+  --markets=all  selectorul multi-piață pe fiecare meci (1X2, DC, DNB, AH, goluri, echipe, BTTS, cornere)
 node scripts/betslips.js --from=<report.json> --markdown   (prezintă un raport salvat, fără rulare)
 JSON pe stdout, log-uri și progres pe stderr. Vezi .claude/skills/bets/SKILL.md.\n`);
   process.exit(0);
@@ -49,6 +52,11 @@ const legsPerSlip = Number(args.legs ?? STAKE.legsPerSlip);
 const maxSlips = Number(args.slips ?? STAKE.slips);
 const stake = Number(args.stake ?? STAKE.perSlip);
 const minTier = String(args['min-tier'] ?? 'MODERATE').toUpperCase();
+if (args.markets !== undefined && args.markets !== 'all') {
+  console.error(`--markets acceptă doar „all" (primit: ${args.markets})`);
+  process.exit(2);
+}
+const allMarkets = args.markets === 'all';
 
 const ro = (d) => new Date(d).toLocaleString('ro-RO', {
   timeZone: 'Europe/Bucharest', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
@@ -153,11 +161,12 @@ function markdown(report) {
     L.push('');
   }
   L.push(decisionsMarkdown(report.decisions));
+  if (report.market_selection) L.push('', marketSelectionMarkdown(report.market_selection));
   return L.join('\n');
 }
 
 async function buildReport() {
-  const { candidates, listing } = await analyseSlateReport({ hoursAhead, hoursMin, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT) });
+  const { candidates, listing } = await analyseSlateReport({ hoursAhead, hoursMin, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT), markets: allMarkets });
   const build = buildSlips(candidates, { legsPerSlip, maxSlips, stake, minTier });
   const sieve = sieveSlate(candidates, { top: Number(args.top ?? 4) });
 
@@ -192,6 +201,16 @@ async function buildReport() {
   report.verify_list = mergeVerifyList(verifyList([...report.candidates, ...report.excluded]), report.verify_mandatory);
   report.decisions = decideAll(report);
   report.decision_summary = decisionSummary(report.decisions);
+  if (allMarkets) {
+    // Pe fiecare meci analizat complet (și pe cele cu pick-ul motorului exclus): ce a ales
+    // selectorul și de ce. Meciurile excluse devreme (fără modele) n-au selecție — se spune.
+    const all = [...report.candidates, ...report.excluded];
+    report.market_selection = {
+      matches: all.map((c) => c.market_selection ?? { slug: c.slug, match: c.match, safe: null, value: null, value_unvalidated: null,
+        summary: `fără selecție: ${(c.flags ?? []).filter((f) => f.severity === 'exclude').map((f) => f.code).join(', ') || 'meci neanalizat'}`, decisions: [] }),
+      picks: picksFromSelection(all.map((c) => c.market_selection).filter(Boolean)),
+    };
+  }
   return report;
 }
 

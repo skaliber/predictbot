@@ -85,7 +85,7 @@ valoarea) înainte să întrebi utilizatorul.
 ```bash
 TMP=$(mktemp -d)
 NODE_USE_ENV_PROXY=1 PREDICTCAMP_API_KEY="${PREDICT_KEY:-dummy}" node scripts/betslips.js \
-  --hours=48 --legs=3 --slips=2 --stake=50 --top=6 > "$TMP/report.json"
+  --hours=48 --legs=3 --slips=2 --stake=50 --top=6 --markets=all > "$TMP/report.json"
 node scripts/betslips.js --from="$TMP/report.json" --markdown   # tabelele, fără o nouă rulare
 ```
 
@@ -866,6 +866,37 @@ promovează nimic** — scores24 nu e validat pe istoricul nostru.
   contra modelului, știrile de pe scores24 sunt primul loc de verificat. Dacă
   n-ai găsit nimic relevant, spune explicit.
 
+## Pasul 3c-bis — selectorul multi-piață scrie pick-urile
+
+Motorul rulează cu `--markets=all` la Pasul 1. După `matchDetail` (Pasul 1b),
+scores24 / FotMob (Pasul 3) și 5Dollar (Pasul 2b), rulezi selectorul:
+
+```bash
+node scripts/marketSelector.js --report="$TMP/report.json" --date=<data> \
+  --detail="$TMP/detail.json" --external=data/external/scores24-<data>.json \
+  [--fivedollar=data/external/5dollar-<data>.json] [--rotated=slug:home] --write --markdown
+```
+
+- Pe fiecare meci spune **sigur / valoare / umbră / nimic**, cu motivul pe
+  fiecare familie de piață (`decisions[]`). Prezintă tabelul așa cum iese.
+- `--write` scrie `data/external/picks-<data>.json` (pentru panel) și
+  `selector-<data>.json` (rezultatul complet).
+- Rotația vine din `rotation[]` (scores24) sau din `--rotated=slug:home`.
+  Scoate orice piață de rezultat pe echipa aceea (1, 1X, DNB, AH).
+- Cotele: doar `market_odds`, dutching din 1X2, Bet365 și cotele citate de
+  scores24. **Nu completa cote de mână în `picks`.** Un pick fără cotă are
+  `odds: 0`. Dacă iese sigur la panel, apare la „Sigure fără cotă”, cu cota
+  break-even. Utilizatorul o citește la casă.
+- Cotele `dutching_1x2` (1X / X2 / 12 / DNB) se obțin împărțind miza pe două
+  rezultate. Într-un bilet combinat nu pot fi un singur leg. Spune asta când
+  un astfel de pick ajunge într-un builder, iar utilizatorul citește cota
+  reală a pieței la casa lui.
+- Meciurile fără `ensemble` (motorul le exclude) primesc totuși o selecție din
+  granular, calculul propriu și cornere, fără motorul Dixon-Coles.
+- Handicapul, DNB, totalurile pe echipă și cornerele sunt **nevalidate** (vezi
+  CLAUDE.md, „Selector multi-piață"). Ca leg sigur trec prin panel. Ca
+  valoare intră în `unvalidated: true` și ies la „Umbră”, nu la „Valoare”.
+
 ## Pasul 3d — panelul de review: date validate, vot orb, apoi decizia
 
 Cerința utilizatorului (10 dec 2026), după ce am raportat greșit Betis–Como
@@ -879,7 +910,12 @@ Regulile de împăcare sunt cod testat (`src/bot/reviewPanel.js`,
 și meciurile încă neverificate (lot nepublicat). `reviewPanel --cross` le
 prinde și dacă le-ai trecut din greșeală.
 
-**Ce intră:** scrii `data/external/picks-<data>.json`, o listă
+**Pick-urile vin din selector, nu alese de mână** (cerința din 10 dec 2026).
+Vezi „Pasul 3c-bis" mai jos: `marketSelector --write` scrie fișierul. Poți
+adăuga de mână doar un pick pe care selectorul l-a scos cu motiv. Îl
+raportezi separat, ca abatere.
+
+**Ce intră:** `data/external/picks-<data>.json`, o listă
 `[{ slug, selection, prob, odds, label }]`, cu `prob` ca fracție. Pune în ea:
 - pick-urile de valoare din sită, cu probabilitatea verificată (pe goluri, cea
   mai prudentă dintre motor și calculul propriu);
@@ -966,6 +1002,13 @@ voturile celorlalți și nu știu că mai votează și alții. Fiecare scrie
 Grila e aceeași pentru toți, ca voturile să se poată compara. `picks` sunt
 alegerile lor proprii, inclusiv pe piețe pe care noi nu le-am ales.
 
+**Grila o dă scriptul:** `node scripts/reviewPanel.js --date=<data> --grid`
+întoarce cheile, adică liniile standard plus liniile pick-urilor, cu partea
+care se poate deduce. Exemple: `Corners Over 9.5` pentru Sub 9.5, `AH 1 -2.5`
+pentru `AH 2 +2.5`. Aceeași listă merge la toți votanții, pe toate meciurile.
+DNB se deduce din 1/X/2. Liniile întregi și cele de sfert nu se deduc,
+pentru că au push.
+
 Grila trebuie să acopere **fiecare linie** din `picks-<data>.json`: un pick
 pe o linie lipsă din grilă (ex. `Under 4.5`, `Corners Over 8.5`) nu primește
 vot și iese `insufficient_votes`, deci nu poate intra în builderele sigure.
@@ -1023,6 +1066,11 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
   întâi prin motor, `matchDetail` și pragul `minOdds`.
 - Prezinți în tabel și voturile, și motivul. Dacă votanții au schimbat
   decizia, spui asta explicit.
+- `value_unvalidated`: pick-urile cu `unvalidated: true` (handicap, cornere,
+  DNB, totaluri pe echipă) confirmate cu EV > 0. Le arăți la „Umbră”, nu la
+  „Valoare”, până la dovada walk-forward.
+- `safe_unpriced`: legurile ≥ 80% (majoritatea votanților) fără cotă. Nu
+  intră în buildere. Le arăți cu `break_even_odds`, cota de la care merită.
 
 ## Două pârghii: valoare și sigur
 

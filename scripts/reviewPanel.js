@@ -14,7 +14,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { validateDossier, reconcile, buildSafeBuilders, granularGate, isGoalsSelection } from '../src/bot/reviewPanel.js';
+import { validateDossier, reconcile, buildSafeBuilders, granularGate, isGoalsSelection, voteGrid } from '../src/bot/reviewPanel.js';
+import { breakEvenOdds } from '../src/bot/slipValue.js';
 import { sideOf } from '../src/bot/externalCheck.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
@@ -25,7 +26,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }));
 const date = args.date;
 if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD [--dir=data/external] [--detail=a.json,b.json] [--cross=cross.json] [--markdown]');
+  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD [--dir=data/external] [--detail=a.json,b.json] [--cross=cross.json] [--grid] [--markdown]');
   process.exit(2);
 }
 if (args.dir !== undefined && (typeof args.dir !== 'string' || !args.dir)) {
@@ -82,6 +83,14 @@ if (badPick >= 0) {
   console.error(`${path.join(dir, `picks-${date}.json`)}: intrarea ${badPick} trebuie să fie un obiect { slug, selection, prob, odds }, cu slug și selection nevide`);
   process.exit(1);
 }
+// --grid: cheile grilei de vot (aceleași pentru toți votanții), apoi ieșire.
+if (args.grid) {
+  process.stdout.write(`${JSON.stringify(voteGrid(picks))}\n`);
+  process.exit(0);
+}
+// Valoarea pe o piață fără dovadă walk-forward (selectorul o marchează `unvalidated`)
+// nu se promovează: rămâne în `value_unvalidated`, arătată separat.
+const unvalidatedKeys = new Set(picks.filter((p) => p.unvalidated === true).map((p) => `${p.slug}|${p.selection}`));
 const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`), 'validator', 'matches');
 const resolutions = files.includes(`review-${date}-resolutions.json`) ? readList(`review-${date}-resolutions.json`) : [];
 // Un vot dat înainte de ultima validare / rezolvare a fost dat pe date care
@@ -198,11 +207,19 @@ const stage = new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_v
 const valueHeldRows = decision.rows.filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0
   && gateDropped.has(`${r.slug}|${r.selection}`));
 const valueHeld = valueHeldRows.length;
-const valueBets = decision.rows
+const valueAll = decision.rows
   .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0 && !gateDropped.has(`${r.slug}|${r.selection}`)
     && !blockedKeys.has(`${r.slug}|${r.selection}`))
   .sort((a, b) => b.ev - a.ev)
   .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, odds: r.odds, prob: r.final_prob, ev_pct: Math.round(r.ev * 1000) / 10 }));
+const valueBets = valueAll.filter((v) => !unvalidatedKeys.has(`${v.slug}|${v.selection}`));
+const valueUnvalidated = valueAll.filter((v) => unvalidatedKeys.has(`${v.slug}|${v.selection}`));
+// Legurile sigure fără cotă: buildSafeBuilders le sare (fără cotă nu există bilet), dar
+// le arătăm cu cota minimă de la care merită (break-even), ca utilizatorul să citească cota la casă.
+const safeUnpriced = decision.rows
+  .filter((r) => r.final_prob !== null && r.final_prob >= SAFE_MIN && !Number.isFinite(r.odds) && votersSafe(r)
+    && !blockedKeys.has(`${r.slug}|${r.selection}`) && (!isGoalsSelection(r.selection) || (detail && ['predictcamp', 'scores24'].includes(detail.matches?.[r.slug]?.granular_source))))
+  .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, break_even_odds: breakEvenOdds(r.final_prob) }));
 // Un pick poate fi și single de valoare, și leg de builder: rămâne în ambele (cele
 // două secțiuni se judecă separat), dar se semnalează — expunerea pe acel rezultat se adună.
 const valueKeys = new Set(stage === 'decided' ? valueBets.map((v) => `${v.slug}|${v.selection}`) : []);
@@ -229,6 +246,10 @@ const out = {
   invalid_picks: invalidPicks.map((r) => ({ slug: r.slug, selection: r.selection, reason: r.reason })),
   dossier, decision,
   value_bets: stage === 'decided' ? valueBets : [],
+  // Piețe nevalidate (handicap, cornere, totaluri pe echipă, DNB): confirmate cu EV > 0, dar nepromovate.
+  value_unvalidated: stage === 'decided' ? valueUnvalidated : [],
+  // Sigure (≥ 80%, majoritatea votanților) fără cotă: nu intră în buildere până nu se citește cota.
+  safe_unpriced: stage === 'decided' ? safeUnpriced : [],
   safe_builders: safe,
   // scoase de crossCheck (rotație) — fără 1X2 pe echipa cu rezervele
   cross_excluded: crossBlocked.map((r) => ({ slug: r.slug, selection: r.selection, label: r.label,
@@ -282,6 +303,10 @@ if (!args.markdown) {
         : valueHeld ? `_niciun pick de valoare care să treacă de granular (${valueHeld} reținute — vezi mai jos, la Sigure)_`
           : '_niciun pick de valoare confirmat_');
     }
+    if (out.value_unvalidated.length) {
+      L.push('', '**Umbră — piețe nevalidate** (confirmate, EV > 0, dar fără dovadă walk-forward: se notează, nu se joacă ca valoare):');
+      for (const v of out.value_unvalidated) L.push(`- ${cell(v.label)} @${v.odds} — șansă ${pct(v.prob)}, EV +${v.ev_pct}%`);
+    }
     L.push('', '### Sigure — buildere de 2–3 (leguri ≥ 80%, majoritatea votanților ≥ 80%; EV negativ doar notat)');
     if (out.provisional_no_cross) L.push('_⚠️ PROVIZORIU: fără --cross, rotația și meciurile neverificate nu sunt scoase — nu prezenta builderele ca finale_');
     const shownUnchecked = goalsUnchecked.filter(relevant);
@@ -296,6 +321,10 @@ if (!args.markdown) {
       if (safe.leftover.length) L.push(`- rămase în afara builderelor: ${safe.leftover.map((l) => `${cell(l.label)} @${l.odds}`).join(', ')}`);
     } else {
       L.push(`_${safe.reason}_`);
+    }
+    if (out.safe_unpriced.length) {
+      L.push('', '**Sigure fără cotă** (citește cota la casă; intră în builder doar la o cotă ≥ break-even):');
+      for (const u of out.safe_unpriced) L.push(`- ${cell(u.label)} — șansă ${pct(u.prob)}, break-even @${u.break_even_odds}`);
     }
   }
   process.stdout.write(`${L.join('\n')}\n`);

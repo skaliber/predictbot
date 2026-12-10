@@ -10,6 +10,10 @@ import { devig } from '../betting/odds.js';
 import log from '../lib/log.js';
 import { granularSheet, granularCheck, CHECK } from './granularSheet.js';
 import { VERIFY } from './decisions.js';
+import { selectorInput, selectMarkets } from './marketSelector.js';
+import { loadAllowlist } from './marketValidation.js';
+import { cornerInput } from '../models/corners.js';
+import { splitLambdas, isCrossLeague } from './ownEstimate.js';
 import {
   classifyFallback, formSummary, formVeto, competitionFilter,
   consensusVsMarket, isSingleSource, granularMarkets, granularFreq, GRANULAR_KEYS, marketRealityCheck, tierFor, safetyScore, flag,
@@ -116,15 +120,23 @@ export function earlyExcluded(m, flags) {
 const EXPECTED_FAILURE = (p) => p.source === 'ml_1x2' && p.status === 404;
 
 /** Analizează un meci: modele + screening. Întoarce candidatul sau motivul excluderii. */
-export async function analyseMatch(match, { personalityId = 'ai-analyst', simulations = 10000 } = {}) {
+export async function analyseMatch(match, { personalityId = 'ai-analyst', simulations = 10000, markets = false } = {}) {
   const compFlags = competitionFilter(match);
   if (compFlags.some((f) => f.severity === 'exclude')) {
     return earlyExcluded(match, compFlags);
   }
 
   if (!match.ensemble_prediction) {
-    return earlyExcluded(match,
+    const early = earlyExcluded(match,
       [flag('NO_ENSEMBLE', 'exclude', 'ensemble_prediction lipsește — meci fără semnal utilizabil.')]);
+    // --markets=all: fără modele PredictCamp, selectorul rulează pe ce rămâne
+    // (granular, calcul propriu, cornere, piața 1X2) — o singură cerere în plus.
+    if (!markets) return early;
+    let granular = null;
+    try { granular = await getGranularStats(match.slug); } catch (err) {
+      log.warn('granular_fetch_failed', { slug: match.slug, code: err.code ?? null, status: err.status ?? null });
+    }
+    return { ...early, ...runSelector({ match, granular, dc: null, market1x2: early.market_odds, form: null, singleSource: false }) };
   }
 
   // Lista /matches are deja cotele; dacă /matches/{slug} pică, nu le pierdem.
@@ -272,6 +284,7 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
   });
 
   const pickCand = analysis.candidates?.find((c) => c.selection === analysis.selection);
+  // --markets=all: selectorul multi-piață pe aceleași date (fără cereri în plus).
   return {
     slug: match.slug,
     match: matchShape(match),
@@ -315,7 +328,39 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
     // Intrările reale ale sitei, ca recalcularea să nu confunde piața cu modelul.
     sieve_inputs: { market, model },
     market_odds: bundle.market_odds?.['1x2'] ?? null,
+    ...(markets ? runSelector({
+      match, granular, dc: analysis.models_detail?.dixon_coles ?? null, market1x2: bundle.market_odds?.['1x2'] ?? null,
+      form: { home: formSummary(bundle.context?.home_form), away: formSummary(bundle.context?.away_form) }, singleSource,
+    }) : {}),
   };
+}
+
+/**
+ * Selectorul pe datele deja aduse. O eroare aici nu strică analiza meciului:
+ * pick-ul motorului rămâne, iar `market_selection.error` spune ce s-a întâmplat.
+ */
+function runSelector({ match, granular, dc, market1x2, form, singleSource }) {
+  try {
+    const names = { home: match?.home_team, away: match?.away_team };
+    const input = selectorInput({
+      slug: match.slug, match: matchShape(match), dc,
+      own: granular ? splitLambdas(granular) : null,
+      sheet: granular ? granularSheet(granular, names) : null,
+      cornersInput: cornerInput(granular), market1x2, form, singleSource,
+      crossLeague: isCrossLeague(match?.league_name),
+    });
+    return { selector_input: input, market_selection: compactSelection(selectMarkets(input, { allowlist: loadAllowlist() })) };
+  } catch (err) {
+    log.warn('market_selector_failed', { slug: match?.slug, error: err.message });
+    return { selector_input: null, market_selection: { slug: match?.slug, match: matchShape(match), safe: null, value: null, value_unvalidated: null, error: err.message, summary: `selector eșuat: ${err.message}`, decisions: [] } };
+  }
+}
+
+/** Rezultatul selectorului fără toate evaluările (raportul ar crește de zeci de ori). */
+export function compactSelection(r) {
+  if (!r) return null;
+  const { evaluations, ...rest } = r;
+  return { ...rest, evaluated: evaluations?.length ?? r.evaluated ?? 0 };
 }
 
 /**
@@ -330,7 +375,7 @@ export const SLATE_LIMIT = 500;
  * (`listing.truncated`, calculat pe paginarea API-ului, nu pe numărul de după
  * filtrul pe ore).
  */
-export async function analyseSlateReport({ hoursAhead = 48, hoursMin = 2, league, limit = SLATE_LIMIT, personalityId } = {}) {
+export async function analyseSlateReport({ hoursAhead = 48, hoursMin = 2, league, limit = SLATE_LIMIT, personalityId, markets = false } = {}) {
   const { matches: raw, meta } = await getUpcomingMatchesWithMeta({ hoursAhead, hoursMin, league, limit });
   const matches = uniqueBySlug(raw);
   const results = [];
@@ -339,7 +384,7 @@ export async function analyseSlateReport({ hoursAhead = 48, hoursMin = 2, league
   for (const [i, m] of matches.entries()) {
     if (i && i % 25 === 0) log.info('slate_progress', { done: i, total: matches.length });
     try {
-      results.push(await analyseMatch(m, { personalityId }));
+      results.push(await analyseMatch(m, { personalityId, markets }));
     } catch (err) {
       log.warn('match_analysis_failed', { slug: m.slug, error: err.message, code: err.code });
       results.push(earlyExcluded(m, [flag('ANALYSIS_FAILED', 'exclude', err.message, { code: err.code })]));

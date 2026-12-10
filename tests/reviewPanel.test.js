@@ -994,3 +994,54 @@ test('scripts/reviewPanel --cross: 1X2 pe echipa cu rezervele iese din valoare �
   // fără --cross, markdown-ul spune că excluderile nu sunt aplicate
   assert.match(md.stdout, /fără --cross/);
 });
+
+test('probFor: handicap pe .5 din complement, ±0.5 din 1X2, DNB = P(1) / (P(1) + P(2))', () => {
+  const g = { '1': 0.5, X: 0.3, '2': 0.2, 'AH 1 -1.5': 0.22 };
+  assert.equal(probFor(g, 'AH 2 +1.5'), 0.78);
+  assert.equal(probFor(g, 'AH 1 -1.5'), 0.22);
+  assert.equal(probFor(g, 'AH 1 -0.5'), 0.5);
+  assert.equal(probFor(g, 'AH 2 +0.5'), 0.5);  // X2
+  assert.equal(probFor(g, 'DNB 1'), round(0.5 / 0.7));
+  assert.equal(probFor(g, 'AH 1 -1'), null);    // linie întreagă: are push
+  assert.equal(probFor({ 'Home Over 1.5': 0.4 }, 'Home Under 1.5'), 0.6);
+});
+const round = (x) => Math.round(x * 1000) / 1000;
+
+test('voteGrid: liniile standard + liniile pick-urilor, cu partea deductibilă', async () => {
+  const { voteGrid, STANDARD_GRID } = await import('../src/bot/reviewPanel.js');
+  const g = voteGrid([{ selection: 'Corners Under 9.5' }, { selection: 'AH 2 +2.5' }, { selection: 'Under 4.5' }, { selection: 'DNB 1' }]);
+  for (const k of STANDARD_GRID) assert.ok(g.includes(k));
+  assert.ok(g.includes('Corners Over 9.5'));
+  assert.ok(g.includes('AH 1 -2.5'));
+  assert.ok(g.includes('DNB 1'));
+  assert.ok(!g.includes('Under 4.5'));
+});
+
+test('scripts/reviewPanel: valoarea pe piață nevalidată merge în umbră; sigurul fără cotă apare cu break-even', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const date = '2026-12-10';
+  const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  write(`picks-${date}.json`, [
+    { slug: 'a', selection: 'Corners Under 9.5', prob: 0.7, odds: 1.71, unvalidated: true },
+    { slug: 'a', selection: 'AH 2 +2.5', prob: 0.9, odds: 0 },
+  ]);
+  for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
+  const probs = { 'Corners Over 9.5': 0.33, 'AH 1 -2.5': 0.08 };
+  for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, vote(a, probs));
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+  const grid = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--grid'], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.stage, 'decided');
+  assert.equal(out.value_bets.length, 0);
+  assert.equal(out.value_unvalidated[0].selection, 'Corners Under 9.5');
+  assert.equal(out.safe_unpriced[0].selection, 'AH 2 +2.5');
+  assert.ok(out.safe_unpriced[0].break_even_odds > 1);
+  assert.ok(JSON.parse(grid.stdout).includes('AH 1 -2.5'));
+});

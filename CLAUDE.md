@@ -259,6 +259,55 @@ provizorie dă doar note; doar lineup-based sub 40% dă `PLAYERELO_LINEUP_AGAINS
 (downgrade). OpenAPI-ul nu publică schemele, deci normalizatorii acceptă mai
 multe nume de câmpuri și semnalează `format_warning` când nu recunosc nimic.
 
+## Selector multi-piață (`--markets=all`)
+
+`src/bot/marketSelector.js` + `src/models/corners.js` + `src/models/handicap.js`
++ `src/bot/marketValidation.js` + `scripts/marketSelector.js`.
+
+Pe fiecare meci evaluează 1X2, dubla șansă, DNB, handicapul asiatic (liniile
+±1.5 / ±2.5), golurile 0.5–4.5, totalurile pe echipă, BTTS și cornerele
+7.5–12.5. Scoate **sigurul** (cea mai strânsă linie ≥ 80% pe familie) și
+**valoarea** (cotă reală, EV > 0, cota ≥ `minOdds`).
+
+- **Probabilitatea e minimul surselor:** motorul (matricea DC), calculul
+  propriu (Poisson din mediile acasă/deplasare), granularul calibrat, piața
+  de-vigată și modelul de cornere. Granularul brut doar coboară. E a doua
+  sursă doar lângă una care confirmă. Un candidat cere **≥ 2 surse**.
+  Dezacordul ≥ 15pp e `downgrade` (Benfica −1.5: 78% vs 41%).
+- **În cupe** (ligi diferite) calculul propriu nu intră pe piețele de
+  rezultat, ci doar pe totaluri.
+- **Excluderi ca în motor:** goluri fără granular utilizabil, linia
+  calibrată sub 50%, fallback DC dublu și rotația masivă. Rotația scoate orice
+  piață de rezultat pe echipa aceea, inclusiv AH și DNB.
+- **Cotele vin doar din surse reale:** `market_odds` 1X2, dutching din 1X2
+  pentru 1X / X2 / 12 / DNB (prețul se poate replica împărțind miza), Bet365
+  pe Peste/Sub și BTTS (`over_under_odds` / `btts_odds`) și cotele citate de
+  scores24. Fără cotă, `odds: 0`, iar pick-ul nu intră la valoare.
+- **Handicap:** linia e a părții alese (`AH 2 +1.5`). `prob_eq` = A / B din
+  EV = o·A − B, deci pe liniile .5 e chiar P(câștig). Cota corectă e B / A.
+- **Cornere:** binomial negativ pe echipă (dispersia 1.25), shrinkage cu k = 8
+  spre media 5.3 / 4.6. Parametrii **nu sunt calibrați**.
+
+**Ce e validat (gating la valoare).** O piață nouă intră la „valoare" doar cu
+walk-forward pe cote de închidere: n ≥ 200, CLV > 0 și ROI > 0. Intrarea
+corespunzătoare se pune în `config/market-allowlist.json`, iar `isPromoted`
+o verifică. Până atunci piața e `UNVALIDATED_MARKET` (`downgrade`):
+
+| Piață | Stare | Dovadă |
+|---|---|---|
+| 1X2, dublă șansă, Peste/Sub, BTTS | existente (cum erau în motor) | niciuna nu are PASS walk-forward (O/U 2.5: 0/66); DC −1.4% ROI |
+| handicap asiatic | **nevalidat** | 0 PASS din 19 slice-uri |
+| DNB, totaluri pe echipă, cornere | **nevalidat** | nemăsurate (cornerele nu sunt în replay) |
+
+O piață nevalidată poate fi **leg sigur** (trece prin panel), dar valoarea ei
+rămâne în `value_unvalidated` (umbră). Se arată și se măsoară, nu se joacă
+ca valoare. `reviewPanel` o mută singur acolo, după `unvalidated: true` din
+`picks-<data>.json`.
+
+Fluxul: `betslips --markets=all` → `matchDetail` → scores24 / 5Dollar →
+`marketSelector --write` scrie `picks-<data>.json` → panelul. Grila de vot o
+dă `reviewPanel --grid`.
+
 ## Comenzi
 
 ```bash
@@ -270,6 +319,8 @@ npm run crawler                                    # generează + salvează pred
 npm run settle                                     # atașează rezultatele reale
 npm run report                                     # leaderboard acuratețe/ROI
 npm run bets -- --hours=48 --markdown              # bilete (motorul pentru /bets)
+node scripts/betslips.js --hours=12 --hours-min=0 --markets=all > r.json   # + selectorul multi-piață
+node scripts/marketSelector.js --report=r.json --detail=d.json --external=s24.json --date=YYYY-MM-DD --write
 npm run backtest -- --refit --limit=200            # walk-forward Dixon-Coles
 npm run serve                                      # HTTP API pe PORT (3081)
 ./scripts/deploy.sh                                # deploy pe 62.171.157.32
