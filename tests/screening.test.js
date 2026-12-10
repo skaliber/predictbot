@@ -467,3 +467,49 @@ test('marketRealityCheck nu inventează flag-uri fără date', async () => {
   const { marketRealityCheck } = await import('../src/bot/screening.js');
   assert.deepEqual(marketRealityCheck({}), []);
 });
+
+// ---- review 10 dec 2026: DOUBLE_FALLBACK pe piață, granular pe frecvența corectată ----
+
+test('DOUBLE_FALLBACK exclude doar 1X2; pe un pick de goluri doar degradează', () => {
+  const models = { elitul: { dixon_coles: { data_sufficiency: {
+    homeIsFallback: true, awayIsFallback: true, sampleSize: { home: 90, away: 90 },
+  } } } };
+  assert.equal(sev(classifyFallback(models, { pickedSide: 'home', market: '1x2' }), 'DOUBLE_FALLBACK'), 'exclude');
+  assert.equal(sev(classifyFallback(models, { market: 'over_under' }), 'DOUBLE_FALLBACK'), 'downgrade');
+  assert.equal(sev(classifyFallback(models, { market: 'btts' }), 'DOUBLE_FALLBACK'), 'downgrade');
+  assert.equal(sev(classifyFallback(models, {}), 'DOUBLE_FALLBACK'), 'exclude', 'fără piață: prudent');
+});
+
+test('granularMarkets: LASK — brut 80 vs 57.8 dar corectat 63.4 ⇒ delta 5.6 < 10, fără confirmare', () => {
+  const lask = { prediction_summary: { markets: [
+    { market: 'over_2_5', value_pct: 80, shrunk_pct: 63.4, league_baseline_pct: 57.8, sample_size: 20 },
+  ] } };
+  assert.deepEqual(granularMarkets(lask), []);
+  // fără shrunk_pct, brutul rămâne rezerva
+  const raw = granularMarkets({ prediction_summary: { markets: [
+    { market: 'over_2_5', value_pct: 80, league_baseline_pct: 57.8, sample_size: 20 },
+  ] } });
+  assert.equal(raw.length, 1);
+  assert.equal(raw[0].freq_source, 'value_pct');
+});
+
+test('granularMarkets judecă pe shrunk_pct și raportează și brutul', () => {
+  const [m] = granularMarkets({ prediction_summary: { markets: [
+    { market: 'btts', value_pct: 30, shrunk_pct: 38, league_baseline_pct: 52, sample_size: 15 },
+  ] } });
+  assert.equal(m.selection, 'BTTS No');
+  assert.equal(m.granular_pct, 62);
+  assert.equal(m.raw_pct, 70);
+  assert.equal(m.delta_vs_baseline, 14);
+  assert.equal(m.freq_source, 'shrunk_pct');
+});
+
+test('granularMarkets ignoră cheile necunoscute (nu le etichetează BTTS)', () => {
+  const unknown = [];
+  const out = granularMarkets({ prediction_summary: { markets: [
+    { market: 'over_3_5', value_pct: 60, league_baseline_pct: 30, sample_size: 20 },
+    { market: 'corners_over_9_5', value_pct: 80, league_baseline_pct: 50, sample_size: 20 },
+  ] } }, { onUnknown: (k) => unknown.push(k) });
+  assert.deepEqual(out, []);
+  assert.deepEqual(unknown, ['over_3_5', 'corners_over_9_5']);
+});

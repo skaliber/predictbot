@@ -15,7 +15,8 @@ import config from './config.js';
  */
 export async function predictMatch(slug, opts = {}) {
   const started = Date.now();
-  const bundle = opts.bundle ?? await fetchMatchBundle(slug);
+  // Cu meciul din lista /matches la îndemână, cotele lui rămân rezervă dacă /matches/{slug} pică.
+  const bundle = opts.bundle ?? await fetchMatchBundle(slug, { fallbackMatch: opts.match });
   const result = runBot(bundle, { ...opts, match: opts.match });
   result.duration_ms = Date.now() - started;
   if (opts.persist) {
@@ -36,7 +37,7 @@ export async function predictMatch(slug, opts = {}) {
  * epuiza fereastra după ~3 meciuri.
  */
 export async function predictMatchForBots(slug, { personalityIds, match, persist = false, ...opts } = {}) {
-  const bundle = await fetchMatchBundle(slug);
+  const bundle = await fetchMatchBundle(slug, { fallbackMatch: match });
   const results = [];
   for (const personalityId of personalityIds) {
     try {

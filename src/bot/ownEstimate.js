@@ -57,22 +57,24 @@ export function ownMarkets(lambdaHome, lambdaAway, maxGoals = 10) {
   };
 }
 
-/** Probabilitatea proprie pentru o selecție a motorului / sitei (fracție) sau null. */
+/**
+ * Probabilitatea proprie pentru o selecție a motorului / sitei (fracție) sau null.
+ * Potrivire EXACTĂ pe numele selecției: un substring trimitea „Cards Over 3.5"
+ * sau „Corners Over 9.5" la probabilitatea de goluri.
+ */
 export function ownProbFor(selection, own) {
   if (!own || !selection) return null;
-  const s = String(selection).toLowerCase();
-  if (s === '1') return own.home_win;
-  if (s === 'x') return own.draw;
-  if (s === '2') return own.away_win;
-  if (s.includes('over 2.5')) return own.over25;
-  if (s.includes('under 2.5')) return own.under25;
-  if (s.includes('over 1.5')) return own.over15;
-  if (s.includes('under 1.5')) return 1 - own.over15;
-  if (s.includes('over 3.5')) return own.over35;
-  if (s.includes('under 3.5')) return 1 - own.over35;
-  if (s.includes('btts yes') || s === 'gg') return own.btts_yes;
-  if (s.includes('btts no') || s === 'ng') return 1 - own.btts_yes;
-  return null;
+  const s = String(selection).trim().toLowerCase().replace(/\s+/g, ' ');
+  const map = {
+    '1': own.home_win, x: own.draw, '2': own.away_win,
+    'over 2.5': own.over25, 'under 2.5': own.under25,
+    'over 1.5': own.over15, 'under 1.5': 1 - own.over15,
+    'over 3.5': own.over35, 'under 3.5': 1 - own.over35,
+    'btts yes': own.btts_yes, gg: own.btts_yes,
+    'btts no': 1 - own.btts_yes, ng: 1 - own.btts_yes,
+  };
+  const p = Object.hasOwn(map, s) ? map[s] : null;
+  return Number.isFinite(p) ? p : null;
 }
 
 /**

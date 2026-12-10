@@ -8,8 +8,12 @@
  *
  * Raportul conține și `decisions` (un rând per meci, cu motivul) și `verify_list`
  * (meciurile care trebuie verificate complet înainte de răspuns — vezi src/bot/decisions.js).
+ * `verify_list` include ÎNTOTDEAUNA sita, legurile și rezervele, chiar dacă motorul
+ * le-a exclus (`verify_mandatory`). `slate.truncated` vine din paginarea /matches.
  */
-import { analyseSlate, buildSlips, sieveSlate, STAKE, SLATE_LIMIT } from '../src/bot/betslips.js';
+import {
+  analyseSlateReport, buildSlips, sieveSlate, STAKE, SLATE_LIMIT, truncationNotice, mandatoryVerifySlugs, mergeVerifyList,
+} from '../src/bot/betslips.js';
 import { decideAll, decisionSummary, decisionsMarkdown, verifyList } from '../src/bot/decisions.js';
 
 function parseArgs() {
@@ -83,6 +87,8 @@ function sieveMarkdown(sv, total) {
 
 function markdown(report) {
   const L = [];
+  // Avertismentul de trunchiere sus, nu doar la final: sita e incompletă.
+  if (report.slate.truncated) L.push(`> ⚠️ ${report.slate.truncated}`, '');
   L.push(sieveMarkdown(report.sieve, report.slate.analyzed));
   L.push('');
   L.push('---');
@@ -104,7 +110,8 @@ function markdown(report) {
       L.push(`| ${l.match.home} – ${l.match.away} | ${l.match.league} | ${ro(l.match.kickoff)} | **${p.selection}** | ${p.odds?.toFixed(2) ?? '—'} | ${p.prob_pct}% | ${Number.isFinite(p.edge_pct) ? `${p.edge_pct > 0 ? '+' : ''}${p.edge_pct}pp` : '—'} | ${l.tier} | ${sup} |`);
     }
     L.push('');
-    const parts = [`Probabilitate combinată: **${s.combined_prob_pct}%**`];
+    const parts = [`Probabilitate combinată: **${s.combined_prob_pct}%** (${s.prob_source})`];
+    if (s.value) parts.push(`valoare ${s.value.ev_pct > 0 ? '+' : ''}${s.value.ev_pct}% (${s.value.verdict})`);
     if (s.combined_odds) parts.push(`cotă combinată **${s.combined_odds}** → potențial **${s.potential_return_ron} RON**`);
     else parts.push('_cote indisponibile pentru toate legurile — returul nu poate fi calculat_');
     L.push(parts.join(' · '));
@@ -123,12 +130,11 @@ function markdown(report) {
     }
     L.push('');
   }
-  if (report.slate.truncated) L.push(`> ⚠️ ${report.slate.truncated}`, '');
   L.push(decisionsMarkdown(report.decisions));
   return L.join('\n');
 }
 
-const candidates = await analyseSlate({ hoursAhead, hoursMin, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT) });
+const { candidates, listing } = await analyseSlateReport({ hoursAhead, hoursMin, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT) });
 const build = buildSlips(candidates, { legsPerSlip, maxSlips, stake, minTier });
 const sieve = sieveSlate(candidates, { top: Number(args.top ?? 4) });
 
@@ -141,10 +147,10 @@ const report = {
     eligible: candidates.filter((c) => c.pick && !c.excluded).length,
     excluded: candidates.filter((c) => c.excluded).length,
     no_bet: candidates.filter((c) => !c.excluded && !c.pick).length,
-    // Slate-ul se oprește la `limit`: dacă l-am atins, probabil au rămas meciuri pe dinafară.
-    truncated: candidates.length >= Number(args.limit ?? SLATE_LIMIT)
-      ? `slate-ul a atins limita de ${Number(args.limit ?? SLATE_LIMIT)} meciuri — rulează cu --limit mai mare, altfel rămân meciuri neanalizate`
-      : null,
+    // Din paginarea /matches (înainte de filtrul pe ore): numărul de după filtru
+    // nu poate spune dacă `limit` a lăsat meciuri necitite.
+    truncated: truncationNotice(listing),
+    listing,
   },
   stake_policy: { ...STAKE, per_slip_ron: stake, legs_per_slip: legsPerSlip, min_tier: minTier },
   sieve: {
@@ -153,11 +159,13 @@ const report = {
     slip2: sieve.slip2, slip3: sieve.slip3,
   },
   slips: build.slips,
-  build: { incomplete: build.incomplete, unused_candidates: build.unused_candidates },
+  build: { incomplete: build.incomplete, unused_candidates: build.unused_candidates, reserves: build.reserves },
   candidates: candidates.filter((c) => !c.excluded),
   excluded: candidates.filter((c) => c.excluded),
 };
-report.verify_list = verifyList(report.candidates);
+// Sita, legurile și rezervele se verifică întotdeauna, chiar dacă motorul le-a exclus.
+report.verify_mandatory = mandatoryVerifySlugs({ sieve: report.sieve, slips: report.slips, reserves: build.reserves });
+report.verify_list = mergeVerifyList(verifyList(report.candidates), report.verify_mandatory);
 report.decisions = decideAll(report);
 report.decision_summary = decisionSummary(report.decisions);
 

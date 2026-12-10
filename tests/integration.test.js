@@ -272,3 +272,34 @@ test('fetchMatchBundle extrage cotele din /matches/{slug}', async () => {
     assert.equal(b.market_odds_meta.source, 'livescore');
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('trendMarkets: linia lipsă la o echipă nu e 0 — totalul acelei piețe se sare', () => {
+  const t = trendMarkets({
+    eligible: true,
+    home_team: { corners: { avg: 5.3, line: 5.5, sample_size: 3 }, cards: { avg: 1.3, sample_size: 3 } },
+    away_team: { corners: { avg: 4, line: 4.5, sample_size: 4 }, cards: { avg: 2.3, line: 2.5, sample_size: 4 } },
+  });
+  assert.equal(t.cards, null, 'fără linia de cartonașe a gazdei nu există total');
+  assert.equal(t.corners.line, 10);
+  const noCorners = trendMarkets({
+    eligible: true,
+    home_team: { corners: { avg: 5.3, sample_size: 3 }, cards: { avg: 1.3, line: 1.5, sample_size: 3 } },
+    away_team: { corners: { avg: 4, line: 4.5, sample_size: 4 }, cards: { avg: 2.3, line: 2.5, sample_size: 4 } },
+  });
+  assert.equal(noCorners.corners, null);
+  assert.equal(noCorners.cards.line, 4);
+  assert.equal(noCorners.cards.sample_size, 3);
+  assert.equal(trendMarkets({ eligible: true, home_team: { corners: { avg: 5 } }, away_team: { corners: { avg: 4 } } }), null);
+});
+
+test('trendMarkets parțial ajunge în reasoning fără să crape', () => {
+  const b = clone();
+  b.corner_card_trends = {
+    eligible: true,
+    home_team: { corners: { avg: 6.5, line: 5.5, sample_size: 5 }, cards: { avg: 2.1, sample_size: 5 } },
+    away_team: { corners: { avg: 5.2, line: 4.5, sample_size: 5 }, cards: { avg: 2.4, line: 2.5, sample_size: 5 } },
+  };
+  const r = runBot(b, { personalityId: 'ai-analyst', simulations: 500 });
+  const bullet = r.reasoning.bullets.find((x) => x.includes('Tendințe istorice'));
+  assert.ok(bullet && bullet.includes('colțuri') && !bullet.includes('cartonașe'), bullet);
+});

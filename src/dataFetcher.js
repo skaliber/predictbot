@@ -107,18 +107,27 @@ export async function listMatchesPage({ status, league, from, to, page = 1, limi
 /**
  * Listă de meciuri, cu paginare automată — API-ul refuză limit > 50, deci un
  * `limit` mai mare se traduce în mai multe cereri.
+ *
+ * Întoarce și dacă au rămas meciuri necitite din cauza lui `limit`
+ * (`truncated`), cu `total` din `pagination` când API-ul îl dă. Fără asta,
+ * un slate tăiat de `limit` se pierdea tăcut (filtrul pe ore venea după).
  */
-export async function listMatches({ status, league, from, to, page, limit = MAX_PAGE_LIMIT } = {}) {
+export async function listMatchesWithMeta({ status, league, from, to, page, limit = MAX_PAGE_LIMIT } = {}) {
   if (page !== undefined) {
-    return (await listMatchesPage({ status, league, from, to, page, limit: Math.min(limit, MAX_PAGE_LIMIT) })).matches;
+    const r = await listMatchesPage({ status, league, from, to, page, limit: Math.min(limit, MAX_PAGE_LIMIT) });
+    const total = Number.isFinite(r.pagination?.total) ? r.pagination.total : null;
+    return { matches: r.matches, meta: { total, fetched: r.matches.length, limit, truncated: null } };
   }
   // The page size stays the same on every page: the API computes offset = (page - 1) * limit,
   // so a smaller limit on the last page (60 → 50 + 10) would ask for matches 11–20 again instead of 51–60.
   const pageSize = Math.min(MAX_PAGE_LIMIT, limit);
   const out = [];
   const seen = new Set();
+  let total = null;
+  let exhausted = false; // am ajuns la ultima pagină a API-ului?
   for (let p = 1; out.length < limit; p++) {
     const { matches, pagination } = await listMatchesPage({ status, league, from, to, page: p, limit: pageSize });
+    if (Number.isFinite(pagination?.total)) total = pagination.total;
     for (const m of matches) {
       // safety net: a list that changes between pages must not put the same match in twice
       const key = m?.slug ?? m?.id;
@@ -126,11 +135,26 @@ export async function listMatches({ status, league, from, to, page, limit = MAX_
       if (key !== undefined) seen.add(key);
       out.push(m);
     }
-    if (!matches.length) break;
-    if (pagination && p >= pagination.pages) break;
-    if (!pagination && matches.length < pageSize) break;
+    if (!matches.length) { exhausted = true; break; }
+    if (pagination && p >= pagination.pages) { exhausted = true; break; }
+    if (!pagination && matches.length < pageSize) { exhausted = true; break; }
   }
-  return out.slice(0, limit);
+  const matches = out.slice(0, limit);
+  // Tăiat dacă bucla s-a oprit la `limit` înainte de ultima pagină sau dacă
+  // `slice` a aruncat meciuri deja citite. `total` (când există) dă cât lipsește.
+  const truncated = !exhausted || out.length > limit;
+  return {
+    matches,
+    meta: {
+      total, fetched: matches.length, limit, truncated,
+      unread: truncated && total !== null ? Math.max(0, total - matches.length) : null,
+    },
+  };
+}
+
+/** Ca `listMatchesWithMeta`, dar doar lista (forma veche, folosită de scripturi). */
+export async function listMatches(opts = {}) {
+  return (await listMatchesWithMeta(opts)).matches;
 }
 
 export async function getMatch(slug) {
@@ -207,16 +231,24 @@ export function toApiDate(value) {
  * Meciurile care intră în fereastra de predicție (implicit 2–48h înainte de start).
  * Filtrul de zi merge la API; fereastra exactă în ore se aplică local, fiindcă
  * API-ul are granularitate de zi.
+ *
+ * `meta.truncated` spune dacă `limit` a lăsat meciuri necitite ÎNAINTE de filtrul
+ * pe ore — numărul de după filtru nu poate spune asta (trunc.mjs, review 10 dec 2026).
  */
-export async function getUpcomingMatches({ hoursAhead = config.cron.hoursAhead, hoursMin = config.cron.hoursMin, league, limit = 100 } = {}) {
+export async function getUpcomingMatchesWithMeta({ hoursAhead = config.cron.hoursAhead, hoursMin = config.cron.hoursMin, league, limit = 100 } = {}) {
   const now = Date.now();
   const from = toApiDate(now + hoursMin * 3600_000);
   const to = toApiDate(now + hoursAhead * 3600_000);
-  const matches = await listMatches({ status: 'TIMED', league, from, to, limit });
-  return matches.filter((m) => {
+  const { matches, meta } = await listMatchesWithMeta({ status: 'TIMED', league, from, to, limit });
+  const inWindow = matches.filter((m) => {
     const t = new Date(m.match_date).getTime();
     return t >= now + hoursMin * 3600_000 && t <= now + hoursAhead * 3600_000;
   });
+  return { matches: inWindow, meta: { ...meta, in_window: inWindow.length } };
+}
+
+export async function getUpcomingMatches(opts = {}) {
+  return (await getUpcomingMatchesWithMeta(opts)).matches;
 }
 
 /** Sursele opționale ale bundle-ului și funcțiile care le aduc. */
@@ -235,10 +267,13 @@ export const DEFAULT_INCLUDE = ['context', 'bot_predictions', 'ml_1x2', 'corner_
  * Pachetul complet pentru un meci. `models` e obligatoriu; restul surselor nu
  * blochează predicția dacă lipsesc — se raportează în `partial`.
  *
+ * `fallbackMatch`: obiectul din lista /matches; cotele lui se folosesc când
+ * /matches/{slug} eșuează sau nu are cote.
+ *
  * ml_1x2 dă 404 în afara celor 5 ligi mari (sau când modelul e oprit), iar
  * corner_card_trends poate întoarce `eligible: false` — ambele sunt normale.
  */
-export async function fetchMatchBundle(slug, { include = DEFAULT_INCLUDE } = {}) {
+export async function fetchMatchBundle(slug, { include = DEFAULT_INCLUDE, fallbackMatch = null } = {}) {
   const wanted = include.filter((name) => OPTIONAL_SOURCES[name]);
   const [modelsResult, ...rest] = await Promise.allSettled([
     getMatchModels(slug),
@@ -258,16 +293,19 @@ export async function fetchMatchBundle(slug, { include = DEFAULT_INCLUDE } = {})
     const r = rest[i];
     bundle[name] = r.status === 'fulfilled' ? r.value : null;
     if (r.status === 'rejected') {
-      failed.push({ source: name, error: r.reason?.message, code: r.reason?.code });
+      failed.push({ source: name, error: r.reason?.message, code: r.reason?.code, status: r.reason?.status ?? null });
     }
   });
   bundle.partial = failed.length ? failed : null;
   bundle.fetched_at = new Date().toISOString();
 
   // Cotele de piață vin pe /matches/{slug}, doar pentru chei cu scope admin.
-  const odds = extractOdds(bundle.match);
+  // Dacă cererea per meci a picat, folosim cotele deja primite în lista
+  // /matches (`fallbackMatch`) — altfel un 503 schimba tăcut pick-ul.
+  const own = extractOdds(bundle.match);
+  const odds = own ?? extractOdds(fallbackMatch);
   bundle.market_odds = odds?.odds ?? null;
-  bundle.market_odds_meta = odds?.meta ?? null;
+  bundle.market_odds_meta = odds ? { ...odds.meta, from_listing: !own } : null;
   return bundle;
 }
 
@@ -286,7 +324,7 @@ export async function getFootballDataFixtures({ competition, dateFrom, dateTo } 
 }
 
 export default {
-  toApiDate, listMatches, listMatchesPage, MAX_PAGE_LIMIT, getMatch,
+  toApiDate, listMatches, listMatchesWithMeta, listMatchesPage, MAX_PAGE_LIMIT, getMatch,
   getGranularStats, getCornerCardTrends, getMatchStats, getMatchTotals, limiter, DEFAULT_INCLUDE, extractOdds, getMatchModels, getMatchContext, getBotPredictions,
-  getMl1x2, listBots, getUpcomingMatches, fetchMatchBundle, getFootballDataFixtures, ApiError,
+  getMl1x2, listBots, getUpcomingMatches, getUpcomingMatchesWithMeta, fetchMatchBundle, getFootballDataFixtures, ApiError,
 };

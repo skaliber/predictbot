@@ -13,6 +13,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals } from '../src/dataFetcher.js';
 import { verifyList, favourite } from '../src/bot/decisions.js';
 import { splitLambdas, ownMarkets, ownGap } from '../src/bot/ownEstimate.js';
+import { granularFreq } from '../src/bot/screening.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const [k, v] = s.slice(2).split('='); return [k, v ?? true]; }));
@@ -50,7 +51,11 @@ function digest(c, raw) {
       last: (h.matches ?? []).slice(0, 5).map((x) => `${x.date.slice(0, 7)} ${x.home_team} ${x.score_home}-${x.score_away} ${x.away_team}`),
     } : null,
     form: ctx ? { home: fm(ctx.home_form), away: fm(ctx.away_form) } : null,
-    granular: (g?.prediction_summary?.markets ?? []).map((x) => ({ market: x.market, freq_pct: x.value_pct, shrunk_pct: x.shrunk_pct, league_pct: x.league_baseline_pct })),
+    // Aceeași frecvență ca motorul (screening.granularFreq): corectată, cu brutul alături.
+    granular: (g?.prediction_summary?.markets ?? []).map((x) => ({
+      market: x.market, freq_pct: granularFreq(x) ?? null, raw_pct: x.value_pct ?? null,
+      shrunk_pct: x.shrunk_pct ?? null, league_pct: x.league_baseline_pct ?? null,
+    })),
     splits: lam,
     corners: t?.eligible ? { home: side(t.home_team?.corners), away: side(t.away_team?.corners) } : null,
     cards: t?.eligible ? { home: side(t.home_team?.cards), away: side(t.away_team?.cards) } : null,
@@ -68,7 +73,7 @@ function digest(c, raw) {
 const out = { generated_at: new Date().toISOString(), matches: {} };
 for (const slug of slugs) {
   const c = all.find((x) => x.slug === slug);
-  if (!c) { out.matches[slug] = { error: 'nu e în raport' }; continue; }
+  if (!c) { out.matches[slug] = { slug, error: 'nu e în raport' }; continue; }
   const [models, context, granular, trends, totals] = await Promise.all([
     safe(() => getMatchModels(slug)), safe(() => getMatchContext(slug)), safe(() => getGranularStats(slug)),
     safe(() => getCornerCardTrends(slug)), safe(() => getMatchTotals(slug)),
@@ -79,17 +84,36 @@ if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2));
 
 if (args.markdown) {
   const L = ['| Meci | Favorit | Calcul propriu | H2H | Formă G / O | Granular | Totaluri | Handicap −1.5 (PC / al meu) |', '|---|---|---|---|---|---|---|---|'];
-  for (const d of Object.values(out.matches)) {
-    if (d.error) { L.push(`| ${d.slug ?? '?'} | eroare: ${d.error} | | | | | | |`); continue; }
+  // Un endpoint eșuat nu e „fără date": îl scriem explicit, ca „eroare: <endpoint> <cod>".
+  const errCell = (d, ...keys) => {
+    const e = keys.filter((k) => d.errors?.[k] !== undefined).map((k) => `eroare: ${k} ${d.errors[k]}`);
+    return e.length ? e.join('; ') : null;
+  };
+  for (const [slug, d] of Object.entries(out.matches)) {
+    if (d.error) {
+      const name = d.match ? `${d.match.home} – ${d.match.away}` : slug;
+      L.push(`| ${name} | eroare: ${d.error} | | | | | | |`);
+      continue;
+    }
     const f = d.favourite ? `${d.favourite.side} ${Math.round(d.favourite.prob * 100)}%` : '—';
-    const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : ''}` : '—';
-    const gr = d.granular.map((x) => `${x.market} ${x.shrunk_pct}%`).join(', ') || '—';
-    const tg = d.totals_goals?.lines ? `P2.5 ${d.totals_goals.lines['2.5']}%` : '—';
+    const ov = d.own_vs_favourite ? `${d.own_vs_favourite.own_pct}%${d.own_vs_favourite.contradicts ? ' ⚠️' : ''}`
+      : (errCell(d, 'granular') ?? '—');
+    const gr = errCell(d, 'granular') ?? (d.granular.map((x) => {
+      const raw = Number.isFinite(x.raw_pct) && x.raw_pct !== x.freq_pct ? ` (brut ${x.raw_pct}%)` : '';
+      return `${x.market} ${x.freq_pct ?? '?'}%${raw}`;
+    }).join(', ') || '—');
+    const tg = d.totals_goals?.lines ? `P2.5 ${d.totals_goals.lines['2.5']}%` : (errCell(d, 'totals') ?? '—');
     // Liniile PredictCamp sunt din perspectiva gazdei: oaspetele −1.5 = `away` pe linia +1.5.
+    const pc = (v) => (v != null ? `${v}%` : errCell(d, 'totals') ?? '—');
+    const mine = (v) => (v != null ? `${v}%` : errCell(d, 'granular') ?? '—');
     const fh = d.favourite?.side === '2'
-      ? `${d.handicap?.find((l) => l.line === 1.5)?.away ?? '—'}% / ${d.own?.away_minus_1_5 ?? '—'}%`
-      : `${d.handicap?.find((l) => l.line === -1.5)?.home ?? '—'}% / ${d.own?.home_minus_1_5 ?? '—'}%`;
-    L.push(`| ${d.match.home} – ${d.match.away} | ${f} | ${ov} | ${d.h2h ? `${d.h2h.record} (n=${d.h2h.n}, P2.5 ${d.h2h.over25_pct}%)` : '—'} | ${d.form?.home ?? '?'} / ${d.form?.away ?? '?'} | ${gr} | ${tg} | ${fh} |`);
+      ? `${pc(d.handicap?.find((l) => l.line === 1.5)?.away)} / ${mine(d.own?.away_minus_1_5)}`
+      : `${pc(d.handicap?.find((l) => l.line === -1.5)?.home)} / ${mine(d.own?.home_minus_1_5)}`;
+    const h2h = d.h2h ? `${d.h2h.record} (n=${d.h2h.n}, P2.5 ${d.h2h.over25_pct}%)` : (errCell(d, 'context') ?? '—');
+    const form = d.form ? `${d.form.home} / ${d.form.away}` : (errCell(d, 'context') ?? '? / ?');
+    L.push(`| ${d.match.home} – ${d.match.away} | ${f} | ${ov} | ${h2h} | ${form} | ${gr} | ${tg} | ${fh} |`);
+    const other = errCell(d, 'models', 'trends');
+    if (other) L.push(`| ↳ ${d.match.home} – ${d.match.away} | ${other} | | | | | | |`);
   }
   process.stdout.write(`${L.join('\n')}\n`);
 } else if (!args.out) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
