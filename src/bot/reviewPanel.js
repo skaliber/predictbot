@@ -33,24 +33,31 @@ export function asFraction(p) {
  * complement când reviewerul a dat doar partea opusă (Sub = 1 − Peste pe
  * aceeași linie, BTTS Nu = 1 − BTTS Da, 1X = 1 + X).
  */
+/**
+ * În voturi acceptăm DOAR fracții (0–1). O grilă scrisă în procente ar face
+ * din „1%" certitudine; o valoare în afara intervalului e ignorată, iar votul
+ * acela nu se numără.
+ */
+const frac = (p) => (Number.isFinite(p) && p >= 0 && p <= 1 ? p : null);
+
 export function probFor(probs, selection) {
   if (!probs || !selection) return null;
-  const direct = asFraction(probs[selection]);
+  const direct = frac(probs[selection]);
   if (direct !== null) return direct;
 
   const ou = /^(.*?)(Over|Under) (\d+(?:\.\d+)?)$/.exec(selection);
   if (ou) {
     const [, prefix, side, line] = ou;
-    const other = asFraction(probs[`${prefix}${side === 'Over' ? 'Under' : 'Over'} ${line}`]);
+    const other = frac(probs[`${prefix}${side === 'Over' ? 'Under' : 'Over'} ${line}`]);
     return other === null ? null : round3(1 - other);
   }
   if (selection === 'BTTS Yes' || selection === 'BTTS No') {
-    const other = asFraction(probs[selection === 'BTTS Yes' ? 'BTTS No' : 'BTTS Yes']);
+    const other = frac(probs[selection === 'BTTS Yes' ? 'BTTS No' : 'BTTS Yes']);
     return other === null ? null : round3(1 - other);
   }
   const dc = { '1X': ['1', 'X'], X2: ['X', '2'], 12: ['1', '2'] }[selection];
   if (dc) {
-    const parts = dc.map((k) => asFraction(probs[k]));
+    const parts = dc.map((k) => frac(probs[k]));
     return parts.every((x) => x !== null) ? round3(parts[0] + parts[1]) : null;
   }
   return null;
@@ -97,7 +104,7 @@ export function coverageGaps(sourcesChecked) {
  * resolutions: [{ slug, field, resolved_value, source, note }] — orchestratorul
  *   recitește sursa primară (statistica oficială PredictCamp întâi) și notează aici.
  */
-export function validateDossier(slugs, validators, { resolutions = [] } = {}) {
+export function validateDossier(slugs, validators, { resolutions = [], minValidators = 3 } = {}) {
   const resolved = new Set(resolutions.map((r) => `${r.slug}|${r.field}`));
   const out = {};
   for (const slug of slugs) {
@@ -117,6 +124,9 @@ export function validateDossier(slugs, validators, { resolutions = [] } = {}) {
     let reason;
     if (!validators.length) {
       status = 'incomplete'; reason = 'niciun validator';
+    } else if (validators.length < minValidators) {
+      status = 'incomplete';
+      reason = `doar ${validators.length}/${minValidators} validatori — o singură citire nu validează`;
     } else if (incomplete.length) {
       status = 'incomplete';
       reason = incomplete.map((p) => `${p.validator} fără ${p.missing_sources.join(', ')}`).join('; ') + ' — se reia validarea';
@@ -139,7 +149,7 @@ export function validateDossier(slugs, validators, { resolutions = [] } = {}) {
  */
 function supports(prob, odds) {
   const bar = Number.isFinite(odds) && odds > 1 ? 1 / odds : 0.5;
-  return prob >= Math.max(0.5, bar);
+  return prob >= bar;
 }
 
 /**
@@ -207,6 +217,7 @@ export function reconcile(picks, votes, { dossier = null, minVotes = 2 } = {}) {
         const key = `${p.slug}|${sel}`;
         if (ourKeys.has(key)) continue;
         const t = tally.get(key) ?? { slug: p.slug, selection: sel, voters: [], probs: [] };
+        if (t.voters.includes(v.voter)) continue; // același votant, același meci listat de două ori
         t.voters.push(v.voter);
         const pr = probFor(p.probs, sel);
         if (pr !== null) t.probs.push(pr);
@@ -254,7 +265,11 @@ export function buildSafeSlip(legs, {
     odds *= l.odds;
   }
   if (odds < targetOdds[0]) {
-    return { slip: null, reason: `doar ${pool.length} leguri ≥ ${Math.round(minLegProb * 100)}% la cotă corectă — nu ajung la ${targetOdds[0]}. Nu forțez.` };
+    return {
+      slip: null,
+      reason: `${pool.length} leguri ≥ ${Math.round(minLegProb * 100)}% la cotă corectă; combinate (max. ${maxLegs}, ` +
+        `fără a trece de ${targetOdds[1]}) ajung doar la ${Math.round(odds * 100) / 100}, sub ${targetOdds[0]}. Nu forțez.`,
+    };
   }
   const prob = chosen.reduce((p, l) => p * l.prob, 1);
   return {
@@ -280,9 +295,13 @@ export function settleCount({ official, others = [], line, side }) {
   if (!Number.isFinite(official)) {
     return { verdict: 'unresolved', reason: 'lipsește statistica oficială — nu dau verdict din surse secundare', mismatches };
   }
+  if (!Number.isFinite(line) || (side !== 'Over' && side !== 'Under')) {
+    return { verdict: 'unresolved', reason: `linie sau parte invalidă (line=${line}, side=${side})`, mismatches };
+  }
   const won = side === 'Over' ? official > line : official < line;
+  const push = official === line; // linie întreagă atinsă exact → miza se returnează
   return {
-    verdict: won ? 'won' : 'lost',
+    verdict: push ? 'void' : won ? 'won' : 'lost',
     value: official,
     reason: mismatches.length
       ? `oficial ${official}; diferă: ${mismatches.map((m) => `${m.source} ${m.value}`).join(', ')} (de verificat sursa)`

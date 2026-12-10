@@ -24,6 +24,10 @@ function parseArgs() {
 const args = parseArgs();
 const hoursAhead = Number(args.hours ?? 48);
 const hoursMin = Number(args['hours-min'] ?? 2);
+if (!Number.isFinite(hoursAhead) || !Number.isFinite(hoursMin) || hoursMin < 0 || hoursMin >= hoursAhead) {
+  console.error(`fereastră invalidă: --hours-min=${args['hours-min'] ?? 2} trebuie să fie un număr ≥ 0 și sub --hours=${args.hours ?? 48}`);
+  process.exit(2);
+}
 const legsPerSlip = Number(args.legs ?? STAKE.legsPerSlip);
 const maxSlips = Number(args.slips ?? STAKE.slips);
 const stake = Number(args.stake ?? STAKE.perSlip);
@@ -80,7 +84,7 @@ function markdown(report) {
   L.push('');
   L.push('---');
   L.push('');
-  L.push(`## Bilete — fereastră ${report.window.hours}h (${report.slate.analyzed} meciuri analizate)`);
+  L.push(`## Bilete — fereastră ${report.window.hours_min}–${report.window.hours}h (${report.slate.analyzed} meciuri analizate)`);
   L.push('');
   if (!report.slips.length) {
     L.push(`> Niciun bilet. ${report.build.incomplete ?? 'Nu sunt candidați eligibili.'}`);

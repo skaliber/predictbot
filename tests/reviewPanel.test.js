@@ -175,3 +175,37 @@ test('settleCount: Sub pe linie', () => {
   assert.equal(settleCount({ official: 3, line: 3.5, side: 'Under' }).verdict, 'won');
   assert.equal(settleCount({ official: 4, line: 3.5, side: 'Under' }).verdict, 'lost');
 });
+
+test('validateDossier: un singur validator nu ajunge, oricât de complet', () => {
+  const d = validateDossier(['a'], [validator('v1')]);
+  assert.equal(d.a.status, 'incomplete');
+  assert.match(d.a.reason, /1\/3 validatori/);
+});
+
+test('reconcile: la cotă peste 2, susținerea e față de 1/cotă, nu față de 50%', () => {
+  const draw = { slug: 'a', selection: 'X', prob: 0.32, odds: 3.4 }; // prag 29.4%
+  const { rows } = reconcile([draw], [
+    vote('a1', { X: 0.31 }), vote('a2', { X: 0.33 }), vote('a3', { X: 0.25 }),
+  ], { dossier: okDossier() });
+  assert.equal(rows[0].verdict, 'confirmed');
+});
+
+test('reconcile: același votant listat de două ori pe meci nu face singur o sugestie', () => {
+  const { panel_suggestions: s } = reconcile([pick], [
+    { voter: 'a1', predictions: [{ slug: 'a', probs: {}, picks: ['1'] }, { slug: 'a', probs: {}, picks: ['1'] }] },
+  ], { dossier: okDossier() });
+  assert.equal(s.length, 0);
+});
+
+test('settleCount: linie întreagă atinsă exact → void; parte sau linie invalidă → nerezolvat', () => {
+  assert.equal(settleCount({ official: 9, line: 9, side: 'Over' }).verdict, 'void');
+  assert.equal(settleCount({ official: 9, line: 9, side: 'Under' }).verdict, 'void');
+  assert.equal(settleCount({ official: 11, line: 8.5, side: 'over' }).verdict, 'unresolved');
+  assert.equal(settleCount({ official: 11, line: undefined, side: 'Over' }).verdict, 'unresolved');
+});
+
+test('probFor: în voturi doar fracții — procentele se ignoră, nu se citesc greșit', () => {
+  assert.equal(probFor({ 'Over 2.5': 64 }, 'Over 2.5'), null);
+  assert.equal(probFor({ 'Over 2.5': 1 }, 'Under 2.5'), 0);
+  assert.equal(probFor({ 1: 50, X: 25 }, '1X'), null);
+});

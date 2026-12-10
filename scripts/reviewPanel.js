@@ -21,7 +21,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   return [k, v ?? true];
 }));
 const date = args.date;
-if (!date) {
+if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
   console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD [--dir=data/external] [--markdown]');
   process.exit(2);
 }
