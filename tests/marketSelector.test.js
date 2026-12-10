@@ -235,3 +235,13 @@ test('DNB: EV-ul raportat e cel real, (o·p − 1)·(1 − P(egal)); dutching ro
   const draws = e.sources.length; assert.ok(draws > 0);
   assert.ok(e.ev_pct < Math.round((1.9 * e.prob - 1) * 1000) / 10, 'EV scalat cu 1 − P(egal)');
 });
+
+test('marketSelectionMarkdown: fără sigur, coloana arată doar motivul sigurului', async () => {
+  const { marketSelectionMarkdown } = await import('../src/bot/marketReport.js');
+  const md = marketSelectionMarkdown({ matches: [{ slug: 's', match: { home: 'A', away: 'B' }, safe: null, value: null,
+    value_unvalidated: { selection: 'Corners Over 9.5', odds: 2, odds_source: 'scores24', ev_pct: 6.4 },
+    summary: 'sigur: nimic · valoare: nimic · umbră: Corners Over 9.5', decisions: [] }], picks: [] });
+  const row = md.split('\n').find((l) => l.startsWith('| A – B'));
+  assert.match(row, /\| sigur: nimic \|/);
+  assert.equal((row.match(/Corners Over 9\.5/g) ?? []).length, 1);
+});

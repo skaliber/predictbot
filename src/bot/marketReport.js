@@ -16,7 +16,9 @@ export function marketSelectionMarkdown(ms, { families = true } = {}) {
     const safe = r.safe ? `**${r.safe.selection}** ${pct(r.safe.prob)} ${odd(r.safe)}${r.safe.market_status === 'unvalidated' ? ' ⚠️ nevalidat' : ''}` : '—';
     const val = r.value ? `**${r.value.selection}** ${odd(r.value)} EV +${r.value.ev_pct}%` : '—';
     const sh = r.value_unvalidated ? `${r.value_unvalidated.selection} ${odd(r.value_unvalidated)} EV +${r.value_unvalidated.ev_pct}%` : '—';
-    L.push(`| ${cell(name)} | ${cell(r.safe || r.value ? safe : r.summary)} | ${cell(val)} | ${cell(sh)} |`);
+    // Fără sigur: doar motivul lui (prima parte a rezumatului), nu tot rezumatul repetat.
+    const safeCell = r.safe ? safe : r.error ? `eroare: ${r.error}` : String(r.summary ?? '—').split(' · ')[0];
+    L.push(`| ${cell(name)} | ${cell(safeCell)} | ${cell(val)} | ${cell(sh)} |`);
   }
   const picks = ms?.picks ?? [];
   L.push('', `**picks-<data>.json:** ${picks.length} intrări (${picks.filter((p) => p.role.includes('safe')).length} sigure, ${picks.filter((p) => p.role.includes('value') && !p.unvalidated).length} valoare, ${picks.filter((p) => p.unvalidated && p.role.includes('value')).length} umbră). Trec toate prin panel (Pasul 3d).`);
