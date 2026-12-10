@@ -86,3 +86,9 @@ test('isCrossLeague: cupele da, „Championship" nu', async () => {
     assert.ok(!isCrossLeague(l), String(l));
   }
 });
+
+test('isCrossLeague: și numele românești ale Conference League, Supercopa', async () => {
+  const { isCrossLeague } = await import('../src/bot/ownEstimate.js');
+  assert.ok(isCrossLeague('Liga Conferinței'));
+  assert.ok(isCrossLeague('Supercopa de España'));
+});

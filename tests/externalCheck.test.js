@@ -569,3 +569,27 @@ test('returnsByKickoff: „Early December 2026" pe 10 dec = incert, nu sigur abs
   const abs = fotmobAbsences({ kickoff_utc: k, home: { unavailable: [{ name: 'Lewis Schouten', type: 'injury', expected_return: 'Early December 2026' }] } });
   assert.equal(abs[0].status, 'doubtful');
 });
+
+test('samePlayer: aceeași persoană scrisă diferit, dar frații rămân separați', () => {
+  for (const [a, b] of [['De Bruyne', 'Kevin De Bruyne'], ['van Dijk', 'Virgil van Dijk'], ['N. Williams', 'Nico Williams'], ['Thuram-Ulien', 'Khéphren Thuram-Ulien']]) {
+    assert.ok(samePlayer(a, b), `${a} = ${b}`);
+  }
+  assert.ok(!samePlayer('Nico Williams', 'Iñaki Williams'));
+  assert.ok(!samePlayer('N. Williams', 'Iñaki Williams'), 'inițiala nu se potrivește');
+});
+
+test('returnsByKickoff: în luna revenirii, incert abia de la ziua ferestrei', async () => {
+  const { returnsByKickoff } = await import('../src/bot/externalCheck.js');
+  assert.equal(returnsByKickoff('Mid December 2026', '2026-12-02T20:00:00Z'), false);
+  assert.equal(returnsByKickoff('Mid December 2026', '2026-12-16T20:00:00Z'), true);
+  assert.equal(returnsByKickoff('December 2026', '2026-12-01T20:00:00Z'), false);
+  assert.equal(returnsByKickoff('Early December 2026', '2026-12-03T20:00:00Z'), false);
+  assert.equal(returnsByKickoff('Early December 2026', '2026-12-10T20:00:00Z'), true);
+  assert.equal(returnsByKickoff('Late December 2026', '2026-12-26T20:00:00Z'), true);
+});
+
+test('weighPick: rotație masivă scoate și dubla șansă / DNB pe partea rotită', () => {
+  const rot = { found: true, rotation: [{ team: 'away', level: 'heavy' }] };
+  for (const sel of ['2', 'X2', 'DNB 2']) assert.equal(weighPick(sel, rot, ctx).verdict, 'exclus', sel);
+  assert.notEqual(weighPick('Over 1.5', rot, ctx).verdict, 'exclus');
+});

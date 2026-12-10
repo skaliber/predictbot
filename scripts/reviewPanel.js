@@ -131,17 +131,23 @@ const votersSafe = (r) => {
 // --cross=<crossCheck.json>: pick-urile scoase de a doua opinie (rotație: echipa joacă cu
 // rezervele) nu intră nici la valoare, nici în buildere. Doar 1X2 pe partea aceea; golurile rămân.
 let crossOut = [];
+let crossUnverified = [];
 if (args.cross !== undefined) {
   if (typeof args.cross !== 'string' || !args.cross) {
     console.error('--cross cere fișierul JSON scris de crossCheck: --cross=cross.json');
     process.exit(2);
   }
-  try { crossOut = JSON.parse(fs.readFileSync(args.cross, 'utf8')).external_excluded ?? []; } catch (err) {
+  try {
+    const cj = JSON.parse(fs.readFileSync(args.cross, 'utf8'));
+    crossOut = cj.external_excluded ?? [];
+    // Meciurile rămase neverificate (presă / lot necitite, ex. lot nepublicat) nu intră în panel.
+    crossUnverified = Array.isArray(cj.unverified) ? cj.unverified : [];
+  } catch (err) {
     console.error(`nu pot citi --cross=${args.cross}: ${err.message}`);
     process.exit(1);
   }
 }
-const blockedBy = (r) => crossOut.find((x) => x.slug === r.slug && !isGoalsSelection(r.selection)
+const blockedBy = (r) => crossUnverified.includes(r.slug) || crossOut.find((x) => x.slug === r.slug && !isGoalsSelection(r.selection)
   && (x.side ? sideOf(r.selection) === x.side : x.selection === r.selection));
 const crossBlocked = decision.rows.filter((r) => blockedBy(r));
 const blockedKeys = new Set(crossBlocked.map((r) => `${r.slug}|${r.selection}`));
@@ -225,7 +231,8 @@ const out = {
   value_bets: stage === 'decided' ? valueBets : [],
   safe_builders: safe,
   // scoase de crossCheck (rotație) — fără 1X2 pe echipa cu rezervele
-  cross_excluded: crossBlocked.map((r) => ({ slug: r.slug, selection: r.selection, label: r.label })),
+  cross_excluded: crossBlocked.map((r) => ({ slug: r.slug, selection: r.selection, label: r.label,
+    reason: crossUnverified.includes(r.slug) ? 'unverified' : 'rotation' })),
   cross_checked: args.cross !== undefined,
   value_held_by_gate: (stage === 'decided' ? valueHeldRows : []).map((r) => ({ slug: r.slug, selection: r.selection, label: r.label })),
   // Doar legurile care chiar au intrat într-un builder (nu leftover / sub 80% la mediană).
@@ -257,8 +264,8 @@ if (!args.markdown) {
       for (const s of decision.panel_suggestions) L.push(`- ${s.slug}: ${s.selection} — ${s.voters.join(', ')}, median ${pct(s.median_prob)}`);
     }
     if (out.cross_excluded.length) {
-      L.push('', '**Scoase de a doua opinie** (rotație — fără 1X2 pe echipa cu rezervele):');
-      for (const r of out.cross_excluded) L.push(`- ${cell(r.label ?? r.selection)} (${cell(r.slug)})`);
+      L.push('', '**Scoase de a doua opinie** (rotație: fără 1X2 / dublă șansă pe echipa cu rezervele; neverificat: presa / lotul necitite):');
+      for (const r of out.cross_excluded) L.push(`- ${cell(r.label ?? r.selection)} (${cell(r.slug)}) — ${r.reason === 'unverified' ? 'neverificat' : 'rotație'}`);
     } else if (!out.cross_checked) L.push('', '_fără --cross: excluderile din crossCheck (rotație) nu sunt aplicate — rulează cu --cross=<crossCheck.json>_');
     L.push('', '### Valoare — prioritate (confirmate de panel, EV > 0)');
     if (out.value_bets.length) {

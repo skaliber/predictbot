@@ -151,13 +151,16 @@ export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verifi
   let decision;
   // Scos de a doua opinie (rotație, EXTERNAL_ROTATION): nu mai e nici pe bilet, nici în sită.
   const out = externalOut?.get?.(c.slug) ?? null;
-  if (out) decision = out === 'slip' ? 'scos de pe bilet' : 'scos din sită';
+  const where = typeof out === 'string' ? out : out?.where;
+  // Scos doar din sită, dar meciul are pe bilet alt leg, neatins (ex. Peste 1.5): rămâne „pe bilet".
+  if (where === 'slip' || (where === 'sieve' && !onSlip.has(c.slug))) decision = where === 'slip' ? 'scos de pe bilet' : 'scos din sită';
   else if (onSlip.has(c.slug)) decision = 'pe bilet';
   else if (inSieve.has(c.slug)) decision = 'în sită';
   else if (verify && !v) decision = 'de verificat';
   else if (c.excluded) decision = 'exclus';
   else if (verify) decision = 'respins după verificare';
   else decision = 'respins pe reguli';
+  if (where) reasons.push(`scos de a doua opinie${out?.selection ? `: „${out.selection}"` : ''} (${where === 'slip' ? 'leg de bilet' : 'pick-ul sitei'})`);
   if (v) {
     if (v.verdict) reasons.push(`a doua opinie: ${v.verdict}`);
     // A doua opinie poate fi cântărită pe favorit (≥60%, sau fără pick), nu pe pick-ul nostru —

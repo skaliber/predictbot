@@ -825,7 +825,7 @@ Scriptul (`src/bot/externalCheck.js`, testat) face cântărirea determinist:
 | `EXTERNAL_CONTRADICTS` | downgrade | un pick de-al lor e incompatibil cu al nostru (niciun scor nu le câștigă pe amândouă) |
 | `EXTERNAL_KEY_ABSENCE` | downgrade | absență cheie pe partea pick-ului, sau ≥3 absențe și cu ≥2 mai multe decât adversarul |
 | `EXTERNAL_MARKET_MOVED` | downgrade | cota la zi a coborât șansa pick-ului cu ≥5pp față de cotele noastre |
-| `EXTERNAL_ROTATION` | **exclude** | pick 1X2 pe o echipă cu rotație masivă (`level: heavy` sau ≥5 schimbări în primul 11). Pick-ul iese din sită, iar biletul cu el nu se joacă |
+| `EXTERNAL_ROTATION` | **exclude** | pick de rezultat (1X2, dublă șansă, DNB) pe o echipă cu rotație masivă (`level: heavy` sau ≥5 schimbări în primul 11). Pick-ul iese din sită, iar biletul cu el nu se joacă |
 | `EXTERNAL_ROTATION_NOTE` | note | rotație sub prag pe partea pick-ului, sau rotație masivă pe o piață care nu e 1X2 |
 | `EXTERNAL_SCORE_DISAGREES` | note | doar scorul lor prezis pierde pick-ul nostru (semnal slab) |
 | `EXTERNAL_AGREES` | note | merg în aceeași direcție — **nu** urcă tier-ul |
@@ -978,10 +978,11 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 
 `node scripts/reviewPanel.js --date=<data> --detail="$TMP/detail.json" --cross="$TMP/cross.json" --markdown`:
 
-- `--cross` e JSON-ul `crossCheck` (Pasul 3b). Pick-urile scoase acolo pentru
-  rotație (`external_excluded`) nu intră nici la valoare, nici în buildere:
-  orice 1X2 / dublă șansă pe echipa cu rezervele iese (`cross_excluded`), iar
-  golurile rămân. Fără `--cross`, markdown-ul avertizează că excluderile nu
+- `--cross` e JSON-ul `crossCheck` (Pasul 3b). `external_excluded` vine direct
+  din `rotation[]`: fiecare echipă rotită masiv, pe orice meci, oricare ar fi
+  fost pick-ul nostru acolo. În panel iese orice 1X2 / dublă șansă / DNB pe
+  echipa aceea (`cross_excluded`, `reason: rotation`), iar golurile rămân.
+  Meciurile din `unverified` ies cu totul (`reason: unverified`). Fără `--cross`, markdown-ul avertizează că excluderile nu
   sunt aplicate.
 - `--detail` e ieșirea `matchDetail` (cu `--scores24-form`, dacă ai folosit
   rezerva). Pick-uri din zile diferite: `--detail=a.json,b.json`.

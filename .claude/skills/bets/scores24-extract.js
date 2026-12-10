@@ -70,7 +70,7 @@
      */
     parsePick(body) {
       const b = String(body ?? '').replace(/ /g, ' ');
-      const KEY = /^.*\b(?:backing|we back|go with|bet on|recommend|pick is|opt for|bet is|choice is|choose|option is|bet for the match is)\s+/i;
+      const KEY = /^.*\b(?:backing|we back|go with|bet on|recommend|pick is|opt for|bet is|choice is|(?:we|i|and)\s+choose|option is|bet for the match is)\s+(?:to\s+(?:back|go with)\s+)?/i;
       const clean = (s) => s.trim()
         // doar ce urmează după ULTIMUL cuvânt-cheie și după ultima propoziție încheiată
         // („vulnerable at the back recently, … Our pick is X" → „X")
@@ -84,7 +84,7 @@
         // „Prediction - X, odds 1.52*" / „👉Prediction: X (odds: 1.78)"
         new RegExp(`Prediction\\s*[-–:]\\s*([^\\n]+?),?\\s*\\(?odds:?\\s*${ODD}\\)?\\*?`, 'i'),
         // „backing X at 1.52*", „The bet is X, at odds of 1.58*"
-        new RegExp(`\\b(?:backing|we back|go with|bet on|recommend|pick is|opt for|bet is|choice is|choose|option is|bet for the match is)\\s+([^\\n]+?),?\\s+at\\s+(?:odds\\s+of\\s+)?${ODD}\\*`, 'i'),
+        new RegExp(`\\b(?:backing|we back|go with|bet on|recommend|pick is|opt for|bet is|choice is|(?:we|i|and)\\s+choose|option is|bet for the match is)\\s+(?:to\\s+(?:back|go with)\\s+)?([^\\n]+?),?\\s+at\\s+(?:odds\\s+of\\s+)?${ODD}\\*`, 'i'),
         // „X is priced @1.97" / „X @ 1.97"
         new RegExp(`${SENT}\\s+(?:is\\s+)?priced\\s+(?:at\\s+)?@?\\s*${ODD}`, 'i'),
         new RegExp(`${SENT}\\s*@\\s*${ODD}`, 'i'),
@@ -96,7 +96,8 @@
         if (m) {
           const raw = clean(m[1]);
           // „We’re backing this bet at 1.67*": piața e într-o propoziție de dinainte, nu se ghicește
-          if (/^(?:this|that|the) (?:bet|option|pick)$/i.test(raw)) return null;
+          // … dar un tipar de mai jos („Total over 2.5 @ 1.67") poate încă găsi piața.
+          if (/^(?:this|that|the) (?:bet|option|pick)$/i.test(raw)) continue;
           if (raw) return { raw, odds: P.parseOdd(m[2]) };
         }
       }

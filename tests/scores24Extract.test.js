@@ -228,3 +228,14 @@ test('parsePage 10 dec 2026: „editorial pick is", „A risky option is", alter
   assert.match(P.parseEditorText('… the main Scores24 editorial pick is Real Sociedad Team Total Goals - Over 2.5. Correct score prediction: 4:1.').raw, /^Real Sociedad Team Total Goals - Over 2\.5$/);
   assert.equal(P.parsePick('Bet: Both Teams to Score - Yes at 1.80*').raw, 'Both Teams to Score - Yes');
 });
+
+test('parsePick: „choose" doar la persoana întâi; „this bet" lasă loc tiparelor următoare', () => {
+  // „Many punters choose Arsenal at 1.30*" nu mai dă pick-ul „Arsenal @1.30"
+  const many = P.parsePick('Many punters choose Arsenal at 1.30*, we prefer Over 2.5 @ 1.9');
+  assert.notEqual(many.raw, 'Arsenal');
+  assert.equal(many.odds, 1.9);
+  assert.equal(P.parsePick('We choose to back BTTS at 1.72*').raw, 'BTTS');
+  assert.ok(!P.parsePick('Fans will choose the hosts, but the visitors have Over 2.5 at 1.80*').raw.startsWith('the hosts'));
+  assert.equal(P.parsePick('We see no need to complicate the prediction and choose Total Goals - Over 2.5 at odds of 1.35*.').raw, 'Total Goals - Over 2.5');
+  assert.equal(P.parsePick("We're backing this bet at 1.67*. Total over 2.5 @ 1.67").raw, 'Total over 2.5');
+});

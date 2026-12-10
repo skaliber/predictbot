@@ -979,13 +979,16 @@ test('scripts/reviewPanel --cross: 1X2 pe echipa cu rezervele iese din valoare �
     write(`vote-${date}-${a}.json`, { voter: a, predictions: slugs.map((slug) => ({ slug, probs: { '1': 0.9, X: 0.06, '2': 0.04, '1X': 0.96 } })) });
   }
   const cross = path.join(dir, 'cross.json');
-  fs.writeFileSync(cross, JSON.stringify({ external_excluded: [{ slug: 'bou', selection: '1', side: 'home' }] }));
+  fs.writeFileSync(cross, JSON.stringify({ external_excluded: [{ slug: 'bou', side: 'home', reason: 'rotation' }], unverified: ['f'] }));
   const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, `--cross=${cross}`], { encoding: 'utf8', timeout: 10000 });
   const md = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--markdown'], { encoding: 'utf8', timeout: 10000 });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
-  assert.deepEqual(out.cross_excluded.map((x) => x.selection).sort(), ['1', '1X']);
+  assert.deepEqual(out.cross_excluded.filter((x) => x.reason === 'rotation').map((x) => x.selection).sort(), ['1', '1X']);
+  // meciul rămas neverificat în crossCheck nu intră nici el
+  assert.ok(out.cross_excluded.some((x) => x.slug === 'f' && x.reason === 'unverified'));
+  assert.ok(!out.safe_builders.builders.flatMap((b) => b.legs).some((l) => l.slug === 'f'));
   assert.ok(!out.value_bets.some((v) => v.slug === 'bou'));
   assert.ok(!out.safe_builders.builders.flatMap((b) => b.legs).some((l) => l.slug === 'bou'));
   // fără --cross, markdown-ul spune că excluderile nu sunt aplicate

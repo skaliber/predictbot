@@ -361,8 +361,9 @@ export function returnsByKickoff(expected, kickoff) {
   if (month < 0) return false;
   const ret = Number(m[3]) * 12 + month, now = k.getUTCFullYear() * 12 + k.getUTCMonth();
   if (ret < now) return true;
-  // aceeași lună: „early" sau „mid" cad până pe la jumătatea ei; „late" doar spre final
-  if (ret === now) return m[1] === 'late' ? k.getUTCDate() >= 20 : true;
+  // aceeași lună: incert abia de când se apropie fereastra anunțată
+  // (early ≥ 8, mid / lună fără precizare ≥ 15, late ≥ 25); înainte, tot absent
+  if (ret === now) return k.getUTCDate() >= ({ early: 8, mid: 15, late: 25 }[m[1]] ?? 15);
   return false;
 }
 const FOTMOB_DOUBTFUL = /doubt|question|50|back in training|day[- ]to[- ]day|late fitness|fitness test/i;
@@ -395,11 +396,26 @@ const nameTokens = (s) => norm(s).split(/[\s-]+/).filter(Boolean);
  * Același jucător în două surse: același nume de familie, sau unul dintre nume
  * e conținut în celălalt (cu cel puțin două cuvinte): „Khéphren Thuram" = „Khéphren Thuram-Ulien".
  */
+const PARTICLES = new Set(['de', 'da', 'di', 'do', 'dos', 'das', 'del', 'della', 'van', 'von', 'der', 'den', 'ter', 'ten', 'le', 'la', 'el', 'al', 'ben', 'bin', 'mac', 'mc', 'st']);
+// Prenumele, dacă numele are unul: primul cuvânt întreg (nu inițială „N.", nu particulă „De", „van")
+// dintr-un nume cu cel puțin două părți separate prin spațiu (cratima ține numele compus laolaltă).
+const firstName = (s) => {
+  const words = norm(s).split(' ').filter(Boolean);
+  if (words.length < 2) return null;
+  const w = words[0];
+  if (w.length <= 2 || w.includes('.') || PARTICLES.has(w)) return null;
+  return w;
+};
 export function samePlayer(a, b) {
   const A = nameTokens(a), B = nameTokens(b);
   if (!A.length || !B.length) return false;
-  // Ambele cu prenume, prenume diferite: frați / colegi cu același nume (Nico și Iñaki Williams) — nu-i unim.
-  if (A.length >= 2 && B.length >= 2 && A[0] !== B[0]) return false;
+  // Prenume întregi, diferite: frați / colegi cu același nume (Nico și Iñaki Williams) — nu-i unim.
+  // „N. Williams", „De Bruyne", „van Dijk", „Thuram-Ulien" n-au prenume → regula nu se aplică.
+  const fa = firstName(a), fb = firstName(b);
+  if (fa && fb && fa !== fb) return false;
+  // Inițiala trebuie să se potrivească: „N. Williams" ≠ „Iñaki Williams".
+  const ia = norm(a).match(/^([a-z])\.\s/)?.[1], ib = norm(b).match(/^([a-z])\.\s/)?.[1];
+  if ((ia && fb && fb[0] !== ia) || (ib && fa && fa[0] !== ib)) return false;
   if (lastName(a) === lastName(b)) return true;
   const [small, big] = A.length <= B.length ? [A, new Set(B)] : [B, new Set(A)];
   // Doar numele de familie („Thuram"): se potrivește cu o parte a numelui compus al celuilalt („Thuram-Ulien").
@@ -652,7 +668,8 @@ export function weighPick(ours, extIn, { home, away, kickoff = null, marketOdds 
   if (side) {
     const rot = rotationOf(rotExt, side);
     const what = rot && `${Number.isFinite(rot.changes) ? `${rot.changes} schimbări` : 'rotație'} în primul 11${rot.source ? ` (${rot.source})` : ''}`;
-    if (rot?.heavy && ours in IDX) {
+    // `side` există doar pentru selecțiile de rezultat (1, 2, 1X, X2, DNB …): toate ies, nu doar 1/2.
+    if (rot?.heavy) {
       out.flags.push(flag('EXTERNAL_ROTATION', 'exclude',
         `Echipa pe care mizează „${ours}" joacă cu rezervele: ${what}. Regulă: fără 1X2 pe o echipă rotită masiv.`, { rotation: rot }));
       out.contra.push(`rotație masivă pe partea noastră: ${what}`);
@@ -787,18 +804,20 @@ export function crossCheck(report, external, { top = 4 } = {}) {
   }
   const balanced = balanceSieve(report.sieve?.play ?? [], weighed, { top });
   // Meciurile scoase de a doua opinie (severity exclude, ex. rotație): slug → 'slip' | 'sieve'.
+  // slug → { where: 'sieve' | 'slip', selection } — ce pick al nostru a scos a doua opinie.
   const externalOut = new Map();
-  const externalPicks = [];
-  for (const slug of balanced.excluded) {
-    externalOut.set(slug, 'sieve');
-    const sel = sieve.get(slug)?.pick;
-    externalPicks.push({ slug, selection: sel ?? null, side: sideOf(sel) });
-  }
+  for (const slug of balanced.excluded) externalOut.set(slug, { where: 'sieve', selection: sieve.get(slug)?.pick ?? null });
   for (const s of report.slips ?? []) for (const l of s.legs ?? []) {
     const slug = l.slug ?? l.match?.slug;
-    if (excluded(weighed[`${slug}|${l.pick?.selection}`])) {
-      externalOut.set(slug, 'slip');
-      externalPicks.push({ slug, selection: l.pick?.selection ?? null, side: sideOf(l.pick?.selection) });
+    if (excluded(weighed[`${slug}|${l.pick?.selection}`])) externalOut.set(slug, { where: 'slip', selection: l.pick?.selection ?? null });
+  }
+  // Pentru panel: direct din `rotation[]`, pe orice meci și orice parte rotită masiv —
+  // nu doar unde pick-ul nostru era 1X2 (panelul poate avea alte pick-uri pe același meci).
+  const externalPicks = [];
+  for (const [slug, ext] of Object.entries(matches)) {
+    for (const team of ['home', 'away']) {
+      const rot = rotationOf(ext, team);
+      if (rot?.heavy) externalPicks.push({ slug, side: team, reason: 'rotation', changes: rot.changes ?? null });
     }
   }
   return {

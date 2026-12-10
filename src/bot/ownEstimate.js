@@ -96,5 +96,5 @@ export default { OWN_GAP_PP, splitLambdas, ownMarkets, ownProbFor, ownGap };
 // Competiții în care echipele vin din ligi diferite (cupe europene / naționale, amicale,
 // Nations League): mediile de goluri nu se compară fără corecție de forță.
 // „Champions League", nu „Championship" (ligă internă); și numele românești (X-Locale: ro).
-const CUP = /champions league|liga campionilor|europa|conference|\bcup\b|\bcupa\b|\bcopa\b|pokal|coupe|coppa|ta[çc]a|\bkupa|beker|friendl|amical|nations|na[țţ]iunilor/i;
+const CUP = /champions league|liga campionilor|europa|conference|conferin|supercopa|\bcup\b|\bcupa\b|\bcopa\b|pokal|coupe|coppa|ta[çc]a|\bkupa|beker|friendl|amical|nations|na[țţ]iunilor/i;
 export const isCrossLeague = (league) => CUP.test(String(league ?? ''));

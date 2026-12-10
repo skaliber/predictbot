@@ -272,5 +272,22 @@ test('crossCheck: pick-ul sitei scos pentru rotație apare „scos din sită", n
   report.verify_list = ['bou'];
   const res = crossCheck(report, { matches: { bou: { found: true, news_found: true, rotation: [{ team: 'home', level: 'heavy' }] } } });
   assert.equal(res.decisions.find((d) => d.slug === 'bou').decision, 'scos din sită');
-  assert.deepEqual(res.external_excluded, [{ slug: 'bou', selection: '1', side: 'home' }]);
+  assert.deepEqual(res.external_excluded, [{ slug: 'bou', side: 'home', reason: 'rotation', changes: null }]);
+  assert.ok(res.decisions.find((d) => d.slug === 'bou').reasons.some((r) => /scos de a doua opinie: „1" \(pick-ul sitei\)/.test(r)));
+});
+
+test('crossCheck: rotația ajunge în external_excluded și când pick-ul nostru e pe goluri; dubla șansă iese și ea', () => {
+  const goals = { market: 'over_under', selection: 'Over 1.5', prob_pct: 85 };
+  const c = cand('m', [0.3, 0.25, 0.45], null, { pick: goals });
+  const report = { candidates: [c], excluded: [], sieve: { play: [{ slug: 'm', pick: '2', prob: 0.45, match: c.match }] },
+    slips: [{ id: 1, stake_ron: 50, legs: [{ slug: 'm', match: c.match, pick: goals }] }] };
+  report.verify_list = ['m'];
+  const ext = { found: true, news_found: true, rotation: [{ team: 'away', changes: 7 }] };
+  const res = crossCheck(report, { matches: { m: ext } });
+  assert.deepEqual(res.external_excluded, [{ slug: 'm', side: 'away', reason: 'rotation', changes: 7 }]);
+  // pick-ul sitei „2" scos, dar meciul are pe bilet Peste 1.5 neatins → rămâne „pe bilet", cu motivul
+  const row = res.decisions.find((d) => d.slug === 'm');
+  assert.equal(row.decision, 'pe bilet');
+  assert.ok(row.reasons.some((r) => /scos de a doua opinie: „2"/.test(r)), row.reasons.join(' | '));
+  assert.ok(res.weighed['m|Over 1.5'].flags.every((f) => f.code !== 'EXTERNAL_ROTATION'));
 });
