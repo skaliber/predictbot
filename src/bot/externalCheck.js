@@ -348,6 +348,23 @@ export function wrongDate({ match_date: md, kickoff_utc: ku } = {}, kickoff) {
 }
 
 /** Revenirea anunțată de FotMob care NU înseamnă „lipsește sigur": jucătorul e doar incert. */
+/**
+ * „Early December 2026" pe un meci din 10 decembrie: revenirea e în luna meciului (sau a trecut),
+ * deci jucătorul e incert, nu sigur absent. Doar „Early/Mid <Lună> <An>" ori „<Lună> <An>".
+ */
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+export function returnsByKickoff(expected, kickoff) {
+  const m = String(expected ?? '').toLowerCase().match(/^(?:(early|mid|late)\s+)?([a-z]+)\s+(\d{4})$/);
+  const k = kickoff ? new Date(kickoff) : null;
+  if (!m || !k || Number.isNaN(k.getTime())) return false;
+  const month = MONTHS.indexOf(m[2]);
+  if (month < 0) return false;
+  const ret = Number(m[3]) * 12 + month, now = k.getUTCFullYear() * 12 + k.getUTCMonth();
+  if (ret < now) return true;
+  // aceeași lună: „early" sau „mid" cad până pe la jumătatea ei; „late" doar spre final
+  if (ret === now) return m[1] === 'late' ? k.getUTCDate() >= 20 : true;
+  return false;
+}
 const FOTMOB_DOUBTFUL = /doubt|question|50|back in training|day[- ]to[- ]day|late fitness|fitness test/i;
 
 /**
@@ -362,7 +379,8 @@ export function fotmobAbsences(fm) {
     if (!t?.unavailable?.length) continue;
     const avgStarter = Number.isFinite(t.starters_market_value) ? t.starters_market_value / 11 : null;
     for (const p of t.unavailable) {
-      const doubtful = FOTMOB_DOUBTFUL.test(String(p.expected_return ?? '')) || /doubt/i.test(String(p.type ?? ''));
+      const doubtful = FOTMOB_DOUBTFUL.test(String(p.expected_return ?? '')) || /doubt/i.test(String(p.type ?? ''))
+        || returnsByKickoff(p.expected_return, fm?.kickoff_utc);
       const status = doubtful ? 'doubtful' : FOTMOB_OUT.test(String(p.type ?? '')) ? 'out' : 'doubtful';
       const key = avgStarter !== null && Number.isFinite(p.market_value) && p.market_value >= avgStarter;
       out.push({ team, player: p.name, status, key, source: 'fotmob', reason: p.type ?? null });
@@ -419,8 +437,16 @@ export function fotmobLineupNote(fm, side) {
     predicted: 'echipă probabilă', confirmed: 'echipă confirmată', unknown: 'necunoscut',
   }[fm.lineup_type] ?? (fm.lineup_type || 'necunoscut');
   const r = (x) => (Number.isFinite(x) ? x.toFixed(2) : '–');
-  const desc = (t) => `${t.name ?? '?'} ${t.formation ?? '?'} (rating ${r(t.avg_rating)}; atac ${r(t.by_line?.att?.avg_rating)}, ` +
-    `${Number.isFinite(t.by_line?.att?.goals) ? t.by_line.att.goals : '–'} goluri; apărare ${r(t.by_line?.def?.avg_rating)})`;
+  // Fără ratinguri (ex. echipă probabilă înainte de sezon / meci): doar formația, fără „rating –; atac –".
+  const desc = (t) => {
+    const parts = [];
+    if (Number.isFinite(t.avg_rating)) parts.push(`rating ${r(t.avg_rating)}`);
+    const att = [Number.isFinite(t.by_line?.att?.avg_rating) ? `atac ${r(t.by_line.att.avg_rating)}` : null,
+      Number.isFinite(t.by_line?.att?.goals) ? `${t.by_line.att.goals} goluri` : null].filter(Boolean).join(', ');
+    if (att) parts.push(att);
+    if (Number.isFinite(t.by_line?.def?.avg_rating)) parts.push(`apărare ${r(t.by_line.def.avg_rating)}`);
+    return `${t.name ?? '?'} ${t.formation ?? '?'}${parts.length ? ` (${parts.join('; ')})` : ''}`;
+  };
   let message = `FotMob — ${kind}: ${desc(h ?? {})} vs ${desc(a ?? {})}.`;
   const meta = { lineup_type: fm.lineup_type ?? null, home: h?.by_line ?? null, away: a?.by_line ?? null };
   if (side) {
@@ -759,14 +785,33 @@ export function crossCheck(report, external, { top = 4 } = {}) {
     const modelProb = Number.isFinite(l.pick?.prob_pct) ? l.pick.prob_pct / 100 : null;
     weighed[`${slug}|${l.pick?.selection}`] = weighPick(l.pick?.selection, matches[slug], { ...ctxOf(slug), modelProb });
   }
+  const balanced = balanceSieve(report.sieve?.play ?? [], weighed, { top });
+  // Meciurile scoase de a doua opinie (severity exclude, ex. rotație): slug → 'slip' | 'sieve'.
+  const externalOut = new Map();
+  const externalPicks = [];
+  for (const slug of balanced.excluded) {
+    externalOut.set(slug, 'sieve');
+    const sel = sieve.get(slug)?.pick;
+    externalPicks.push({ slug, selection: sel ?? null, side: sideOf(sel) });
+  }
+  for (const s of report.slips ?? []) for (const l of s.legs ?? []) {
+    const slug = l.slug ?? l.match?.slug;
+    if (excluded(weighed[`${slug}|${l.pick?.selection}`])) {
+      externalOut.set(slug, 'slip');
+      externalPicks.push({ slug, selection: l.pick?.selection ?? null, side: sideOf(l.pick?.selection) });
+    }
+  }
   return {
     source: external?.source ?? 'scores24',
     fetched_at: external?.fetched_at ?? null,
     weighed,
     sieve_original: report.sieve?.play?.map((p) => ({ slug: p.slug, pick: p.pick, prob: p.prob })) ?? [],
-    sieve_balanced: balanceSieve(report.sieve?.play ?? [], weighed, { top }),
+    sieve_balanced: balanced,
     stakes: stakePlan(report.slips ?? [], weighed),
-    ...verification(report, matches, weighed, ctxOf),
+    ...verification(report, matches, weighed, ctxOf, externalOut),
+    // Pentru reviewPanel --cross: pick-urile scoase aici nu intră în panel.
+    // slug + partea scoasă (echipa cu rezervele): reviewPanel --cross scoate 1X2 pe partea aceea.
+    external_excluded: externalPicks,
   };
 }
 
@@ -783,6 +828,7 @@ export function unverifiedReason(ext, w = null) {
   else parts.push('scores24 nedeschis');
   if (w?.flags?.some((f) => f.code === 'FOTMOB_WRONG_DATE')) parts.push('blocul FotMob e al altui meci (altă dată)');
   else if (ext.fotmob && !ext.fotmob.ok) parts.push('FotMob fără date (ok: false)');
+  else if (ext.fotmob?.ok) parts.push('FotMob deschis, dar fără XI și fără lista de indisponibili (încă nepublicate) — reverifică la start − 55 min');
   else parts.push('FotMob nedeschis');
   const only = [ext.fivedollar && 'Bet365/5Dollar', ext.playerelo && 'PlayerElo'].filter(Boolean);
   if (only.length) parts.push(`doar ${only.join(' + ')} — cote / model, nu presă și lot`);
@@ -797,7 +843,7 @@ export function unverifiedReason(ext, w = null) {
  * agentul nu răspunde până nu le verifică. Pe cele verificate le cântărim pe selecția
  * care le-ar pune pe bilet.
  */
-function verification(report, matches, weighed, ctxOf) {
+function verification(report, matches, weighed, ctxOf, externalOut = null) {
   const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
   const list = report.verify_list ?? verifyList(all);
   const verified = new Map();
@@ -824,7 +870,7 @@ function verification(report, matches, weighed, ctxOf) {
     const w = weighed[slug] ?? weighPick(c.pick?.selection ?? favourite(c)?.side, matches[slug], ctxOf(slug));
     if (w.verified) verified.set(slug, w);
   }
-  const decisions = decideAll(report, { verified, unverified: reasons });
+  const decisions = decideAll(report, { verified, unverified: reasons, externalOut });
   return {
     verify_list: list, unverified, unverified_reasons: Object.fromEntries(reasons),
     verified: Object.fromEntries(verified), decisions, decision_summary: decisionSummary(decisions),

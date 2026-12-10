@@ -152,6 +152,7 @@
         url: String(href).split('#')[0],
         match_id: g.matchId ?? null,
         league: g.leagueName ?? null,
+        league_id: g.leagueId ?? g.parentLeagueId ?? null,
         round: g.leagueRoundName ?? null,
         kickoff_utc: box['Match Date']?.utcTime ?? null,
         date_confirmed: box['Match Date']?.isDateCorrect ?? null,

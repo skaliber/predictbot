@@ -145,8 +145,14 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
    scores24, FotMob și PredictCamp n-au buget mic: pe ele verifici
    toată lista.
 4. **Nu răspunde cât timp `crossCheck` listează meciuri „NEVERIFICATE".**
-   Excepție: meciuri deja începute sau pagini care nu se deschid. Pentru ele
-   scrii în tabel motivul exact (ex. „scores24 negăsit, tried: …"). Nu-i oferi
+   Excepție: meciuri deja începute, pagini care nu se deschid și meciuri al
+   căror lot **nu e încă publicat nicăieri** (ex. Liga II: scores24 n-are
+   pagina, iar FotMob n-are încă XI și nici lista de indisponibili — motivul
+   spune „FotMob deschis, dar fără XI…"). Pentru ele scrii în tabel motivul
+   exact (ex. „scores24 negăsit, tried: …"). Un astfel de meci rămâne
+   „neverificat" în răspuns. Nu intră în `picks-<data>.json` (nici la valoare,
+   nici în buildere) până la reverificarea de la start − 55 min. Dacă e în sită,
+   spune-o lângă el. Nu-i oferi
    utilizatorului „dacă vrei, verific și…" pentru un meci de pe listă —
    verificarea face parte din pas, nu e un extra.
 
@@ -612,7 +618,8 @@ Pentru fiecare candidat:
      Craiova Handicap (+2,5)" (fără cotă), „The bet is … at odds of 1.58*",
      „… is priced @1.97";
    - `kind`: `main`, `safer`, `high_risk`, `player_prop` sau `alternative`.
-     `alternative` vine din „If the Match Takes a Different Turn" și e
+     `alternative` vine din „If the match doesn’t go to plan" (titlul din
+     dec 2026; înainte „If the Match Takes a Different Turn") și e
      hedging-ul lor, nu opinia principală: motorul nu o tratează ca
      `EXTERNAL_CONTRADICTS`. **Copiază `kind` în JSON**;
    - `editor_pick`: Editor's Pick / Editor's Prediction / Editorial Prediction,
@@ -643,8 +650,12 @@ Pentru fiecare candidat:
    rezervele, scrie `rotation[]` pe meci:
    `{ team: "home"|"away", level: "heavy"|"partial", changes: <număr>, source }`.
    - `changes` = câți titulari obișnuiți lipsesc din primul 11. De la 5 în sus,
-     motorul o tratează ca rotație masivă. Dacă presa anunță doar „rotație
-     serioasă", fără număr, pune `level: "heavy"`.
+     motorul o tratează ca rotație masivă. Dacă presa anunță „rotație
+     serioasă" **pentru meciul ăsta**, fără număr, pune `level: "heavy"`.
+   - Un obicei, nu un anunț („antrenorul rotește mult în Europa față de
+     campionat") nu e rotație anunțată: pune `level: "partial"` (fără
+     excludere), spune-o la pick și nu pune 1X2 pe echipa aceea pe bilet până
+     nu apare echipa de start (reverificarea de la start − 55 min).
    - Caută mai ales la meciurile de cupă, între două etape de campionat sau
      europene, și la echipele care tocmai au jucat un meci mare.
    - `lineup_type: "last_xi"` (fost `lastStarting11`) de pe FotMob **nu** e
@@ -707,7 +718,7 @@ unde scores24 n-are meciul sau n-are știri.
    același browser: `https://www.fotmob.com/api/data/search/suggest?term=<echipa>`
    întoarce și meciurile, cu id-ul lor; `https://www.fotmob.com/match/<id>`
    se deschide normal și merge cu extractorul (verificat pe 10 dec 2026, Dinamo–Suceava). Notează id-ul
-   ligii (`Tournament.link` pe pagina meciului) în `fotmob.league_id`.
+   ligii în `fotmob.league_id` (extractorul îl scrie singur, din pagina meciului).
 2. **Deschide pagina meciului** și rulează în pagină
    `.claude/skills/bets/fotmob-extract.js`. Dacă întoarce `ok: false`, așteaptă
    2–3 secunde și rulează din nou o dată.
@@ -797,9 +808,10 @@ Un meci negăsit pe scores24, dar găsit pe FotMob, se scrie cu `"found": false`
 echipa altfel decât ambele variante, adaugă `"side": "home"|"away"` pe el.
 
 ```bash
-node scripts/crossCheck.js --report="$TMP/report.json" --external=data/external/scores24-<data>.json \
-  --fivedollar=data/external/5dollar-<data>.json --playerelo=data/external/playerelo-<data>.json \
-  --top=4 --markdown
+X="--report=$TMP/report.json --external=data/external/scores24-<data>.json \
+  --fivedollar=data/external/5dollar-<data>.json --playerelo=data/external/playerelo-<data>.json --top=4"
+node scripts/crossCheck.js $X --markdown           # ce prezinți
+node scripts/crossCheck.js $X > "$TMP/cross.json"  # pentru reviewPanel --cross (Etapa 3)
 ```
 
 `--fivedollar` și `--playerelo` sunt opționale: dacă pasul 2b sau 2c s-a sărit,
@@ -862,6 +874,10 @@ cifră nu trece pe o singură citire.** Înainte de prezentare rulezi trei etape
 cu agenți separați (tool-ul `Agent`, lansați în paralel, în același mesaj).
 Regulile de împăcare sunt cod testat (`src/bot/reviewPanel.js`,
 `tests/reviewPanel.test.js`), nu judecată din prompt.
+
+**Ce nu intră:** pick-urile scoase de `crossCheck` (rotație, `EXTERNAL_ROTATION`)
+și meciurile încă neverificate (lot nepublicat). `reviewPanel --cross` le
+prinde și dacă le-ai trecut din greșeală.
 
 **Ce intră:** scrii `data/external/picks-<data>.json`, o listă
 `[{ slug, selection, prob, odds, label }]`, cu `prob` ca fracție. Pune în ea:
@@ -960,8 +976,13 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 
 ### Etapa 3 — decizia (tu, cu `reviewPanel`)
 
-`node scripts/reviewPanel.js --date=<data> --detail="$TMP/detail.json" --markdown`:
+`node scripts/reviewPanel.js --date=<data> --detail="$TMP/detail.json" --cross="$TMP/cross.json" --markdown`:
 
+- `--cross` e JSON-ul `crossCheck` (Pasul 3b). Pick-urile scoase acolo pentru
+  rotație (`external_excluded`) nu intră nici la valoare, nici în buildere:
+  orice 1X2 / dublă șansă pe echipa cu rezervele iese (`cross_excluded`), iar
+  golurile rămân. Fără `--cross`, markdown-ul avertizează că excluderile nu
+  sunt aplicate.
 - `--detail` e ieșirea `matchDetail` (cu `--scores24-form`, dacă ai folosit
   rezerva). Pick-uri din zile diferite: `--detail=a.json,b.json`.
 - **Voturile depind de ora fișierelor.** Un vot mai vechi decât ultimul fișier

@@ -131,7 +131,7 @@ function markdown(report) {
       L.push(`| ${l.match.home} – ${l.match.away} | ${l.match.league} | ${ro(l.match.kickoff)} | **${p.selection}** | ${p.odds?.toFixed(2) ?? '—'} | ${p.prob_pct}% | ${Number.isFinite(p.edge_pct) ? `${p.edge_pct > 0 ? '+' : ''}${p.edge_pct}pp` : '—'} | ${l.tier} | ${sup} |`);
     }
     L.push('');
-    const parts = [`Probabilitate combinată: **${s.combined_prob_pct}%** (${s.prob_source})`];
+    const parts = [`Probabilitate combinată: **${s.combined_prob_pct}%** — sursa: ${s.prob_source}`];
     if (s.value) parts.push(`valoare ${s.value.ev_pct > 0 ? '+' : ''}${s.value.ev_pct}% (${s.value.verdict})`);
     if (s.combined_odds) parts.push(`cotă combinată **${s.combined_odds}** → potențial **${s.potential_return_ron} RON**`);
     else parts.push('_cote indisponibile pentru toate legurile — returul nu poate fi calculat_');

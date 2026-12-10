@@ -49,8 +49,9 @@
     /** Tipul secțiunii: contează la cântărire (o „alternativă" nu e opinia lor principală). */
     sectionKind(title) {
       const t = String(title);
-      if (/Editor'?s (Pick|Prediction)|Editorial Prediction/i.test(t)) return 'editor';
-      if (/Different Turn|Alternative/i.test(t)) return 'alternative';
+      // Apostroful poate fi tipografic: „⭐️ Editor’s Prediction" (dec 2026)
+      if (/Editor['’]?s (Pick|Prediction)|Editorial Prediction/i.test(t)) return 'editor';
+      if (/Different Turn|Alternative|go to plan/i.test(t)) return 'alternative';
       // Titlurile noi au emoji și altă formulare (dec 2026): „🎯 Safe bet", „😱 Risky bet", „🚀 Player stats bet"
       if (/High[- ]Risk|Risky bet/i.test(t)) return 'high_risk';
       if (/Player (Prop|stats)/i.test(t)) return 'player_prop';
@@ -69,20 +70,21 @@
      */
     parsePick(body) {
       const b = String(body ?? '').replace(/ /g, ' ');
-      const KEY = /^.*\b(?:backing|we back|go with|bet on|recommend|pick is|opt for|bet is|choice is)\s+/i;
+      const KEY = /^.*\b(?:backing|we back|go with|bet on|recommend|pick is|opt for|bet is|choice is|choose|option is|bet for the match is)\s+/i;
       const clean = (s) => s.trim()
         // doar ce urmează după ULTIMUL cuvânt-cheie și după ultima propoziție încheiată
         // („vulnerable at the back recently, … Our pick is X" → „X")
         .replace(KEY, '')
         .replace(/^.*[.!?]\s+(?=[A-Z])/, '')
         .replace(/^(?:for those willing to take a risk|for the brave|alternatively)\s*[-–:,]\s*/i, '')
+        .replace(/^(?:Bet|Pick|Prediction)\s*:\s*/i, '')
         .replace(/^(?:is|that)\s+/i, '')
         .replace(/[\s,;:–-]+$/, '').trim();
       const tries = [
         // „Prediction - X, odds 1.52*" / „👉Prediction: X (odds: 1.78)"
         new RegExp(`Prediction\\s*[-–:]\\s*([^\\n]+?),?\\s*\\(?odds:?\\s*${ODD}\\)?\\*?`, 'i'),
         // „backing X at 1.52*", „The bet is X, at odds of 1.58*"
-        new RegExp(`\\b(?:backing|we back|go with|bet on|recommend|pick is|opt for|bet is|choice is)\\s+([^\\n]+?),?\\s+at\\s+(?:odds\\s+of\\s+)?${ODD}\\*`, 'i'),
+        new RegExp(`\\b(?:backing|we back|go with|bet on|recommend|pick is|opt for|bet is|choice is|choose|option is|bet for the match is)\\s+([^\\n]+?),?\\s+at\\s+(?:odds\\s+of\\s+)?${ODD}\\*`, 'i'),
         // „X is priced @1.97" / „X @ 1.97"
         new RegExp(`${SENT}\\s+(?:is\\s+)?priced\\s+(?:at\\s+)?@?\\s*${ODD}`, 'i'),
         new RegExp(`${SENT}\\s*@\\s*${ODD}`, 'i'),
@@ -93,6 +95,8 @@
         const m = b.match(re);
         if (m) {
           const raw = clean(m[1]);
+          // „We’re backing this bet at 1.67*": piața e într-o propoziție de dinainte, nu se ghicește
+          if (/^(?:this|that|the) (?:bet|option|pick)$/i.test(raw)) return null;
           if (raw) return { raw, odds: P.parseOdd(m[2]) };
         }
       }
@@ -112,7 +116,7 @@
      * Se ia ULTIMA apariție (concluzia textului). Propoziția se termină la un punct care nu e zecimală.
      */
     parseEditorText(text) {
-      const re = /(?:Editor'?s\s+(?:main\s+)?prediction\s*(?::|is)|(?:main|editor'?s)\s+(?:prediction|pick|bet)\s+is|\b(?:The|Our)\s+(?:main\s+)?(?:bet|pick)\s+is)\s*:?\s*((?:[^.\n]|\.(?=\d))+)/gi;
+      const re = /(?:Editor['’]?s\s+(?:main\s+)?prediction\s*(?::|is)|(?:main|editor['’]?s)\s+(?:prediction|pick|bet)\s+is|editorial\s+(?:pick|prediction)\s+is|\b(?:The|Our)\s+(?:main\s+)?(?:bet|pick)\s+is)\s*:?\s*((?:[^.\n]|\.(?=\d))+)/gi;
       let last = null;
       for (const m of String(text ?? '').matchAll(re)) last = m;
       if (!last) return null;
@@ -135,7 +139,8 @@
       if (!block) return null;
       const ed = `\n${block}`;
       // Formatul vechi: titlul pick-ului pe un rând, apoi „ODDS" și cota. Altfel, pick-ul din text.
-      const pm = ed.match(new RegExp(`\\n([^\\n]+)\\nODDS\\n${ODD}(?=\\n|$)`));
+      // Format nou (dec 2026): „PICK\nPLACE A BET\n-137" în loc de „PICK\nODDS\n1.72"
+      const pm = ed.match(new RegExp(`\\n([^\\n]+)\\n(?:ODDS|PLACE A BET)\\n${ODD}(?=\\n|$)`));
       const tp = pm ? null : P.parseEditorText(ed.split(/\nPublished:/i)[0]);
       const sc = P.parseScore(ed);
       const st = ed.match(/\n(\d+)\n(\d+)\n(\d+)\n(\d+) predictions/);

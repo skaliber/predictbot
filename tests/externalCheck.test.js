@@ -533,7 +533,9 @@ test('fotmobLineupNote: last_xi cere reverificare, iar golurile necunoscute nu d
   assert.match(n.message, /ultimul 11 de start/);
   assert.match(n.message, /Reverifică aproape de start/);
   assert.doesNotMatch(n.message, /\b0 goluri/);
-  assert.match(n.message, /– goluri/);
+  // câmpurile toate null nu mai apar ca „rating –; atac –, – goluri"
+  assert.doesNotMatch(n.message, /–/);
+  assert.match(n.message, /A 4-3-3 vs B 4-3-3/);
   assert.match(fotmobLineupNote({ lineup_type: 'unknown', home: t('A'), away: t('B') }).message, /necunoscut/);
 });
 
@@ -554,4 +556,16 @@ test('crossCheck --markdown: sita recântărită apare și când doar un meci ne
   assert.match(r.stdout, /\*\*Sita recântărită\*\*/);
   assert.match(r.stdout, /4\. Hb – Ab — \*\*1\*\* 80% \(neverificat\)/);
   assert.ok(!/Nicio contestare serioasă/.test(r.stdout));
+});
+
+test('returnsByKickoff: „Early December 2026" pe 10 dec = incert, nu sigur absent', async () => {
+  const { returnsByKickoff, fotmobAbsences } = await import('../src/bot/externalCheck.js');
+  const k = '2026-12-10T20:00:00Z';
+  assert.equal(returnsByKickoff('Early December 2026', k), true);
+  assert.equal(returnsByKickoff('November 2026', k), true);
+  assert.equal(returnsByKickoff('Late December 2026', k), false);
+  assert.equal(returnsByKickoff('Early January 2027', k), false);
+  assert.equal(returnsByKickoff('Out for season', k), false);
+  const abs = fotmobAbsences({ kickoff_utc: k, home: { unavailable: [{ name: 'Lewis Schouten', type: 'injury', expected_return: 'Early December 2026' }] } });
+  assert.equal(abs[0].status, 'doubtful');
 });

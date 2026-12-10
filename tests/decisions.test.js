@@ -265,3 +265,12 @@ test('crossCheck: pe un meci de pe bilet cu leg pe goluri, rândul arată verdic
   assert.ok(!row.reasons.some((r) => /față de favorit/.test(r)), row.reasons.join(' | '));
   assert.ok(!row.reasons.some((r) => /a doua opinie: prudență/.test(r)), row.reasons.join(' | '));
 });
+
+test('crossCheck: pick-ul sitei scos pentru rotație apare „scos din sită", nu „în sită"', () => {
+  const c = cand('bou', [0.8, 0.12, 0.08], null);
+  const report = { candidates: [c], excluded: [], sieve: { play: [{ slug: 'bou', pick: '1', prob: 0.8, match: c.match }] }, slips: [] };
+  report.verify_list = ['bou'];
+  const res = crossCheck(report, { matches: { bou: { found: true, news_found: true, rotation: [{ team: 'home', level: 'heavy' }] } } });
+  assert.equal(res.decisions.find((d) => d.slug === 'bou').decision, 'scos din sită');
+  assert.deepEqual(res.external_excluded, [{ slug: 'bou', selection: '1', side: 'home' }]);
+});

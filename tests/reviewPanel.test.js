@@ -954,3 +954,40 @@ test('scripts/reviewPanel: un leg „confirmed" fără majoritatea votanților �
   assert.deepEqual(inBuilders, ['e', 'f']);
   assert.equal(missing.status, 2, 'un --dir inexistent e eroare, nu „awaiting_validators"');
 });
+
+test('scripts/reviewPanel --cross: 1X2 pe echipa cu rezervele iese din valoare și buildere; golurile rămân', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../scripts/reviewPanel.js', import.meta.url));
+  const date = '2026-12-11';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  const slugs = ['bou', 'e', 'f'];
+  write(`picks-${date}.json`, [
+    { slug: 'bou', selection: '1', prob: 0.9, odds: 1.3, label: 'Bournemouth' },
+    { slug: 'bou', selection: '1X', prob: 0.95, odds: 1.08, label: 'Bournemouth 1X' },
+    { slug: 'e', selection: '1', prob: 0.88, odds: 1.2, label: 'E' },
+    { slug: 'f', selection: '1', prob: 0.88, odds: 1.2, label: 'F' },
+  ]);
+  for (const v of ['v1', 'v2', 'v3']) {
+    write(`review-${date}-${v}.json`, { validator: v, matches: slugs.map((slug) => ({ slug, sources_checked: ALL, data_checks: [] })) });
+  }
+  for (const a of ['a1', 'a2', 'a3']) {
+    write(`vote-${date}-${a}.json`, { voter: a, predictions: slugs.map((slug) => ({ slug, probs: { '1': 0.9, X: 0.06, '2': 0.04, '1X': 0.96 } })) });
+  }
+  const cross = path.join(dir, 'cross.json');
+  fs.writeFileSync(cross, JSON.stringify({ external_excluded: [{ slug: 'bou', selection: '1', side: 'home' }] }));
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, `--cross=${cross}`], { encoding: 'utf8', timeout: 10000 });
+  const md = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--markdown'], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.cross_excluded.map((x) => x.selection).sort(), ['1', '1X']);
+  assert.ok(!out.value_bets.some((v) => v.slug === 'bou'));
+  assert.ok(!out.safe_builders.builders.flatMap((b) => b.legs).some((l) => l.slug === 'bou'));
+  // fără --cross, markdown-ul spune că excluderile nu sunt aplicate
+  assert.match(md.stdout, /fără --cross/);
+});

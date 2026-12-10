@@ -37,9 +37,16 @@ if (!args.report) {
   process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--slugs=a,b] [--scores24-form=<fișier.json>] [--markdown]\n');
   process.exit(2);
 }
-const report = JSON.parse(readFileSync(args.report, 'utf8'));
+// Un fișier lipsă sau stricat: o linie clară și cod 1, nu un stack trace.
+const readJson = (f, what) => {
+  try { return JSON.parse(readFileSync(f, 'utf8')); } catch (err) {
+    process.stderr.write(`nu pot citi ${what} (${f}): ${err.message}\n`);
+    process.exit(1);
+  }
+};
+const report = readJson(args.report, '--report');
 const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
-const s24form = args['scores24-form'] ? JSON.parse(readFileSync(args['scores24-form'], 'utf8')) : {};
+const s24form = args['scores24-form'] ? readJson(args['scores24-form'], '--scores24-form') : {};
 const slugs = args.slugs ? String(args.slugs).split(',') : (report.verify_list ?? verifyList(all));
 
 const safe = async (fn) => { try { return await fn(); } catch (e) { return { error: e.code ?? e.status ?? e.message }; } };

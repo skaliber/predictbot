@@ -83,7 +83,8 @@ export function rankSlate(matches, { top = 4, minProb = 0.5 } = {}) {
     if (play.length < top && m.sieve.prob >= minProb) play.push(m);
     else {
       m.leaveReason = m.sieve.prob < minProb
-        ? `probabilitate ${(m.sieve.prob * 100).toFixed(0)}% sub prag`
+        // rotunjit în jos: 49.9% nu apare „50% sub prag"
+        ? `probabilitate ${(Math.floor(m.sieve.prob * 1000) / 10).toFixed(1)}% sub pragul de ${Math.round(minProb * 100)}%`
         : 'în afara primilor candidați';
       leave.push(m);
     }

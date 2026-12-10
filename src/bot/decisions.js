@@ -139,7 +139,7 @@ export function ruleReasons(c, opts = {}) {
  *   `verified`: slug → verdictul celei de-a doua opinii (din crossCheck), dacă există.
  *   `unverified`: slug → de ce n-a putut fi verificat (pagină nedeschisă, alt meci, doar cote…).
  */
-export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verified = null, unverified = null } = {}, opts = {}) {
+export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verified = null, unverified = null, externalOut = null } = {}, opts = {}) {
   const fav = favourite(c);
   const reasons = ruleReasons(c, opts);
   const verify = needsVerification(c, opts);
@@ -149,7 +149,10 @@ export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verifi
   const v = raw && raw.verified !== false ? raw : null;
   const why = unverified?.get?.(c.slug) ?? null;
   let decision;
-  if (onSlip.has(c.slug)) decision = 'pe bilet';
+  // Scos de a doua opinie (rotație, EXTERNAL_ROTATION): nu mai e nici pe bilet, nici în sită.
+  const out = externalOut?.get?.(c.slug) ?? null;
+  if (out) decision = out === 'slip' ? 'scos de pe bilet' : 'scos din sită';
+  else if (onSlip.has(c.slug)) decision = 'pe bilet';
   else if (inSieve.has(c.slug)) decision = 'în sită';
   else if (verify && !v) decision = 'de verificat';
   else if (c.excluded) decision = 'exclus';
@@ -186,7 +189,7 @@ export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verifi
 }
 
 /** Câte un rând pentru fiecare meci din raport (candidați + excluși), după ora de start. */
-export function decideAll(report, { verified = null, unverified = null } = {}, opts = {}) {
+export function decideAll(report, { verified = null, unverified = null, externalOut = null } = {}, opts = {}) {
   const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
   const onSlip = new Set((report.slips ?? []).flatMap((s) => s.legs.map((l) => l.slug)));
   const inSieve = new Set((report.sieve?.play ?? []).map((p) => p.slug));
@@ -194,7 +197,7 @@ export function decideAll(report, { verified = null, unverified = null } = {}, o
   return all
     .slice()
     .sort((a, b) => String(a.match?.kickoff).localeCompare(String(b.match?.kickoff)))
-    .map((c) => decideMatch(c, { onSlip, inSieve, verified, unverified }, { ...opts, mandatory }));
+    .map((c) => decideMatch(c, { onSlip, inSieve, verified, unverified, externalOut }, { ...opts, mandatory }));
 }
 
 /** Rezumatul: câte pe fiecare decizie + ce a rămas neverificat. */
@@ -221,7 +224,8 @@ export function decisionsMarkdown(rows) {
   L.push('|---|---|---|---|---|---|---|---|---|---|');
   for (const r of rows) {
     const f = r.favourite;
-    const fav = f ? `${f.side} ${pct(f.prob)}%${f.odds ? ` @${Number(f.odds).toFixed(2)}` : ''}` : '—';
+    // Fără cote, favoritul e al modelului: se spune în celulă (coloana e „piață").
+    const fav = f ? `${f.side} ${pct(f.prob)}%${f.odds ? ` @${Number(f.odds).toFixed(2)}` : ''}${f.source === 'model' ? ' (model, fără cote)' : ''}` : '—';
     const mod = f?.model_prob != null ? `${pct(f.model_prob)}%` : '—';
     const form = r.form ? `${r.form.home ?? '?'} / ${r.form.away ?? '?'}` : '—';
     const h2h = r.h2h ? `${r.h2h.home_wins}-${r.h2h.draws}-${r.h2h.away_wins} (n=${r.h2h.n})` : '—';

@@ -191,3 +191,40 @@ test('lanțul extractor → vocabularul nostru: pick-urile extrase se traduc cor
   assert.equal(parseExternalPick('Milan Team Total Goals - Over 1.5 in the First Half', { home: ['Cagliari'], away: ['Milan'] }), null,
     'piețele pe repriză nu se compară cu pick-ul pe meci');
 });
+
+// Paginile din 10 dec 2026 (format dump: URL, „H2: titlu", „=====", innerText)
+const dumpPage = (name) => {
+  const [head, text] = fx(name).split('\n=====\n');
+  const lines = head.split('\n');
+  const headings = lines.slice(1).map((l) => { const m = l.match(/^(H\d): ?(.*)$/); return m && { tag: m[1], text: m[2] }; }).filter(Boolean);
+  return P.parsePage({ text, headings, url: lines[0], title: headings[0]?.text });
+};
+
+test('parsePage 10 dec 2026: Editor’s Prediction cu apostrof tipografic și „PLACE A BET"', () => {
+  const r = dumpPage('bournemouth-plzen-2026-12-10.txt');
+  assert.ok(r.editor_pick, 'pick-ul editorului e prins');
+  assert.equal(r.editor_pick.raw, 'BOURNEMOUTH TOTAL GOALS OVER (2,5)');
+  assert.equal(r.editor_pick.odds, 1.73, '-137 american');
+  assert.deepEqual(r.editor_pick.predicted_score, [3, 0]);
+  assert.equal(r.editor_pick.expert.total, 69);
+  const raws = r.picks.map((p) => p.raw);
+  // „We see no need to complicate the prediction and choose X" → X
+  assert.ok(raws.includes('Total Goals - Over 2.5'), raws.join(' | '));
+  // „We’re backing this bet at 1.67*": piața nu e în propoziție → nu se inventează
+  assert.ok(!raws.includes('this bet'), raws.join(' | '));
+  assert.equal(r.picks.find((p) => /Player/.test(p.section)).kind, 'player_prop');
+  assert.equal(r.picks.find((p) => /Safe bet/.test(p.section)).kind, 'safer');
+});
+
+test('parsePage 10 dec 2026: „editorial pick is", „A risky option is", alternativa „doesn’t go to plan"', () => {
+  const r = dumpPage('real-sociedad-torreense-2026-12-10.txt');
+  assert.equal(r.editor_pick.raw, 'REAL SOCIEDAD TOTAL GOALS OVER (2,5)');
+  assert.deepEqual(r.editor_pick.predicted_score, [4, 1]);
+  const risky = r.picks.find((p) => p.kind === 'high_risk');
+  assert.equal(risky.raw, 'Torreense to Score in the First Half');
+  assert.equal(risky.odds, 3.2);
+  assert.equal(P.sectionKind("👀 If the match doesn't go to plan"), 'alternative');
+  // textul editorului, fără blocul de cotă
+  assert.match(P.parseEditorText('… the main Scores24 editorial pick is Real Sociedad Team Total Goals - Over 2.5. Correct score prediction: 4:1.').raw, /^Real Sociedad Team Total Goals - Over 2\.5$/);
+  assert.equal(P.parsePick('Bet: Both Teams to Score - Yes at 1.80*').raw, 'Both Teams to Score - Yes');
+});

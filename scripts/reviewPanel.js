@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateDossier, reconcile, buildSafeBuilders, granularGate, isGoalsSelection } from '../src/bot/reviewPanel.js';
+import { sideOf } from '../src/bot/externalCheck.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -24,7 +25,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }));
 const date = args.date;
 if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD [--dir=data/external] [--markdown]');
+  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD [--dir=data/external] [--detail=a.json,b.json] [--cross=cross.json] [--markdown]');
   process.exit(2);
 }
 if (args.dir !== undefined && (typeof args.dir !== 'string' || !args.dir)) {
@@ -127,10 +128,27 @@ const votersSafe = (r) => {
   const v = (r.votes ?? []).filter((b) => Number.isFinite(b.prob));
   return v.length > 0 && v.filter((b) => b.prob >= SAFE_MIN).length * 2 > v.length;
 };
+// --cross=<crossCheck.json>: pick-urile scoase de a doua opinie (rotație: echipa joacă cu
+// rezervele) nu intră nici la valoare, nici în buildere. Doar 1X2 pe partea aceea; golurile rămân.
+let crossOut = [];
+if (args.cross !== undefined) {
+  if (typeof args.cross !== 'string' || !args.cross) {
+    console.error('--cross cere fișierul JSON scris de crossCheck: --cross=cross.json');
+    process.exit(2);
+  }
+  try { crossOut = JSON.parse(fs.readFileSync(args.cross, 'utf8')).external_excluded ?? []; } catch (err) {
+    console.error(`nu pot citi --cross=${args.cross}: ${err.message}`);
+    process.exit(1);
+  }
+}
+const blockedBy = (r) => crossOut.find((x) => x.slug === r.slug && !isGoalsSelection(r.selection)
+  && (x.side ? sideOf(r.selection) === x.side : x.selection === r.selection));
+const crossBlocked = decision.rows.filter((r) => blockedBy(r));
+const blockedKeys = new Set(crossBlocked.map((r) => `${r.slug}|${r.selection}`));
 // Granularul se verifică pe toate rândurile care pot ajunge la valoare sau în buildere;
 // majoritatea votanților se cere abia la builder (valoarea are regula ei: confirmed + EV > 0).
 const gate = granularGate(decision.rows
-  .filter((r) => SAFE_VERDICTS.has(r.verdict) && Number.isFinite(r.odds) && r.final_prob !== null)
+  .filter((r) => SAFE_VERDICTS.has(r.verdict) && Number.isFinite(r.odds) && r.final_prob !== null && !blockedKeys.has(`${r.slug}|${r.selection}`))
   .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, odds: r.odds })), detail);
 const votersOk = new Set(decision.rows.filter(votersSafe).map((r) => `${r.slug}|${r.selection}`));
 // Fără --detail, legurile pe goluri n-au fost verificate pe granular: builderele
@@ -175,7 +193,8 @@ const valueHeldRows = decision.rows.filter((r) => r.verdict === 'confirmed' && N
   && gateDropped.has(`${r.slug}|${r.selection}`));
 const valueHeld = valueHeldRows.length;
 const valueBets = decision.rows
-  .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0 && !gateDropped.has(`${r.slug}|${r.selection}`))
+  .filter((r) => r.verdict === 'confirmed' && Number.isFinite(r.ev) && r.ev > 0 && !gateDropped.has(`${r.slug}|${r.selection}`)
+    && !blockedKeys.has(`${r.slug}|${r.selection}`))
   .sort((a, b) => b.ev - a.ev)
   .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, odds: r.odds, prob: r.final_prob, ev_pct: Math.round(r.ev * 1000) / 10 }));
 // Un pick poate fi și single de valoare, și leg de builder: rămâne în ambele (cele
@@ -205,6 +224,9 @@ const out = {
   dossier, decision,
   value_bets: stage === 'decided' ? valueBets : [],
   safe_builders: safe,
+  // scoase de crossCheck (rotație) — fără 1X2 pe echipa cu rezervele
+  cross_excluded: crossBlocked.map((r) => ({ slug: r.slug, selection: r.selection, label: r.label })),
+  cross_checked: args.cross !== undefined,
   value_held_by_gate: (stage === 'decided' ? valueHeldRows : []).map((r) => ({ slug: r.slug, selection: r.selection, label: r.label })),
   // Doar legurile care chiar au intrat într-un builder (nu leftover / sub 80% la mediană).
   value_also_in_builders: safe.builders.flatMap((b) => b.legs).filter((l) => valueKeys.has(`${l.slug}|${l.selection}`)).map((l) => ({ slug: l.slug, selection: l.selection })),
@@ -234,6 +256,10 @@ if (!args.markdown) {
       L.push('', '**Găsite de votanți, nu de noi** (trec întâi prin motor și pragul de cotă):');
       for (const s of decision.panel_suggestions) L.push(`- ${s.slug}: ${s.selection} — ${s.voters.join(', ')}, median ${pct(s.median_prob)}`);
     }
+    if (out.cross_excluded.length) {
+      L.push('', '**Scoase de a doua opinie** (rotație — fără 1X2 pe echipa cu rezervele):');
+      for (const r of out.cross_excluded) L.push(`- ${cell(r.label ?? r.selection)} (${cell(r.slug)})`);
+    } else if (!out.cross_checked) L.push('', '_fără --cross: excluderile din crossCheck (rotație) nu sunt aplicate — rulează cu --cross=<crossCheck.json>_');
     L.push('', '### Valoare — prioritate (confirmate de panel, EV > 0)');
     if (out.value_bets.length) {
       for (const v of out.value_bets) L.push(`- ${cell(v.label)} @${v.odds} — șansă ${pct(v.prob)}, EV +${v.ev_pct}%`);
