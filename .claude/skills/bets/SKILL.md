@@ -321,6 +321,45 @@ piață, scoring și compunerea biletelor.
 **Nu reimplementa pașii ăștia cu apeluri MCP separate.** Motorul are acces la
 aceleași date, plus modelele locale (Dixon-Coles, Monte Carlo 10k, Kelly).
 
+### Pasul 1c — Lab (experimental): modelele ProphitBet, doar pe ligile acoperite
+
+`matchDetail` face pasul singur (`src/bot/labCheck.js`); nu-l chema separat.
+Întâi citește `GET /lab/models` (cache 1 h). Apoi, **doar** pentru meciurile
+din ligile cu modele `active`, cere `GET /matches/{slug}/lab`. Celelalte meciuri
+nu costă nicio cerere și merg pe fluxul obișnuit. `--no-lab` sare pasul.
+
+Ce primești, în `detail.json → matches[slug].lab` și în secțiunea
+„### Lab (experimental)" din `--markdown`:
+- câte un rând pe **algoritm** (Ekstraklasa are 6 modele), cu 1 / X / 2 și
+  1X / 12 / X2. Modelele **nu se mediază** și nu există „consens lab";
+- `issued_at` și `frozen` (devine adevărat la start; după aceea nu se mai
+  schimbă);
+- Δ log loss față de piață, din `/lab/models/{id}/evaluation`. Spune „mai bun
+  decât piața" doar dacă **tot** intervalul e sub 0. Cu `n = 0` (10 dec 2026)
+  scrie „încă fără meciuri decontate";
+- `notice`-ul PredictCamp, afișat întotdeauna.
+
+Forma reală a răspunsului (10 dec 2026): `probabilities: { 1, X, 2 }`,
+`double_chance: { 1X, 12, X2 }`, `model_id`, `issued_at`. Algoritmul vine din
+`/lab/models`. Meciul din `/matches` **nu are `league_id`**, deci legătura se
+face prin `LAB_LEAGUE_NAMES` (id → `league_name`). Acoperirea vine mereu din
+`/lab/models`. O ligă nouă fără nume în dicționar apare în
+`detail.lab.unmapped_leagues`: adaug-o în `LAB_LEAGUE_NAMES`, cu test.
+
+**Cum îl cântărești:**
+- Lab e **informație, nu sursă de pick**. Nu intră în minimul surselor din
+  selector, în EV, în miză sau în verdictul panelului. Feed-ul nu are cote,
+  deci nu calcula nici edge, nici valoare din el.
+- În prezentare apare ca bloc separat, marcat „Lab (experimental)", cu
+  notice-ul. Dacă modelele Lab sunt toate de cealaltă parte față de pick-ul
+  nostru 1X2, spune-o ca notă („modelele de laborator văd altfel; nevalidat").
+  Nu coborî pick-ul din cauza asta până nu există `n` decontat și un interval
+  Δ sub 0.
+- `available: false` (`feed_disabled` / `validation_pending`), `models: []`
+  și 404 înseamnă „nu există date", nu eroare. Un model suspendat dispare
+  singur.
+- Fără limbaj de pariu în blocul Lab: sunt probabilități, nu recomandări.
+
 ## Pasul 2 — citește flag-urile, nu doar scorurile
 
 Fiecare candidat are `flags[]` cu `severity`:
@@ -1240,6 +1279,9 @@ decizie și motiv. Dacă e lung, trimite-l ca fișier, dar **trimite-l mereu**.
 Pentru meciurile respinse după verificare, adaugă în motiv argumentul concret
 (absență, H2H, dezacord model–piață, calculul propriu), cu cifre.
 
+**Pe ligile acoperite de Lab** (Pasul 1c), adaugă blocul „Lab (experimental)"
+din `matchDetail --markdown` sub meciul respectiv, cu notice-ul. Pe celelalte
+ligi nu există bloc și nici nu-l pomenești.
 
 - **Tabele separate, numerotate** (Tabel 1, Tabel 2) — nu un tabel combinat.
 - **Orice tabel cu meciuri începe cu `Ora (RO) | Liga | Meci`** — pick-uri,

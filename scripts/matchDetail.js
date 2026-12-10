@@ -23,9 +23,15 @@
  * pune în `data/external/scores24-form-<data>.json` ({ <slug>: extragerea }) și
  * rulează din nou cu `--scores24-form=<fișier>`: fișa se face din ele, cu
  * `granular_source: "scores24"` (brut, necalibrat).
+ *
+ * `lab` (ProphitBet Lab, EXPERIMENTAL, src/bot/labCheck.js): doar pe ligile cu
+ * modele active în /lab/models, probabilitățile 1X2 pe fiecare model, separat,
+ * cu `notice`-ul PredictCamp. Informație, nu sursă de pick: nu intră în
+ * minimul surselor, în EV sau în miză. `--no-lab` îl sare.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals } from '../src/dataFetcher.js';
+import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals, getLabModels, getMatchLab, getLabModelEvaluation } from '../src/dataFetcher.js';
+import { createLabClient, labMarkdown, unmappedLeagues } from '../src/bot/labCheck.js';
 import { favourite, detailSlugs } from '../src/bot/decisions.js';
 import { splitLambdas, ownMarkets, ownGap, isCrossLeague } from '../src/bot/ownEstimate.js';
 import { granularFreq } from '../src/bot/screening.js';
@@ -156,6 +162,8 @@ function crossLeagueGap(g, league) {
 }
 
 const out = { generated_at: new Date().toISOString(), matches: {} };
+const lab = args['no-lab'] ? null : createLabClient({ fetchModels: getLabModels, fetchMatchLab: getMatchLab, fetchEvaluation: getLabModelEvaluation });
+const labEvals = {};
 for (const [i, slug] of slugs.entries()) {
   process.stderr.write(`matchDetail: ${i + 1}/${slugs.length} ${slug}\n`);
   const c = all.find((x) => x.slug === slug);
@@ -168,6 +176,18 @@ for (const [i, slug] of slugs.entries()) {
     safe(() => getCornerCardTrends(slug)), safe(() => getMatchTotals(slug)),
   ]);
   out.matches[slug] = digest(c, { models, context, granular, trends, totals, s24form: s24form[slug] ?? null });
+  if (lab) {
+    // Lab e opțional și experimental: clientul nu aruncă; o ligă fără model nu costă nicio cerere.
+    const l = await lab.forMatch(slug, c.match);
+    if (l.covered) {
+      for (const m of l.models) labEvals[m.model_id] ??= await lab.evaluation(m.model_id);
+      out.matches[slug].lab = { ...l, models: l.models.map((m) => ({ ...m, evaluation: labEvals[m.model_id] ?? null })) };
+    }
+  }
+}
+if (lab) {
+  const ms = await lab.models();
+  out.lab = { available: ms.available, reason: ms.reason, notice: ms.notice, active_models: ms.models.length, unmapped_leagues: unmappedLeagues(ms.models) };
 }
 out.granular_needs_fallback = Object.values(out.matches).filter((d) => d.granular_needs_fallback).map((d) => d.slug);
 if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2));
@@ -252,6 +272,17 @@ if (args.markdown) {
     if (tried.length) L.push('', `**Negăsite pe scores24 (reîncearcă la start − 55 min):** ${names(tried)}`);
   }
   L.push('', '`*` = frecvență brută (necalibrată). Liniile frecvente NU sunt pick-uri: trec prin calculul propriu, cotă (`minOdds`) și panel.');
+  // Lab (experimental): un bloc per meci din ligile acoperite, cronologic.
+  const labRows = rows.filter(([, d]) => d.lab?.covered);
+  if (labRows.length) {
+    L.push('', '### Lab (experimental) — ProphitBet, doar 1X2', '',
+      '_Modele de laborator separate de PredictCamp (Pick / ansamblu / boți). Probabilități calibrate pe fiecare model, nu recomandări; nu intră în calculul pick-urilor._');
+    for (const [slug, d] of labRows) {
+      L.push('', `**${kickoffRo(d.match?.kickoff)} · ${mdCell(leagueLabel(d.match?.league))} · ${nameOf(slug, d)}**`, '');
+      L.push(labMarkdown(d.lab, Object.fromEntries(d.lab.models.map((m) => [m.model_id, m.evaluation]))));
+    }
+  }
+  if (out.lab?.unmapped_leagues?.length) L.push('', `_Lab: ligile ${out.lab.unmapped_leagues.join(', ')} au modele active, dar nu știm cum se numesc în /matches (adaugă-le în LAB_LEAGUE_NAMES, src/bot/labCheck.js)._`);
   process.stdout.write(`${L.join('\n')}\n`);
 } else if (!args.out) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
 const vals = Object.values(out.matches);

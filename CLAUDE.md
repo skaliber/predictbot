@@ -9,7 +9,7 @@ Kelly) și 7 personalități care decid diferit pe același meci.
 
 ```bash
 npm test          # node --test
-npm run lint      # node --check
+npm run lint      # node --check pe toate .js (scripts/lint.js)
 ```
 
 ## Arhitectură
@@ -278,6 +278,27 @@ echipele anunțate sau pentru legurile pe goluri. E un model, nu o piață: esti
 provizorie dă doar note; doar lineup-based sub 40% dă `PLAYERELO_LINEUP_AGAINST`
 (downgrade). OpenAPI-ul nu publică schemele, deci normalizatorii acceptă mai
 multe nume de câmpuri și semnalează `format_warning` când nu recunosc nimic.
+
+**ProphitBet Lab, experimental** (`src/bot/labCheck.js`, fetcherele `getLab*` /
+`getMatchLab` din `src/dataFetcher.js`, Pasul 1c). Sunt modele ML de
+laborator pe 1X2, separate de Pick / ansamblu / boți. Au mereu
+`experimental: true` și un `notice`, care se afișează. `matchDetail` citește
+`/lab/models` și cere `/matches/{slug}/lab` doar pe ligile cu modele active.
+Meciul n-are `league_id`, așa că legătura e prin `LAB_LEAGUE_NAMES`
+(id → `league_name`; nu e lista de acoperire). Fiecare model se arată separat,
+fără medie. Lab e informație, nu sursă de pick: fără EV, miză sau ROI din el.
+„Mai bun decât piața" se spune doar cu tot intervalul Δ log loss sub 0, din
+`/evaluation`. Cache: 1 h, expiră la start, iar `frozen` rămâne. Cazurile
+`available: false`, `models: []` și 404 nu sunt erori.
+
+| `GET` | Ce întoarce |
+|---|---|
+| `/lab/models` | modelele publicate: `id`, `league_id`, `algorithm`, `status`, `calibrated` |
+| `/lab/models/{id}` | hiperparametri, split-uri, raportul de antrenare (Δ log loss cu CI) |
+| `/lab/models/{id}/evaluation` | `n`, log loss, Brier, RPS, ECE, `references.market/ml1x2/ensemble` |
+| `/lab/calibration/{id}` | re-măsurări săptămânale ale calibratorului |
+| `/lab/backtests`, `/lab/backtests/{leagueId}/result` | backtest walk-forward pe ligă |
+| `/matches/{slug}/lab` | `models[]`: `model_id`, `probabilities {1,X,2}`, `double_chance`, `issued_at`, `frozen` |
 
 ## Selector multi-piață (`--markets=all`)
 

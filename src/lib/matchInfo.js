@@ -26,7 +26,7 @@ const LEAGUE_LABEL = {
   Ekstraklasa: 'Polonia – Ekstraklasa', 'Ligat HaAl': 'Israel – Ligat HaAl', "Ligat ha'Al": 'Israel – Ligat HaAl',
   'Ukrainian Premier League': 'Ucraina – Premier League', 'Azerbaijan Premier League': 'Azerbaidjan – Premier League',
   'Liga I': 'România – Liga 1', 'Liga 1': 'România – Liga 1', 'Liga II': 'România – Liga 2', 'Liga 2': 'România – Liga 2',
-  'Scottish Premiership': 'Scoția – Premiership',
+  'Scottish Premiership': 'Scoția – Premiership', 'Super League Greece': 'Grecia – Super League',
   'Austrian Bundesliga': 'Austria – Bundesliga', 'Liga MX': 'Mexic – Liga MX',
 };
 
