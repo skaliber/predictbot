@@ -7,9 +7,14 @@
  * marcate în obiect:
  *  - nu există `shrunk_pct` și nici `league_baseline_pct`: totul e frecvență
  *    BRUTĂ, deci `calibrated: false` în fișă și nicio linie nu confirmă singură;
- *  - `cards` = doar galbene (scores24 nu dă roșiile pe meci) → `cards_kind`;
- *  - meciurile cu prelungiri/penalty-uri ies din liniile de goluri (scorul FT
- *    poate include prelungirile).
+ *  - `cards` = doar galbene: blocul de statistici scores24 are doar galbenele
+ *    (roșiile sunt în lista `cards[]`, dar ea se potrivește mai rar cu FotMob)
+ *    → `cards_kind: 'yellow_only'`;
+ *  - meciurile cu prelungiri RĂMÂN în liniile de goluri (pe scores24 `FT` e
+ *    scorul după 90 de minute), dar ies din colțuri și cartonașe, care pot
+ *    acoperi 120 de minute;
+ *  - statisticile scores24 greșesc pe ~10% din meciuri (comparat cu FotMob):
+ *    încă un motiv pentru care nimic de aici nu confirmă singur.
  *
  * Reguli identice cu PredictCamp, verificate pe răspunsul lor real:
  *  - linia pe meci = media simplă dintre procentul gazdei (meciurile ei) și al
@@ -21,7 +26,10 @@ import { nameSimilarity, normalizeName } from '../lib/teamMatch.js';
 
 // Echipe de tineret / rezerve / feminine: același nume de club, alt meci.
 const SQUAD_MARK = /^(u\d{2}|b|ii|iii|w|women|womens|fem|femenino|feminino|femminile|frauen|ladies|reserves?|youth|academy|juniors?|jong|primavera|castilla|atletic)$/;
-const squadMarks = (name) => normalizeName(name).split(' ').filter((t) => SQUAD_MARK.test(t)).sort().join(' ');
+// „II" și „B" sunt același lot de rezerve (Real Sociedad II = Real Sociedad B).
+const SQUAD_ALIAS = { ii: 'b' };
+const squadMarks = (name) => normalizeName(name).split(' ').filter((t) => SQUAD_MARK.test(t))
+  .map((t) => SQUAD_ALIAS[t] ?? t).sort().join(' ');
 
 const r1 = (x) => Math.round(x * 10) / 10;
 const GOAL_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
@@ -119,7 +127,9 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
     const skipped = (Array.isArray(list) ? list.length : 0) - all.length;
     if (skipped > 0) warnings.push(`${who}: ${skipped} meciuri fără echipa „${slug}" sau neterminate, ignorate`);
     const et = rows.filter((r) => r.extra_time).length;
-    if (et) warnings.push(`${who}: ${et} meciuri cu prelungiri scoase din liniile de goluri`);
+    if (et) warnings.push(`${who}: ${et} meciuri cu prelungiri — golurile după 90', fără colțuri / cartonașe`);
+    const sus = (Array.isArray(list) ? list : []).filter((e) => e?.stats_suspect && rows.some((r) => r.slug === e.slug)).length;
+    if (sus) warnings.push(`${who}: ${sus} meciuri cu statistici incomplete pe scores24, scoase din colțuri / cartonașe`);
     return rows;
   };
   const H = rowsFor(form.home_matches, form.home.slug, 'gazda');
@@ -128,8 +138,10 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
     warnings.push(`eșantion insuficient: gazda ${H.length}, oaspetele ${A.length} (minim ${minPerTeam} pe echipă)`);
     return { source: 'scores24', ok: false, warnings, sample_matches: { home: H.length, away: A.length } };
   }
-  // Goluri: fără meciurile cu prelungiri.
-  const HG = H.filter((r) => !r.extra_time), AG = A.filter((r) => !r.extra_time);
+  // Goluri: toate meciurile (FT = 90 de minute pe scores24).
+  const HG = H, AG = A;
+  // Colțuri / cartonașe: fără meciurile cu prelungiri (pot fi pe 120 de minute).
+  const HS = H.filter((r) => !r.extra_time), AS = A.filter((r) => !r.extra_time);
   const total = (r) => r.gf + r.ga;
 
   const over = GOAL_LINES.map((l) => matchLine(HG, AG, total, (v) => v > l, l));
@@ -144,9 +156,9 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
   const btts = matchLine(HG, AG, (r) => (r.gf > 0 && r.ga > 0 ? 1 : 0), (v) => v === 1, null);
   const o25 = over[2];
 
-  const corners = CORNER_LINES.map((l) => matchLine(H, A, (r) => r.corners_total, (v) => v > l, l)).filter(Boolean);
-  const cards = CARD_LINES.map((l) => matchLine(H, A, (r) => r.yellow_total, (v) => v > l, l)).filter(Boolean);
-  const cornerN = { home: H.filter((r) => r.corners_total !== null).length, away: A.filter((r) => r.corners_total !== null).length };
+  const corners = CORNER_LINES.map((l) => matchLine(HS, AS, (r) => r.corners_total, (v) => v > l, l)).filter(Boolean);
+  const cards = CARD_LINES.map((l) => matchLine(HS, AS, (r) => r.yellow_total, (v) => v > l, l)).filter(Boolean);
+  const cornerN = { home: HS.filter((r) => r.corners_total !== null).length, away: AS.filter((r) => r.corners_total !== null).length };
   if (cornerN.home < minPerTeam || cornerN.away < minPerTeam) warnings.push(`colțuri doar pe ${cornerN.home} / ${cornerN.away} meciuri`);
 
   const HV = HG.filter((r) => r.venue === 'home'), AV = AG.filter((r) => r.venue === 'away');

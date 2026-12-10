@@ -75,3 +75,31 @@ test('matchSlugFromUrl', () => {
   assert.equal(P.matchSlugFromUrl('https://scores24.live/en/soccer/m-13-12-2026-cordoba-cf-castellon#odds'), '13-12-2026-cordoba-cf-castellon');
   assert.equal(P.matchSlugFromUrl('https://scores24.live/en/soccer/t-cd-castellon'), null);
 });
+
+// Cazuri reale din /rapi, verificate cu FotMob (10 dec 2026).
+const EDGE = JSON.parse(readFileSync(new URL('./fixtures/scores24-rapi-edge-cases.json', import.meta.url), 'utf8'));
+
+test('normEvent: prelungiri — FT e scorul după 90 de minute, OT separat, status 110', () => {
+  const e = P.normEvent(EDGE.aet);   // Mirandés–Leganés: FT 4:4, OT 5:4 (FotMob la fel)
+  assert.deepEqual(e.ft, [4, 4]);
+  assert.equal(e.extra_time, true);
+  assert.equal(e.finished, true);
+});
+
+test('normEvent: bloc de statistici gol (0 galbene, dar 6 în cards[]) → colțuri / galbene ignorate', () => {
+  const e = P.normEvent(EDGE.empty_stats);   // Eibar–Almería: statistic 1-0 / 0-0, FotMob 5-3 / 3-3
+  assert.equal(e.stats_suspect, true);
+  assert.equal(e.corners, null);
+  assert.equal(e.yellow, null);
+  assert.deepEqual(e.ft, [1, 1]);   // scorul rămâne
+});
+
+test('normEvent: lista cards[] mai lungă decât statistica NU invalidează statistica', () => {
+  const ok = P.normEvent({
+    slug: 's', teams: [{ slug: 'a' }, { slug: 'b' }], isFinished: true, resultScores: [{ type: 'FT', value: '1:0' }],
+    statistic: { items: [{ type: 'yellow_cards', team1Value: '2', team2Value: '3' }, { type: 'corner_kicks', team1Value: '2', team2Value: '4' }] },
+    cards: Array.from({ length: 6 }, () => ({ color: 'Yellow', team: '1' })),
+  });
+  assert.equal(ok.stats_suspect, false);
+  assert.deepEqual(ok.yellow, [2, 3]);
+});

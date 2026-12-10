@@ -1,0 +1,272 @@
+{
+ "aet": {
+  "id": "ts_dn1m1gh9e4p8moe",
+  "match_date": "2026-12-02T19:00:00.000000Z",
+  "teams": [
+   {
+    "id": "35092",
+    "slug": "cd-mirandes",
+    "name": "Mirandes",
+    "short_name": "Mirandes",
+    "temporarily_qualified": false,
+    "national_team": false
+   },
+   {
+    "id": "2845",
+    "slug": "cd-leganes",
+    "name": "Leganes",
+    "short_name": "Leganes",
+    "temporarily_qualified": false,
+    "national_team": false
+   }
+  ],
+  "result_score": "5:4",
+  "result_scores": [
+   {
+    "type": "OT",
+    "value": "5:4"
+   },
+   {
+    "type": "HT",
+    "value": "1:3"
+   },
+   {
+    "type": "FT",
+    "value": "4:4"
+   }
+  ],
+  "slug": "02-12-2026-mirandes-leganes",
+  "sport_slug": "soccer",
+  "league_slug": "spain-copa-del-rey",
+  "unique_tournament": {
+   "name": "Copa del Rey",
+   "short_name": "Spain Cup",
+   "slug": "spain-copa-del-rey",
+   "isActual": true
+  },
+  "status": {
+   "code": "110",
+   "name": "AET"
+  },
+  "is_live": false,
+  "is_finished": true,
+  "minute": null,
+  "winner": 1,
+  "has_standings": false,
+  "has_h2h": true,
+  "has_statistic": true,
+  "has_playoff": true,
+  "has_comments": true,
+  "has_prediction": true,
+  "has_short_prediction": false,
+  "has_odds": true,
+  "statistic": {
+   "type": null,
+   "items": [
+    {
+     "type": "corner_kicks",
+     "name": null,
+     "team1_value": "7",
+     "team1_percent": null,
+     "team1_total": null,
+     "team2_value": "6",
+     "team2_percent": null,
+     "team2_total": null
+    },
+    {
+     "type": "fouls",
+     "name": null,
+     "team1_value": "21",
+     "team1_percent": null,
+     "team1_total": null,
+     "team2_value": "10",
+     "team2_percent": null,
+     "team2_total": null
+    },
+    {
+     "type": "yellow_cards",
+     "name": null,
+     "team1_value": "2",
+     "team1_percent": null,
+     "team1_total": null,
+     "team2_value": "1",
+     "team2_percent": null,
+     "team2_total": null
+    }
+   ]
+  },
+  "cursor_paginate": "MjAyNjEyMDIxOTAwMDBfdHNfZG4xbTFnaDllNHA4bW9l",
+  "type": "",
+  "cards": [
+   {
+    "color": "Yellow",
+    "team": "2",
+    "time": "63"
+   },
+   {
+    "color": "Yellow",
+    "team": "1",
+    "time": "83"
+   },
+   {
+    "color": "Yellow",
+    "team": "1",
+    "time": "89"
+   },
+   {
+    "color": "Yellow",
+    "team": "2",
+    "time": "115"
+   },
+   {
+    "color": "Yellow",
+    "team": "1",
+    "time": "115"
+   },
+   {
+    "color": "Yellow",
+    "team": "1",
+    "time": "117"
+   }
+  ],
+  "lang_slug": "en"
+ },
+ "empty_stats": {
+  "id": "ts_jw2r09hkv99yrz8",
+  "match_date": "2026-10-31T15:15:00.000000Z",
+  "teams": [
+   {
+    "id": "2839",
+    "slug": "sd-eibar",
+    "name": "SD Eibar",
+    "short_name": "SD Eibar",
+    "temporarily_qualified": false,
+    "national_team": false
+   },
+   {
+    "id": "2858",
+    "slug": "ud-almeria",
+    "name": "Almeria",
+    "short_name": "Almeria",
+    "temporarily_qualified": false,
+    "national_team": false
+   }
+  ],
+  "result_score": "1:1",
+  "result_scores": [
+   {
+    "type": "HT",
+    "value": "0:1"
+   },
+   {
+    "type": "FT",
+    "value": "1:1"
+   }
+  ],
+  "slug": "01-11-2026-sd-eibar-almeria",
+  "sport_slug": "soccer",
+  "league_slug": "spain-laliga-2-",
+  "unique_tournament": {
+   "name": "Segunda División",
+   "short_name": "Segunda División",
+   "slug": "spain-laliga-2-",
+   "isActual": true
+  },
+  "status": {
+   "code": "100",
+   "name": "Ended"
+  },
+  "is_live": false,
+  "is_finished": true,
+  "minute": null,
+  "winner": 3,
+  "has_standings": true,
+  "has_h2h": true,
+  "has_statistic": true,
+  "has_playoff": false,
+  "has_comments": true,
+  "has_prediction": true,
+  "has_short_prediction": false,
+  "has_odds": true,
+  "statistic": {
+   "type": null,
+   "items": [
+    {
+     "type": "corner_kicks",
+     "name": null,
+     "team1_value": "1",
+     "team1_percent": null,
+     "team1_total": null,
+     "team2_value": "0",
+     "team2_percent": null,
+     "team2_total": null
+    },
+    {
+     "type": "yellow_cards",
+     "name": null,
+     "team1_value": "0",
+     "team1_percent": null,
+     "team1_total": null,
+     "team2_value": "0",
+     "team2_percent": null,
+     "team2_total": null
+    },
+    {
+     "type": "fouls",
+     "name": null,
+     "team1_value": "13",
+     "team1_percent": null,
+     "team1_total": null,
+     "team2_value": "11",
+     "team2_percent": null,
+     "team2_total": null
+    },
+    {
+     "type": "xg",
+     "name": null,
+     "team1_value": "1.06",
+     "team1_percent": null,
+     "team1_total": null,
+     "team2_value": "1.39",
+     "team2_percent": null,
+     "team2_total": null
+    }
+   ]
+  },
+  "cursor_paginate": "MjAyNjEwMzExNTE1MDBfdHNfancycjA5aGt2OTl5cno4",
+  "type": "",
+  "cards": [
+   {
+    "color": "Yellow",
+    "team": "1",
+    "time": "35"
+   },
+   {
+    "color": "Yellow",
+    "team": "1",
+    "time": "45"
+   },
+   {
+    "color": "Yellow",
+    "team": "2",
+    "time": "68"
+   },
+   {
+    "color": "Yellow",
+    "team": "1",
+    "time": "74"
+   },
+   {
+    "color": "Yellow",
+    "team": "2",
+    "time": "75"
+   },
+   {
+    "color": "Yellow",
+    "team": "2",
+    "time": "90"
+   }
+  ],
+  "lang_slug": "en"
+ }
+}

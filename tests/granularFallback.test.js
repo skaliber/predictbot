@@ -85,13 +85,14 @@ test('fallbackGranular: meciul analizat, dublurile, meciurile altora și netermi
   assert.ok(g.warnings.some((w) => /ignorate/.test(w)));
 });
 
-test('fallbackGranular: prelungirile ies din golurile pe linii, rămân la colțuri', () => {
+test('fallbackGranular: prelungirile rămân la goluri (FT = 90 de minute), ies din colțuri / cartonașe', () => {
   const home = { slug: 'h' }, away = { slug: 'a' };
-  const list = (t) => [0, 1, 2, 3, 4, 5].map((i) => ev({ slug: `${t}${i}`, date: `2026-11-1${i}`, home_slug: t, away_slug: 'z', ft: [3, 3], corners: [5, 5], extra_time: i === 0 }));
+  const list = (t) => [0, 1, 2, 3, 4, 5].map((i) => ev({ slug: `${t}${i}`, date: `2026-11-1${i}`, home_slug: t, away_slug: 'z', ft: [3, 3], corners: [5, 5], yellow: [2, 2], extra_time: i === 0 }));
   const g = fallbackGranular({ home, away, home_matches: list('h'), away_matches: list('a') });
-  assert.equal(g.over_under_btts.over[0].sample_size, 10);
-  assert.equal(g.corners.full_time.over_lines[0].sample_size, 12);
-  assert.ok(g.warnings.some((w) => /prelungiri/.test(w)));
+  assert.equal(g.over_under_btts.over[0].sample_size, 12);
+  assert.equal(g.corners.full_time.over_lines[0].sample_size, 10);
+  assert.equal(g.cards.full_time.over_lines[0].sample_size, 10);
+  assert.ok(g.warnings.some((w) => /prelungiri — golurile după 90'/.test(w)));
 });
 
 test('fallbackGranular: sub 5 meciuri pe o echipă → ok:false, fără linii', () => {
@@ -181,4 +182,11 @@ test('formForMatch: derby cu nume care diferă doar prin cuvinte-zgomot', () => 
   assert.equal(b.swapped, true);
   // nume care nu decid (doar „Manchester") → refuz, nu ghicim
   assert.equal(formForMatch(derby, { home: 'Manchester Utd', away: 'Man City', kickoff: k }).ok, false);
+});
+
+test('formForMatch: „II" și „B" sunt același lot de rezerve', () => {
+  const k = '2026-12-13T17:30:00.000Z';
+  const f = { ...FORM, kickoff_utc: k, home: { slug: 'rs', name: 'Real Sociedad San Sebastian B' }, away: { slug: 'x', name: 'Leganes' } };
+  assert.equal(formForMatch(f, { home: 'Real Sociedad II', away: 'Leganés', kickoff: k }).ok, true);
+  assert.equal(formForMatch(f, { home: 'Real Sociedad', away: 'Leganés', kickoff: k }).ok, false);
 });

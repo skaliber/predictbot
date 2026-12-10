@@ -15,7 +15,10 @@
 //   - starea conține și meciuri ale altor echipe (forma din clasament) și meciuri nejucate:
 //     păstrăm doar meciurile terminate în care joacă echipa;
 //   - data din slug NU e data meciului (`06-12-2026-cordoba-cf-las-palmas` s-a jucat pe 7 dec);
-//   - pe text, cele trei perechi de cifre sunt colțuri | faulturi | galbene — nu șuturi.
+//   - pe text, cele trei perechi de cifre sunt colțuri | faulturi | galbene — nu șuturi;
+//   - `FT` = 90 de minute, prelungirile sunt în `OT` (status 110 „AET");
+//   - blocul `statistic` greșește uneori (comparat cu FotMob pe 50 de meciuri: colțuri
+//     45/50, galbene 43/50); unde contrazice lista `cards[]`, îl ignorăm.
 (() => {
   const P = {
     /** Valoarea unei chei în camelCase sau snake_case. */
@@ -54,10 +57,25 @@
         if (a !== null && b !== null) stats[t] = [a, b];
       }
       const status = P.pick(raw, 'status');
-      const finished = P.pick(raw, 'isFinished') === true || String(status?.code) === '100';
+      // 100 = Ended, 110 = AET (după prelungiri), 120 = după penalty-uri
+      const finished = P.pick(raw, 'isFinished') === true || ['100', '110', '120'].includes(String(status?.code));
       const tour = P.pick(raw, 'uniqueTournament');
-      // Prelungiri / penalty-uri: scorul FT poate include prelungirile.
-      const extra = Object.keys(byType).some((k) => /^(ET|AET|OT|PEN|AP|PSO)$/.test(k));
+      // Prelungiri: pe scores24 `FT` e scorul după 90 de minute, iar cel după
+      // prelungiri e separat, în `OT` (status 110 „AET"). Verificat pe
+      // Mirandés–Leganés: FT 4:4, OT 5:4, la fel ca FotMob. Deci golurile din FT
+      // rămân valabile; statisticile (colțuri, galbene) pot acoperi 120 de minute.
+      const extra = Object.keys(byType).some((k) => /^(ET|AET|OT|PEN|AP|PSO)$/.test(k))
+        || ['110', '120'].includes(String(status?.code)) || /AET|pen/i.test(String(status?.name ?? ''));
+      // Bloc de statistici gol: 0 galbene în `statistic`, dar ≥ 2 în lista
+      // `cards[]` a aceluiași meci (Eibar–Almería: 0-0, iar colțurile 1-0, față
+      // de 3-3 și 5-3 la FotMob). Atunci nu ne bazăm pe bloc deloc.
+      // NU comparăm altfel cu lista: ea numără de regulă mai mult decât
+      // statistica chiar când statistica e exactă (Almería–Sporting: 2-3 = FotMob,
+      // lista 6), deci „listă > statistică" ar arunca date corecte.
+      const cardList = P.pick(raw, 'cards');
+      const listedYellow = Array.isArray(cardList) ? cardList.filter((c) => /^yellow$/i.test(String(c?.color ?? ''))).length : 0;
+      const statYellow = stats.yellow_cards ? stats.yellow_cards[0] + stats.yellow_cards[1] : null;
+      const statsSuspect = statYellow === 0 && listedYellow >= 2;
       return {
         slug: String(slug),
         date: P.pick(raw, 'matchDate') ?? null,
@@ -69,8 +87,9 @@
         ft: byType.FT ?? P.parseScore(P.pick(raw, 'resultScore')),
         ht: byType.HT ?? null,
         extra_time: extra,
-        corners: stats.corner_kicks ?? null,
-        yellow: stats.yellow_cards ?? null,
+        corners: statsSuspect ? null : stats.corner_kicks ?? null,
+        yellow: statsSuspect ? null : stats.yellow_cards ?? null,
+        stats_suspect: statsSuspect,
         xg: stats.xg ?? null,
         tournament: tour?.slug ?? P.pick(raw, 'leagueSlug') ?? null,
       };

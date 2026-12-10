@@ -242,7 +242,7 @@ export function granularSheet(g, { home = null, away = null } = {}) {
   if (oneSided.length) {
     warnings.push(`${oneSided.length} linii calculate din meciurile unei singure echipe (cealaltă nu are istoric în bază) — nu sunt frecvențe pe meci; cere sursa de rezervă (scores24)`);
   }
-  if (g.cards?.cards_kind === 'yellow_only') warnings.push('cartonașe = doar galbene (sursa nu dă roșiile)');
+  if (g.cards?.cards_kind === 'yellow_only') warnings.push('cartonașe = doar galbene (roșiile nu intră în statistica sursei)');
   const source = g.source ?? 'predictcamp';
   if (source !== 'predictcamp') warnings.push(`sursă de rezervă: ${source} — frecvențe brute, necalibrate`);
   for (const w of Array.isArray(g.warnings) ? g.warnings : []) warnings.push(`${source}: ${w}`);

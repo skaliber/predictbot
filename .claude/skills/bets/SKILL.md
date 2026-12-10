@@ -209,9 +209,15 @@ Reguli, toate în cod (`src/bot/granularFallback.js`, testat):
   adesea aceeași zi. Altfel apare
   `scores24 respins: <motiv>`. O pagină greșită nu dă fișa altui meci;
 - dacă gazda și oaspetele sunt inversate pe pagină, codul le întoarce singur;
-- minimum 5 meciuri pe echipă. Meciurile cu prelungiri ies din liniile de
-  goluri;
+- minimum 5 meciuri pe echipă. Pe scores24, `FT` e scorul după 90 de minute
+  (prelungirile sunt separat, în `OT`), deci meciurile cu prelungiri rămân la
+  goluri. Ies doar din colțuri și cartonașe, care pot acoperi 120 de minute;
 - cartonașele sunt **doar galbene**: „Peste" e corect, „Sub" nu se dă;
+- statisticile scores24 greșesc pe aproximativ 10% din meciuri. Comparat cu
+  FotMob pe 50 de meciuri: scorurile 57/57, colțurile 45/50, galbenele 43/50.
+  Un bloc gol (0 galbene, dar cartonașe în lista meciului) e ignorat;
+- pagina ligii pe scores24 are uneori o liniuță la final
+  (`l-spain-laliga-2-`), iar data din slug nu e data meciului (amânări);
 - totul e brut: nimic de pe scores24 nu confirmă singur.
 
 FootyStats nu e o sursă: din sandbox dă doar challenge Cloudflare (403), ca
