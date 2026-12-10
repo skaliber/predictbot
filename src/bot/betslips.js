@@ -16,6 +16,40 @@ import {
 const SIDE_OF = { '1': 'home', X: 'draw', '2': 'away' };
 
 /**
+ * De ce granular nu confirmă pick-ul de goluri. Efectul e același (downgrade),
+ * dar motivul trebuie să fie adevărat:
+ *  - NO_GRANULAR / NO_GRANULAR_FOR_MARKET — piața chiar lipsește;
+ *  - GRANULAR_ONE_SIDED — rândul vine din meciurile unei singure echipe;
+ *  - GRANULAR_SMALL_SAMPLE — n < 10 (granularMarkets îl ignoră, oricât s-ar abate);
+ *  - GRANULAR_NO_BASELINE — fără media ligii, abaterea nu se poate măsura;
+ *  - GRANULAR_NEUTRAL — frecvența e la sub 10pp de media ligii.
+ */
+export function granularUnconfirmed(granular, market, altMarkets = []) {
+  const row = (granular?.prediction_summary?.markets ?? []).find((m) => GRANULAR_KEYS[m?.market]?.market === market);
+  const freq = row ? granularFreq(row) : null;
+  if (!Number.isFinite(freq)) {
+    return altMarkets.length
+      ? { code: 'NO_GRANULAR_FOR_MARKET', message: `granular-stats nu are piața „${market}" (are doar: ${altMarkets.map((m) => m.market).join(', ')}) — pick-ul rămâne neconfirmat.` }
+      : { code: 'NO_GRANULAR', message: 'granular-stats nu are date pentru piața aleasă — probabilitățile de model nu sunt confirmate.' };
+  }
+  const kind = Number.isFinite(row.shrunk_pct) ? 'corectat' : 'brut';
+  const n = row.sample_size ?? null;
+  const base = Number.isFinite(row.league_baseline_pct) ? row.league_baseline_pct : null;
+  const data = { market: row.market, freq_pct: freq, freq_kind: kind, league_baseline_pct: base, sample_size: n, sample_matches: row.sample_matches ?? null };
+  const sm = row.sample_matches;
+  if (sm && (sm.home === 0 || sm.away === 0)) {
+    return { code: 'GRANULAR_ONE_SIDED', data, message: `granular pe „${row.market}" (${freq}%, n=${n ?? '?'}) vine din meciurile unei singure echipe — nu confirmă și nu contrazice.` };
+  }
+  if (!(n >= 10)) {
+    return { code: 'GRANULAR_SMALL_SAMPLE', data, message: `granular pe „${row.market}": ${freq}% (${kind}) pe doar n=${n ?? '?'} — eșantion prea mic ca să confirme sau să contrazică.` };
+  }
+  if (base === null) {
+    return { code: 'GRANULAR_NO_BASELINE', data, message: `granular pe „${row.market}": ${freq}% (${kind}), n=${n}, fără media ligii — abaterea nu se poate măsura.` };
+  }
+  return { code: 'GRANULAR_NEUTRAL', data, message: `granular-stats are date pe „${row.market}": ${freq}% (${kind}), media ligii ${base}%, n=${n} — nu se abate de la medie, deci nu confirmă și nu contrazice pick-ul.` };
+}
+
+/**
  * Păstrează prima apariție a fiecărui slug. Plasă de siguranță: un bug de
  * paginare (30 nov 2026) a dublat Benfica în sită și a dat slip2 = p².
  */
@@ -155,35 +189,15 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
   if (analysis.market && analysis.market !== '1x2') {
     if (granularError) {
       // deja semnalat ca GRANULAR_FETCH_FAILED (downgrade) — nu dublăm penalizarea
-    } else if (!altMarkets.length) {
-      // Două cazuri diferite, cu același efect (fără confirmare → nu SAFE):
-      //  - granular are frecvența pieței, dar corectată nu se abate ≥10pp de la
-      //    media ligii (de când API-ul trage spre medie, e cazul obișnuit);
-      //  - granular nu are deloc date pentru piață.
-      const row = (granular?.prediction_summary?.markets ?? [])
-        .find((m) => GRANULAR_KEYS[m?.market]?.market === analysis.market);
-      const freq = row ? granularFreq(row) : null;
-      if (Number.isFinite(freq) && Number.isFinite(row.league_baseline_pct)) {
-        flags.push(flag('GRANULAR_NEUTRAL', 'downgrade',
-          `granular-stats are date pe „${row.market}": ${freq}% (corectat), media ligii ${row.league_baseline_pct}%, ` +
-          `n=${row.sample_size ?? '?'} — nu se abate de la medie, deci nu confirmă și nu contrazice pick-ul.`,
-          { market: row.market, freq_pct: freq, league_baseline_pct: row.league_baseline_pct, sample_size: row.sample_size ?? null }));
-      } else {
-        flags.push(flag('NO_GRANULAR', 'downgrade',
-          'granular-stats nu are date pentru piața aleasă — probabilitățile de model nu sunt confirmate.'));
-      }
-    } else if (!aligned) {
-      const contra = altMarkets.find((m) => m.market === analysis.market);
+    } else {
+      const contra = !aligned ? altMarkets.find((m) => m.market === analysis.market) : null;
       if (contra) {
         flags.push(flag('GRANULAR_CONTRADICTS', 'downgrade',
           `granular-stats indică „${contra.selection}" (${contra.granular_pct}% vs baseline ${contra.league_baseline_pct}%), ` +
           `nu „${analysis.selection}".`, contra));
-      } else {
-        // granular-stats are date, dar nu pentru piața aleasă — la fel de
-        // neconfirmat ca lipsa totală de date.
-        flags.push(flag('NO_GRANULAR_FOR_MARKET', 'downgrade',
-          `granular-stats nu are semnal peste baseline pentru piața „${analysis.market}" ` +
-          `(are doar: ${altMarkets.map((m) => m.market).join(', ')}) — pick-ul rămâne neconfirmat.`));
+      } else if (!aligned) {
+        const f = granularUnconfirmed(granular, analysis.market, altMarkets);
+        flags.push(flag(f.code, 'downgrade', f.message, f.data));
       }
     }
   }

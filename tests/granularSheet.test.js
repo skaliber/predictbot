@@ -70,9 +70,10 @@ test('granularSheet: colțuri și cartonașe pe linii, brute', () => {
   assert.equal(S.markets['Cards Over 3.5'].calibrated, false);
 });
 
-test('granularSheet: marchează gazda / oaspetele și împărțirea pe teren', () => {
-  // (90 + (100 − 10)) / 2
-  assert.equal(S.markets['Home to score'].freq_pct, 90);
+test('granularSheet: „marchează gazda" nu e a doua piață (e chiar Gazda peste 0.5); împărțirea pe teren', () => {
+  assert.equal(S.markets['Home to score'], undefined);
+  assert.equal(S.will_score.home.overall.scored_pct, 90);
+  assert.equal(S.markets['Home Over 0.5'].freq_pct, 90);
   assert.equal(S.venue.home_at_home.scope, 'home');
   assert.equal(S.venue.away_away.scope, 'away');
   assert.equal(S.venue.venue_avg_goals, Math.round(((S.venue.home_at_home.avg_goals + S.venue.away_away.avg_goals) / 2) * 10) / 10);
@@ -81,8 +82,12 @@ test('granularSheet: marchează gazda / oaspetele și împărțirea pe teren', (
 test('granularSheet: forma, ordinea și clasamentul celor două echipe', () => {
   assert.equal(S.form.results_order, 'oldest_first');
   assert.deepEqual(S.form.home_results, ['L', 'W', 'W', 'L', 'W']);
-  assert.equal(S.table.teams.length, 2);
+  // fără nume: ordinea clasamentului, cu numele alături
   assert.deepEqual(S.table.teams.map((t) => t.team), ['FK Radnicki 1923', 'Partizan Beograd']);
+  // cu nume: legate de gazdă / oaspete, oricare ar fi ordinea din clasament
+  const named = granularSheet(G, { home: 'Partizan', away: 'Radnički 1923' });
+  assert.equal(named.table.home.team, 'Partizan Beograd');
+  assert.equal(named.table.away.team, 'FK Radnicki 1923');
   assert.equal(S.warnings.length, 0);
 });
 

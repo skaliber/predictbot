@@ -17,7 +17,11 @@
  *  - frecvențele nu sunt probabilități și nu se înmulțesc între piețe.
  */
 import { wilson } from './granularSheet.js';
-import { nameSimilarity } from '../lib/teamMatch.js';
+import { nameSimilarity, normalizeName } from '../lib/teamMatch.js';
+
+// Echipe de tineret / rezerve / feminine: același nume de club, alt meci.
+const SQUAD_MARK = /^(u\d{2}|b|ii|iii|w|women|womens|fem|femenino|feminino|femminile|frauen|ladies|reserves?|youth|academy|juniors?|jong|primavera|castilla|atletic)$/;
+const squadMarks = (name) => normalizeName(name).split(' ').filter((t) => SQUAD_MARK.test(t)).sort().join(' ');
 
 const r1 = (x) => Math.round(x * 10) / 10;
 const GOAL_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
@@ -145,6 +149,11 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
   const cornerN = { home: H.filter((r) => r.corners_total !== null).length, away: A.filter((r) => r.corners_total !== null).length };
   if (cornerN.home < minPerTeam || cornerN.away < minPerTeam) warnings.push(`colțuri doar pe ${cornerN.home} / ${cornerN.away} meciuri`);
 
+  const HV = HG.filter((r) => r.venue === 'home'), AV = AG.filter((r) => r.venue === 'away');
+  const venueTeam = (rows, key) => (rows.length
+    ? { avg_per_match: r1(rows.reduce((a, r) => a + r[key], 0) / rows.length), sample_size: rows.length, over_lines: teamLines(rows, key) }
+    : { avg_per_match: null, sample_size: 0, over_lines: [] });
+  if (HV.length < 3 || AV.length < 3) warnings.push(`pe teren: gazda ${HV.length} meciuri acasă, oaspetele ${AV.length} în deplasare — totalurile pe echipă au eșantion mic`);
   const willScore = (own, opp) => {
     const scored = freq(own, (r) => r.gf, (v) => v > 0).pct;
     const oppCs = freq(opp, (r) => r.ga, (v) => v === 0).pct;
@@ -179,19 +188,23 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
       away: { overall: summary(A, 'overall'), home: summary(A.filter((r) => r.venue === 'home'), 'home'), away: summary(A.filter((r) => r.venue === 'away'), 'away') },
     },
     current_form: { results_order: 'oldest_first', competition_scope: 'all_competitions', home: form5(H), away: form5(A) },
+    // Ca la PredictCamp (`sample_scope: "fixture"`): gazda pe meciurile ei ACASĂ,
+    // oaspetele pe meciurile lui ÎN DEPLASARE. Eșantionul e mai mic; n-ul o spune.
     goals_scored: {
-      home: { full_time: { avg_per_match: r1(HG.reduce((s, r) => s + r.gf, 0) / HG.length), over_lines: teamLines(HG, 'gf') } },
-      away: { full_time: { avg_per_match: r1(AG.reduce((s, r) => s + r.gf, 0) / AG.length), over_lines: teamLines(AG, 'gf') } },
+      sample_scope: 'fixture',
+      home: { full_time: venueTeam(HV, 'gf') },
+      away: { full_time: venueTeam(AV, 'gf') },
     },
     goals_conceded: {
-      home: { full_time: { avg_per_match: r1(HG.reduce((s, r) => s + r.ga, 0) / HG.length), over_lines: teamLines(HG, 'ga') } },
-      away: { full_time: { avg_per_match: r1(AG.reduce((s, r) => s + r.ga, 0) / AG.length), over_lines: teamLines(AG, 'ga') } },
+      sample_scope: 'fixture',
+      home: { full_time: venueTeam(HV, 'ga') },
+      away: { full_time: venueTeam(AV, 'ga') },
     },
     over_under_btts: { sample_scope: 'overall', over: over.filter(Boolean), under: under.filter(Boolean), half },
     corners: corners.length ? { sample_scope: 'overall', full_time: { over_lines: corners } } : null,
     cards: cards.length ? { sample_scope: 'overall', cards_kind: 'yellow_only', full_time: { over_lines: cards } } : null,
-    will_score_home: willScore(HG, AG),
-    will_score_away: willScore(AG, HG),
+    will_score_home: willScore(HV, AV),
+    will_score_away: willScore(AV, HV),
     league_table_position: null,
   };
 }
@@ -212,14 +225,26 @@ export function formForMatch(form, match) {
   const fh = form.home?.name ?? form.home?.slug, fa = form.away?.name ?? form.away?.slug;
   const straight = Math.min(nameSimilarity(fh, match.home), nameSimilarity(fa, match.away));
   const crossed = Math.min(nameSimilarity(fh, match.away), nameSimilarity(fa, match.home));
-  if (Math.max(straight, crossed) < FORM_MATCH.minSim || straight === crossed) {
-    return { ok: false, reason: `echipele nu se potrivesc: scores24 „${fh} – ${fa}" vs „${match.home} – ${match.away}"` };
+  const refuse = { ok: false, reason: `echipele nu se potrivesc: scores24 „${fh} – ${fa}" vs „${match.home} – ${match.away}"` };
+  if (Math.max(straight, crossed) < FORM_MATCH.minSim) return refuse;
+  let swapped = crossed > straight;
+  if (straight === crossed) {
+    // Derby cu nume care diferă doar prin cuvinte-zgomot („Manchester United" /
+    // „Manchester City"): decide potrivirea exactă a numelor, altfel nu ghicim.
+    const eq = (a, b) => normalizeName(a) === normalizeName(b);
+    if (eq(fh, match.home) && eq(fa, match.away)) swapped = false;
+    else if (eq(fh, match.away) && eq(fa, match.home)) swapped = true;
+    else return refuse;
+  }
+  // „Real Madrid U19" nu e „Real Madrid": marcajele de lot trebuie să fie aceleași.
+  const [oh, oa] = swapped ? [match.away, match.home] : [match.home, match.away];
+  if (squadMarks(fh) !== squadMarks(oh) || squadMarks(fa) !== squadMarks(oa)) {
+    return { ok: false, reason: `alt lot (tineret / rezerve / feminin): scores24 „${fh} – ${fa}" vs „${match.home} – ${match.away}"` };
   }
   const k1 = Date.parse(form.kickoff_utc ?? ''), k2 = Date.parse(match.kickoff ?? match.match_date ?? '');
   if (!Number.isFinite(k1) || !Number.isFinite(k2)) return { ok: false, reason: 'data meciului lipsește (scores24 sau a noastră) — nu pot confirma că e același meci' };
   const hours = Math.abs(k1 - k2) / 3.6e6;
   if (hours > FORM_MATCH.maxHours) return { ok: false, reason: `alt meci: startul scores24 e la ${Math.round(hours)}h de al nostru` };
-  const swapped = crossed > straight;
   const f = swapped ? { ...form, home: form.away, away: form.home, home_matches: form.away_matches, away_matches: form.home_matches } : form;
   return { ok: true, form: f, swapped };
 }

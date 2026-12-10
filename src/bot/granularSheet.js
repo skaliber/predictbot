@@ -20,6 +20,8 @@
  * la consumator, o singură dată.
  */
 
+import { nameSimilarity } from '../lib/teamMatch.js';
+
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const r1 = (x) => (x === null ? null : Math.round(x * 10) / 10);
 const lineKey = (l) => `${l}`;
@@ -75,7 +77,7 @@ const HALF = { fh: '1H', '2h': '2H' };
  * @param {object} g  răspunsul /granular-stats (fără învelișul `data`)
  * @returns {{ ok, warnings, markets, venue, will_score, form, table, context }}
  */
-export function granularSheet(g) {
+export function granularSheet(g, { home = null, away = null } = {}) {
   const warnings = [];
   if (!g || typeof g !== 'object') return { ok: false, warnings: ['granular-stats lipsă'], markets: {} };
   const markets = {};
@@ -184,22 +186,12 @@ export function granularSheet(g) {
     }
   }
 
-  // 6. Cine marchează: frecvența proprie și foaia albă a adversarului.
+  // 6. Cine marchează: doar context. „Marchează gazda" e exact „Gazda peste 0.5"
+  //    (aceleași meciuri pe teren), deci nu-l punem a doua oară printre piețe.
   const willScore = {};
   for (const [side, key] of [['home', 'will_score_home'], ['away', 'will_score_away']]) {
     const p = g[key]?.periods;
-    if (!p) continue;
-    willScore[side] = p;
-    const o = p.overall;
-    if (num(o?.scored_pct) !== null && num(o?.opponent_clean_sheet_pct) !== null) {
-      // Media dintre „marchează" și „adversarul nu ține poarta închisă".
-      const f = (o.scored_pct + (100 - o.opponent_clean_sheet_pct)) / 2;
-      put(`${side === 'home' ? 'Home' : 'Away'} to score`, entry({
-        raw: f, n: num(g.goals_scored?.[side]?.full_time?.sample_size) ?? num(g.goals_scored?.[side]?.full_time?.over_lines?.[0]?.sample_size),
-        source: `${key}.overall`,
-        extra: { scored_pct: o.scored_pct, opp_clean_sheet_pct: o.opponent_clean_sheet_pct, chance: o.chance ?? null },
-      }));
-    }
+    if (p) willScore[side] = p;
   }
 
   // 7. Împărțirea acasă/deplasare: gazda ACASĂ, oaspetele în DEPLASARE.
@@ -226,7 +218,19 @@ export function granularSheet(g) {
   }
   const rows = g.league_table_position?.rows;
   const mine = Array.isArray(rows) ? rows.filter((r) => r?.is_match_team) : [];
-  const table = mine.length === 2 ? { teams: mine.map((r) => ({ team: r.team_name, position: r.position, played: r.played })), size: rows.length } : null;
+  // Rândurile vin în ordinea clasamentului; le legăm de gazdă / oaspete după nume.
+  let table = null;
+  if (mine.length === 2) {
+    const row = (r) => ({ team: r.team_name, position: r.position, played: r.played });
+    let [h, a] = mine;
+    let resolved = false;
+    if (home && away) {
+      const st = Math.min(nameSimilarity(h.team_name, home), nameSimilarity(a.team_name, away));
+      const cr = Math.min(nameSimilarity(h.team_name, away), nameSimilarity(a.team_name, home));
+      if (Math.max(st, cr) >= 0.5 && st !== cr) { if (cr > st) [h, a] = [a, h]; resolved = true; }
+    }
+    table = resolved ? { home: row(h), away: row(a), size: rows.length } : { teams: mine.map(row), size: rows.length };
+  }
 
   const context = {
     who_scores_first: g.who_scores_first ?? null,

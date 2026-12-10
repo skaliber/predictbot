@@ -297,3 +297,22 @@ test('predictMatchForBots (CLI/crawler): /matches/{slug} picat ⇒ cotele vin to
   assert.ok(r, 'un rezultat');
   assert.equal(r.odds_source, 'predictcamp_market_odds');
 });
+
+import { granularUnconfirmed } from '../src/bot/betslips.js';
+
+test('granularUnconfirmed: motivul adevărat, nu „neutru" pe orice rând', () => {
+  const g = (row) => ({ prediction_summary: { markets: [row] } });
+  // n=6, 33pp sub medie: nu e „neutru"
+  const small = granularUnconfirmed(g({ market: 'over_2_5', shrunk_pct: 25, value_pct: 20, league_baseline_pct: 57.8, sample_size: 6 }), 'over_under');
+  assert.equal(small.code, 'GRANULAR_SMALL_SAMPLE');
+  // unilateral (Mirandés)
+  const one = granularUnconfirmed(g({ market: 'over_2_5', shrunk_pct: 62.1, league_baseline_pct: 62.5, sample_size: 11, sample_matches: { home: 0, away: 10 } }), 'over_under');
+  assert.equal(one.code, 'GRANULAR_ONE_SIDED');
+  // doar brut: nu scrie „corectat"
+  const raw = granularUnconfirmed(g({ market: 'over_2_5', value_pct: 55, league_baseline_pct: 52, sample_size: 20 }), 'over_under');
+  assert.equal(raw.code, 'GRANULAR_NEUTRAL');
+  assert.match(raw.message, /55% \(brut\)/);
+  assert.equal(granularUnconfirmed(g({ market: 'over_2_5', shrunk_pct: 55, sample_size: 20 }), 'over_under').code, 'GRANULAR_NO_BASELINE');
+  assert.equal(granularUnconfirmed(g({ market: 'btts', shrunk_pct: 60, league_baseline_pct: 50, sample_size: 20 }), 'over_under').code, 'NO_GRANULAR');
+  assert.equal(granularUnconfirmed(g({ market: 'btts', shrunk_pct: 60, league_baseline_pct: 50, sample_size: 20 }), 'over_under', [{ market: 'btts' }]).code, 'NO_GRANULAR_FOR_MARKET');
+});

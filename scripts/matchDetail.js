@@ -51,13 +51,14 @@ function digest(c, raw) {
   const h = ctx?.h2h;
   const fm = (a) => (a ?? []).map((x) => `${x.result}${x.goals_for}-${x.goals_against}`).join(' ');
   // PredictCamp întâi; scores24 doar unde PredictCamp lipsește, e gol sau unilateral.
-  const pcSheet = g ? granularSheet(g) : null;
+  const names = { home: c.match?.home ?? null, away: c.match?.away ?? null };
+  const pcSheet = g ? granularSheet(g, names) : null;
   const pcUsable = Boolean(pcSheet?.ok && !pcSheet.one_sided);
   // Extragerea trebuie să fie chiar meciul nostru (echipe + dată), altfel o ignorăm.
   const fit = !pcUsable && raw.s24form ? formForMatch(raw.s24form, c.match) : null;
   const form = fit?.ok ? fit.form : null;
   const fb = form ? fallbackGranular(form) : null;
-  const fbSheet = fb ? granularSheet(fb) : null;
+  const fbSheet = fb ? granularSheet(fb, names) : null;
   const sheet = pcUsable ? pcSheet : (fbSheet?.ok ? fbSheet : pcSheet);
   const granularSource = pcUsable ? 'predictcamp' : fbSheet?.ok ? 'scores24' : pcSheet?.ok ? 'predictcamp_one_sided' : 'none';
   const needsFallback = !pcUsable && !fbSheet?.ok;
@@ -180,7 +181,10 @@ if (args.markdown) {
     const v = (x) => (x && Number.isFinite(x.scored_per_match) && Number.isFinite(x.conceded_per_match)
       ? `${x.scored_per_match}–${x.conceded_per_match} (${x.avg_goals} g/meci, n=${x.sample_size})` : '—');
     const ppg = `${gs.form.home_ppg ?? '?'} / ${gs.form.away_ppg ?? '?'}`;
-    const tbl = gs.table ? gs.table.teams.map((t) => `${t.position}.`).join(' / ') + ` din ${gs.table.size}` : '—';
+    // Cu nume: rândurile clasamentului nu vin în ordinea gazdă / oaspete.
+    const tbl = !gs.table ? '—' : gs.table.home
+      ? `${gs.table.home.position}. / ${gs.table.away.position}. din ${gs.table.size}`
+      : `${gs.table.teams.map((t) => `${t.team} ${t.position}.`).join(', ')} din ${gs.table.size}`;
     const ck = d.granular_check;
     const pick = !ck ? (d.engine_pick ? `${d.engine_pick.selection}: n/a (1X2)` : '—')
       : `${ck.selection} ${ck.entry ? `${ck.entry.freq_pct}%${ck.entry.calibrated ? '' : ' brut'}` : 'lipsă'} vs ${d.engine_pick.prob_pct}% → ${ck.signals.map((x) => x.code.replace('GRANULAR_', '')).join(', ')}`;

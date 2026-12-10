@@ -164,6 +164,10 @@ Motorul citește doar Peste 2.5 și BTTS. Fișa citește tot răspunsul
    cu intervalul, nu doar procentul.
 4. **Pe teren.** Gazda **acasă** și oaspetele **în deplasare**, nu media
    generală. Dacă media pe teren diferă cu mult de cea generală, spune-o.
+   Totalurile pe echipă („Gazda peste 1.5") sunt tot pe teren, la fel ca la
+   PredictCamp (`sample_scope: "fixture"`), deci au eșantion mai mic.
+   Clasamentul apare ca „gazdă / oaspete" doar când numele se potrivesc.
+   Altfel apare cu numele echipelor.
 5. **Pick-ul motorului vs linia lui** (`granular_check`):
    - `LINE_AGAINST`: granularul e sub 50% când noi suntem peste. Downgrade.
    - `LINE_LOWER`: granularul e cu ≥15pp sub estimarea noastră. Downgrade.
@@ -200,7 +204,9 @@ NODE_USE_ENV_PROXY=1 node scripts/matchDetail.js --report="$TMP/report.json" \
 
 Reguli, toate în cod (`src/bot/granularFallback.js`, testat):
 - extragerea se folosește doar dacă **ambele echipe** se potrivesc pe nume și
-  startul e la cel mult 36h de al nostru. Altfel apare
+  startul e la cel mult 36h de al nostru. Loturile de tineret, rezerve și
+  feminine („U19", „B", „Women") se resping: au același nume de club și
+  adesea aceeași zi. Altfel apare
   `scores24 respins: <motiv>`. O pagină greșită nu dă fișa altui meci;
 - dacă gazda și oaspetele sunt inversate pe pagină, codul le întoarce singur;
 - minimum 5 meciuri pe echipă. Meciurile cu prelungiri ies din liniile de
@@ -278,7 +284,10 @@ Flag-urile care cer **comentariu explicit în răspuns**:
   nu se abate ≥10pp de la media ligii. Nu confirmă și nu contrazice. Efectul e
   ca la `NO_GRANULAR` (downgrade), dar spune-l corect: „la media ligii", nu
   „fără date". De când API-ul trage frecvența spre medie (`shrunk_pct`), e
-  cazul obișnuit; `NO_GRANULAR` rămâne doar pentru lipsa reală.
+  cazul obișnuit; `NO_GRANULAR` rămâne doar pentru lipsa reală. Variante,
+  toate downgrade, fiecare cu motivul ei: `GRANULAR_ONE_SIDED` (rândul vine
+  dintr-o singură echipă), `GRANULAR_SMALL_SAMPLE` (n < 10, oricât s-ar
+  abate), `GRANULAR_NO_BASELINE` (fără media ligii).
 - `NO_GRANULAR_FOR_MARKET` — granular-stats are date, dar nu pentru piața aleasă.
   La fel de neconfirmat ca lipsa totală de date. Nu-l prezenta ca validat.
   Motorul judecă granularul pe frecvența **corectată** (`shrunk_pct`, brutul

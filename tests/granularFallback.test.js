@@ -61,8 +61,10 @@ test('fallbackGranular → granularSheet: aceeași fișă, totul brut și semnal
   assert.equal(s.markets['Over 2.5'].freq_pct, 60);
   assert.equal(s.markets['Over 2.5'].calibrated, false);
   assert.equal(s.markets['BTTS Yes'].one_sided, false);
-  // gazda marchează peste 1.5: Córdoba 7/10, Castellón primește peste 1.5: 0/10 → 35
-  assert.equal(s.markets['Home Over 1.5'].freq_pct, 35);
+  // Pe teren, ca PredictCamp (sample_scope "fixture"): Córdoba ACASĂ marchează
+  // peste 1.5 în 4/4, Castellón ÎN DEPLASARE primește peste 1.5 în 0/6 → (100 + 0) / 2
+  assert.equal(s.markets['Home Over 1.5'].freq_pct, 50);
+  assert.equal(s.markets['Home Over 1.5'].n, 10);
   assert.ok(s.warnings.some((w) => /doar galbene/.test(w)));
   assert.ok(s.warnings.some((w) => /sursă de rezervă: scores24/.test(w)));
   const c = granularCheck(s, { selection: 'Over 2.5', prob: 0.62 });
@@ -144,4 +146,39 @@ test('cartonașe doar galbene: „Peste" rămâne, „Sub" nu se dă', () => {
   assert.ok(s.markets['Cards Over 3.5']);
   assert.equal(s.markets['Cards Under 3.5'], undefined);
   assert.ok(!safeCandidates(s).some((c) => /^Cards Under/.test(c.selection)));
+});
+
+test('fallbackGranular: totalurile pe echipă și „marchează" sunt pe teren (ca PredictCamp)', () => {
+  const g = fallbackGranular(FORM);
+  assert.equal(g.goals_scored.sample_scope, 'fixture');
+  assert.equal(g.goals_scored.home.full_time.sample_size, 4);   // Córdoba acasă
+  assert.equal(g.goals_scored.away.full_time.sample_size, 6);   // Castellón în deplasare
+  assert.equal(g.goals_scored.home.full_time.avg_per_match, 3);
+  assert.equal(g.team_comparison.home.home.scored_per_match, g.goals_scored.home.full_time.avg_per_match);
+  assert.equal(g.will_score_home.periods.overall.scored_pct, 100);
+});
+
+test('formForMatch: tineret / rezerve / feminin cu același nume de club → respins', () => {
+  const k = '2026-12-13T17:30:00.000Z';
+  const yth = { ...FORM, kickoff_utc: k, home: { slug: 'x', name: 'Real Madrid U19' }, away: { slug: 'y', name: 'Manchester City U19' } };
+  assert.match(formForMatch(yth, { home: 'Real Madrid', away: 'Manchester City', kickoff: k }).reason, /alt lot/);
+  const res = { ...FORM, kickoff_utc: k, home: { slug: 'x', name: 'Celta de Vigo B' }, away: { slug: 'y', name: 'Cordoba CF B' } };
+  assert.equal(formForMatch(res, { home: 'Celta de Vigo', away: 'Córdoba', kickoff: k }).ok, false);
+  const wom = { ...FORM, kickoff_utc: k, home: { slug: 'x', name: 'Barcelona Women' }, away: { slug: 'y', name: 'Chelsea Women' } };
+  assert.equal(formForMatch(wom, { home: 'Barcelona', away: 'Chelsea', kickoff: k }).ok, false);
+  // același lot pe ambele părți trece
+  assert.equal(formForMatch(yth, { home: 'Real Madrid U19', away: 'Manchester City U19', kickoff: k }).ok, true);
+});
+
+test('formForMatch: derby cu nume care diferă doar prin cuvinte-zgomot', () => {
+  const k = '2026-12-13T17:30:00.000Z';
+  const derby = { ...FORM, kickoff_utc: k, home: { slug: 'mu', name: 'Manchester United' }, away: { slug: 'mc', name: 'Manchester City' } };
+  const a = formForMatch(derby, { home: 'Manchester United', away: 'Manchester City', kickoff: k });
+  assert.equal(a.ok, true);
+  assert.equal(a.swapped, false);
+  const b = formForMatch(derby, { home: 'Manchester City', away: 'Manchester United', kickoff: k });
+  assert.equal(b.ok, true);
+  assert.equal(b.swapped, true);
+  // nume care nu decid (doar „Manchester") → refuz, nu ghicim
+  assert.equal(formForMatch(derby, { home: 'Manchester Utd', away: 'Man City', kickoff: k }).ok, false);
 });
