@@ -68,6 +68,8 @@ const TEAM_LINES = [0.5, 1.5, 2.5, 3.5];
 const CORNER_LINES = [6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5];
 const CARD_LINES = [2.5, 3.5, 4.5, 5.5, 6.5];
 
+const pair = (x) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1]);
+
 /** Un meci din perspectiva echipei: goluri marcate/primite, la pauză și final. */
 export function perspective(e, teamSlug) {
   const side = e.home_slug === teamSlug ? 0 : e.away_slug === teamSlug ? 1 : null;
@@ -81,7 +83,10 @@ export function perspective(e, teamSlug) {
     gf: e.ft[side], ga: e.ft[o],
     ht_total: ht ? ht[0] + ht[1] : null,
     sh_total: ht ? e.ft[0] + e.ft[1] - ht[0] - ht[1] : null,
-    corners_total: Array.isArray(e.corners) ? e.corners[0] + e.corners[1] : null,
+    // Doar cu ambele părți numerice: [null, 5] nu e un total de 5.
+    corners_total: pair(e.corners) ? e.corners[0] + e.corners[1] : null,
+    corners_for: pair(e.corners) ? e.corners[side] : null,
+    corners_against: pair(e.corners) ? e.corners[o] : null,
     yellow_total: Array.isArray(e.yellow) ? e.yellow[0] + e.yellow[1] : null,
     extra_time: Boolean(e.extra_time),
     tournament: e.tournament ?? null,
@@ -108,6 +113,25 @@ function matchLine(H, A, val, test, line) {
     sample_size: n, hits, wilson_ci_95_pct: wilson(hits, n),
     sample_matches: { home: h.n, away: a.n },
   };
+}
+
+/**
+ * Media cornerelor câștigate / concedate pe echipă (forma PredictCamp
+ * `team_for_against`), pentru modelul de cornere (src/models/corners.js).
+ * Doar meciurile cu cornere pe ambele părți; fără ele, null.
+ */
+function cornersForAgainst(H, A) {
+  const side = (rows) => {
+    const have = rows.filter((r) => Number.isFinite(r.corners_for) && Number.isFinite(r.corners_against));
+    if (!have.length) return null;
+    return {
+      for_per_match: r1(have.reduce((s, r) => s + r.corners_for, 0) / have.length),
+      against_per_match: r1(have.reduce((s, r) => s + r.corners_against, 0) / have.length),
+      sample_size: have.length,
+    };
+  };
+  const home = side(H), away = side(A);
+  return home && away ? { home, away } : null;
 }
 
 function teamLines(rows, key) {
@@ -261,7 +285,7 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
       away: { full_time: venueTeam(AV, 'ga') },
     },
     over_under_btts: { sample_scope: 'overall', over: over.filter(Boolean), under: under.filter(Boolean), half },
-    corners: corners.length ? { sample_scope: 'overall', full_time: { over_lines: corners } } : null,
+    corners: corners.length ? { sample_scope: 'overall', full_time: { over_lines: corners, team_for_against: cornersForAgainst(HS, AS) } } : null,
     cards: cards.length ? { sample_scope: 'overall', cards_kind: 'yellow_only', full_time: { over_lines: cards } } : null,
     will_score_home: willScore(HV, AV),
     will_score_away: willScore(AV, HV),

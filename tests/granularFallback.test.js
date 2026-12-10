@@ -16,9 +16,13 @@ test('perspective: gazdă / oaspete, reprize, totaluri', () => {
   const e = ev({ slug: 'a', home_slug: 'x', away_slug: 'y', ft: [1, 3], ht: [1, 1], corners: [2, 7], yellow: [3, 4] });
   assert.deepEqual(
     { ...perspective(e, 'y'), date: undefined },
-    { slug: 'a', date: undefined, venue: 'away', gf: 3, ga: 1, ht_total: 2, sh_total: 2, corners_total: 9, yellow_total: 7, extra_time: false, tournament: null },
+    { slug: 'a', date: undefined, venue: 'away', gf: 3, ga: 1, ht_total: 2, sh_total: 2, corners_total: 9, corners_for: 7, corners_against: 2, yellow_total: 7, extra_time: false, tournament: null },
   );
   assert.equal(perspective(e, 'z'), null);
+  // Cornere incomplete: nu se adună [null, 5] într-un total de 5.
+  const half = perspective(ev({ slug: 'b', home_slug: 'x', away_slug: 'y', ft: [0, 0], corners: [null, 5] }), 'x');
+  assert.equal(half.corners_total, null);
+  assert.equal(half.corners_for, null);
 });
 
 test('fallbackGranular: cifrele numărate de mână pe meciurile reale', () => {
