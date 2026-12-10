@@ -146,8 +146,9 @@ nimic pe dinafară, și arată-mi la fiecare de ce l-ai respins".
    toată lista.
 4. **Toate meciurile intră în pipeline** (Pasul 3c+): `matchDetail --all`,
    apoi `matchPipeline`. Lista de mai sus spune unde verifici presa în
-   profunzime; matricea de piețe se face pe fiecare meci, iar `picks-<data>.json`
-   vine din ea, nu din alegerea ta.
+   profunzime; matricea de piețe se face pe fiecare meci. `picks-<data>.json`
+   îl scrie selectorul (Pasul 3c-bis), iar panelul cere motiv pentru fiecare
+   candidat al matricei care lipsește din el.
 5. **Nu răspunde cât timp `crossCheck` listează meciuri „NEVERIFICATE".**
    Excepție: meciuri deja începute, pagini care nu se deschid și meciuri al
    căror lot **nu e încă publicat nicăieri** (ex. Liga II: scores24 n-are
@@ -902,7 +903,7 @@ are un rând evaluat, ca nimic să nu rămână pe dinafară fără motiv.
 | `granular` | `granular_source` predictcamp / scores24 | rezerva scores24 căutată și negăsită |
 | `scores24` | pagina găsită | `found:false` cu `reason` sau `tried` |
 | `fotmob` | `fotmob.ok` | `ok:false` cu `reason` |
-| `news` | `news_found` sau `news_summary` | `news_found:false` |
+| `news` | `news_found` / `news_summary`, sau absențele FotMob | `news_found:false`, `news_reason: "<motiv>"`, sau scores24 negăsit cu motiv |
 | `odds_1x2` | o cotă 1X2 reală | nicio casă n-o are |
 | `odds_goals` | o cotă reală pe Sub/Peste sau BTTS | `odds-<data>.json` are `{ "unavailable": "<motiv>" }` |
 | `bet365`, `playerelo` | opționale (`skipped` în afara listei scurte) | |

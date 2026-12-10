@@ -41,6 +41,15 @@ export const frac = (x) => {
   return v > 1 ? (v <= 100 ? v / 100 : null) : v;
 };
 
+/**
+ * Câmpurile PredictCamp / fișă / calcul propriu sunt mereu procente (0–100):
+ * 0.1 înseamnă 0.1%, nu 10%. `frac` ar citi orice valoare ≤ 1 ca fracție.
+ */
+export const pct = (x) => {
+  const v = typeof x === 'string' ? Number(x.replace(',', '.')) : x;
+  return Number.isFinite(v) && v >= 0 && v <= 100 ? v / 100 : null;
+};
+
 /** Familia unei selecții (pentru grupare și reguli). */
 export function familyOf(sel) {
   const s = String(sel ?? '');
@@ -162,44 +171,44 @@ export function sourceProbs(selection, { candidate = null, detail = null, extern
   // Modelul motorului (Dixon-Coles + ensemble), în procente.
   const P = candidate?.support?.probabilities;
   if (P) {
-    const [h, d, a] = [P.home_win_pct, P.draw_pct, P.away_win_pct].map(frac);
-    out.model = pick3(h, d, a) ?? fromOverUnder(frac(P.over25_pct), 2.5) ?? btts(frac(P.btts_pct));
+    const [h, d, a] = [P.home_win_pct, P.draw_pct, P.away_win_pct].map(pct);
+    out.model = pick3(h, d, a) ?? fromOverUnder(pct(P.over25_pct), 2.5) ?? btts(pct(P.btts_pct));
   }
 
   // Totalurile PredictCamp: toate liniile.
   const lines = detail?.totals_goals?.lines;
-  if (ou && lines && lines[ou[2]] !== undefined) out.pc_totals = fromOverUnder(frac(lines[ou[2]]), Number(ou[2]));
+  if (ou && lines && lines[ou[2]] !== undefined) out.pc_totals = fromOverUnder(pct(lines[ou[2]]), Number(ou[2]));
   const hc = /^AH ([12]) ([+-]\d+\.5)$/.exec(sel);
   if (hc && Array.isArray(detail?.handicap)) {
     // Liniile PredictCamp sunt din perspectiva gazdei: oaspetele +1.5 = `away` pe linia −1.5.
     const L = Number(hc[2]);
     const row = detail.handicap.find((r) => r.line === (hc[1] === '1' ? L : -L));
-    const v = row ? frac(hc[1] === '1' ? row.home : row.away) : null;
+    const v = row ? pct(hc[1] === '1' ? row.home : row.away) : null;
     if (v !== null) out.pc_totals = v;
   }
 
   // Monte Carlo PredictCamp.
   const mc = detail?.monte_carlo;
-  if (mc) out.pc_mc = pick3(frac(mc.home), frac(mc.draw), frac(mc.away)) ?? fromOverUnder(frac(mc.over25), 2.5) ?? btts(frac(mc.btts));
+  if (mc) out.pc_mc = pick3(pct(mc.home), pct(mc.draw), pct(mc.away)) ?? fromOverUnder(pct(mc.over25), 2.5) ?? btts(pct(mc.btts));
 
   // Granular (fișa completă): doar liniile calibrate contează ca sursă.
   const g = detail?.granular_sheet?.markets?.[sel];
-  if (g && !g.one_sided && g.calibrated && (g.n ?? 0) >= MATRIX.granularMinN) out.granular = frac(g.freq_pct);
+  if (g && !g.one_sided && g.calibrated && (g.n ?? 0) >= MATRIX.granularMinN) out.granular = pct(g.freq_pct);
 
   // Calculul propriu (Poisson pe mediile acasă/deplasare).
   const own = detail?.own;
   if (own) {
     const ownOver = { 1.5: own.over15, 2.5: own.over25, 3.5: own.over35 };
     const ahOwn = {
-      'AH 1 -1.5': frac(own.home_minus_1_5), 'AH 2 -1.5': frac(own.away_minus_1_5),
-      'AH 2 +1.5': own.home_minus_1_5 != null ? 1 - frac(own.home_minus_1_5) : null,
-      'AH 1 +1.5': own.away_minus_1_5 != null ? 1 - frac(own.away_minus_1_5) : null,
+      'AH 1 -1.5': pct(own.home_minus_1_5), 'AH 2 -1.5': pct(own.away_minus_1_5),
+      'AH 2 +1.5': own.home_minus_1_5 != null ? 1 - pct(own.home_minus_1_5) : null,
+      'AH 1 +1.5': own.away_minus_1_5 != null ? 1 - pct(own.away_minus_1_5) : null,
     };
     const teamOwn = /^(Home|Away) (Over|Under) 1\.5$/.exec(sel);
-    const team = teamOwn ? frac(teamOwn[1] === 'Home' ? own.home_over_1_5 : own.away_over_1_5) : null;
-    out.own = pick3(frac(own.home), frac(own.draw), frac(own.away))
-      ?? (ou && ownOver[ou[2]] != null ? fromOverUnder(frac(ownOver[ou[2]]), Number(ou[2])) : null)
-      ?? btts(frac(own.btts))
+    const team = teamOwn ? pct(teamOwn[1] === 'Home' ? own.home_over_1_5 : own.away_over_1_5) : null;
+    out.own = pick3(pct(own.home), pct(own.draw), pct(own.away))
+      ?? (ou && ownOver[ou[2]] != null ? fromOverUnder(pct(ownOver[ou[2]]), Number(ou[2])) : null)
+      ?? btts(pct(own.btts))
       ?? (Object.hasOwn(ahOwn, sel) ? ahOwn[sel] : null)
       ?? (team === null ? null : teamOwn[2] === 'Over' ? team : 1 - team);
   }
@@ -335,4 +344,4 @@ export function marketMatrix(ctx) {
     .sort((a, b) => order[a.verdict] - order[b.verdict] || (b.ev_pct ?? -999) - (a.ev_pct ?? -999) || (b.prob_eval ?? 0) - (a.prob_eval ?? 0));
 }
 
-export default { MATRIX, PROB_SOURCES, familyOf, normalizeSelection, collectOdds, bestOffer, sourceProbs, selectionsFor, evaluateRow, marketMatrix, frac };
+export default { pct, MATRIX, PROB_SOURCES, familyOf, normalizeSelection, collectOdds, bestOffer, sourceProbs, selectionsFor, evaluateRow, marketMatrix, frac };

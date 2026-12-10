@@ -238,4 +238,15 @@ export function decisionsMarkdown(rows) {
   return L.join('\n');
 }
 
-export default { VERIFY, favourite, needsVerification, verifyList, ruleReasons, decideMatch, decideAll, decisionSummary, decisionsMarkdown };
+/**
+ * Meciurile pe care matchDetail face fișa: `--slugs` explicit, `--all` = tot
+ * raportul (pipeline-ul /bets cere fișa pe fiecare meci), altfel `verify_list`.
+ */
+export function detailSlugs(report, { slugs = null, all = false } = {}) {
+  const list = [...(report?.candidates ?? []), ...(report?.excluded ?? [])];
+  if (slugs) return String(slugs).split(',').filter(Boolean);
+  if (all) return [...new Set(list.map((c) => c.slug))];
+  return report?.verify_list ?? verifyList(list);
+}
+
+export default { detailSlugs, VERIFY, favourite, needsVerification, verifyList, ruleReasons, decideMatch, decideAll, decisionSummary, decisionsMarkdown };

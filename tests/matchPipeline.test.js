@@ -191,3 +191,20 @@ test('scripturile cap-coadă: matchPipeline scrie JSON per meci; reviewPanel cer
   assert.ok(outJson.pipeline.unpicked.some((u) => u.selection === 'Under 3.5' && u.explained));
   fs.rmSync(tmp, { recursive: true, force: true });
 });
+
+test('news: fără pagină scores24 (cu motiv) nu blochează; absențele FotMob țin loc de presă', () => {
+  assert.equal(stageStatus({ external: { found: false, reason: 'Liga II, fără pagină' } }).news.status, 'unavailable');
+  assert.equal(stageStatus({ external: { found: true, fotmob: { ok: true, home: { unavailable: [] } } } }).news.status, 'ok');
+  assert.equal(stageStatus({ external: { found: true, news_reason: 'pagina nu se deschide' } }).news.status, 'unavailable');
+  assert.equal(stageStatus({ external: { found: true } }).news.status, 'missing');
+});
+
+test('explainUnpicked: un pick ales de selector și șters din picks nu e explicat', () => {
+  const cov = { missing: [{ slug: 'a', selection: 'Under 3.5', kind: 'valoare' }], extra: [] };
+  const sel = { matches: [{ slug: 'a', decisions: [{ family: 'Under', selection: 'Under 3.5', decision: 'valoare', reason: 'EV +4.9%' }] }] };
+  const r = explainUnpicked(cov, sel);
+  assert.equal(r.ok, false);
+  assert.match(r.unpicked[0].reason, /a ales-o/);
+  const nimic = { matches: [{ slug: 'a', decisions: [{ family: 'Under', selection: 'Under 3.5', decision: 'nimic', reason: 'cota sub minim' }] }] };
+  assert.equal(explainUnpicked(cov, nimic).ok, true);
+});

@@ -172,3 +172,13 @@ test('marketMatrix: fiecare selecție din catalog, fișă și cote are un rând 
   assert.equal(rows[0].verdict, 'candidat_valoare'); // ordonat: valoare, sigur, fără cotă, respins, neevaluat
   assert.equal(selectionsFor({ detail: null, offers: [] }).length, 18);
 });
+
+test('pct: câmpurile în procente sub 1% rămân sub 1% (handicap 0.1 = 0.1%, nu 10%)', async () => {
+  const { pct } = await import('../src/bot/marketMatrix.js');
+  assert.equal(pct(0.1), 0.001);
+  assert.equal(pct(55), 0.55);
+  assert.equal(pct(101), null);
+  const d = { ...detail, handicap: [{ line: 1.5, home: 99.9, push: 0, away: 0.1 }], monte_carlo: { home: 98.9, draw: 0.8, away: 0.3 } };
+  close(sourceProbs('AH 2 -1.5', { ...ctx, detail: d }).pc_totals, 0.001, 1e-6);
+  close(sourceProbs('X', { ...ctx, detail: d }).pc_mc, 0.008, 1e-6);
+});

@@ -26,7 +26,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals } from '../src/dataFetcher.js';
-import { verifyList, favourite } from '../src/bot/decisions.js';
+import { favourite, detailSlugs } from '../src/bot/decisions.js';
 import { splitLambdas, ownMarkets, ownGap, isCrossLeague } from '../src/bot/ownEstimate.js';
 import { granularFreq } from '../src/bot/screening.js';
 import { granularSheet, granularCheck, safeCandidates } from '../src/bot/granularSheet.js';
@@ -50,7 +50,7 @@ const readJson = (f, what) => {
 const report = readJson(args.report, '--report');
 const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
 const s24form = args['scores24-form'] ? readJson(args['scores24-form'], '--scores24-form') : {};
-const slugs = args.slugs ? String(args.slugs).split(',') : args.all ? all.map((c) => c.slug) : (report.verify_list ?? verifyList(all));
+const slugs = detailSlugs(report, { slugs: args.slugs || null, all: Boolean(args.all) });
 
 const safe = async (fn) => { try { return await fn(); } catch (e) { return { error: e.code ?? e.status ?? e.message }; } };
 const data = (x) => (x && !x.error ? (x.data ?? x) : null);

@@ -55,8 +55,13 @@ export function stageStatus({ candidate = null, detail = null, external = null, 
   else if (fm.ok) s.fotmob = st('ok', fm.lineup_type ? `echipe: ${fm.lineup_type}` : null);
   else s.fotmob = fm.reason ? st('unavailable', fm.reason) : st('missing', 'fotmob ok:false fără motiv');
 
+  // Presa: știrile scores24, altfel lista de indisponibili FotMob. Fără pagină
+  // scores24 (motiv scris) și fără FotMob, sursa chiar lipsește: unavailable.
   if (external?.found !== false && (external?.news_found || external?.news_summary)) s.news = st('ok');
-  else if (external?.news_found === false || external?.news_reason) s.news = st('unavailable', external?.news_reason ?? 'pagina scores24 n-are știri');
+  else if (external?.news_reason) s.news = st('unavailable', external.news_reason);
+  else if (fm?.ok && (fm.home?.unavailable || fm.away?.unavailable)) s.news = st('ok', 'doar absențele FotMob');
+  else if (external?.news_found === false) s.news = st('unavailable', 'pagina scores24 n-are știri');
+  else if (s.scores24.status === 'unavailable') s.news = st('unavailable', `fără pagină scores24: ${s.scores24.reason}`);
   else s.news = st('missing', 'fără știri / absențe citite');
 
   const has = (re) => offers.some((o) => re.test(o.selection) && !o.estimated);
@@ -206,7 +211,12 @@ export function explainUnpicked(coverage, selector) {
         : { ...m, explained: false, reason: 'meciul lipsește din selector' };
     }
     const ds = sm.decisions ?? [];
-    const d = ds.find((x) => x.selection === m.selection) ?? ds.find((x) => x.family === selectorFamily(m.selection));
+    // Selectorul a ales chiar selecția asta: trebuia să fie în picks — lipsa nu e explicată.
+    const own = ds.find((x) => x.selection === m.selection);
+    if (own && !/^nimic/.test(String(own.decision))) {
+      return { ...m, explained: false, reason: `selectorul a ales-o (${own.decision}), dar lipsește din picks` };
+    }
+    const d = own ?? ds.find((x) => x.family === selectorFamily(m.selection));
     if (d) return { ...m, explained: true, reason: `selector: ${d.decision} ${d.selection} — ${d.reason}` };
     return { ...m, explained: false, reason: `selectorul n-a evaluat familia ${selectorFamily(m.selection)}` };
   });
