@@ -69,9 +69,12 @@ const pickFiles = (re, nameKey, listKey) => files.filter((f) => re.test(f)).sort
 });
 
 const picks = files.includes(`picks-${date}.json`) ? readList(`picks-${date}.json`) : [];
-const badPick = picks.findIndex((p) => !p || typeof p !== 'object' || Array.isArray(p));
+// Fără slug sau selecție, pick-ul n-ar intra niciodată în dosar / grilă: stadiul
+// ar rămâne blocat pe awaiting_validation / awaiting_votes, cu motivul greșit.
+const nonEmpty = (s) => typeof s === 'string' && s.trim() !== '';
+const badPick = picks.findIndex((p) => !p || typeof p !== 'object' || Array.isArray(p) || !nonEmpty(p.slug) || !nonEmpty(p.selection));
 if (badPick >= 0) {
-  console.error(`${path.join(dir, `picks-${date}.json`)}: intrarea ${badPick} trebuie să fie un obiect { slug, selection, prob, odds }`);
+  console.error(`${path.join(dir, `picks-${date}.json`)}: intrarea ${badPick} trebuie să fie un obiect { slug, selection, prob, odds }, cu slug și selection nevide`);
   process.exit(1);
 }
 const validators = pickFiles(new RegExp(`^review-${date}-v\\d+\\.json$`), 'validator', 'matches');
@@ -100,9 +103,13 @@ const pendingSlugs = [...new Set([
   ...pickSlugs.filter((s) => dossier[s]?.status === 'validated' && votersOn(s) < 3),
   ...decision.rows.filter((r) => r.verdict === 'insufficient_votes').map((r) => r.slug),
 ])];
+// `invalid_pick` cere corectarea picks-<data>.json: biletul sigur s-ar compune
+// altfel fără un leg care, corectat, poate intra în el.
+const invalidPicks = decision.rows.filter((r) => r.verdict === 'invalid_pick');
 const stage = new Set(validators.map((v) => v.validator)).size < 3 ? 'awaiting_validators'
   : unvalidated.length ? 'awaiting_validation'
-    : new Set(votes.map((v) => v.voter)).size < 3 || pendingSlugs.length ? 'awaiting_votes' : 'decided';
+    : invalidPicks.length ? 'awaiting_picks'
+      : new Set(votes.map((v) => v.voter)).size < 3 || pendingSlugs.length ? 'awaiting_votes' : 'decided';
 // Biletul sigur se compune doar din decizia finală, nu din una provizorie.
 const safe = stage === 'decided'
   ? buildSafeSlip(safeLegs)
@@ -133,7 +140,7 @@ if (!args.markdown) {
   if (votes.length) {
     L.push('', '### Etapa 2–3 — vot orb și decizie', '', '| Meci | Pick | Cotă | Noi | Votanți | Final | EV | Verdict |', '|---|---|---|---|---|---|---|---|');
     for (const r of decision.rows) {
-      L.push(`| ${cell(r.slug)} | ${cell(r.label)} | ${r.odds ?? '—'} | ${pct(r.our_prob)} | ${r.votes.map((b) => `${b.voter} ${pct(b.prob)}`).join(', ')} | ${pct(r.final_prob)} | ${r.ev === null ? '—' : `${(r.ev * 100).toFixed(1)}%`} | **${r.verdict}** — ${cell(r.reason)} |`);
+      L.push(`| ${cell(r.slug)} | ${cell(r.label)} | ${r.odds ?? '—'} | ${pct(r.our_prob)} | ${r.votes.map((b) => `${cell(b.voter)} ${pct(b.prob)}`).join(', ')} | ${pct(r.final_prob)} | ${r.ev === null ? '—' : `${(r.ev * 100).toFixed(1)}%`} | **${r.verdict}** — ${cell(r.reason)} |`);
     }
     if (decision.panel_suggestions.length) {
       L.push('', '**Găsite de votanți, nu de noi** (trec întâi prin motor și pragul de cotă):');

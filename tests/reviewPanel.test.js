@@ -660,3 +660,46 @@ test('scripts/reviewPanel: un pick pe meci disputat sau fără vot pe linie țin
   assert.equal(noLine.decision.rows[0].verdict, 'insufficient_votes');
   assert.equal(noLine.stage, 'awaiting_votes');
 });
+
+test('reconcile: pick fără selecție → invalid_pick, nu insufficient_votes', () => {
+  const votes = ['a1', 'a2', 'a3'].map((a) => vote(a, { 'Over 1.5': 0.9 }));
+  const { rows } = reconcile([{ slug: 'a', prob: 0.9, odds: 1.3 }], votes, { dossier: okDossier() });
+  assert.equal(rows[0].verdict, 'invalid_pick');
+  assert.match(rows[0].reason, /selecția lipsește/);
+});
+
+test('validateDossier: aceeași dispută de la doi validatori apare o singură dată în motivul stale_pick', () => {
+  const chk = [{ field: 'corners', ours: 4, found: 6, source: 'fotmob', severity: 'blocking' }];
+  const d = validateDossier(['a'], [validator('v1', { checks: chk }), validator('v2', { checks: chk }), validator('v3')], {
+    resolutions: [{ slug: 'a', field: 'corners', found: 6, resolved_value: 6, source: 'predictcamp' }],
+  });
+  assert.equal(d.a.status, 'stale_pick');
+  assert.equal(d.a.reason.match(/corners:/g).length, 1);
+});
+
+test('scripts/reviewPanel: pick fără selecție → eroare; invalid_pick ține stadiul pe awaiting_picks', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const date = '2026-12-10';
+  const script = new URL('../scripts/reviewPanel.js', import.meta.url).pathname;
+  const run = (picks) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+    const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+    write(`picks-${date}.json`, picks);
+    for (const v of ['v1', 'v2', 'v3']) write(`review-${date}-${v}.json`, validator(v));
+    for (const a of ['a1', 'a2', 'a3']) write(`vote-${date}-${a}.json`, vote(a, { 'Over 1.5': 0.9 }));
+    const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`], { encoding: 'utf8', timeout: 10000 });
+    fs.rmSync(dir, { recursive: true, force: true });
+    return r;
+  };
+  const noSel = run([{ slug: 'a', prob: 0.9, odds: 1.3 }]);
+  assert.equal(noSel.status, 1);
+  assert.match(noSel.stderr, /selection/);
+  const inv = run([{ slug: 'a', selection: 'Over 1.5', prob: 'x', odds: 1.3 }]);
+  assert.equal(inv.status, 0, inv.stderr);
+  const out = JSON.parse(inv.stdout);
+  assert.equal(out.stage, 'awaiting_picks');
+  assert.equal(out.safe_slip.slip, null);
+});

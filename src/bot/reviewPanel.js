@@ -247,7 +247,8 @@ export function validateDossier(slugs, rawValidators, { resolutions: rawResoluti
         : `${d.validator}: dispută fără câmp („${d.found}") — se reia validatorul, cu câmpul numit`)).join('; ') + ' — se lămurește din sursa primară';
     } else if (stale.length) {
       status = 'stale_pick';
-      reason = stale.map((r) => `${r.field}: noi aveam ${r.ours}, corect e ${r.resolved_value} (${r.source})`).join('; ') +
+      // Aceeași dispută raportată de mai mulți validatori dă aceeași rezolvare: o listăm o dată.
+      reason = [...new Set(stale.map((r) => `${r.field}: noi aveam ${r.ours}, corect e ${r.resolved_value} (${r.source})`))].join('; ') +
         ' — recalculează pick-ul, rescrie picks-<data>.json și marchează rezolvarea cu picks_updated: true';
     } else {
       status = 'validated';
@@ -311,6 +312,11 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
     if (dossier && d?.status !== 'validated') {
       verdict = 'not_validated';
       reason = `datele nu sunt validate (${d?.status ?? 'lipsă din dosar'}${d?.reason ? `: ${d.reason}` : ''}) — nu se votează`;
+    } else if (typeof pick.selection !== 'string' || !pick.selection.trim()) {
+      // Fără selecție nu există linie în grilă: ar ieși insufficient_votes, adică
+      // „refă votul", când de fapt trebuie corectat picks-<data>.json.
+      verdict = 'invalid_pick';
+      reason = `selecția lipsește (selection=${JSON.stringify(raw.selection ?? null)}) — corectează picks-<data>.json`;
     } else if (ours === null) {
       // Fără șansa noastră, „mediana dintre noi și ei" ar fi doar a lor: pick-ul
       // ar trece confirmat pe voturi singure. Se corectează picks-<data>.json.

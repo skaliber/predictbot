@@ -664,6 +664,11 @@ validator în plus. Înlocuirea e întreagă: pe un meci refăcut, `sources_chec
 trebuie să conțină din nou **toate** sursele, nu doar pe cea sărită (altfel
 meciul rămâne `incomplete`). Niciun meci nu trece la vot fără `validated`.
 
+**Scriere atomică:** fiecare agent (validator sau votant) scrie întâi
+`<nume>.json.tmp` și abia apoi face `mv` la numele final. Scriptul citește doar
+`.json`, deci un fișier pe jumătate scris nu e citit niciodată. Un JSON invalid
+oprește scriptul cu calea fișierului: se reia agentul acela.
+
 ### Etapa 2 — vot orb (3 votanți)
 
 Alți trei agenți, lansați în paralel, primesc fiecare **dosarul validat**:
@@ -695,6 +700,10 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 
 - Toți **3** votanții trebuie să dea o probabilitate utilizabilă (fracție 0–1)
   pe linia pick-ului; altfel `insufficient_votes`, care nu e o decizie.
+- Etapele din raport (`stage`): `awaiting_validators` → `awaiting_validation`
+  (un pick e pe un meci nevalidat) → `awaiting_picks` (un pick e
+  `invalid_pick`: corectezi `picks-<data>.json`) → `awaiting_votes` →
+  `decided`. Doar la `decided` prezinți decizia și biletul sigur ca finale.
 - `confirmed`: majoritatea votanților dă peste pragul cotei (1/cotă) **și**
   probabilitatea finală, **mediana** dintre noi și ei, rămâne peste prag. Pe ea
   se recalculează EV-ul; dacă mediana cade sub prag, verdictul e `half_stake`.
