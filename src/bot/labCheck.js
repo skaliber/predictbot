@@ -20,6 +20,7 @@
  * id → nume, nu lista ligilor acoperite. Acoperirea vine mereu din /lab/models;
  * o ligă din /lab/models lipsă din dicționar e raportată în `unmapped_leagues`.
  */
+import { mdCell } from '../lib/matchInfo.js';
 
 /** league_id Lab → `league_name` din /matches. Doar traducere, nu acoperire. */
 export const LAB_LEAGUE_NAMES = {
@@ -34,7 +35,8 @@ export const LAB_TTL_MS = 60 * 60 * 1000;
 export const FROZEN_TTL_MS = 6 * 60 * 60 * 1000;
 export const AFTER_START_TTL_MS = 5 * 60 * 1000;
 
-const r3 = (x) => (x === null ? null : Math.round(x * 1000) / 1000);
+// 3 zecimale; sub 0.001 două cifre semnificative, ca un interval mic să nu devină „0 [0, 0]".
+const r3 = (x) => (x === null ? null : Math.abs(x) >= 0.001 || x === 0 ? Math.round(x * 1000) / 1000 : Number(x.toPrecision(2)));
 const num = (x) => (Number.isFinite(Number(x)) && x !== null && x !== '' ? Number(x) : null);
 const data = (x) => (x && typeof x === 'object' && 'data' in x && !('models' in x) ? x.data : x);
 
@@ -105,9 +107,12 @@ export function deltaVerdict(ref) {
   if (!ref || typeof ref !== 'object') return { verdict: 'fără date', delta: null, ci: null };
   const delta = num(ref.delta_log_loss ?? ref.delta ?? ref['Δ Log Loss']);
   const ciRaw = ref.ci ?? ref.delta_ci ?? ref.delta_log_loss_ci ?? ref['Δ Log Loss CI'];
-  const ci = Array.isArray(ciRaw) && ciRaw.length === 2 && ciRaw.every((x) => num(x) !== null) ? ciRaw.map(Number) : null;
+  // Un interval inversat ([sus, jos]) se ordonează; „mai bun" se judecă pe capătul de sus.
+  const ci = Array.isArray(ciRaw) && ciRaw.length === 2 && ciRaw.every((x) => num(x) !== null) ? ciRaw.map(Number).sort((a, b) => a - b) : null;
   // Forma `references.*` cu n > 0 n-a fost încă văzută în producție (10 dec 2026: n = 0,
   // referințe null). Un obiect fără niciun câmp recunoscut e semnalat, nu tratat ca „fără interval".
+  const known = ['delta_log_loss', 'delta', 'Δ Log Loss', 'ci', 'delta_ci', 'delta_log_loss_ci', 'Δ Log Loss CI'].some((k) => k in ref);
+  if (delta === null && !ci && known) return { verdict: 'fără date', delta: null, ci: null };
   if (delta === null && !ci) return { verdict: 'format necunoscut', delta: null, ci: null, format_warning: Object.keys(ref).slice(0, 8) };
   // Un verdict din API fără interval nu se preia: „mai bun" cere tot intervalul sub 0.
   if (!ci) return { verdict: 'fără interval', delta: r3(delta), ci: null };
@@ -118,7 +123,9 @@ export function deltaVerdict(ref) {
 /** Rezumatul din /lab/models/{id}/evaluation: n și Δ log loss față de piață / ML 1X2 / ansamblu. */
 export function evaluationSummary(resp) {
   const r = data(resp);
-  if (!r || r.available === false) return { n: null, few_matches: true, market: deltaVerdict(null), ml1x2: deltaVerdict(null), ensemble: deltaVerdict(null) };
+  if (!r || r.available === false) {
+    return { n: null, few_matches: true, reason: r ? (r.reason ?? 'unavailable') : 'no_data', market: deltaVerdict(null), ml1x2: deltaVerdict(null), ensemble: deltaVerdict(null) };
+  }
   const e = r.evaluation ?? {};
   const refs = e.references ?? {};
   return {
@@ -164,7 +171,7 @@ export function createLabClient({ fetchModels, fetchMatchLab, fetchEvaluation, n
     if (leagueId === null) return { covered: false, available: true, reason: 'league_not_covered', notice: ms.notice, models: [] };
     const hit = matchCache.get(slug);
     // Și din cache, doar modelele încă active: unul suspendat între timp dispare.
-    const stillActive = (v) => { const ids = new Set(ms.models.map((m) => String(m.id))); return { ...v, models: v.models.filter((m) => ids.has(String(m.model_id))) }; };
+    const stillActive = (v) => { const ids = new Set(ms.models.map((m) => String(m.id))); const models = v.models.filter((m) => ids.has(String(m.model_id))); return { ...v, models, reason: v.available && !models.length ? 'no_models' : v.reason }; };
     if (hit && hit.until > now()) return stillActive(hit.value);
     let value;
     try {
@@ -181,20 +188,22 @@ export function createLabClient({ fetchModels, fetchMatchLab, fetchEvaluation, n
     const t = now();
     const kickoff = Date.parse(match?.kickoff ?? '');
     const frozen = value.models.length > 0 && value.models.every((m) => m.frozen);
-    const until = Number.isFinite(kickoff) && kickoff > t ? Math.min(t + ttlMs, kickoff)
-      : frozen ? t + FROZEN_TTL_MS : t + Math.min(ttlMs, AFTER_START_TTL_MS);
+    // Fără oră de start cunoscută: TTL obișnuit (1 h), niciodată cel de 6 h.
+    const until = !Number.isFinite(kickoff) ? t + ttlMs
+      : kickoff > t ? Math.min(t + ttlMs, kickoff)
+        : frozen ? t + FROZEN_TTL_MS : t + Math.min(ttlMs, AFTER_START_TTL_MS);
     matchCache.set(slug, { value, until });
     return value;
   }
 
   async function evaluation(modelId) {
-    const hit = evalCache.get(modelId);
+    const hit = evalCache.get(String(modelId));
     if (hit && hit.until > now()) return hit.value;
     let value;
     try { value = evaluationSummary(await fetchEvaluation(modelId)); } catch (e) {
       value = { ...evaluationSummary(null), reason: notFound(e) ? 'model_not_found' : errText(e) };
     }
-    evalCache.set(modelId, { value, until: now() + ttlMs });
+    evalCache.set(String(modelId), { value, until: now() + ttlMs });
     return value;
   }
 
@@ -224,9 +233,10 @@ export function labMarkdown(lab, evals = {}) {
     const ev = evals[m.model_id];
     const d = ev?.market;
     const dCell = !ev ? '—' : ev.reason ? `fără date (${ev.reason})`
+      : d?.format_warning ? `format necunoscut (${d.format_warning.join(', ')}) (n=${ev.n ?? '?'})`
       : ev.n ? `${d.delta ?? '—'}${d.ci ? ` [${d.ci[0]}, ${d.ci[1]}]` : ''} → ${d.verdict} (n=${ev.n}${ev.few_matches ? ', puține meciuri' : ''})`
         : 'încă fără meciuri decontate';
-    L.push(`| ${m.algorithm ?? `#${m.model_id}`} | ${pc(m.p1)} | ${pc(m.px)} | ${pc(m.p2)} | ${pc(m.p1x)} | ${pc(m.p12)} | ${pc(m.px2)} | ${m.issued_at ? m.issued_at.slice(0, 16).replace('T', ' ') + 'Z' : '—'} | ${m.frozen ? 'da' : 'nu'} | ${dCell} |`);
+    L.push(`| ${mdCell(m.algorithm ?? `#${m.model_id}`)} | ${pc(m.p1)} | ${pc(m.px)} | ${pc(m.p2)} | ${pc(m.p1x)} | ${pc(m.p12)} | ${pc(m.px2)} | ${m.issued_at ? m.issued_at.slice(0, 16).replace('T', ' ') + 'Z' : '—'} | ${m.frozen ? 'da' : 'nu'} | ${mdCell(dCell)} |`);
   }
   return notice();
 }

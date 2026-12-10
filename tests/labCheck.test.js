@@ -275,3 +275,42 @@ test('review 4: excepție null din fetcher nu crapă clientul', async () => {
   assert.deepEqual([r.available, r.reason], [false, 'error: necunoscută']);
   assert.equal((await client.evaluation(1)).reason, 'error: necunoscută');
 });
+
+test('review 5: fără oră de start → TTL 1 h chiar dacă e înghețat; /evaluation available:false are motiv', async () => {
+  const frozen = { ...MATCH_LAB, models: MATCH_LAB.models.map((p) => ({ ...p, frozen: true })) };
+  const { client, calls, advance } = fakeApi({ matchLab: frozen });
+  const noKick = { ...EKS, kickoff: null };
+  await client.forMatch('k', noKick);
+  advance(61 * 60 * 1000);
+  await client.forMatch('k', noKick);
+  assert.equal(calls.match, 2);
+  const e = evaluationSummary({ data: { available: false, reason: 'feed_off' } });
+  assert.equal(e.reason, 'feed_off');
+  assert.match(labMarkdown({ covered: true, available: true, models: [normalizeMatchLab(MATCH_LAB, activeLabModels(MODELS)).models[0]] }, { 1: e }), /fără date \(feed_off\)/);
+});
+
+test('review 5: interval mic nu devine 0, interval inversat ordonat, câmpuri goale = „fără date", | scăpat', () => {
+  const small = deltaVerdict({ delta_log_loss: -0.0002, ci: [-0.0004, -0.0001] });
+  assert.deepEqual([small.delta, small.ci], [-0.0002, [-0.0004, -0.0001]]);
+  assert.equal(deltaVerdict({ delta_log_loss: -0.02, ci: [0.01, -0.05] }).verdict, 'neconcludent (intervalul trece prin 0)');
+  assert.equal(deltaVerdict({ delta_log_loss: null, ci: null }).verdict, 'fără date');
+  const m = { ...normalizeMatchLab(MATCH_LAB, activeLabModels(MODELS)).models[0], algorithm: 'x|y' };
+  const row = labMarkdown({ covered: true, available: true, models: [m] }).split('\n').find((l) => l.startsWith('| x'));
+  assert.equal(row.split(/(?<!\\)\|/).length - 2, 10, row);
+  const fw = labMarkdown({ covered: true, available: true, models: [m] }, { [m.model_id]: { n: 30, market: deltaVerdict({ lo: 1 }) } });
+  assert.match(fw, /format necunoscut \(lo\)/);
+});
+
+test('review 5: un cache filtrat la zero modele dă reason no_models', async () => {
+  const frozen = { ...MATCH_LAB, models: MATCH_LAB.models.map((p) => ({ ...p, frozen: true })) };
+  let models = MODELS;
+  let t = Date.parse('2026-12-10T12:00:00Z');
+  const client = createLabClient({ fetchModels: async () => models, fetchMatchLab: async () => frozen, fetchEvaluation: async () => ({}), now: () => t });
+  const started = { ...EKS, kickoff: '2026-12-10T11:00:00Z' };
+  assert.equal((await client.forMatch('z', started)).models.length, 3);
+  // Cele trei modele cu predicții sunt suspendate; liga rămâne acoperită printr-un model nou, fără predicție.
+  models = { ...MODELS, models: [...MODELS.models.filter((m) => m.league_id !== 128), model(99, 128, 'naive_bayes')] };
+  t += 61 * 60 * 1000;
+  const r = await client.forMatch('z', started);
+  assert.deepEqual([r.models.length, r.reason], [0, 'no_models']);
+});

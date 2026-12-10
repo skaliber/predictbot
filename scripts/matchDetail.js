@@ -164,6 +164,8 @@ function crossLeagueGap(g, league) {
 const out = { generated_at: new Date().toISOString(), matches: {} };
 const lab = args['no-lab'] ? null : createLabClient({ fetchModels: getLabModels, fetchMatchLab: getMatchLab, fetchEvaluation: getLabModelEvaluation });
 const labEvals = {};
+// Instantaneul /lab/models de la începutul rulării: rezumatul din JSON nu se schimbă la mijloc.
+const labModels = lab ? await lab.models() : null;
 for (const [i, slug] of slugs.entries()) {
   process.stderr.write(`matchDetail: ${i + 1}/${slugs.length} ${slug}\n`);
   const c = all.find((x) => x.slug === slug);
@@ -186,7 +188,7 @@ for (const [i, slug] of slugs.entries()) {
   }
 }
 if (lab) {
-  const ms = await lab.models();
+  const ms = labModels;
   out.lab = { available: ms.available, reason: ms.reason, notice: ms.notice, active_models: ms.models.length, unmapped_leagues: unmappedLeagues(ms.models) };
 }
 out.granular_needs_fallback = Object.values(out.matches).filter((d) => d.granular_needs_fallback).map((d) => d.slug);
