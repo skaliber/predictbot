@@ -132,14 +132,14 @@ export function decideMatch(c, { onSlip = new Set(), inSieve = new Set(), verifi
   let decision;
   if (onSlip.has(c.slug)) decision = 'pe bilet';
   else if (inSieve.has(c.slug)) decision = 'în sită';
-  else if (c.excluded) decision = 'exclus';
   else if (verify && !v) decision = 'de verificat';
+  else if (c.excluded) decision = 'exclus';
   else if (verify) decision = 'respins după verificare';
   else decision = 'respins pe reguli';
   if (v) {
     if (v.verdict) reasons.push(`a doua opinie: ${v.verdict}`);
     for (const x of (v.contra ?? []).slice(0, 2)) reasons.push(`contra: ${x}`);
-  } else if (verify && (!c.excluded || onSlip.has(c.slug) || inSieve.has(c.slug))) {
+  } else if (verify) {
     reasons.push(`NEVERIFICAT încă în presă / lot${why ? ` (${why})` : ''} — obligatoriu înainte de răspuns`);
   } else if (!c.excluded) {
     reasons.push('sub pragurile de verificare: respins pe date, fără presă');

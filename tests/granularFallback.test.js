@@ -250,6 +250,9 @@ test('squadInfo: Atlético / Next Gen / sufix numeric = echipa B, doar după num
   const { squadInfo } = await import('../src/bot/granularFallback.js');
   assert.deepEqual(squadInfo('Sevilla Atlético'), { base: 'sevilla', marks: 'b' });
   assert.deepEqual(squadInfo('Atlético Madrid').marks, '');
+  assert.deepEqual(squadInfo('Club Atlético Tigre').marks, '');
+  assert.deepEqual(squadInfo('Real Atlético Garcilaso').marks, '');
+  assert.deepEqual(squadInfo('Club Atletico Tucuman').marks, '');
   assert.deepEqual(squadInfo('Juventus Next Gen'), { base: 'juventus', marks: 'b' });
   assert.deepEqual(squadInfo('Zenit-2').marks, 'b');
   assert.deepEqual(squadInfo('Schalke 04').marks, '');

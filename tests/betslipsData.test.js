@@ -343,3 +343,23 @@ test('analyseMatch: 1X2 fără cote → NO_ODDS downgrade, nu SAFE', async () =>
   assert.equal(sev(onex2, 'NO_ODDS'), 'downgrade');
   assert.notEqual(onex2.tier, 'SAFE');
 });
+
+test('analyseMatch: rezumat lipsă, dar fișa are linia 2.5 utilizabilă → nu exclude', async () => {
+  const row = { line: 2.5, shrunk_pct: 80, avg_pct: 85, sample_size: 20, hits: 17, home_pct: 80, away_pct: 90,
+    sample_matches: { home: 10, away: 10 }, league_baseline_pct: 52, shrink_prior_strength: 60 };
+  const r = await withFetch(() => analyseMatch(listing, { simulations: 500, personalityId: 'statisticianul' }),
+    fakeApi({ granular: { over_under_btts: { over: [row] } } }));
+  assert.equal(r.pick.selection, 'Over 2.5');
+  assert.ok(!r.flags.some((f) => f.severity === 'exclude'), r.flags.map((f) => `${f.code}:${f.severity}`).join(','));
+});
+
+test('analyseMatch: linie sub 50% pe eșantion mic → fără GRANULAR_LINE_AGAINST', async () => {
+  const row = { line: 2.5, shrunk_pct: 45, avg_pct: 45, sample_size: 4, hits: 2, home_pct: 40, away_pct: 50,
+    sample_matches: { home: 2, away: 2 }, league_baseline_pct: 48, shrink_prior_strength: 60 };
+  const granular = { over_under_btts: { over: [row] },
+    prediction_summary: { markets: [{ market: 'over_2_5', value_pct: 45, shrunk_pct: 45, league_baseline_pct: 48, sample_size: 4, sample_matches: { home: 2, away: 2 } }] } };
+  const r = await withFetch(() => analyseMatch(listing, { simulations: 500, personalityId: 'statisticianul' }),
+    fakeApi({ granular }));
+  assert.ok(!r.flags.some((f) => f.code === 'GRANULAR_LINE_AGAINST'));
+  assert.equal(r.flags.find((f) => f.code === 'GRANULAR_SMALL_SAMPLE')?.severity, 'downgrade');
+});

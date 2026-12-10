@@ -8,7 +8,7 @@ import { runBot } from './botLogic.js';
 import { sieveScore, rankSlate, slipProbability } from './sieve.js';
 import { devig } from '../betting/odds.js';
 import log from '../lib/log.js';
-import { granularSheet, granularCheck } from './granularSheet.js';
+import { granularSheet, granularCheck, CHECK } from './granularSheet.js';
 import {
   classifyFallback, formSummary, formVeto, competitionFilter,
   consensusVsMarket, isSingleSource, granularMarkets, granularFreq, GRANULAR_KEYS, marketRealityCheck, tierFor, safetyScore, flag,
@@ -16,18 +16,20 @@ import {
 
 const SIDE_OF = { '1': 'home', X: 'draw', '2': 'away' };
 
+// Fără granular utilizabil (nici în rezumat, nici în fișa completă), un pick pe
+// goluri e exclus: nu intră pe biletele motorului. Meciul rămâne în sită (sita e pe 1X2).
+export const UNUSABLE_GRANULAR = new Set(['NO_GRANULAR', 'NO_GRANULAR_FOR_MARKET', 'GRANULAR_ONE_SIDED']);
+
 /**
- * De ce granular nu confirmă pick-ul de goluri. Efectul e același (downgrade),
- * dar motivul trebuie să fie adevărat:
+ * De ce granular nu confirmă pick-ul de goluri. Primele trei sunt „fără granular
+ * utilizabil” (exclude, dacă nici fișa completă n-are linia), restul downgrade;
+ * motivul trebuie să fie adevărat:
  *  - NO_GRANULAR / NO_GRANULAR_FOR_MARKET — piața chiar lipsește;
  *  - GRANULAR_ONE_SIDED — rândul vine din meciurile unei singure echipe;
  *  - GRANULAR_SMALL_SAMPLE — n < 10 (granularMarkets îl ignoră, oricât s-ar abate);
  *  - GRANULAR_NO_BASELINE — fără media ligii, abaterea nu se poate măsura;
  *  - GRANULAR_NEUTRAL — frecvența e la sub 10pp de media ligii.
  */
-// Fără granular utilizabil, un pick pe goluri nu intră nici în sită, nici în bilete.
-export const UNUSABLE_GRANULAR = new Set(['NO_GRANULAR', 'NO_GRANULAR_FOR_MARKET', 'GRANULAR_ONE_SIDED']);
-
 export function granularUnconfirmed(granular, market, altMarkets = []) {
   const row = (granular?.prediction_summary?.markets ?? []).find((m) => GRANULAR_KEYS[m?.market]?.market === market);
   const freq = row ? granularFreq(row) : null;
@@ -201,25 +203,36 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
   const aligned = altMarkets.find((m) => m.selection === analysis.selection);
   if (analysis.market && analysis.market !== '1x2') {
     if (granularError) {
-      // deja semnalat ca GRANULAR_FETCH_FAILED (downgrade) — nu dublăm penalizarea
+      // deja semnalat ca GRANULAR_FETCH_FAILED (exclude) — nu dublăm
     } else {
       const contra = !aligned ? altMarkets.find((m) => m.market === analysis.market) : null;
       if (contra) {
         flags.push(flag('GRANULAR_CONTRADICTS', 'downgrade',
           `granular-stats indică „${contra.selection}" (${contra.granular_pct}% vs baseline ${contra.league_baseline_pct}%), ` +
           `nu „${analysis.selection}".`, contra));
-      } else if (!aligned) {
-        const f = granularUnconfirmed(granular, analysis.market, altMarkets);
-        flags.push(flag(f.code, UNUSABLE_GRANULAR.has(f.code) ? 'exclude' : 'downgrade', f.message, f.data));
       }
-      // Linia pick-ului din fișa completă vs estimarea noastră: granularul sub
-      // 50% când noi suntem peste scoate pick-ul; cu ≥15pp sub îl coboară.
+      // Fișa completă (toate secțiunile, nu doar prediction_summary): linia
+      // pick-ului e utilizabilă dacă există, e pe ambele echipe și are n ≥ 10.
       const sheet = granular ? granularSheet(granular, { home: match?.home_team, away: match?.away_team }) : null;
-      if (sheet?.goals_usable && Number.isFinite(analysis.confidence)) {
-        const ck = granularCheck(sheet, { selection: analysis.selection, prob: analysis.confidence / 100 });
+      const ck = sheet?.ok && Number.isFinite(analysis.confidence)
+        ? granularCheck(sheet, { selection: analysis.selection, prob: analysis.confidence / 100 }) : null;
+      const line = ck?.entry;
+      const lineUsable = Boolean(line && !line.one_sided && (line.n ?? 0) >= CHECK.minN);
+      if (!contra && !aligned) {
+        const f = granularUnconfirmed(granular, analysis.market, altMarkets);
+        // Exclude doar dacă nici fișa completă n-are linia utilizabilă
+        // (prediction_summary poate lipsi când over_under_btts există).
+        flags.push(flag(f.code, UNUSABLE_GRANULAR.has(f.code) && !lineUsable ? 'exclude' : 'downgrade', f.message, f.data));
+      }
+      // Linia sub 50% când noi suntem peste scoate pick-ul — doar pe o linie
+      // calibrată, cu eșantion suficient și fără confirmare din rezumat;
+      // altfel (brut / confirmat) doar coboară. Cu ≥15pp sub: downgrade.
+      if (lineUsable) {
+        const data = { entry: line, gap_pp: ck.gap_pp };
         for (const x of ck.signals) {
-          if (x.code === 'GRANULAR_LINE_AGAINST') flags.push(flag(x.code, 'exclude', x.message, { entry: ck.entry, gap_pp: ck.gap_pp }));
-          else if (x.code === 'GRANULAR_LINE_LOWER') flags.push(flag(x.code, 'downgrade', x.message, { entry: ck.entry, gap_pp: ck.gap_pp }));
+          if (x.code === 'GRANULAR_LINE_AGAINST') {
+            flags.push(flag(x.code, line.calibrated && !aligned ? 'exclude' : 'downgrade', x.message, data));
+          } else if (x.code === 'GRANULAR_LINE_LOWER') flags.push(flag(x.code, 'downgrade', x.message, data));
         }
       }
     }

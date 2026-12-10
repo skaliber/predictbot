@@ -337,7 +337,8 @@ export function granularCheck(sheet, { selection, prob }) {
     const gap = r1(e.freq_pct - ours);
     out.gap_pp = gap;
     if (e.freq_pct < 50 && ours >= 50) {
-      sig('GRANULAR_LINE_AGAINST', 'downgrade', `granular dă „${key}" sub 50% (${e.freq_pct}%) față de estimarea noastră ${r1(ours)}%`);
+      // Ca în motor: exclude doar pe linie calibrată cu n ≥ 10; brut / eșantion mic doar coboară.
+      sig('GRANULAR_LINE_AGAINST', e.calibrated && (e.n ?? 0) >= CHECK.minN ? 'exclude' : 'downgrade', `granular dă „${key}" sub 50% (${e.freq_pct}%) față de estimarea noastră ${r1(ours)}%`);
     } else if (gap <= -CHECK.gapPp) {
       sig('GRANULAR_LINE_LOWER', 'downgrade', `granular dă „${key}" cu ${-gap}pp sub estimarea noastră (${e.freq_pct}% vs ${r1(ours)}%)`);
     } else if (gap >= CHECK.gapPp) {

@@ -172,7 +172,8 @@ const report = {
 };
 // Sita, legurile și rezervele se verifică întotdeauna, chiar dacă motorul le-a exclus.
 report.verify_mandatory = mandatoryVerifySlugs({ sieve: report.sieve, slips: report.slips, reserves: build.reserves });
-report.verify_list = mergeVerifyList(verifyList(report.candidates), report.verify_mandatory);
+// Și excluse: un favorit ≥60% cu pick-ul de model exclus (ex. goluri fără granular) se verifică.
+report.verify_list = mergeVerifyList(verifyList([...report.candidates, ...report.excluded]), report.verify_mandatory);
 report.decisions = decideAll(report);
 report.decision_summary = decisionSummary(report.decisions);
 

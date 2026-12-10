@@ -401,25 +401,8 @@ export function reconcile(picks, rawVotes, { dossier = null, minVotes = 3 } = {}
   return { rows, panel_suggestions: panelSuggestions };
 }
 
-/**
- * Pârghia „sigur": buildere de 2–3 leguri cu șansă mare (≥ 80% implicit),
- * validate de panel. Cerința utilizatorului (10 dec 2026): un pariu sigur se
- * propune chiar la cota 1.20 și chiar dacă marja casei îl duce sub zero.
- * Biletul din 9 dec (Kolos Sub 3.5 @1.33, Slovan Sub 4.5 @1.21, LASK Peste 1.5
- * @1.15, PSV Peste 1.5 @1.15, toate peste 80%) a intrat.
- *
- * Deci: nu se exclude nimic pentru marjă sau cotă mică. EV-ul se calculează și
- * se arată onest (`margin_note`), ca informație, nu ca filtru. Valoarea are
- * prioritate în prezentare; sigurele au secțiunea lor.
- *
- * Compunere: câte un leg per meci (cel mai sigur), legurile ordonate după
- * șansă, împărțite în buildere de `legsPerBuilder`. Un rest de un singur leg
- * nu face builder: e raportat în `leftover`.
- *
- * @param {{ slug, selection, prob, odds, label? }[]} legs  prob = fracție, deja împăcată cu panelul
- */
 /** Selecție pe goluri (linii, BTTS, totaluri pe echipă) — are nevoie de granular. */
-export const isGoalsSelection = (sel) => /\b(over|under|btts|peste|sub|gg|ng)\b/i.test(String(sel ?? ''));
+export const isGoalsSelection = (sel) => /\b(over|under|btts|peste|sub|gg|ng)\b|\b[ou]\s?\d+\.5\b/i.test(String(sel ?? ''));
 
 /**
  * Un leg pe goluri intră în builderele sigure doar dacă meciul are granular
@@ -439,6 +422,23 @@ export function granularGate(legs, detail) {
   return { kept, dropped, unchecked: false };
 }
 
+/**
+ * Pârghia „sigur": buildere de 2–3 leguri cu șansă mare (≥ 80% implicit),
+ * validate de panel. Cerința utilizatorului (10 dec 2026): un pariu sigur se
+ * propune chiar la cota 1.20 și chiar dacă marja casei îl duce sub zero.
+ * Biletul din 9 dec (Kolos Sub 3.5 @1.33, Slovan Sub 4.5 @1.21, LASK Peste 1.5
+ * @1.15, PSV Peste 1.5 @1.15, toate peste 80%) a intrat.
+ *
+ * Deci: nu se exclude nimic pentru marjă sau cotă mică. EV-ul se calculează și
+ * se arată onest (`margin_note`), ca informație, nu ca filtru. Valoarea are
+ * prioritate în prezentare; sigurele au secțiunea lor.
+ *
+ * Compunere: câte un leg per meci (cel mai sigur), legurile ordonate după
+ * șansă, împărțite în buildere de `legsPerBuilder`. Un rest de un singur leg
+ * nu face builder: e raportat în `leftover`.
+ *
+ * @param {{ slug, selection, prob, odds, label? }[]} legs  prob = fracție, deja împăcată cu panelul
+ */
 export function buildSafeBuilders(legs, {
   minLegProb = 0.8, legsPerBuilder = 3, minLegsPerBuilder = 2, maxBuilders = 3,
 } = {}) {

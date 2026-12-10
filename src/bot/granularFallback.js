@@ -45,8 +45,9 @@ export function squadInfo(name) {
   for (const [i, x] of t.entries()) {
     if (/^u\d{2}$/.test(x)) marks.push(x);
     else if (SQUAD_CLASS[x]) marks.push(SQUAD_CLASS[x]);
-    // „Sevilla Atlético" = echipa B; „Atlético Madrid" nu (e primul cuvânt).
-    else if (x === 'atletico' && i > 0) marks.push('b');
+    // „Sevilla Atlético" = echipa B; „Atlético Madrid", „Club Atlético Tigre",
+    // „Real Atlético Garcilaso" nu: doar ultimul cuvânt, după numele clubului.
+    else if (x === 'atletico' && i > 0 && i === t.length - 1 && !['club', 'real', 'ca'].includes(t[i - 1])) marks.push('b');
     // „Juventus Next Gen"
     else if (x === 'next' && t[i + 1] === 'gen') marks.push('b');
     else if (x === 'gen' && t[i - 1] === 'next') continue;

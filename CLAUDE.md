@@ -233,7 +233,8 @@ ale fiecărei echipe, în forma răspunsului PredictCamp. Extragerea se
 folosește doar dacă echipele și data se potrivesc cu meciul nostru.
 `GRANULAR_NEUTRAL` înseamnă că frecvența e la media ligii, nu că lipsesc
 datele. Un pick pe goluri **fără granular utilizabil** (lipsă, unilateral,
-eroare) sau cu linia sub 50% în fișă e `exclude` în motor. În builderele
+eroare, nici în rezumat, nici în fișa completă) sau cu linia calibrată sub 50%
+(n ≥ 10) e `exclude` în motor. În builderele
 sigure, `reviewPanel --detail=<matchDetail.json>` lasă un leg pe goluri doar
 cu `granular_source` predictcamp sau scores24. `verify_list` include și
 favoriții ≥60% excluși de motor.

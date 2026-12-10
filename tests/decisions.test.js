@@ -171,3 +171,12 @@ test('sita: un meci exclus de motor dar #1 în sită se verifică și apare „�
   assert.equal(row.verify, true);
   assert.ok(row.reasons.some((r) => /NEVERIFICAT/.test(r)));
 });
+
+test('decideMatch: favorit ≥60% exclus de motor → „de verificat", cu NEVERIFICAT', () => {
+  const c = { ...cand('ex', [0.72, 0.18, 0.1], null, { pick: { market: 'over_under', selection: 'Over 2.5', prob_pct: 70 } }),
+    excluded: true, tier: 'EXCLUDED', flags: [{ code: 'NO_GRANULAR', severity: 'exclude', message: 'x' }] };
+  const [row] = decideAll({ candidates: [], excluded: [c], verify_mandatory: [] });
+  assert.equal(row.verify, true);
+  assert.equal(row.decision, 'de verificat');
+  assert.ok(row.reasons.some((r) => /NEVERIFICAT/.test(r)));
+});

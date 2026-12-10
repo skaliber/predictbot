@@ -833,6 +833,7 @@ test('granularGate: legurile pe goluri fără granular utilizabil nu intră în 
   const { granularGate, isGoalsSelection } = await import('../src/bot/reviewPanel.js');
   assert.ok(isGoalsSelection('Over 1.5') && isGoalsSelection('BTTS Yes') && isGoalsSelection('Home Under 2.5'));
   assert.ok(!isGoalsSelection('1') && !isGoalsSelection('1X'));
+  assert.ok(isGoalsSelection('O2.5') && isGoalsSelection('U 3.5'));
   const legs = [
     { slug: 'a', selection: '1', prob: 0.85, odds: 1.2 },
     { slug: 'b', selection: 'Over 1.5', prob: 0.86, odds: 1.2 },

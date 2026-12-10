@@ -183,7 +183,8 @@ Motorul citește doar Peste 2.5 și BTTS. Fișa citește tot răspunsul
    În prima tabelă, o piață marcată `⚠️ unilateral` vine dintr-o singură
    echipă: nu o cita ca frecvență pe meci.
 5. **Pick-ul motorului vs linia lui** (`granular_check`):
-   - `LINE_AGAINST`: granularul e sub 50% când noi suntem peste. Downgrade.
+   - `LINE_AGAINST`: granularul e sub 50% când noi suntem peste. Exclude pe o
+     linie calibrată cu n ≥ 10 (și în motor), altfel downgrade.
    - `LINE_LOWER`: granularul e cu ≥15pp sub estimarea noastră. Downgrade.
    - `LINE_AGREES`: apropiate. Spune „consistent cu tendința", nu „validat".
    - `ONE_SIDED`: linie dintr-o singură echipă, nu contează.
@@ -305,7 +306,7 @@ Flag-urile care cer **comentariu explicit în răspuns**:
 - `SOURCE_FAILED` — o cerere PredictCamp a eșuat (lista în `meta.failed`). Nu e
   „lipsă de date": spune ce sursă a picat. Dacă a picat `/matches/{slug}`, cotele
   vin din lista /matches. `GRANULAR_FETCH_FAILED` — la fel pentru granular-stats
-  (notă pe 1X2, `downgrade` pe goluri).
+  (notă pe 1X2, `exclude` pe goluri).
 - `POOR_FORM_PICK` — „favoritul" are 0-1 victorii în ultimele 5. Consensul de
   model nu compensează. (Cazul Liverpool: D-D-L-D-L, pierdut acasă cu Forest.)
 - `CONSENSUS_VS_MARKET` — ensemble 100% contrazis de cotele de-vigate. Poate fi
@@ -329,13 +330,18 @@ Flag-urile care cer **comentariu explicit în răspuns**:
   ambele cifre: „modelul dă Over 2.5 79%; granularul 55.5% e la media ligii".
 - **Fără granular utilizabil → exclude.** `NO_GRANULAR`, `NO_GRANULAR_FOR_MARKET`,
   `GRANULAR_ONE_SIDED` (rândul vine dintr-o singură echipă) și
-  `GRANULAR_FETCH_FAILED` pe un pick de goluri au `severity: exclude`: pick-ul
-  nu intră în sită și nici pe biletele motorului. Dacă rezerva scores24 îl
+  `GRANULAR_FETCH_FAILED` pe un pick de goluri au `severity: exclude`, dar
+  doar dacă nici fișa completă (`over_under_btts`) n-are linia pe ambele echipe
+  cu n ≥ 10 (altfel rămân downgrade). Pick-ul exclus nu intră pe biletele
+  motorului; meciul rămâne în sită, care e pe 1X2. Un favorit ≥60% al unui
+  meci exclus rămâne în `verify_list` („de verificat"). Dacă rezerva scores24 îl
   face utilizabil în `matchDetail`, poate intra doar prin `picks-<data>.json`
   și panel.
-- `GRANULAR_LINE_AGAINST` (exclude) / `GRANULAR_LINE_LOWER` (downgrade) — fișa
-  completă are linia pick-ului sub 50%, respectiv cu ≥15pp sub estimarea
-  modelului. Același calcul ca `granular_check` din `matchDetail`.
+- `GRANULAR_LINE_AGAINST` / `GRANULAR_LINE_LOWER` (downgrade) — fișa completă
+  are linia pick-ului sub 50%, respectiv cu ≥15pp sub estimarea modelului.
+  `LINE_AGAINST` exclude doar pe o linie calibrată, cu n ≥ 10, pe ambele echipe
+  și fără confirmare din rezumat (`aligned`); altfel e downgrade. Același
+  calcul ca `granular_check` din `matchDetail`.
   Motorul judecă granularul pe frecvența **corectată** (`shrunk_pct`, brutul
   `value_pct` doar ca rezervă) — aceeași cifră ca în `matchDetail`.
 
