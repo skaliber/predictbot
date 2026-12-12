@@ -226,4 +226,69 @@ export function mergePicks(existing, council) {
   return out;
 }
 
-export default { stripOdds, teamSlug, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, mergePicks };
+/**
+ * Lista scurtă (12 dec 2026, cerința utilizatorului): consiliul propune zeci de
+ * candidați, dar la panel și în buildere merg cel mult `top` (implicit 6), bine
+ * verificați. Reguli:
+ * - doar acord unanim (`minSupport`, implicit 3/3), șansă ≥ `minProb`, cotă reală ≥ `minOdds`
+ *   (un leg la 1.02 nu aduce nimic);
+ * - un singur pick pe meci; pe un meci cu pick de rezultat eligibil, rezultatul are prioritate;
+ * - plafon pe tip (`caps`): altfel lista devine iar „Sub 4.5 peste tot";
+ * - ligile cu date complete (presă, loturi, granular pe sezoane) primesc `majorBonus` la sortare.
+ */
+export const SHORTLIST = { top: 6, reserves: 2, minSupport: 3, minProb: 0.78, minOdds: 1.15, majorBonus: 0.02,
+  caps: { result: 3, under: 2, over: 2, other: 1 } };
+export const MAJOR_LEAGUE_PREFIXES = ['premier-league-', 'laliga-', 'bundesliga-', 'serie-a-', 'ligue-1-', 'eredivisie-',
+  'primeira-liga-', 'super-lig-', 'first-division-a-', 'championship-', 'liga-i-', 'scottish-premiership-', 'super-league-'];
+
+export function pickClass(sel) {
+  const s = String(sel);
+  if (/^([1X2]|1X|X2|12|DNB [12]|AH [12] [+-][\d.]+)$/.test(s)) return 'result';
+  if (/^Corners|^Cards/.test(s)) return 'other';
+  if (/(^|\s)Under\s/.test(s) || s === 'BTTS No') return 'under';
+  if (/(^|\s)Over\s/.test(s) || s === 'BTTS Yes') return 'over';
+  return 'other';
+}
+
+export function isMajorLeague(slug) {
+  return MAJOR_LEAGUE_PREFIXES.some((p) => String(slug).startsWith(p));
+}
+
+export function shortlistCouncil(picks, opts = {}) {
+  const o = { ...SHORTLIST, ...opts, caps: { ...SHORTLIST.caps, ...(opts.caps ?? {}) } };
+  const why = [];
+  const eligible = [];
+  for (const p of picks ?? []) {
+    const reasons = [];
+    if ((p.council_support ?? 0) < o.minSupport) reasons.push(`consiliu ${p.council_support ?? 0}/3 < ${o.minSupport}/3`);
+    if (!(p.prob >= o.minProb)) reasons.push(`șansă ${Math.round((p.prob ?? 0) * 100)}% < ${Math.round(o.minProb * 100)}%`);
+    if (!(p.odds >= o.minOdds)) reasons.push(p.odds > 1 ? `cotă ${p.odds} < ${o.minOdds}` : 'fără cotă reală');
+    if (reasons.length) why.push({ slug: p.slug, selection: p.selection, reason: reasons.join('; ') });
+    else eligible.push({ ...p, class: pickClass(p.selection), score: p.prob + (isMajorLeague(p.slug) ? o.majorBonus : 0) });
+  }
+  // Un pick pe meci: rezultatul eligibil întâi, apoi cel mai sigur.
+  const bySlug = new Map();
+  for (const p of eligible) bySlug.set(p.slug, [...(bySlug.get(p.slug) ?? []), p]);
+  const perMatch = [];
+  for (const list of bySlug.values()) {
+    list.sort((a, b) => Number(b.class === 'result') - Number(a.class === 'result') || b.prob - a.prob);
+    perMatch.push(list[0]);
+    for (const x of list.slice(1)) why.push({ slug: x.slug, selection: x.selection, reason: `un pick pe meci: rămâne ${list[0].selection}` });
+  }
+  perMatch.sort((a, b) => b.score - a.score || b.prob - a.prob || a.slug.localeCompare(b.slug));
+  const used = { result: 0, under: 0, over: 0, other: 0 };
+  const chosen = [];
+  const rest = [];
+  for (const p of perMatch) {
+    if (chosen.length < o.top && used[p.class] < (o.caps[p.class] ?? 0)) { used[p.class] += 1; chosen.push(p); } else rest.push(p);
+  }
+  // Rezervele: următoarele, tot cu plafonul pe tip (pe lista scurtă + rezerve).
+  const reserves = [];
+  for (const p of rest) {
+    if (reserves.length >= o.reserves) { why.push({ slug: p.slug, selection: p.selection, reason: 'în afara listei scurte (scor mai mic)' }); continue; }
+    if (used[p.class] < (o.caps[p.class] ?? 0) + 1) { used[p.class] += 1; reserves.push(p); } else why.push({ slug: p.slug, selection: p.selection, reason: `plafon pe tip „${p.class}" atins` });
+  }
+  return { shortlist: chosen, reserves, excluded: why, rules: o };
+}
+
+export default { stripOdds, teamSlug, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, mergePicks, shortlistCouncil, pickClass, isMajorLeague, SHORTLIST };

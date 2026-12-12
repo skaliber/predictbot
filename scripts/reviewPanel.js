@@ -76,13 +76,28 @@ const pickFiles = (re, nameKey, listKey, skip = []) => files.filter((f) => re.te
   return x;
 });
 
-const picks = files.includes(`picks-${date}.json`) ? readList(`picks-${date}.json`) : [];
+const allPicks = files.includes(`picks-${date}.json`) ? readList(`picks-${date}.json`) : [];
 // Fără slug sau selecție, pick-ul n-ar intra niciodată în dosar / grilă: stadiul
 // ar rămâne blocat pe awaiting_validation / awaiting_votes, cu motivul greșit.
 const nonEmpty = (s) => typeof s === 'string' && s.trim() !== '';
-const badPick = picks.findIndex((p) => !p || typeof p !== 'object' || Array.isArray(p) || !nonEmpty(p.slug) || !nonEmpty(p.selection));
+const badPick = allPicks.findIndex((p) => !p || typeof p !== 'object' || Array.isArray(p) || !nonEmpty(p.slug) || !nonEmpty(p.selection));
 if (badPick >= 0) {
   console.error(`${path.join(dir, `picks-${date}.json`)}: intrarea ${badPick} trebuie să fie un obiect { slug, selection, prob, odds }, cu slug și selection nevide`);
+  process.exit(1);
+}
+// Lista scurtă a consiliului (shortlist-<data>.json, scrisă de council --merge):
+// la panel și în buildere merg doar pick-urile ei (cel mult 6) și rezervele.
+// `--all` ignoră lista scurtă, explicit.
+let shortlist = null;
+if (!args.all && files.includes(`shortlist-${date}.json`)) {
+  const sl = read(`shortlist-${date}.json`);
+  shortlist = [...(sl.picks ?? []), ...(sl.reserves ?? [])].filter((p) => p && p.slug && p.selection);
+}
+const shortKeys = shortlist ? new Set(shortlist.map((p) => `${p.slug}|${p.selection}`)) : null;
+const picks = shortKeys ? allPicks.filter((p) => shortKeys.has(`${p.slug}|${p.selection}`)) : allPicks;
+if (shortKeys && picks.length < shortKeys.size) {
+  const have = new Set(picks.map((p) => `${p.slug}|${p.selection}`));
+  console.error(`shortlist-${date}.json: ${[...shortKeys].filter((k) => !have.has(k)).join(', ')} lipsesc din picks-${date}.json — rulează council --merge --write`);
   process.exit(1);
 }
 // --grid: cheile grilei de vot (aceleași pentru toți votanții), apoi ieșire.
@@ -114,7 +129,7 @@ if (typeof args.pipeline === 'string') {
   }
   const records = index.matches.map((m) => JSON.parse(fs.readFileSync(path.join(pdir, `${m.slug}.json`), 'utf8')));
   const selector = files.includes(`selector-${date}.json`) ? read(`selector-${date}.json`) : null;
-  pipelineCoverage = explainUnpicked(picksCoverage(picks, records), selector);
+  pipelineCoverage = explainUnpicked(picksCoverage(allPicks, records), selector);
   const unexplained = pipelineCoverage.unpicked.filter((u) => !u.explained);
   if (unexplained.length) {
     console.error(`${unexplained.length} candidați ai pipeline-ului lipsesc din picks-${date}.json fără motiv de la selector:`);

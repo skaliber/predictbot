@@ -311,6 +311,12 @@ susțin ≥ 2 din 3, iar `councilPicks` caută cota abia acum. `mergePicks` le
 pune în `picks-<data>.json` lângă selector, apoi trec prin panel (validatori,
 vot orb, buildere).
 
+**Lista scurtă (max. 6).** Consiliul propune zeci de candidați; la panel și în
+buildere merg doar cei din `shortlist-<data>.json` (`shortlistCouncil`): acord
+3/3, șansă ≥ 78%, cotă reală ≥ 1.15, un pick pe meci (rezultatul întâi), plafon
+pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și +2pp la sortare pentru ligile
+cu date complete. Plus 2 rezerve. `reviewPanel --all` ignoră lista, explicit.
+
 ## Selector multi-piață (`--markets=all`)
 
 `src/bot/marketSelector.js` + `src/models/corners.js` + `src/models/handicap.js`

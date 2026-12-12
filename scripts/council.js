@@ -16,7 +16,7 @@
  */
 import { readFileSync, writeFileSync, readdirSync, existsSync, renameSync } from 'node:fs';
 import path from 'node:path';
-import { councilDossier, mergeCouncil, councilPicks, mergePicks, teamSlug, teamEvolution, botsSummary } from '../src/bot/council.js';
+import { councilDossier, mergeCouncil, councilPicks, mergePicks, teamSlug, teamEvolution, botsSummary, shortlistCouncil, SHORTLIST } from '../src/bot/council.js';
 import { getTeam, getTeamTrends, getTeamStats, getBotPredictions, getMl1x2 } from '../src/dataFetcher.js';
 import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
 
@@ -100,15 +100,29 @@ for (const c of all) {
 }
 const picks = councilPicks(merged, { books, market1x2, names });
 const out = { date: args.date, generated_at: new Date().toISOString(), members: rounds.map((r) => r.member), merged: picks };
+// Lista scurtă: cel mult 6 merg la panel și în buildere (shortlistCouncil, testat).
+const topN = args.top !== undefined ? Number(args.top) : SHORTLIST.top;
+const sl = shortlistCouncil(picks, Number.isFinite(topN) && topN > 0 ? { top: topN } : {});
+out.shortlist = sl.shortlist; out.reserves = sl.reserves; out.excluded = sl.excluded;
 if (args.write) {
   const pf = path.join(dir, `picks-${args.date}.json`);
   const existing = existsSync(pf) ? readJson(pf, 'picks') : [];
   const combined = mergePicks(existing, picks);
   atomic(path.join(dir, `council-${args.date}.json`), out);
   atomic(pf, combined);
+  atomic(path.join(dir, `shortlist-${args.date}.json`), {
+    date: args.date, rules: sl.rules,
+    picks: sl.shortlist.map((p) => ({ slug: p.slug, selection: p.selection })),
+    reserves: sl.reserves.map((p) => ({ slug: p.slug, selection: p.selection })),
+  });
   process.stderr.write(`council: ${picks.length} pick-uri ale consiliului; picks-${args.date}.json are acum ${combined.length}\n`);
 }
 if (args.markdown) {
+  const row = (p) => { const m = info[p.slug] ?? {}; return `| ${kickoffRo(m.kickoff)} | ${leagueLabel(m.league)} | ${names[p.slug] ?? '—'} | ${p.selection} | ${Math.round(p.prob * 100)}% | ${p.council_support}/3 | ${p.odds > 1 ? `${p.odds} (${p.odds_source})` : 'fără cotă'} |`; };
+  const byTime = (a, b) => String(info[a.slug]?.kickoff).localeCompare(String(info[b.slug]?.kickoff));
+  const H = ['| Ora (RO) | Liga | Meci | Pick | Șansă | Consiliu | Cotă |', '|---|---|---|---|---|---|---|'];
+  process.stdout.write(`### Lista scurtă (${sl.shortlist.length} din ${picks.length} candidați)\n\n${[...H, ...[...sl.shortlist].sort(byTime).map(row)].join('\n')}\n\n`);
+  if (sl.reserves.length) process.stdout.write(`### Rezerve\n\n${[...H, ...[...sl.reserves].sort(byTime).map(row)].join('\n')}\n\n### Toți candidații consiliului\n\n`);
   const rows = [...picks].sort((a, b) => String(info[a.slug]?.kickoff).localeCompare(String(info[b.slug]?.kickoff)));
   const L = ['| Ora (RO) | Liga | Meci | Pick | Șansă | Consiliu | Cotă |', '|---|---|---|---|---|---|---|'];
   for (const p of rows) {

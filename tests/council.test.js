@@ -110,3 +110,42 @@ test('botsSummary: numără predicțiile pe rezultat', () => {
   assert.deepEqual(s, { '1x2:2': { bots: 2, avg_confidence: 65 }, '1x2:X': { bots: 1, avg_confidence: 40 } });
   assert.equal(botsSummary({ bots: [] }), null);
 });
+
+test('shortlistCouncil: cel mult 6, un pick pe meci, rezultatul întâi, plafon pe tip (12 dec 2026)', async () => {
+  const { shortlistCouncil, pickClass } = await import('../src/bot/council.js');
+  assert.equal(pickClass('1X'), 'result');
+  assert.equal(pickClass('AH 2 +1.5'), 'result');
+  assert.equal(pickClass('Under 4.5'), 'under');
+  assert.equal(pickClass('Home Over 0.5'), 'over');
+  assert.equal(pickClass('Corners Over 7.5'), 'other');
+  const mk = (slug, selection, prob, odds, support = 3) => ({ slug, selection, prob, odds, council_support: support });
+  const picks = [
+    // 5 Sub 4.5 sigure: doar 2 intră (plafonul), restul nu inundă lista.
+    ...[1, 2, 3, 4, 5].map((i) => mk(`liga-x-u${i}`, 'Under 4.5', 0.88 - i / 100, 1.2)),
+    mk('liga-x-r1', 'Under 4.5', 0.9, 1.2), mk('liga-x-r1', '1X', 0.8, 1.2), // același meci: rezultatul câștigă
+    mk('liga-x-r2', '1X', 0.81, 1.18), mk('liga-x-r3', 'X2', 0.79, 1.25), mk('liga-x-r4', '1X', 0.79, 1.22),
+    mk('liga-x-o1', 'Over 1.5', 0.82, 1.18),
+    mk('liga-x-low', '1X', 0.9, 1.03),          // cotă prea mică
+    mk('liga-x-split', '1X', 0.9, 1.3, 2),      // fără unanimitate
+    mk('liga-x-weak', '1X', 0.76, 1.3),         // sub prag
+  ];
+  const r = shortlistCouncil(picks);
+  assert.equal(r.shortlist.length, 6);
+  assert.equal(new Set(r.shortlist.map((p) => p.slug)).size, 6);
+  const count = (c) => r.shortlist.filter((p) => p.class === c).length;
+  assert.equal(count('under'), 2);
+  assert.equal(count('result'), 3);
+  assert.equal(count('over'), 1);
+  assert.equal(r.shortlist.find((p) => p.slug === 'liga-x-r1').selection, '1X');
+  for (const s of ['liga-x-low', 'liga-x-split', 'liga-x-weak']) assert.ok(r.excluded.some((e) => e.slug === s), s);
+  assert.ok(r.reserves.length <= 2);
+});
+
+test('shortlistCouncil: la egalitate, liga mare (date complete) trece înainte', async () => {
+  const { shortlistCouncil } = await import('../src/bot/council.js');
+  const r = shortlistCouncil([
+    { slug: 'liga-ii-a-vs-b', selection: '1X', prob: 0.8, odds: 1.2, council_support: 3 },
+    { slug: 'ligue-1-brest-vs-troyes', selection: '1X', prob: 0.8, odds: 1.24, council_support: 3 },
+  ], { top: 1, reserves: 0 });
+  assert.equal(r.shortlist[0].slug, 'ligue-1-brest-vs-troyes');
+});

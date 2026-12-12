@@ -1056,6 +1056,16 @@ mari în primul rând), inclusiv 1 / X / 2 / 1X / X2. Cod: `src/bot/council.js`,
    validatorii reiau fiecare meci pe site-uri, în presă și pe FotMob, votanții
    votează orb, iar `reviewPanel` compune builderele.
 
+### Lista scurtă: cel mult 6 la panel
+
+Cerința utilizatorului (12 dec 2026): „de obicei ieșeau maxim 6, ca să fie bine
+gândite și exploatate". `council --merge --write` scrie și
+`shortlist-<data>.json` (`shortlistCouncil` în `src/bot/council.js`, testat):
+acord 3/3, șansă ≥ 78%, cotă reală ≥ 1.15, un pick pe meci (rezultatul întâi),
+plafon pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele), plus 2 rezerve.
+Validatorii, votanții și builderele lucrează **doar** pe lista scurtă:
+`reviewPanel` o citește singur. Prezinți lista scurtă, nu cei ~100 de candidați.
+
 ## Pasul 3d — panelul de review: date validate, vot orb, apoi decizia
 
 Cerința utilizatorului (10 dec 2026), după ce am raportat greșit Betis–Como
