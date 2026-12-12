@@ -39,7 +39,7 @@ test('pickReasons: Sub 4.5 — fiecare motiv e o cifră din fișă, cel mult 10'
   assert.ok(reasons.length <= 10);
   assert.ok(reasons.includes('Poisson propriu (medii acasă/deplasare): sub 4.5 87%'));
   assert.ok(reasons.includes('totalurile PredictCamp: sub 4.5 88%'));     // 100 − 12
-  assert.ok(reasons.some((r) => /^granular calibrat: 89% \(Wilson ≥ 70%\), n=20$/.test(r)));
+  assert.ok(reasons.some((r) => /^granular calibrat: 89% \(Wilson brut ≥ 70%\), n=20$/.test(r)));
   assert.ok(reasons.some((r) => r.startsWith('H2H: 5/5 sub 4.5')));     // scorurile din last[], nu data
   assert.ok(reasons.some((r) => r.startsWith('FC FCSB, ultimele 5: 5/5 sub 4.5')));
   assert.equal(cautions.length, 0);
@@ -108,4 +108,10 @@ test('pickReasons: handicap fără bilanț V-E-Î; total pe echipă din fișă; 
   const g = pickReasons({ selection: 'Under 4.5', detail: DETAIL, external: { found: false, absences: [{ team: 'home', player: 'A', status: 'out' }] } });
   assert.ok(!g.reasons.some((r) => r.startsWith('lot:')));
   assert.ok(g.cautions.some((c) => /nu e argument/.test(c)));
+});
+
+test('pickReasons: un verdict de panel ne-confirmat merge la contra', () => {
+  const r = pickReasons({ selection: '1X', panel: { votes: [{ prob: 0.81 }, { prob: 0.8 }, { prob: 0.8 }], final_prob: 0.8, verdict: 'dropped' } });
+  assert.equal(r.reasons.length, 0);
+  assert.match(r.cautions[0], /\(dropped\)$/);
 });

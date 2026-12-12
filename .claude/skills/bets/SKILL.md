@@ -1333,12 +1333,12 @@ lui** (`value_bets` și `safe_builders` din `reviewPanel`).
   buildere, dar EV-ul lui apare la umbră, nu la „Valoare".
 - **Sigure — buildere de 2–3** (`buildSafeBuilders`): leguri cu șansa finală
   ≥ 80%, `confirmed` sau (la EV negativ) `half_stake` / `dropped` cu
-  majoritatea votanților ≥ 80%, câte unul per meci (cel mai sigur), ordonate
-  **întâi legurile `confirmed`, apoi după șansă** (12 dec 2026: Brest
-  half_stake, Utrecht și Corvinul dropped au intrat lângă cele confirmate și
-  au pierdut două din trei; acum doar completează când nu mai sunt confirmate)
-  și împărțite în buildere de 3 (sau 2, ca să nu rămână un leg singur), max.
-  3 buildere. **Cerința utilizatorului (10 dec 2026): nu le exclude pentru
+  majoritatea votanților ≥ 80%. Cu ținta implicită (`--target=1.5,1.7`)
+  se alege combinația de 2–3 leguri cu cota în țintă și cea mai mare șansă;
+  un leg ne-`confirmed` costă 3pp la comparație (12 dec 2026: Brest
+  half_stake, Utrecht și Corvinul dropped au pierdut două din trei). Dacă
+  datele nu dau altceva, un leg `dropped` poate intra totuși: spune-o lângă
+  builder. Max. 3 buildere. **Cerința utilizatorului (10 dec 2026): nu le exclude pentru
   marjă sau cotă mică.** Un pariu sigur la 1.20 se propune. EV-ul se arată
   onest: când e negativ, `margin_note` spune „pus pentru siguranță, nu pentru
   valoare", dar builderul rămâne în listă.

@@ -14,7 +14,7 @@ import { outcomeSet } from './externalCheck.js';
 
 export const SAME_MATCH = {
   results: ['1', '2', '1X', 'X2'],
-  goals: ['Under 2.5', 'Under 3.5', 'Under 4.5', 'Over 0.5', 'Over 1.5', 'Over 2.5', 'BTTS No', 'BTTS Yes'],
+  goals: ['Under 2.5', 'Under 3.5', 'Under 4.5', 'Over 1.5', 'Over 2.5', 'BTTS No', 'BTTS Yes'],
   minProb: 0.7,
   top: 3,
 };

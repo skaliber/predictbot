@@ -107,7 +107,9 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
   if (votes.length) {
     const fin = pct100(panel.final_prob);
     const text = `panel orb: ${votes.map((v) => `${r0(pct100(v.prob))}%`).join(' / ')}${fin !== null ? ` → final ${r0(fin)}%` : ''}${panel.verdict ? ` (${panel.verdict})` : ''}`;
-    judge(fin ?? Math.min(...votes.map((v) => pct100(v.prob))), text);
+    // Un verdict „dropped" / „half_stake" nu e argument pentru pick, oricât de mare ar fi șansa.
+    if (panel.verdict && panel.verdict !== 'confirmed') con.push(text);
+    else judge(fin ?? Math.min(...votes.map((v) => pct100(v.prob))), text);
   }
   if (num(pick?.council_support) !== null) {
     const cp = pct100(pick.council_prob ?? pick.prob);
@@ -141,7 +143,7 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
       }
       // 4. Granularul calibrat (frecvența istorică pe linie).
       const g = (m.granular_safe ?? []).find((x) => x.selection === selection);
-      if (g) pro.push(`granular ${g.calibrated ? 'calibrat' : 'brut'}: ${r0(g.freq_pct)}% (Wilson ≥ ${r0(g.ci_low)}%), n=${g.n}`);
+      if (g) pro.push(`granular ${g.calibrated ? 'calibrat' : 'brut'}: ${r0(g.freq_pct)}% (Wilson brut ≥ ${r0(g.ci_low)}%), n=${g.n}`);
       if (L === 2.5) {
         const g25 = (m.granular ?? []).find((x) => x.market === 'over_2_5');
         if (g25 && num(g25.freq_pct) !== null) judge(sel.over ? g25.freq_pct : 100 - g25.freq_pct, `granular Peste 2.5: ${r0(g25.freq_pct)}% (liga ${r0(g25.league_pct ?? 0)}%)`);
@@ -178,7 +180,7 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
       const lam = num(tg?.expected?.[sel.side]);
       if (lam !== null) ((sel.over ? lam > L : lam < L) ? pro : con).push(`goluri așteptate ${who}: ${r1(lam)} față de linia ${L}`);
       const g = (m.granular_safe ?? []).find((x) => x.selection === selection);
-      if (g) pro.push(`granular ${g.calibrated ? 'calibrat' : 'brut'}: ${r0(g.freq_pct)}% (Wilson ≥ ${r0(g.ci_low)}%), n=${g.n}`);
+      if (g) pro.push(`granular ${g.calibrated ? 'calibrat' : 'brut'}: ${r0(g.freq_pct)}% (Wilson brut ≥ ${r0(g.ci_low)}%), n=${g.n}`);
       const v = sel.side === 'home' ? hh : aa;
       const o = sel.side === 'home' ? aa : hh;
       if (num(v?.scored_per_match) !== null) ((sel.over ? v.scored_per_match > L : v.scored_per_match < L) ? pro : con).push(`${who} marchează ${r1(v.scored_per_match)}/meci ${sel.side === 'home' ? 'acasă' : 'în deplasare'} (n=${v.sample_size ?? '?'})`);
@@ -211,7 +213,7 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
         const v = side === 'home' ? hh : aa;
         const o = side === 'home' ? aa : hh;
         if (num(v?.win_pct) !== null) (v.win_pct >= 40 ? pro : con).push(`${sideName(m, side)} câștigă ${r0(v.win_pct)}% ${side === 'home' ? 'acasă' : 'în deplasare'} (n=${v.sample_size ?? '?'}), marchează ${r1(v.scored_per_match ?? 0)}, primește ${r1(v.conceded_per_match ?? 0)}`);
-        if (num(o?.win_pct) !== null) (o.win_pct <= 40 ? pro : con).push(`${sideName(m, side === 'home' ? 'away' : 'home')} câștigă doar ${r0(o.win_pct)}% ${side === 'home' ? 'în deplasare' : 'acasă'}`);
+        if (num(o?.win_pct) !== null) (o.win_pct <= 40 ? pro : con).push(`${sideName(m, side === 'home' ? 'away' : 'home')} câștigă ${o.win_pct <= 40 ? 'doar ' : ''}${r0(o.win_pct)}% ${side === 'home' ? 'în deplasare' : 'acasă'}`);
         const ppg = side === 'home' ? gs?.form?.home_ppg : gs?.form?.away_ppg;
         const oppg = side === 'home' ? gs?.form?.away_ppg : gs?.form?.home_ppg;
         if (num(ppg) !== null && num(oppg) !== null) (ppg >= oppg ? pro : con).push(`forma (puncte/meci): ${sideName(m, side)} ${r1(ppg)} vs ${r1(oppg)}`);
@@ -230,7 +232,7 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
       }
     }
     // Avertisment general: calculul propriu contrazice favoritul pieței.
-    if (m.own_vs_favourite?.contradicts && sel.kind === 'result') con.push(`calculul propriu ${r0(m.own_vs_favourite.own_pct)}% vs piață ${r0(m.own_vs_favourite.ref_pct)}% (diferență ${r1(m.own_vs_favourite.gap_pp)}pp)`);
+    if (m.own_vs_favourite?.contradicts && sel.kind === 'result' && sel.outcomes.includes(m.favourite?.side)) con.push(`calculul propriu ${r0(m.own_vs_favourite.own_pct)}% vs piață ${r0(m.own_vs_favourite.ref_pct)}% (diferență ${r1(m.own_vs_favourite.gap_pp)}pp)`);
   }
 
   // 8. Cota și sursele declarate de selector.

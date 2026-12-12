@@ -342,7 +342,7 @@ dă ≥ 55%: posibil `team_id` duplicat.
 - `--merge` recitește statusul (`src/bot/matchStatus.js`): CANCELLED / POSTPONED
   ies. La reglare, un meci ne-FINISHED e „nerezolvat", nu „void" (`settleBlock`).
   Corvinul – Botoșani era CANCELLED în PredictCamp, deși s-a jucat 2–1;
-- builderele iau întâi legurile `confirmed` (`buildSafeBuilders`);
+- în buildere, un leg ne-`confirmed` costă 3pp la comparația combinațiilor (`buildSafeBuilders`);
 - valoarea cere piața de-vigată în surse și șansă ≥ 40% (`MODEL_ONLY_EDGE`,
   `VALUE_LOW_PROB`, doar pe valoare; sigurul nu e atins).
 
