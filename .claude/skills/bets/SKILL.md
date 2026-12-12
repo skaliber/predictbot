@@ -1264,7 +1264,9 @@ lui** (`value_bets` și `safe_builders` din `reviewPanel`).
   când **piața de-vigată** (1X2 PredictCamp sau Bet365 pe goluri) e printre
   surse și șansa e ≥ 40%. Altfel EV-ul e doar dezacordul model – casă
   (`MODEL_ONLY_EDGE`, `VALUE_LOW_PROB`) și pick-ul merge la umbră: pe 12 dec
-  2026, 9 astfel de „valori" au ieșit 1 din 9 (Sub 2.5 / Sub 1.5).
+  2026, 9 astfel de „valori" au ieșit 1 din 9 (Sub 2.5 / Sub 1.5). Marca
+  `unvalidated` se pune și pe un leg sigur cu astfel de flag: rămâne în
+  buildere, dar EV-ul lui apare la umbră, nu la „Valoare".
 - **Sigure — buildere de 2–3** (`buildSafeBuilders`): leguri cu șansa finală
   ≥ 80%, `confirmed` sau (la EV negativ) `half_stake` / `dropped` cu
   majoritatea votanților ≥ 80%, câte unul per meci (cel mai sigur), ordonate
