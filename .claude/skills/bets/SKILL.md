@@ -1008,6 +1008,54 @@ node scripts/marketSelector.js --report="$TMP/report.json" --date=<data> \
   CLAUDE.md, „Selector multi-piață"). Ca leg sigur trec prin panel. Ca
   valoare intră în `unvalidated: true` și ies la „Umbră”, nu la „Valoare”.
 
+## Pasul 3c-ter — consiliul de agenți: pick-urile pornesc din date, cotele la final
+
+Cerința utilizatorului (12 dec 2026): „ai date, ele trebuie să decidă; cotele
+sunt ultima chestie". Selectorul singur alege linia de goluri cea mai apropiată
+de 80% (de obicei Sub 4.5) și ajungea doar la ligile mici, pentru că cerea cotă.
+Consiliul propune pick-uri **din date**, pe **toate** meciurile cu date (ligile
+mari în primul rând), inclusiv 1 / X / 2 / 1X / X2. Cod: `src/bot/council.js`,
+`scripts/council.js`, teste în `tests/council.test.js`.
+
+1. **Dosarul, fără nicio cotă** (`stripOdds` scoate orice cheie de cotă / piață):
+   ```bash
+   NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/council.js --dossier \
+     --report="$TMP/report.json" --detail="$TMP/detail.json" \
+     --external=data/external/scores24-$DATE.json --date=$DATE --out="$TMP/council/dossier.json"
+   ```
+   Pe fiecare meci: modelele PredictCamp (ensemble, Monte Carlo, totaluri,
+   handicap, ML 1X2, boții), calculul propriu, forma, H2H, mediile pe teren,
+   clasamentul, granularul calibrat, cornerele și cartonașele, presa, absențele,
+   rotația și echipa FotMob. Plus **evoluția fiecărei echipe** (`teamEvolution`,
+   din `/teams/{slug}`, `/trends`, `/stats?period=last10`): forma pe 10, golurile
+   date și primite, scorurile recente, tendințele și **oboseala** (zile de
+   pauză, meciuri în ultimele 14 zile, ultimul meci și competiția lui). Din ea
+   se discută rotația. Cache: `<out>.cache.json`. O echipă fără fișă apare cu
+   motivul (`fără fișă PredictCamp (/teams/<slug>)`).
+2. **Runda 1: 3 membri, independent.** Fiecare primește dosarul (nu pick-urile
+   selectorului, nu cotele) și scrie `data/external/council-<data>-r1-c<N>.json`:
+   `{ "member": "c1", "picks": [{ "slug", "selection", "prob", "argument" }] }`.
+   Pe fiecare meci cu date: cel mult 2 pick-uri, unul de rezultat (1, X, 2, 1X,
+   X2, 12) și unul pe goluri / BTTS / cornere, doar cu șansă ≥ 75%, cu argumente
+   din cifrele dosarului (formă, evoluție, oboseală, absențe, H2H, modele).
+   Meciurile cu presă și echipă verificabilă (ligile mari) se judecă primele.
+   Un meci fără presă poate intra, dar argumentul spune asta.
+3. **Runda 2: discuția.** Fiecare membru citește cele 3 fișiere `r1` și scrie
+   poziția finală `council-<data>-r2-c<N>.json` (același format): păstrează,
+   schimbă sau renunță, cu motiv, răspunzând argumentelor celorlalți.
+4. **Împăcarea, apoi cotele:**
+   ```bash
+   node scripts/council.js --merge --report="$TMP/report.json" --date=$DATE --write --markdown
+   ```
+   `mergeCouncil` păstrează ce susțin ≥ 2 membri în runda 2, cu șansa = mediana.
+   Abia acum `councilPicks` caută cota (`odds-<data>.json`, apoi dutching din
+   1X2; fără cotă, `odds: 0`). `mergePicks` le adaugă în `picks-<data>.json`
+   lângă pick-urile selectorului (`role: council` sau `safe+council`), fără
+   dubluri. Gate-ul pipeline-ului rămâne valid.
+5. Pick-urile consiliului trec apoi prin **Pasul 3d** ca toate celelalte:
+   validatorii reiau fiecare meci pe site-uri, în presă și pe FotMob, votanții
+   votează orb, iar `reviewPanel` compune builderele.
+
 ## Pasul 3d — panelul de review: date validate, vot orb, apoi decizia
 
 Cerința utilizatorului (10 dec 2026), după ce am raportat greșit Betis–Como
