@@ -10,6 +10,8 @@
  *
  *   # 2. după runda 2: împacă pozițiile finale și le adaugă în picks-<data>.json
  *   node scripts/council.js --merge --report=<betslips.json> --date=YYYY-MM-DD [--dir=data/external] [--write] [--markdown]
+ *     [--exclude=slug:motiv,…] [--reserves=N] [--no-status-check]
+ *   La --merge recitește statusul fiecărui meci (/matches/{slug}): anulat, amânat sau început → scos.
  *
  * Runda 1: <dir>/council-<data>-r1-c<N>.json; runda 2 (finală): <dir>/council-<data>-r2-c<N>.json,
  * fiecare { member: "c1", picks: [{ slug, selection, prob, argument }] }.
@@ -17,7 +19,8 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { councilDossier, mergeCouncil, councilPicks, mergePicks, teamSlug, teamEvolution, botsSummary, shortlistCouncil, SHORTLIST } from '../src/bot/council.js';
-import { getTeam, getTeamTrends, getTeamStats, getBotPredictions, getMl1x2 } from '../src/dataFetcher.js';
+import { getTeam, getTeamTrends, getTeamStats, getBotPredictions, getMl1x2, getMatch } from '../src/dataFetcher.js';
+import { statusExclusions } from '../src/bot/matchStatus.js';
 import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
@@ -106,6 +109,17 @@ const topN = args.top !== undefined ? Number(args.top) : SHORTLIST.top;
 // nerezolvabilă). Locul lui îl iau rezervele; motivul rămâne în shortlist-<data>.json.
 const excludeArg = typeof args.exclude === 'string' ? args.exclude.split(',').filter(Boolean) : [];
 const excludedBy = new Map(excludeArg.map((e) => { const i = e.indexOf(':'); return i > 0 ? [e.slice(0, i), e.slice(i + 1)] : [e, 'scos după validare']; }));
+// Statusul de acum: slate-ul s-a citit dimineața (TIMED), dar un meci poate fi anulat sau
+// amânat până la start (12 dec 2026: Corvinul – Botoșani CANCELLED, leg pe bilet).
+// --no-status-check doar explicit (fără rețea).
+if (!args['no-status-check']) {
+  const want = [...new Set(picks.filter((p) => (p.council_support ?? 0) >= SHORTLIST.minSupport && !excludedBy.has(p.slug)).map((p) => p.slug))];
+  const bySlug = new Map();
+  for (const slug of want) {
+    try { bySlug.set(slug, { status: (await getMatch(slug))?.status ?? null }); } catch (err) { bySlug.set(slug, { error: err.message }); }
+  }
+  for (const [slug, reason] of statusExclusions(want, bySlug)) excludedBy.set(slug, reason);
+}
 const slOpts = Number.isFinite(topN) && topN > 0 ? { top: topN } : {};
 if (args.reserves !== undefined && Number.isInteger(Number(args.reserves)) && Number(args.reserves) >= 0) slOpts.reserves = Number(args.reserves);
 const sl = shortlistCouncil(picks.filter((p) => !excludedBy.has(p.slug)), slOpts);
