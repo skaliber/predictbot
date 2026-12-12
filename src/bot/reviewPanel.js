@@ -528,9 +528,18 @@ const builderOf = (id, chosen, extra = {}) => {
  * builder. Un meci intră într-un singur builder. Dacă nicio combinație nu atinge
  * ținta, se dă cea mai apropiată, cu `target_note`.
  */
+const CONFIRMED_BONUS = 0.03;
 const RESULT_SEL = /^([1X2]|1X|X2|12|DNB [12]|AH [12] [+-][\d.]+)$/;
 function targetBuilders(legs, { per, minLegsPerBuilder, maxBuilders, targetOdds: [lo, hi], maxSameSelection, poolSize }) {
-  const pool = legs.slice().sort(confirmedFirst).slice(0, poolSize);
+  // Pool pe meciuri, nu pe leguri: cel mult 3 leguri pe meci, apoi primele `poolSize` meciuri
+  // (după cel mai bun leg al lor), ca un meci cu multe linii să nu le împingă pe celelalte afară.
+  const bySlug = new Map();
+  for (const l of legs.slice().sort(confirmedFirst)) {
+    const list = bySlug.get(l.slug) ?? [];
+    if (list.length < 3) list.push(l);
+    bySlug.set(l.slug, list);
+  }
+  const pool = [...bySlug.values()].slice(0, poolSize).flat();
   const usedSlugs = new Set();
   const builders = [];
   const okSel = (combo) => {
@@ -539,10 +548,12 @@ function targetBuilders(legs, { per, minLegsPerBuilder, maxBuilders, targetOdds:
     for (const l of combo) if (!RESULT_SEL.test(String(l.selection))) n.set(l.selection, (n.get(l.selection) ?? 0) + 1);
     return [...n.values()].every((c) => c <= maxSameSelection);
   };
+  // Șansa combinată decide; un leg neconfirmat (half_stake / dropped) costă 3pp la comparație,
+  // deci confirmatele câștigă doar la șanse apropiate (cerința: „să se câștige").
+  const score = (c) => c.prob + CONFIRMED_BONUS * c.conf;
   const better = (a, b) => (b === null ? true
-    : a.conf !== b.conf ? a.conf > b.conf
-      : Math.abs(a.prob - b.prob) > 1e-9 ? a.prob > b.prob
-        : a.odds > b.odds);
+    : Math.abs(score(a) - score(b)) > 1e-9 ? score(a) > score(b)
+      : a.odds > b.odds);
   const search = (inRange) => {
     const avail = pool.filter((l) => !usedSlugs.has(l.slug));
     let best = null;
@@ -590,9 +601,9 @@ function targetBuilders(legs, { per, minLegsPerBuilder, maxBuilders, targetOdds:
   }
   // Rămase: câte un leg pe meci, doar meciurile care n-au intrat în niciun builder.
   const leftBySlug = new Map();
-  for (const l of pool) if (!usedSlugs.has(l.slug) && !leftBySlug.has(l.slug)) leftBySlug.set(l.slug, l);
+  for (const l of legs.slice().sort(confirmedFirst)) if (!usedSlugs.has(l.slug) && !leftBySlug.has(l.slug)) leftBySlug.set(l.slug, l);
   const leftover = [...leftBySlug.values()];
-  const slugCount = new Set(pool.map((l) => l.slug)).size;
+  const slugCount = new Set(legs.map((l) => l.slug)).size;
   return {
     builders,
     leftover,
@@ -603,7 +614,7 @@ function targetBuilders(legs, { per, minLegsPerBuilder, maxBuilders, targetOdds:
 
 export function buildSafeBuilders(legs, {
   minLegProb = 0.8, legsPerBuilder = 3, minLegsPerBuilder = 2, maxBuilders = 3,
-  targetOdds = null, maxSameSelection = 1, poolSize = 24,
+  targetOdds = null, maxSameSelection = 1, poolSize = 16,
 } = {}) {
   const per = Math.max(minLegsPerBuilder, Math.floor(legsPerBuilder));
   if (Array.isArray(targetOdds) && targetOdds.length === 2 && targetOdds[0] > 1 && targetOdds[1] >= targetOdds[0]) {

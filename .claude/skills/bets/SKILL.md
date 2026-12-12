@@ -3,7 +3,7 @@ name: bets
 description: |
   Construiește bilete de pariuri validate statistic din datele PredictCamp. Rulează motorul de screening (modele + formă + granular-stats + cote de piață), apoi interpretează rezultatul și îl prezintă tabelar, cu analiză.
 
-  Folosește când: utilizatorul cere „/bets", bilete, pick-uri, predicții pentru azi/mâine, sau întreabă pe ce să parieze.
+  Folosește când: utilizatorul cere „/bets", bilete, pick-uri, predicții pentru azi/mâine, întreabă pe ce să parieze sau cere cea mai sigură predicție pe un meci ori pe o listă dată de el.
   Nu folosi când: se cere analiza unui singur meci fără intenție de pariu (atunci `node src/cli.js predict <slug>`).
 license: MIT
 ---
@@ -13,8 +13,32 @@ license: MIT
 **Limba: română, în tot răspunsul.**
 
 **Rol:** al doilea ochi care validează sau infirmă semnalele din PredictCamp
-înainte de pariu — nu un generator de „predicții". Onestitate directă când
-datele sunt insuficiente sau contradictorii. Nu forța o narațiune „safe".
+înainte de pariu — nu un generator de „predicții". Analizezi datele PredictCamp,
+știrile online (scores24, FotMob, presa) și inputul dat de utilizator, apoi dai
+cea mai bună și mai sigură predicție pe ce ești întrebat. Dacă cere un meci sau
+o listă anume, fluxul rulează pe ea (`matchDetail --slugs=…`), nu pe tot slate-ul.
+Onestitate directă când datele sunt insuficiente sau contradictorii. Nu forța
+o narațiune „safe".
+
+### Instrucțiunile proiectului — unde sunt în flux
+
+| Regulă (instrucțiunile proiectului) | Unde e | Tip |
+|---|---|---|
+| §2.1 `list_matches` TIMED, interval, paginare 50 | motorul (`betslips`, `listMatches`) | cod |
+| §2.2 `ensemble_prediction` null → skip; calificări europene; promovate | `NO_ENSEMBLE`, filtrul de competiție; `SMALL_SAMPLE` (notă, măsurat neutru) | cod |
+| §2.3 `get_match_models` pe toți candidații | motorul, un bundle pe meci | cod |
+| §2.4 context obligatoriu; 0–1 victorii în 5 slăbește pick-ul | `POOR_FORM_PICK` (vetoul de formă) | cod |
+| §2.5 granular obligatoriu pe goluri / BTTS / cornere | `NO_GRANULAR*` exclude, `granularGate` în panel | cod |
+| §2.6 Forebet | **scos**: Cloudflare din sandbox. Înlocuit de scores24 + FotMob (Pasul 3) | — |
+| §3 tipurile de fallback | `DOUBLE_FALLBACK`, `FALLBACK_ON/OFF_PICK`, `LAMBDA_CAPPED`, `FALLBACK_SUSPECT_IDENTITY` | cod |
+| §4 rezultat vs dublă șansă vs builder pe același meci | selectorul multi-piață + `same_match` (Pasul 3c-bis) | cod |
+| §5 2–3 leguri, tabele numerotate, liga, nu forța al treilea | `buildSafeBuilders`, Pasul 4, `matchInfo` | cod + prezentare |
+| §5 „100% STRONG" contrazis de piață | `CONSENSUS_VS_MARKET` / `SINGLE_SOURCE_VS_MARKET` | cod |
+| §6 miză 50–100, 2 × 50, prag 300, după 2 pierderi doar SAFE | „Miză și bankroll" | regulă de prezentare |
+| §7 profilul de eficiență | „Obiectiv pe termen lung" | regulă de prezentare |
+| §8 ligile noi (Belgia, Danemarca, Cehia, Elveția, Austria) | intră singure în slate; FotMob are id-urile | cod |
+| §9 ce să NU faci | „Ce să NU faci" | regulă |
+| §10 ton, tabele scurte, onestitate | Pasul 4 | regulă |
 
 ## Scopul
 
@@ -430,6 +454,9 @@ Un `homeIsFallback` poate avea **trei cauze diferite** — eșantion real
 insuficient, duplicare de identitate de echipă (bug: două `team_id` pentru
 același club), sau plafon de lambda depășit. Dacă un club mare apare cu istoric
 aproape gol, e probabil bug de duplicare, nu incertitudine reală. Menționează-l.
+Motorul o semnalează singur: `FALLBACK_SUSPECT_IDENTITY` (notă) apare când o
+echipă e pe fallback, deși piața de-vigată îi dă ≥ 55%. Treci cazul la
+„Feedback pe platformă", cu `team_id`-ul de verificat.
 
 ## Pasul 2b — cotele Bet365 din 5DollarFootballAPI, doar pe lista scurtă
 
@@ -1004,6 +1031,14 @@ node scripts/marketSelector.js --report="$TMP/report.json" --date=<data> \
   reală a pieței la casa lui.
 - Meciurile fără `ensemble` (motorul le exclude) primesc totuși o selecție din
   granular, calculul propriu și cornere, fără motorul Dixon-Coles.
+- **Același meci, rezultat + goluri** (`same_match`, `src/bot/sameMatch.js`,
+  secțiunea 4 din instrucțiuni). Pe fiecare meci, primele 3 combinații ≥ 70%
+  (ex. `1X & Under 3.5`), cu șansa citită din matrice: aceeași celulă câștigă
+  ambele leguri, deci nu e produsul. E minimul motor / propriu, fără cupe și
+  fără rezultat pe echipa rotită. Tabelul arată și „doar rezultatul" și costul
+  în pp. Sursele n-au cotă pentru combinație: apare cota minimă, utilizatorul o
+  citește la casă. Nu intră în picks; o propui ca alternativă la legul pe
+  rezultat doar dacă cota casei e peste minim.
 - Handicapul, DNB, totalurile pe echipă și cornerele sunt **nevalidate** (vezi
   CLAUDE.md, „Selector multi-piață"). Ca leg sigur trec prin panel. Ca
   valoare intră în `unvalidated: true` și ies la „Umbră”, nu la „Valoare”.
@@ -1260,7 +1295,9 @@ buildere, a × b × c pe la 1.5–1.7, pick-uri nehalucinate, justificate pe dat
 - `reviewPanel` compune builderele cu **ținta de cotă** `--target=1.5,1.7`
   (implicit; `--target=off` = compunerea veche). Caută toate combinațiile de
   2–3 leguri pe meciuri diferite cu cota totală în țintă și o alege pe cea mai
-  probabilă (confirmatele întâi). Aceeași linie (ex. „Under 4.5") cel mult o
+  probabilă. Un leg neconfirmat (`half_stake` / `dropped`) costă 3pp la
+  comparație, deci confirmatele câștigă doar la șanse apropiate. Pool-ul e pe
+  meciuri (max. 3 linii pe meci). Aceeași linie (ex. „Under 4.5") cel mult o
   dată pe builder; un meci într-un singur builder. Dacă nicio combinație nu
   atinge ținta, iese cea mai apropiată, cu `target_note`: spune-o.
 - **Fiecare leg are motivele lui** (`reasons[]`, max. 10, și `cautions[]`), din

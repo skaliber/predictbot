@@ -132,7 +132,7 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
       if (pOwn !== null) judge(pOwn, `Poisson propriu (medii acasă/deplasare): ${dir} ${L} ${r0(pOwn)}%`);
       const pTot = lineProb(tg?.lines?.[String(L)], sel);
       if (pTot !== null) judge(pTot, `totalurile PredictCamp: ${dir} ${L} ${r0(pTot)}%`);
-      if (L === 2.5 && num(mc?.over25) !== null) judge(sel.over ? mc.over25 : 100 - mc.over25, `Monte Carlo 10k: ${dir} 2.5 ${r0(sel.over ? mc.over25 : 100 - mc.over25)}%`);
+      if (L === 2.5 && num(mc?.over25) !== null) judge(sel.over ? mc.over25 : 100 - mc.over25, `Monte Carlo: ${dir} 2.5 ${r0(sel.over ? mc.over25 : 100 - mc.over25)}%`);
       // 3. Goluri așteptate.
       const ex = tg?.expected;
       if (num(ex?.total) !== null) {
@@ -158,7 +158,7 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
       const ht = totalsFrom(h2h?.last ?? []);
       if (ht.length >= 3) {
         const hit = ht.filter((t) => (sel.over ? t.h + t.a > L : t.h + t.a < L)).length;
-        (hit / ht.length >= 0.6 ? pro : con).push(`H2H: ${hit}/${ht.length} ${dir} ${L}${num(h2h.avg_goals) !== null ? `, medie ${r1(h2h.avg_goals)} goluri în ${h2h.n ?? ht.length}` : ''}`);
+        (hit / ht.length >= 0.6 ? pro : con).push(`H2H: ${hit}/${ht.length} ${dir} ${L} în ultimele ${ht.length}${num(h2h.avg_goals) !== null ? `; media pe ${h2h.n ?? ht.length}: ${r1(h2h.avg_goals)} goluri` : ''}`);
       }
       // 7. Forma: ultimele 5 ale fiecărei echipe, pe linie.
       for (const side of ['home', 'away']) {
@@ -169,6 +169,21 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
           (hit / ft.length >= 0.6 ? pro : con).push(`${sideName(m, side)}, ultimele ${ft.length}: ${hit}/${ft.length} ${dir} ${L} (${f.join(' ')})`);
         }
       }
+    } else if (sel.kind === 'team_goals') {
+      const L = sel.line;
+      const dir = sel.over ? 'peste' : 'sub';
+      const who = sideName(m, sel.side);
+      const key = `${sel.side}_over_${String(L).replace('.', '_')}`;
+      if (num(own?.[key]) !== null) judge(sel.over ? own[key] : 100 - own[key], `Poisson propriu: ${who} ${dir} ${L} goluri ${r0(sel.over ? own[key] : 100 - own[key])}%`);
+      const lam = num(tg?.expected?.[sel.side]);
+      if (lam !== null) ((sel.over ? lam > L : lam < L) ? pro : con).push(`goluri așteptate ${who}: ${r1(lam)} față de linia ${L}`);
+      const g = (m.granular_safe ?? []).find((x) => x.selection === selection);
+      if (g) pro.push(`granular ${g.calibrated ? 'calibrat' : 'brut'}: ${r0(g.freq_pct)}% (Wilson ≥ ${r0(g.ci_low)}%), n=${g.n}`);
+      const v = sel.side === 'home' ? hh : aa;
+      const o = sel.side === 'home' ? aa : hh;
+      if (num(v?.scored_per_match) !== null) ((sel.over ? v.scored_per_match > L : v.scored_per_match < L) ? pro : con).push(`${who} marchează ${r1(v.scored_per_match)}/meci ${sel.side === 'home' ? 'acasă' : 'în deplasare'} (n=${v.sample_size ?? '?'})`);
+      if (num(o?.conceded_per_match) !== null) ((sel.over ? o.conceded_per_match > L : o.conceded_per_match < L) ? pro : con).push(`adversarul primește ${r1(o.conceded_per_match)}/meci ${sel.side === 'home' ? 'în deplasare' : 'acasă'}`);
+      if (num(v?.failed_to_score_pct) !== null && L === 0.5) (sel.over ? (v.failed_to_score_pct <= 20 ? pro : con) : (v.failed_to_score_pct >= 40 ? pro : con)).push(`${who} n-a marcat în ${r0(v.failed_to_score_pct)}% din meciuri`);
     } else if (sel.kind === 'btts') {
       const pOwn = num(own?.btts);
       if (pOwn !== null) judge(sel.yes ? pOwn : 100 - pOwn, `Poisson propriu: BTTS ${sel.yes ? 'Da' : 'Nu'} ${r0(sel.yes ? pOwn : 100 - pOwn)}%`);
@@ -181,13 +196,14 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
         const pOwn = resultProb(own, sel);
         if (pOwn !== null) judge(pOwn, `Poisson propriu: ${selection} ${r0(pOwn)}%${m.own_vs_favourite?.contradicts ? ' (ligi/medii diferite de piață — vezi atenționarea)' : ''}`);
         const pMc = resultProb(mc, sel);
-        if (pMc !== null) judge(pMc, `Monte Carlo 10k: ${selection} ${r0(pMc)}%`);
+        if (pMc !== null) judge(pMc, `Monte Carlo: ${selection} ${r0(pMc)}%`);
         const ens = m.ensemble;
         if (ens?.prediction) (sel.outcomes.includes(ens.prediction) ? pro : con).push(`ansamblul PredictCamp: ${ens.prediction} (încredere ${ens.confidence ?? '?'}%)${ens.single_source ? ', o singură sursă (Elo)' : ''}`);
         const fav = m.favourite;
         if (fav?.side && num(fav.prob) !== null) {
           const favIn = sel.outcomes.includes(fav.side);
-          (favIn ? pro : con).push(`piața de-vigată: favorit ${fav.side} ${r0(pct100(fav.prob))}%${num(fav.odds) !== null ? ` @${fav.odds}` : ''}`);
+          const src = /pia/i.test(String(fav.source ?? '')) || num(fav.odds) !== null ? 'piața de-vigată' : `favoritul după ${fav.source ?? 'model'} (fără cotă)`;
+          (favIn ? pro : con).push(`${src}: favorit ${fav.side} ${r0(pct100(fav.prob))}%${num(fav.odds) !== null ? ` @${fav.odds}` : ''}`);
         }
       }
       const side = sel.side;
@@ -203,7 +219,8 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
         const tp = side === 'home' ? t?.home?.position : t?.away?.position;
         const op = side === 'home' ? t?.away?.position : t?.home?.position;
         if (num(tp) !== null && num(op) !== null) (tp < op ? pro : con).push(`clasament: ${sideName(m, side)} locul ${tp}, adversarul locul ${op}${t.size ? ` din ${t.size}` : ''}`);
-        if (h2h?.record && num(h2h.n) !== null) {
+        // Bilanțul V-E-Î nu spune nimic despre acoperirea unui handicap: doar pe 1X2 / dublă șansă / DNB.
+        if (sel.kind === 'result' && h2h?.record && num(h2h.n) !== null) {
           const [w, d, l] = String(h2h.record).split('-').map(Number);
           if ([w, d, l].every(Number.isFinite)) {
             const good = side === 'home' ? w + (sel.outcomes.includes('X') ? d : 0) : l + (sel.outcomes.includes('X') ? d : 0);
@@ -245,7 +262,9 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
       const keyOut = abs.filter((a) => a.key);
       const text = `lot: absenți ${sideName(m, 'home')} ${per('home')}, ${sideName(m, 'away')} ${per('away')}${keyOut.length ? ` (cheie: ${keyOut.map((a) => a.player).join(', ')})` : ''}${fm ? ` · FotMob ${fm.lineup_type ?? '?'}` : ''}`;
       const ourSide = sel.side ?? null;
-      (ourSide && keyOut.some((a) => a.team === ourSide) ? con : pro).push(text);
+      // Lista de absenți e motiv doar când arată că partea noastră e întreagă; pe goluri e doar notă (contra, de citit).
+      if (ourSide && !keyOut.some((a) => a.team === ourSide)) pro.push(text);
+      else con.push(ourSide ? text : `${text} — de citit pe goluri, nu e argument`);
     }
     if (Array.isArray(external.rotation) && external.rotation.length) {
       for (const r of external.rotation) con.push(`rotație ${sideName(m, r.team)}: ${r.level}${r.changes ? `, ${r.changes} schimbări` : ''}`);

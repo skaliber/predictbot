@@ -1140,9 +1140,9 @@ test('buildSafeBuilders --target: două „Under 4.5" nu fac un builder; fără 
   assert.equal(res.builders.length, 1);
   assert.equal(res.builders[0].odds, 1.3);
   assert.match(res.builders[0].target_note, /nicio combinație în ținta 1.5–1.7: cea mai apropiată are cota 1.3/);
-  // Confirmatele întâi, chiar la o șansă puțin mai mică.
+  // Confirmatele întâi doar la șanse apropiate (≤ 3pp pe leg neconfirmat).
   const conf = buildSafeBuilders([
-    { slug: 'x', selection: '1', prob: 0.9, odds: 1.25, verdict: 'half_stake' },
+    { slug: 'x', selection: '1', prob: 0.86, odds: 1.25, verdict: 'half_stake' },
     { slug: 'y', selection: '1X', prob: 0.85, odds: 1.25, verdict: 'confirmed' },
     { slug: 'z', selection: 'X2', prob: 0.85, odds: 1.25, verdict: 'confirmed' },
   ], { targetOdds: [1.5, 1.7] });
@@ -1194,4 +1194,18 @@ test('scripts/reviewPanel --markdown: builder cu „De ce (motive din date)" și
   assert.ok(out.safe_builders.builders[0].legs.every((l) => Array.isArray(l.reasons) && Array.isArray(l.cautions)));
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /--target cere două cote/);
+});
+
+test('buildSafeBuilders --target: o șansă clar mai mare bate „confirmat"; un meci cu multe linii nu-i împinge pe ceilalți afară', () => {
+  const pick = buildSafeBuilders([
+    { slug: 'x', selection: '1', prob: 0.95, odds: 1.25, verdict: 'half_stake' },
+    { slug: 'y', selection: '1X', prob: 0.85, odds: 1.25, verdict: 'confirmed' },
+    { slug: 'z', selection: 'X2', prob: 0.85, odds: 1.25, verdict: 'confirmed' },
+  ], { targetOdds: [1.5, 1.7] });
+  assert.ok(pick.builders[0].legs.some((l) => l.slug === 'x'));
+  const many = [];
+  for (let i = 0; i < 30; i++) many.push({ slug: 'big', selection: `Over ${i}.5`, prob: 0.99 - i / 1000, odds: 1.11 });
+  many.push({ slug: 'm1', selection: '1', prob: 0.85, odds: 1.25 }, { slug: 'm2', selection: '1', prob: 0.85, odds: 1.27 });
+  const r = buildSafeBuilders(many, { targetOdds: [1.5, 1.7], poolSize: 3 });
+  assert.deepEqual(r.builders[0].legs.map((l) => l.slug).sort(), ['m1', 'm2']);
 });

@@ -178,3 +178,12 @@ test('12 dec 2026: probabilitatea consiliului e plafonată la modele (Brest 1X: 
   const [q] = councilPicks([{ slug: 'x', selection: 'Corners Over 9.5', prob: 0.81, support: 3, members: [], arguments: [] }]);
   assert.equal(q.prob, 0.81);
 });
+
+test('shortlistCouncil: dacă linia meciului e deja pe listă, se ia următorul pick al meciului', async () => {
+  const { shortlistCouncil } = await import('../src/bot/council.js');
+  const mk = (slug, selection, prob) => ({ slug, selection, prob, odds: 1.2, council_support: 3 });
+  const r = shortlistCouncil([mk('a', 'Under 4.5', 0.9), mk('b', 'Under 4.5', 0.89), mk('b', 'Over 0.5', 0.85)]);
+  assert.deepEqual(r.shortlist.map((p) => `${p.slug} ${p.selection}`), ['a Under 4.5', 'b Over 0.5']);
+  assert.ok(r.excluded.some((e) => e.slug === 'b' && e.selection === 'Under 4.5'));
+  assert.ok(r.shortlist.every((p) => !('alts' in p)));
+});

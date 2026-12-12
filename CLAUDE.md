@@ -320,13 +320,21 @@ dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista, explicit.
 
 **Builderele țintesc cota 1.5–1.7, cu motive din date** (cerința din 12 dec
 2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.7] })` alege combinația de
-2–3 leguri pe meciuri diferite, cu cota în țintă și cea mai mare șansă. Aceeași
+2–3 leguri pe meciuri diferite, cu cota în țintă și cea mai mare șansă (−3pp
+pe leg neconfirmat la comparație; pool-ul pe meciuri, max. 3 linii pe meci). Aceeași
 linie apare cel mult o dată pe builder. `reviewPanel` folosește ținta implicit
 (`--target=off` o oprește). Fiecare leg primește `reasons[]` (max. 10) și
 `cautions[]` din `src/bot/pickReasons.js`, fără LLM, doar cifre din fișă,
 consiliu, panel și presă. Ce e împotrivă merge la `cautions`. `sieve[]` explică
 de ce fiecare pick a ajuns la vot. `--markdown` scoate ambele tabele, care se
 prezintă în chat.
+
+**Același meci și identitatea echipei** (secțiunile 3–4 din instrucțiunile
+proiectului). `selectMarkets` dă `same_match[]`: rezultat + goluri pe același
+meci (`src/bot/sameMatch.js`). Șansa vine din matrice, ca minim motor / propriu,
+cu cota minimă; nu intră în picks. `classifyFallback(…, { marketFair })` dă
+`FALLBACK_SUSPECT_IDENTITY` (notă) când echipa e pe fallback DC, deși piața îi
+dă ≥ 55%: posibil `team_id` duplicat.
 
 **Ce s-a schimbat după 12 dec 2026** (ambele buildere pierdute; analiza pe
 188 de pick-uri: sigurele 87–89% față de ~82% estimat, valoarea 5/15, ROI −32%):

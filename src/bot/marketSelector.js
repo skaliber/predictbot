@@ -28,6 +28,7 @@
  */
 import { dixonColesMatrix } from '../models/dixonColes.js';
 import { scoreMatrix } from '../models/poisson.js';
+import { sameMatchCombos } from './sameMatch.js';
 import { handicapDistribution, effectiveProb, parseAh, ahSelection } from '../models/handicap.js';
 import { cornerMarkets, cornerInput, CORNER_LINES } from '../models/corners.js';
 import { devig } from '../betting/odds.js';
@@ -481,6 +482,10 @@ export function selectMarkets(input, { fd = null, scores24Picks = [], rotated = 
       value ? `valoare: ${value.selection} @${value.odds} EV +${value.ev_pct}%` : 'valoare: nimic (cotă reală + EV > 0 + minOdds)',
       shadow ? `umbră: ${shadow.selection} @${shadow.odds} EV +${shadow.ev_pct}% (${shadowWhy(shadow)})` : null,
     ].filter(Boolean).join(' · '),
+    // Rezultat + goluri pe același meci (șansa din matrice, nu produs), fără cotă: alternativa de comparat.
+    // În cupe calculul propriu nu intră pe rezultat, iar pe o echipă rotită nu se propune rezultat.
+    same_match: mats.motor && mats.own && !input.cross_league
+      ? sameMatchCombos([mats.motor, mats.own], { results: ['1', '2', '1X', 'X2'].filter((r) => !(rotated ?? []).includes(r.includes('1') ? 'home' : 'away')) }) : [],
     corners_model: corners ? { lambda_home: corners.lambda_home, lambda_away: corners.lambda_away, expected_total: corners.expected_total, sample: corners.sample } : null,
     decisions,
     evaluations: evals,

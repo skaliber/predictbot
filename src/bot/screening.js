@@ -29,7 +29,10 @@ export function flag(code, severity, message, meta) {
  * Clasifică fallback-ul Dixon-Coles. Cele trei cauze au implicații diferite —
  * nu se tratează la fel (vezi secțiunea 3 din instrucțiunile de analiză).
  */
-export function classifyFallback(models, { pickedSide, market } = {}) {
+/** Peste acest prag de-vigat, piața consideră echipa solidă: un fallback DC pe ea e suspect. */
+export const SUSPECT_IDENTITY_PROB = 0.55;
+
+export function classifyFallback(models, { pickedSide, market, marketFair = null } = {}) {
   const ds = models?.elitul?.dixon_coles?.data_sufficiency;
   const flags = [];
   if (!ds) return flags;
@@ -58,6 +61,20 @@ export function classifyFallback(models, { pickedSide, market } = {}) {
         : `Fallback pe echipa NE-aleasă (${side}) — acceptabil cu judecată.`,
       { side }
     ));
+  }
+
+  // Secțiunea 3 din instrucțiuni: un club pe care piața îl dă favorit, dar fără istoric în
+  // Dixon-Coles, e probabil un team_id duplicat (bug de date, ex. Bayern), nu incertitudine reală.
+  if (Array.isArray(marketFair) && marketFair.length === 3) {
+    for (const [side, isFb, p] of [['home', homeIsFallback, marketFair[0]], ['away', awayIsFallback, marketFair[2]]]) {
+      if (isFb && Number.isFinite(p) && p >= SUSPECT_IDENTITY_PROB) {
+        flags.push(flag(
+          'FALLBACK_SUSPECT_IDENTITY', 'note',
+          `Fallback pe ${side}, deși piața îi dă ${Math.round(p * 100)}% — posibil team_id duplicat în PredictCamp (istoric fragmentat), nu lipsă reală de date. De raportat platformei.`,
+          { side, market_prob: Math.round(p * 1000) / 1000 }
+        ));
+      }
+    }
   }
 
   // Lambda tăiat la plafonul de plauzibilitate: de regulă SUSȚINE piața de goluri,

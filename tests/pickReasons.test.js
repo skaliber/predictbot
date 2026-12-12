@@ -49,7 +49,7 @@ test('pickReasons: o cifră împotrivă merge la contra, nu la motive', () => {
   // Peste 2.5: modelele dau sub 50% → contra.
   const { reasons, cautions } = pickReasons({ selection: 'Over 2.5', detail: DETAIL });
   assert.ok(cautions.some((c) => c.startsWith('Poisson propriu')));
-  assert.ok(cautions.some((c) => c.startsWith('Monte Carlo 10k')));
+  assert.ok(cautions.some((c) => c.startsWith('Monte Carlo')));
   assert.ok(!reasons.some((r) => r.startsWith('Poisson propriu')));
   // Cota sub pragul de rentabilitate: contra (marja casei).
   const odd = pickReasons({ selection: 'Under 4.5', pick: { prob: 0.82, odds: 1.18 } });
@@ -70,7 +70,7 @@ test('pickReasons: 1X — modele, teren, formă, clasament, H2H; presa și lotul
     panel: { votes: [{ prob: 0.84 }, { prob: 0.86 }, { prob: 0.85 }], final_prob: 0.85, verdict: 'confirmed' } });
   assert.equal(reasons[0], 'panel orb: 84% / 86% / 85% → final 85% (confirmed)');
   assert.ok(reasons.includes('Poisson propriu: 1X 73%'));
-  assert.ok(reasons.includes('Monte Carlo 10k: 1X 85%'));
+  assert.ok(reasons.includes('Monte Carlo: 1X 85%'));
   assert.ok(reasons.some((r) => r.startsWith('clasament: FC FCSB locul 6')));
   // Peste 10 motive: presa își păstrează locul, ultimele din date (H2H) se taie.
   assert.equal(reasons.length, 10);
@@ -94,4 +94,18 @@ test('pickReasons: editorul scores24 pe direcția opusă e contra', () => {
     external: { found: true, news_found: true, editor_pick: { raw: 'TOTAL GOALS OVER (3,5)', odds: 2.1 } } });
   assert.ok(!reasons.some((r) => r.startsWith('scores24')));
   assert.ok(cautions.some((c) => /incompatibil cu pick-ul/.test(c)));
+});
+
+test('pickReasons: handicap fără bilanț V-E-Î; total pe echipă din fișă; favorit fără cotă nu e „piața"', () => {
+  assert.doesNotThrow(() => pickReasons({ selection: 'AH 1 -1.5', detail: DETAIL }));
+  assert.ok(!pickReasons({ selection: 'AH 2 +1.5', detail: DETAIL }).reasons.some((r) => r.startsWith('H2H')));
+  const t = pickReasons({ selection: 'Away Under 2.5', detail: DETAIL });
+  assert.ok(t.reasons.includes('goluri așteptate Sepsi OSK: 0.7 față de linia 2.5'));
+  assert.ok(t.reasons.some((r) => r.startsWith('Sepsi OSK marchează 0.8/meci în deplasare')));
+  const fav = pickReasons({ selection: '1', detail: { ...DETAIL, favourite: { side: '1', prob: 0.62, source: 'model', odds: null } } });
+  assert.ok(fav.reasons.some((r) => r.startsWith('favoritul după model (fără cotă): favorit 1 62%')));
+  // Lista de absenți pe un pick de goluri nu e argument.
+  const g = pickReasons({ selection: 'Under 4.5', detail: DETAIL, external: { found: false, absences: [{ team: 'home', player: 'A', status: 'out' }] } });
+  assert.ok(!g.reasons.some((r) => r.startsWith('lot:')));
+  assert.ok(g.cautions.some((c) => /nu e argument/.test(c)));
 });

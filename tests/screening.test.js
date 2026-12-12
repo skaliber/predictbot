@@ -530,3 +530,14 @@ test('buildSlips: golurile fără cotă sub 65% nu intră pe bilet și se spune 
   assert.ok(slips.flatMap((s) => s.legs.map((l) => l.slug)).includes('g2'));
   assert.match(incomplete, /1 pick-uri pe goluri fără cotă și sub 65%/);
 });
+
+test('classifyFallback: fallback pe o echipă pe care piața o dă favorită = posibil team_id duplicat', () => {
+  const models = { elitul: { dixon_coles: { data_sufficiency: { homeIsFallback: true, awayIsFallback: false, sampleSize: { home: 40, away: 40 } } } } };
+  const f = classifyFallback(models, { pickedSide: 'away', marketFair: [0.7, 0.18, 0.12] });
+  const s = f.find((x) => x.code === 'FALLBACK_SUSPECT_IDENTITY');
+  assert.ok(s);
+  assert.equal(s.severity, 'note');
+  assert.match(s.message, /posibil team_id duplicat/);
+  assert.ok(!classifyFallback(models, { marketFair: [0.3, 0.3, 0.4] }).some((x) => x.code === 'FALLBACK_SUSPECT_IDENTITY'));
+  assert.ok(!classifyFallback(models, {}).some((x) => x.code === 'FALLBACK_SUSPECT_IDENTITY'));
+});
