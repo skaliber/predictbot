@@ -487,8 +487,18 @@ export function granularGate(legs, detail) {
  * șansă, împărțite în buildere de `legsPerBuilder`. Un rest de un singur leg
  * nu face builder: e raportat în `leftover`.
  *
+ * Legurile `confirmed` (votanții peste pragul cotei) intră primele; cele
+ * `half_stake` / `dropped` doar completează. Pe 12 dec 2026 builderele au pus
+ * Brest (half_stake), Utrecht și Corvinul (dropped) lângă legurile confirmate,
+ * deși restul legurilor confirmate ar fi ajuns. Nu se exclud (cerința din
+ * 10 dec): doar coboară în ordine.
+ *
  * @param {{ slug, selection, prob, odds, label? }[]} legs  prob = fracție, deja împăcată cu panelul
  */
+/** Ordinea legurilor sigure: confirmate întâi, apoi șansa, apoi cota. Fără verdict = confirmat (apel direct). */
+const isConfirmed = (l) => l.verdict === undefined || l.verdict === null || l.verdict === 'confirmed';
+const confirmedFirst = (a, b) => Number(isConfirmed(b)) - Number(isConfirmed(a)) || b.prob - a.prob || b.odds - a.odds;
+
 export function buildSafeBuilders(legs, {
   minLegProb = 0.8, legsPerBuilder = 3, minLegsPerBuilder = 2, maxBuilders = 3,
 } = {}) {
@@ -499,9 +509,9 @@ export function buildSafeBuilders(legs, {
     const l = { ...raw, prob: asFraction(raw.prob), odds: parseNum(raw.odds) };
     if (l.prob === null || !(l.odds > 1) || l.prob < minLegProb) continue;
     const prev = bySlug.get(l.slug);
-    if (!prev || l.prob > prev.prob || (l.prob === prev.prob && l.odds > prev.odds)) bySlug.set(l.slug, l);
+    if (!prev || confirmedFirst(l, prev) < 0) bySlug.set(l.slug, l);
   }
-  const pool = [...bySlug.values()].sort((a, b) => b.prob - a.prob || b.odds - a.odds);
+  const pool = [...bySlug.values()].sort(confirmedFirst);
 
   const builders = [];
   let i = 0;

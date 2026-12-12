@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   selectionUniverse, familyOf, sideOfSelection, matrixProb, marketProbFor, oddsBook, normalizeSelection,
-  selectorInput, selectMarkets, picksFromSelection, SELECTOR,
+  selectorInput, selectMarkets, picksFromSelection, SELECTOR, VALUE_ONLY_FLAGS,
 } from '../src/bot/marketSelector.js';
 import { marketOf, marketStatus, isPromoted, valueAllowed } from '../src/bot/marketValidation.js';
 import { scoreMatrix } from '../src/models/poisson.js';
@@ -101,13 +101,15 @@ test('fără cotă reală nu există valoare; cu cotă sub minOdds nici', () => 
   const none = selectMarkets(baseInput({ market1x2: null }));
   assert.equal(none.value, null);
   assert.ok(none.evaluations.every((e) => e.odds === 0 || e.odds_source === 'scores24'));
-  // cotă scores24 mult peste prețul corect pe Peste 1.5 → valoare (piață existentă)
-  const r = selectMarkets(baseInput({ market1x2: null }), { scores24Picks: [{ selection: 'Over 1.5', odds: 1.6 }] });
+  // cotă scores24 mult peste prețul corect pe Peste 1.5, cu piața de-vigată (Bet365) în surse → valoare
+  const fd = { over_under: { 1.5: { current: [0.75, 0.25] } } };
+  const r = selectMarkets(baseInput({ market1x2: null }), { fd, scores24Picks: [{ selection: 'Over 1.5', odds: 1.6 }] });
   const e = r.evaluations.find((x) => x.selection === 'Over 1.5');
+  assert.ok(e.sources.some((x) => x.source === 'market'));
   assert.ok(e.prob * 1.6 - 1 > 0.03);
   assert.equal(r.value?.selection, 'Over 1.5');
   // aceeași selecție la o cotă sub minOdds → nu
-  const low = selectMarkets(baseInput({ market1x2: null }), { scores24Picks: [{ selection: 'Over 1.5', odds: 1.2 }] });
+  const low = selectMarkets(baseInput({ market1x2: null }), { fd, scores24Picks: [{ selection: 'Over 1.5', odds: 1.2 }] });
   assert.equal(low.value, null);
 });
 
@@ -203,7 +205,8 @@ test('review: LINE_AGAINST se aplică și fără motor (calculul propriu ≥ 50%
 });
 
 test('review: a doua valoare nu dispare și motivul familiei e adevărat', () => {
-  const r = selectMarkets(baseInput({ market1x2: null }), { scores24Picks: [{ selection: 'Over 1.5', odds: 1.6 }, { selection: 'Under 4.5', odds: 1.4 }] });
+  const fd = { over_under: { 1.5: { current: [0.75, 0.25] }, 4.5: { current: [0.08, 0.92] } } };
+  const r = selectMarkets(baseInput({ market1x2: null }), { fd, scores24Picks: [{ selection: 'Over 1.5', odds: 1.6 }, { selection: 'Under 4.5', odds: 1.4 }] });
   assert.ok(r.value);
   const other = r.value.selection === 'Over 1.5' ? 'Under 4.5' : 'Over 1.5';
   assert.ok(r.value_others.some((v) => v.selection === other));
@@ -267,4 +270,25 @@ test('selectMarkets: un leg de rezultat (1X) cu cotă iese separat de linia de g
   assert.ok(all.some((s) => ['1', '1X'].includes(s)), `lipsește legul de rezultat: ${all.join(', ')}`);
   const picks = picksFromSelection([r]);
   assert.ok(picks.some((p) => ['1', '1X'].includes(p.selection) && p.role.includes('safe') && p.odds > 1));
+});
+
+test('12 dec 2026: EV doar față de cota casei (fără piață de-vigată) nu e valoare, ci umbră', () => {
+  // Fără Bet365 / 1X2 pe linia de goluri: EV-ul vine doar din dezacordul model – casă.
+  const r = selectMarkets(baseInput({ market1x2: null }), { scores24Picks: [{ selection: 'Over 1.5', odds: 1.6 }] });
+  const e = r.evaluations.find((x) => x.selection === 'Over 1.5');
+  assert.ok(e.ev_pct > 0);
+  assert.ok(e.flags.some((f) => f.code === 'MODEL_ONLY_EDGE' && f.severity === 'downgrade'));
+  assert.equal(r.value, null);
+  assert.equal(r.value_unvalidated?.selection, 'Over 1.5');
+  // Flag-ul oprește doar valoarea: sigurul pe aceeași linie nu e blocat de el.
+  assert.ok(VALUE_ONLY_FLAGS.has('MODEL_ONLY_EDGE'));
+});
+
+test('12 dec 2026: valoarea cere șansă ≥ 40% (Sub 1.5 @4.51 cu 24% era coadă de model)', () => {
+  const fd = { over_under: { 1.5: { current: [0.7, 0.3] } } };
+  const r = selectMarkets(baseInput({ market1x2: null }), { fd, scores24Picks: [{ selection: 'Under 1.5', odds: 9 }] });
+  const e = r.evaluations.find((x) => x.selection === 'Under 1.5');
+  assert.ok(e.prob < SELECTOR.minValueProb && e.ev_pct > 0);
+  assert.ok(e.flags.some((f) => f.code === 'VALUE_LOW_PROB'));
+  assert.notEqual(r.value?.selection, 'Under 1.5');
 });

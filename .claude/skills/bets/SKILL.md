@@ -1066,6 +1066,16 @@ plafon pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele), plus 2 rezerve.
 Validatorii, votanții și builderele lucrează **doar** pe lista scurtă:
 `reviewPanel` o citește singur. Prezinți lista scurtă, nu cei ~100 de candidați.
 
+Două reguli venite din pierderile din 12 dec 2026 (ambele buildere pierdute):
+- **Șansa unui pick al consiliului e minimul dintre mediana consiliului și
+  modele** (motor Dixon-Coles și calculul propriu, `modelProbs`). Consiliul a
+  dat 80% pe Brest, Heerenveen și Corvinul 1X, cu motorul la 76–77%. Pick-urile
+  au intrat pe lângă pragul de 78% și au ocupat locurile de rezultat. Mediana
+  consiliului rămâne în `council_prob`.
+- **Statusul se recitește la `--merge`** (`src/bot/matchStatus.js`). Meciurile
+  CANCELLED, POSTPONED, începute sau cu status necitit ies din listă.
+  `--no-status-check` sare pasul doar explicit, fără rețea.
+
 ## Pasul 3d — panelul de review: date validate, vot orb, apoi decizia
 
 Cerința utilizatorului (10 dec 2026), după ce am raportat greșit Betis–Como
@@ -1250,10 +1260,17 @@ Ordinea în răspuns: **întâi valoarea, apoi sigurele, fiecare cu secțiunea
 lui** (`value_bets` și `safe_builders` din `reviewPanel`).
 
 - **Valoare (prioritate)**: pick-urile `confirmed` de panel cu EV > 0, după EV.
-  Simple sau duble. Nu se grupează forțat în bilete.
+  Simple sau duble. Nu se grupează forțat în bilete. Selectorul dă valoare doar
+  când **piața de-vigată** (1X2 PredictCamp sau Bet365 pe goluri) e printre
+  surse și șansa e ≥ 40%. Altfel EV-ul e doar dezacordul model – casă
+  (`MODEL_ONLY_EDGE`, `VALUE_LOW_PROB`) și pick-ul merge la umbră: pe 12 dec
+  2026, 9 astfel de „valori" au ieșit 1 din 9 (Sub 2.5 / Sub 1.5).
 - **Sigure — buildere de 2–3** (`buildSafeBuilders`): leguri cu șansa finală
   ≥ 80%, `confirmed` sau (la EV negativ) `half_stake` / `dropped` cu
-  majoritatea votanților ≥ 80%, câte unul per meci (cel mai sigur), ordonate după șansă
+  majoritatea votanților ≥ 80%, câte unul per meci (cel mai sigur), ordonate
+  **întâi legurile `confirmed`, apoi după șansă** (12 dec 2026: Brest
+  half_stake, Utrecht și Corvinul dropped au intrat lângă cele confirmate și
+  au pierdut două din trei; acum doar completează când nu mai sunt confirmate)
   și împărțite în buildere de 3 (sau 2, ca să nu rămână un leg singur), max.
   3 buildere. **Cerința utilizatorului (10 dec 2026): nu le exclude pentru
   marjă sau cotă mică.** Un pariu sigur la 1.20 se propune. EV-ul se arată
@@ -1373,6 +1390,9 @@ reverificările și anunță-l la fiecare**, ca să nu trebuiască să-și amint
    verificare. Dacă la ora verificării echipa nu e publicată încă, mută verificarea
    în următoarea sau adaugă una la start − 25 min. Nu raporta „verificat" fără XI.
 2. **La fiecare verificare:**
+   - statusul meciului (`getMatch(slug).status`, `statusBlockReason`). Dacă e
+     CANCELLED / POSTPONED, spune-o în email. Legul nu se reglează automat ca
+     „void" (vezi reglarea, mai jos);
    - echipa oficială de pe FotMob (`fotmob-extract.js`, aceeași pagină ca
      dimineața, cu `lineup_type: confirmed`) → `rotationCheck(ultimulXI, XIoficial)`.
      Potrivirea e pe numele întreg; numele de familie doar când e unic, ca
@@ -1396,7 +1416,11 @@ reverificările și anunță-l la fiecare**, ca să nu trebuiască să-și amint
      extractorul n-a recunoscut structura (`format_warning`): FotMob nu are
      cifre de comparat, nu le aduni de mână. Pe Betis–Como, `match_stats` dă
      cornere 6–5 și galbene 4–3, la fel ca oficialul. Fără statistica oficială,
-     verdictul e „nerezolvat”, nu câștigat sau pierdut. Pe 9 dec am anunțat
+     verdictul e „nerezolvat”, nu câștigat sau pierdut. **La fel pentru un meci
+     CANCELLED / POSTPONED** (`settleBlock`): pe 12 dec 2026, PredictCamp a dat
+     CANCELLED pe Corvinul – Botoșani, deși presa (ProSport, DigiSport) arată că
+     s-a jucat 2–1, la Arad. Nu-l treci „void”: rămâne „nerezolvat”, iar
+     diferența merge la „Observații pentru platformă”. Pe 9 dec am anunțat
      greșit Betis–Como cornere ca pierdut, din textul FotMob.
 3. **Cash out doar cu motiv concret**: rotație `heavy`, jucător-cheie scos din
    echipă, cotă mutată ≥ 5pp. Altfel, păstrează: cash out-ul include și el marja

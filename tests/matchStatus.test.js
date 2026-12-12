@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { statusBlockReason, statusExclusions } from '../src/bot/matchStatus.js';
+import { statusBlockReason, statusExclusions, settleBlock } from '../src/bot/matchStatus.js';
 
 test('statusBlockReason: TIMED/SCHEDULED trec, CANCELLED/POSTPONED/început nu, lipsa e prudentă', () => {
   assert.equal(statusBlockReason('TIMED'), null);
@@ -24,4 +24,12 @@ test('statusExclusions: scoate anulatele și ce nu s-a putut citi (12 dec 2026: 
   assert.equal(ex.get('y'), 'status necitit');
   // Merge și cu un obiect simplu.
   assert.equal(statusExclusions(['a'], { a: { status: 'TIMED' } }).size, 0);
+});
+
+test('settleBlock: doar FINISHED se reglează; CANCELLED nu devine void automat (Corvinul jucat 2–1)', () => {
+  assert.equal(settleBlock('FINISHED'), null);
+  assert.equal(settleBlock('CANCELLED').verdict, 'nerezolvat');
+  assert.match(settleBlock('CANCELLED').reason, /void/);
+  assert.equal(settleBlock('POSTPONED').verdict, 'nerezolvat');
+  assert.equal(settleBlock(null).verdict, 'nerezolvat');
 });

@@ -149,3 +149,28 @@ test('shortlistCouncil: la egalitate, liga mare (date complete) trece înainte',
   ], { top: 1, reserves: 0 });
   assert.equal(r.shortlist[0].slug, 'ligue-1-brest-vs-troyes');
 });
+
+import { modelProbs } from '../src/bot/council.js';
+import { dixonColesMatrix } from '../src/models/dixonColes.js';
+import { scoreMatrix } from '../src/models/poisson.js';
+import { matrixProb } from '../src/bot/marketSelector.js';
+
+test('12 dec 2026: probabilitatea consiliului e plafonată la modele (Brest 1X: 80% → motor/propriu)', () => {
+  const input = { dc: { lambda_home: 1.917, lambda_away: 1.22, rho: -0.03 }, own: { home: 1.785, away: 1.05 } };
+  const motor = matrixProb(dixonColesMatrix(1.917, 1.22, -0.03, 10), '1X');
+  const own = matrixProb(scoreMatrix(1.785, 1.05, 10), '1X');
+  const mp = modelProbs(input, '1X');
+  assert.deepEqual(mp.map((x) => x.source), ['motor', 'own']);
+  const [p] = councilPicks([{ slug: 'brest', selection: '1X', prob: 0.8, support: 3, members: ['c1', 'c2', 'c3'], arguments: [] }],
+    { market1x2: { brest: [1.7, 3.8, 4.6] }, models: { brest: input } });
+  assert.equal(p.council_prob, 0.8);
+  assert.ok(Math.abs(p.prob - Math.min(0.8, Math.round(motor * 1000) / 1000, Math.round(own * 1000) / 1000)) < 1e-9);
+  assert.ok(p.prob < 0.8);
+  // Între ligi diferite, calculul propriu nu intră pe rezultat (ca în selector), dar intră pe totaluri.
+  assert.deepEqual(modelProbs({ ...input, cross_league: true }, '1X').map((x) => x.source), ['motor']);
+  assert.deepEqual(modelProbs({ ...input, cross_league: true }, 'Under 4.5').map((x) => x.source), ['motor', 'own']);
+  // Cornerele n-au matrice; fără intrare, prob rămâne a consiliului.
+  assert.deepEqual(modelProbs(input, 'Corners Over 9.5'), []);
+  const [q] = councilPicks([{ slug: 'x', selection: 'Corners Over 9.5', prob: 0.81, support: 3, members: [], arguments: [] }]);
+  assert.equal(q.prob, 0.81);
+});

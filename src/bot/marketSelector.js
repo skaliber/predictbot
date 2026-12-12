@@ -43,7 +43,15 @@ export const SELECTOR = Object.freeze({
   minConfirming: 2,   // surse independente care confirmă
   maxSafe: 0.93,      // peste atât cota corectă e < 1.075: nu adaugă nimic unui builder
   minSafeOdds: 1.10,  // cu cotă: sub 1.10 linia nu se joacă (Benfica DNB @1.03)
+  minValueProb: 0.40, // sub atât valoarea e o coadă de model (Sub 1.5 @4.25 / @4.51, 12 dec 2026)
 });
+
+/**
+ * Flag-uri care opresc doar valoarea, nu și sigurul. Un EV pozitiv fără piața
+ * de-vigată în minimul surselor e doar dezacordul model – casă: pe 12 dec 2026
+ * cele 9 „valori” de felul ăsta au ieșit 1 din 9 (Sub 2.5 / 1.5 față de cota casei).
+ */
+export const VALUE_ONLY_FLAGS = new Set(['UNVALIDATED_MARKET', 'MODEL_ONLY_EDGE', 'VALUE_LOW_PROB']);
 
 /** Familiile de rezultat: au un leg sigur separat de cel pe goluri (`safe_result`). */
 export const RESULT_FAMILIES = new Set(['1x2', 'double_chance']);
@@ -331,6 +339,16 @@ export function evaluateSelection(sel, ctx) {
   // P(egal) = cea mai mare dintre surse (prudent: micșorează un EV pozitiv).
   const push = /^DNB /.test(sel) ? Math.max(0, ...[mats.motor && matrixProb(mats.motor, 'X'), mats.own && matrixProb(mats.own, 'X'), fair1x2?.[1]].filter(Number.isFinite)) : 0;
   const ev = odds > 1 && Number.isFinite(prob) ? (odds * prob - 1) * (1 - push) : null;
+  if (ev !== null && ev > 0) {
+    // Edge-ul se măsoară față de piața de-vigată (CLAUDE.md). Fără ea, EV > 0 înseamnă
+    // doar că modelul nu e de acord cu casa — de regulă greșește modelul (BACKTEST.md).
+    if (!sources.some((x) => x.source === 'market')) {
+      flags.push(flag('MODEL_ONLY_EDGE', 'downgrade', `EV +${pct1(ev)}% doar față de cota ${odds}: nicio piață de-vigată în surse — dezacord model – casă, nu valoare.`));
+    }
+    if (prob < SELECTOR.minValueProb) {
+      flags.push(flag('VALUE_LOW_PROB', 'downgrade', `șansă ${pct1(prob)}% < ${SELECTOR.minValueProb * 100}% — coadă de model, nu valoare.`));
+    }
+  }
   return {
     selection: sel,
     family: familyOf(sel).family,
@@ -348,13 +366,13 @@ export function evaluateSelection(sel, ctx) {
 }
 
 const blocking = (e, { allowUnvalidated }) => e.flags.some((f) => f.severity === 'exclude'
-  || (f.severity === 'downgrade' && !(allowUnvalidated && f.code === 'UNVALIDATED_MARKET')));
+  || (f.severity === 'downgrade' && !(allowUnvalidated && VALUE_ONLY_FLAGS.has(f.code))));
 
 /** Motivul pe scurt pentru care o evaluare nu e candidat. */
 function whyNot(e, kind) {
   const ex = e.flags.filter((f) => f.severity === 'exclude').map((f) => f.code);
   if (ex.length) return `exclus: ${ex.join(', ')}`;
-  const dg = e.flags.filter((f) => f.severity === 'downgrade' && (kind === 'value' || f.code !== 'UNVALIDATED_MARKET')).map((f) => f.code);
+  const dg = e.flags.filter((f) => f.severity === 'downgrade' && (kind === 'value' || !VALUE_ONLY_FLAGS.has(f.code))).map((f) => f.code);
   if (dg.length) return `coborât: ${dg.join(', ')}`;
   if (kind === 'safe') {
     if (e.prob > SELECTOR.maxSafe) return `șansă ${pct1(e.prob)}% > ${SELECTOR.maxSafe * 100}% (cotă prea mică de jucat)`;
@@ -496,6 +514,6 @@ export function picksFromSelection(results) {
 }
 
 export default {
-  SELECTOR, selectionUniverse, familyOf, sideOfSelection, matrixProb, marketProbFor, oddsBook, normalizeSelection,
+  SELECTOR, VALUE_ONLY_FLAGS, selectionUniverse, familyOf, sideOfSelection, matrixProb, marketProbFor, oddsBook, normalizeSelection,
   formFlag, selectorInput, cornersFromGranular, evaluateSelection, selectMarkets, picksFromSelection,
 };

@@ -49,4 +49,19 @@ export function statusExclusions(slugs, bySlug) {
   return out;
 }
 
-export default { PLAYABLE_STATUSES, STARTED_STATUSES, statusBlockReason, statusExclusions };
+/**
+ * La reglare: un meci care nu e FINISHED nu primește verdict automat (nici „void").
+ * Pe 12 dec 2026 PredictCamp a marcat CANCELLED Corvinul – Botoșani, jucat 2–1
+ * (ProSport, DigiSport). Verdictul rămâne „nerezolvat" până la statistica oficială;
+ * diferența se raportează la „Observații pentru platformă".
+ * @returns {null|{ verdict: 'nerezolvat', reason: string }} null = se reglează din /stats
+ */
+export function settleBlock(status) {
+  const s = typeof status === 'string' ? status.toUpperCase() : null;
+  if (s === 'FINISHED' || s === 'AWARDED') return null;
+  return { verdict: 'nerezolvat', reason: s
+    ? `PredictCamp dă ${s}, fără scor oficial — nu se trece „void" automat; verifică presa și raportează diferența`
+    : 'status necunoscut — fără scor oficial' };
+}
+
+export default { PLAYABLE_STATUSES, STARTED_STATUSES, statusBlockReason, statusExclusions, settleBlock };

@@ -97,11 +97,13 @@ if (existsSync(oddsFile)) for (const [slug, v] of Object.entries(readJson(oddsFi
 const market1x2 = {};
 const names = {};
 const info = {};
+const models = {};
 for (const c of all) {
+  if (c.selector_input) models[c.slug] = c.selector_input;
   if (c.selector_input?.market1x2) market1x2[c.slug] = c.selector_input.market1x2;
   if (c.match) { names[c.slug] = `${c.match.home} – ${c.match.away}`; info[c.slug] = c.match; }
 }
-const picks = councilPicks(merged, { books, market1x2, names });
+const picks = councilPicks(merged, { books, market1x2, names, models });
 const out = { date: args.date, generated_at: new Date().toISOString(), members: rounds.map((r) => r.member), merged: picks };
 // Lista scurtă: cel mult 6 merg la panel și în buildere (shortlistCouncil, testat).
 const topN = args.top !== undefined ? Number(args.top) : SHORTLIST.top;

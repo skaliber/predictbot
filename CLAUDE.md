@@ -317,6 +317,16 @@ buildere merg doar cei din `shortlist-<data>.json` (`shortlistCouncil`): acord
 pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și +2pp la sortare pentru ligile
 cu date complete. Plus 2 rezerve. `reviewPanel --all` ignoră lista, explicit.
 
+**Ce s-a schimbat după 12 dec 2026** (ambele buildere pierdute; analiza pe
+188 de pick-uri: sigurele 87–89% față de ~82% estimat, valoarea 5/15, ROI −32%):
+- șansa consiliului e plafonată la modele (`modelProbs`: motor + propriu);
+- `--merge` recitește statusul (`src/bot/matchStatus.js`): CANCELLED / POSTPONED
+  ies. La reglare, un meci ne-FINISHED e „nerezolvat", nu „void" (`settleBlock`).
+  Corvinul – Botoșani era CANCELLED în PredictCamp, deși s-a jucat 2–1;
+- builderele iau întâi legurile `confirmed` (`buildSafeBuilders`);
+- valoarea cere piața de-vigată în surse și șansă ≥ 40% (`MODEL_ONLY_EDGE`,
+  `VALUE_LOW_PROB`, doar pe valoare; sigurul nu e atins).
+
 ## Selector multi-piață (`--markets=all`)
 
 `src/bot/marketSelector.js` + `src/models/corners.js` + `src/models/handicap.js`
