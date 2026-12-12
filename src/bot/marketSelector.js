@@ -365,6 +365,11 @@ export function evaluateSelection(sel, ctx) {
   };
 }
 
+/** De ce o valoare a rămas la umbră: piață nevalidată și/sau EV doar față de casă. */
+const shadowWhy = (e) => e.flags.filter((f) => VALUE_ONLY_FLAGS.has(f.code))
+  .map((f) => ({ UNVALIDATED_MARKET: 'piață nevalidată', MODEL_ONLY_EDGE: 'fără piață de-vigată', VALUE_LOW_PROB: 'șansă < 40%' }[f.code] ?? f.code))
+  .join(', ') || 'piață nevalidată';
+
 const blocking = (e, { allowUnvalidated }) => e.flags.some((f) => f.severity === 'exclude'
   || (f.severity === 'downgrade' && !(allowUnvalidated && VALUE_ONLY_FLAGS.has(f.code))));
 
@@ -470,11 +475,11 @@ export function selectMarkets(input, { fd = null, scores24Picks = [], rotated = 
     value,
     value_unvalidated: shadow,
     // Toate liniile care trec la valoare (nu doar cea mai bună), pentru raport.
-    value_others: [...valueOk.slice(1), ...valueShadow.slice(1)].map((e) => ({ selection: e.selection, odds: e.odds, ev_pct: e.ev_pct, unvalidated: e.market_status === 'unvalidated' })),
+    value_others: [...valueOk.slice(1), ...valueShadow.slice(1)].map((e) => ({ selection: e.selection, odds: e.odds, ev_pct: e.ev_pct, unvalidated: e.market_status === 'unvalidated' || e.flags.some((f) => VALUE_ONLY_FLAGS.has(f.code)) })),
     summary: [
       safe ? `sigur: ${safe.selection} ${pct1(safe.prob)}%${safe.odds > 1 ? ` @${safe.odds}` : ' (fără cotă)'}` : 'sigur: nimic între 80% și 93% cu 2 surse',
       value ? `valoare: ${value.selection} @${value.odds} EV +${value.ev_pct}%` : 'valoare: nimic (cotă reală + EV > 0 + minOdds)',
-      shadow ? `umbră: ${shadow.selection} @${shadow.odds} EV +${shadow.ev_pct}% (piață nevalidată)` : null,
+      shadow ? `umbră: ${shadow.selection} @${shadow.odds} EV +${shadow.ev_pct}% (${shadowWhy(shadow)})` : null,
     ].filter(Boolean).join(' · '),
     corners_model: corners ? { lambda_home: corners.lambda_home, lambda_away: corners.lambda_away, expected_total: corners.expected_total, sample: corners.sample } : null,
     decisions,
@@ -494,18 +499,23 @@ export function picksFromSelection(results) {
     if (!r) continue;
     const name = r.match ? `${r.match.home} – ${r.match.away}` : r.slug;
     const entries = new Map();
+    // `unvalidated: true` = panelul nu o arată la „Valoare" (doar la umbră), oricare ar fi rolul:
+    // piață fără walk-forward sau EV doar față de casă (MODEL_ONLY_EDGE / VALUE_LOW_PROB). Panelul
+    // recalculează EV-ul și pe legurile sigure, deci marca trebuie pusă și pe ele.
+    const shadowOnly = (e) => e.market_status === 'unvalidated' || (e.flags ?? []).some((f) => VALUE_ONLY_FLAGS.has(f.code));
     const push = (e, role, extra = {}) => {
       if (!e) return;
+      const mark = extra.unvalidated || shadowOnly(e) ? { unvalidated: true } : {};
       const prev = entries.get(e.selection);
-      if (prev) { prev.role = `${prev.role}+${role}`; return; }
+      if (prev) { prev.role = `${prev.role}+${role}`; Object.assign(prev, mark); return; }
       entries.set(e.selection, {
         slug: r.slug, selection: e.selection, prob: e.prob, odds: e.odds > 1 ? e.odds : 0,
         label: `${name}: ${e.selection}`, role, market: e.market, odds_source: e.odds_source,
-        sources: e.sources.map((s) => `${s.source} ${pct1(s.prob)}%`).join(', '), ...extra,
+        sources: e.sources.map((s) => `${s.source} ${pct1(s.prob)}%`).join(', '), ...mark,
       });
     };
-    push(r.safe, 'safe', r.safe && r.safe.market_status === 'unvalidated' ? { unvalidated: true } : {});
-    push(r.safe_result, 'safe', r.safe_result && r.safe_result.market_status === 'unvalidated' ? { unvalidated: true } : {});
+    push(r.safe, 'safe');
+    push(r.safe_result, 'safe');
     push(r.value, 'value');
     push(r.value_unvalidated, 'value', { unvalidated: true });
     out.push(...entries.values());

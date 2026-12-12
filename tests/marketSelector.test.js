@@ -292,3 +292,15 @@ test('12 dec 2026: valoarea cere șansă ≥ 40% (Sub 1.5 @4.51 cu 24% era coad�
   assert.ok(e.flags.some((f) => f.code === 'VALUE_LOW_PROB'));
   assert.notEqual(r.value?.selection, 'Under 1.5');
 });
+
+test('review: sigurul și umbra pe aceeași linie — picks păstrează „unvalidated", panelul n-o arată la Valoare', () => {
+  // Sub 4.5 @1.25 doar de la scores24: EV > 0 doar față de casă → umbră, dar e și sigurul.
+  const r = selectMarkets(baseInput({ market1x2: null }), { scores24Picks: [{ selection: 'Under 4.5', odds: 1.25 }] });
+  assert.equal(r.safe?.selection, 'Under 4.5');
+  assert.equal(r.value_unvalidated?.selection, 'Under 4.5');
+  assert.equal(r.value, null);
+  const p = picksFromSelection([r]).find((x) => x.selection === 'Under 4.5');
+  assert.equal(p.unvalidated, true);
+  assert.match(p.role, /safe/);
+  assert.match(r.summary ?? '', /fără piață de-vigată/);
+});

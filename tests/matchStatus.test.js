@@ -32,4 +32,5 @@ test('settleBlock: doar FINISHED se reglează; CANCELLED nu devine void automat 
   assert.match(settleBlock('CANCELLED').reason, /void/);
   assert.equal(settleBlock('POSTPONED').verdict, 'nerezolvat');
   assert.equal(settleBlock(null).verdict, 'nerezolvat');
+  assert.equal(settleBlock('AWARDED').verdict, 'nerezolvat');
 });
