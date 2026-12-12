@@ -315,7 +315,18 @@ vot orb, buildere).
 buildere merg doar cei din `shortlist-<data>.json` (`shortlistCouncil`): acord
 3/3, șansă ≥ 78%, cotă reală ≥ 1.15, un pick pe meci (rezultatul întâi), plafon
 pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și +2pp la sortare pentru ligile
-cu date complete. Plus 2 rezerve. `reviewPanel --all` ignoră lista, explicit.
+cu date complete. Plus 2 rezerve. Aceeași linie (ex. „Under 4.5") cel mult o
+dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista, explicit.
+
+**Builderele țintesc cota 1.5–1.7, cu motive din date** (cerința din 12 dec
+2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.7] })` alege combinația de
+2–3 leguri pe meciuri diferite, cu cota în țintă și cea mai mare șansă. Aceeași
+linie apare cel mult o dată pe builder. `reviewPanel` folosește ținta implicit
+(`--target=off` o oprește). Fiecare leg primește `reasons[]` (max. 10) și
+`cautions[]` din `src/bot/pickReasons.js`, fără LLM, doar cifre din fișă,
+consiliu, panel și presă. Ce e împotrivă merge la `cautions`. `sieve[]` explică
+de ce fiecare pick a ajuns la vot. `--markdown` scoate ambele tabele, care se
+prezintă în chat.
 
 **Ce s-a schimbat după 12 dec 2026** (ambele buildere pierdute; analiza pe
 188 de pick-uri: sigurele 87–89% față de ~82% estimat, valoarea 5/15, ROI −32%):

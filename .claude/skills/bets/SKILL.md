@@ -1063,6 +1063,9 @@ gândite și exploatate". `council --merge --write` scrie și
 `shortlist-<data>.json` (`shortlistCouncil` în `src/bot/council.js`, testat):
 acord 3/3, șansă ≥ 78%, cotă reală ≥ 1.15, un pick pe meci (rezultatul întâi),
 plafon pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele), plus 2 rezerve.
+Aceeași linie (ex. „Under 4.5") intră **o singură dată** pe listă și rezerve
+(`sameSelection: 1`; rezultatele pe echipe diferite nu se numără). Cerința din
+12 dec 2026: „se fac alegeri slabe, tot Sub 4.5 peste tot".
 Validatorii, votanții și builderele lucrează **doar** pe lista scurtă:
 `reviewPanel` o citește singur. Prezinți lista scurtă, nu cei ~100 de candidați.
 
@@ -1249,6 +1252,30 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 - `safe_unpriced`: legurile ≥ 80% (majoritatea votanților) fără cotă. Nu
   intră în buildere. Le arăți cu `break_even_odds`, cota de la care merită.
 
+### Builderele: țintă de cotă 1.5–1.7 și motive din date
+
+Cerința utilizatorului (12 dec 2026): „bets care să se câștige în formă de
+buildere, a × b × c pe la 1.5–1.7, pick-uri nehalucinate, justificate pe date".
+
+- `reviewPanel` compune builderele cu **ținta de cotă** `--target=1.5,1.7`
+  (implicit; `--target=off` = compunerea veche). Caută toate combinațiile de
+  2–3 leguri pe meciuri diferite cu cota totală în țintă și o alege pe cea mai
+  probabilă (confirmatele întâi). Aceeași linie (ex. „Under 4.5") cel mult o
+  dată pe builder; un meci într-un singur builder. Dacă nicio combinație nu
+  atinge ținta, iese cea mai apropiată, cu `target_note`: spune-o.
+- **Fiecare leg are motivele lui** (`reasons[]`, max. 10, și `cautions[]`), din
+  `src/bot/pickReasons.js`. E cod, fără LLM: fiecare motiv e o cifră din fișa
+  `matchDetail` (Poisson propriu, Monte Carlo, totalurile PredictCamp, goluri
+  așteptate, granular cu n și Wilson, pe teren, H2H pe linie, forma ultimelor 5,
+  clasament, piața de-vigată), din consiliu și panel, și din presă
+  (`scores24-<data>.json` din `--dir`: editorul, doar dacă merge în aceeași
+  direcție, și lotul). O cifră împotriva pick-ului merge la „contra", nu la
+  motive. Unde lipsesc datele sunt mai puțin de 10 motive. **Nu completa până
+  la 10 din cap.**
+- **Sita supusă votului** (`sieve[]`): fiecare pick de pe lista scurtă, cu
+  verdictul panelului, builderul în care a intrat și „De ce a ajuns în sită"
+  (regulile listei scurte îndeplinite, primele motive din date, presa).
+
 ## Două pârghii: valoare și sigur
 
 Utilizatorul vrea **ambele** (10 dec 2026). Biletul de 4 leguri din 9 dec a
@@ -1346,6 +1373,16 @@ recomandat fără prag un bilet de trei favoriți. Calculat la fel, simplul la
   amândouă / doar unul / niciunul) cu șansă și rezultat în lei.
 
 ## Pasul 4 — prezintă
+
+**În chat, după panel, mereu două tabele unul lângă altul** (cerința din 12 dec
+2026), copiate din `reviewPanel --markdown`, nu rescrise:
+1. **Builderele**, cu coloana „De ce (motive din date)": motivele numerotate,
+   apoi „⚠️ contra" și nota de marjă. Cota fiecărui builder și ținta 1.5–1.7.
+2. **Sita — meciurile supuse la vot**, cu coloanele „Panel" și „De ce a ajuns
+   în sită".
+
+Un pick fără niciun motiv în tabel nu se prezintă ca recomandare: rulează
+`reviewPanel` cu `--detail`, ca motivele să aibă din ce se scrie.
 
 **Întâi sita** (tabelul `sieve.play`, șansele de bilet `slip2`/`slip3`, lista
 „lasă"). Abia apoi, dacă e relevant, biletele din `slips`.

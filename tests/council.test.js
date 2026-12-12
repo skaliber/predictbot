@@ -130,10 +130,14 @@ test('shortlistCouncil: cel mult 6, un pick pe meci, rezultatul întâi, plafon 
     mk('liga-x-weak', '1X', 0.76, 1.3),         // sub prag
   ];
   const r = shortlistCouncil(picks);
-  assert.equal(r.shortlist.length, 6);
-  assert.equal(new Set(r.shortlist.map((p) => p.slug)).size, 6);
+  // „Under 4.5" o singură dată (sameSelection: 1): rămân 5 meciuri eligibile distincte.
+  assert.equal(r.shortlist.length, 5);
+  assert.equal(new Set(r.shortlist.map((p) => p.slug)).size, 5);
   const count = (c) => r.shortlist.filter((p) => p.class === c).length;
-  assert.equal(count('under'), 2);
+  assert.equal(count('under'), 1);
+  assert.ok(r.excluded.some((e) => /deja pe listă/.test(e.reason)));
+  const loose = shortlistCouncil(picks, { sameSelection: 9 });
+  assert.equal(loose.shortlist.filter((p) => p.class === 'under').length, 2);
   assert.equal(count('result'), 3);
   assert.equal(count('over'), 1);
   assert.equal(r.shortlist.find((p) => p.slug === 'liga-x-r1').selection, '1X');
