@@ -102,7 +102,14 @@ const picks = councilPicks(merged, { books, market1x2, names });
 const out = { date: args.date, generated_at: new Date().toISOString(), members: rounds.map((r) => r.member), merged: picks };
 // Lista scurtă: cel mult 6 merg la panel și în buildere (shortlistCouncil, testat).
 const topN = args.top !== undefined ? Number(args.top) : SHORTLIST.top;
-const sl = shortlistCouncil(picks, Number.isFinite(topN) && topN > 0 ? { top: topN } : {});
+// --exclude=slug:motiv[,slug:motiv] — meci scos după validare (date greșite, dispută
+// nerezolvabilă). Locul lui îl iau rezervele; motivul rămâne în shortlist-<data>.json.
+const excludeArg = typeof args.exclude === 'string' ? args.exclude.split(',').filter(Boolean) : [];
+const excludedBy = new Map(excludeArg.map((e) => { const i = e.indexOf(':'); return i > 0 ? [e.slice(0, i), e.slice(i + 1)] : [e, 'scos după validare']; }));
+const slOpts = Number.isFinite(topN) && topN > 0 ? { top: topN } : {};
+if (args.reserves !== undefined && Number.isInteger(Number(args.reserves)) && Number(args.reserves) >= 0) slOpts.reserves = Number(args.reserves);
+const sl = shortlistCouncil(picks.filter((p) => !excludedBy.has(p.slug)), slOpts);
+for (const [slug, reason] of excludedBy) sl.excluded.unshift({ slug, selection: '*', reason: `scos: ${reason}` });
 out.shortlist = sl.shortlist; out.reserves = sl.reserves; out.excluded = sl.excluded;
 if (args.write) {
   const pf = path.join(dir, `picks-${args.date}.json`);
@@ -114,6 +121,7 @@ if (args.write) {
     date: args.date, rules: sl.rules,
     picks: sl.shortlist.map((p) => ({ slug: p.slug, selection: p.selection })),
     reserves: sl.reserves.map((p) => ({ slug: p.slug, selection: p.selection })),
+    removed: [...excludedBy].map(([slug, reason]) => ({ slug, reason })),
   });
   process.stderr.write(`council: ${picks.length} pick-uri ale consiliului; picks-${args.date}.json are acum ${combined.length}\n`);
 }
