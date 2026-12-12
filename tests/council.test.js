@@ -130,10 +130,14 @@ test('shortlistCouncil: cel mult 6, un pick pe meci, rezultatul întâi, plafon 
     mk('liga-x-weak', '1X', 0.76, 1.3),         // sub prag
   ];
   const r = shortlistCouncil(picks);
-  assert.equal(r.shortlist.length, 6);
-  assert.equal(new Set(r.shortlist.map((p) => p.slug)).size, 6);
+  // „Under 4.5" o singură dată (sameSelection: 1): rămân 5 meciuri eligibile distincte.
+  assert.equal(r.shortlist.length, 5);
+  assert.equal(new Set(r.shortlist.map((p) => p.slug)).size, 5);
   const count = (c) => r.shortlist.filter((p) => p.class === c).length;
-  assert.equal(count('under'), 2);
+  assert.equal(count('under'), 1);
+  assert.ok(r.excluded.some((e) => /deja pe listă/.test(e.reason)));
+  const loose = shortlistCouncil(picks, { sameSelection: 9 });
+  assert.equal(loose.shortlist.filter((p) => p.class === 'under').length, 2);
   assert.equal(count('result'), 3);
   assert.equal(count('over'), 1);
   assert.equal(r.shortlist.find((p) => p.slug === 'liga-x-r1').selection, '1X');
@@ -173,4 +177,13 @@ test('12 dec 2026: probabilitatea consiliului e plafonată la modele (Brest 1X: 
   assert.deepEqual(modelProbs(input, 'Corners Over 9.5'), []);
   const [q] = councilPicks([{ slug: 'x', selection: 'Corners Over 9.5', prob: 0.81, support: 3, members: [], arguments: [] }]);
   assert.equal(q.prob, 0.81);
+});
+
+test('shortlistCouncil: dacă linia meciului e deja pe listă, se ia următorul pick al meciului', async () => {
+  const { shortlistCouncil } = await import('../src/bot/council.js');
+  const mk = (slug, selection, prob) => ({ slug, selection, prob, odds: 1.2, council_support: 3 });
+  const r = shortlistCouncil([mk('a', 'Under 4.5', 0.9), mk('b', 'Under 4.5', 0.89), mk('b', 'Over 0.5', 0.85)]);
+  assert.deepEqual(r.shortlist.map((p) => `${p.slug} ${p.selection}`), ['a Under 4.5', 'b Over 0.5']);
+  assert.ok(r.excluded.some((e) => e.slug === 'b' && e.selection === 'Under 4.5'));
+  assert.ok(r.shortlist.every((p) => !('alts' in p)));
 });

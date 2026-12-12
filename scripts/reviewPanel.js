@@ -3,7 +3,7 @@
  * Panelul de review pentru /bets: dosarul validat (etapa 1), voturile oarbe
  * (etapa 2) și decizia (etapa 3), plus biletul „sigur" din ce a trecut.
  *
- *   node scripts/reviewPanel.js --date=2026-12-10 --pipeline=data/pipeline/2026-12-10 [--dir=data/external] [--detail=<matchDetail.json>[,<alt.json>]] [--markdown]
+ *   node scripts/reviewPanel.js --date=2026-12-10 --pipeline=data/pipeline/2026-12-10 [--dir=data/external] [--detail=<matchDetail.json>[,<alt.json>]] [--target=1.5,1.7|off] [--markdown]
  *
  * Citește din --dir:
  *   picks-<data>.json              [{ slug, selection, prob, odds, label }] — pick-urile motorului
@@ -19,6 +19,8 @@ import { validateDossier, reconcile, buildSafeBuilders, granularGate, isGoalsSel
 import { breakEvenOdds } from '../src/bot/slipValue.js';
 import { sideOf } from '../src/bot/externalCheck.js';
 import { picksCoverage, explainUnpicked } from '../src/bot/matchPipeline.js';
+import { pickReasons, sieveReason } from '../src/bot/pickReasons.js';
+import { isMajorLeague } from '../src/bot/council.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -28,7 +30,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }));
 const date = args.date;
 if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD --pipeline=data/pipeline/<data> | --no-pipeline [--dir=data/external] [--detail=a.json,b.json] [--cross=cross.json] [--grid] [--markdown]');
+  console.error('usage: node scripts/reviewPanel.js --date=YYYY-MM-DD --pipeline=data/pipeline/<data> | --no-pipeline [--dir=data/external] [--detail=a.json,b.json] [--cross=cross.json] [--target=1.5,1.7|off] [--grid] [--markdown]');
   process.exit(2);
 }
 if (args.dir !== undefined && (typeof args.dir !== 'string' || !args.dir)) {
@@ -275,9 +277,40 @@ const safeUnpriced = decision.rows
 const valueKeys = new Set(stage === 'decided' ? valueBets.map((v) => `${v.slug}|${v.selection}`) : []);
 const safeLegs = safeCandidates;
 // Biletul sigur se compune doar din decizia finală, nu din una provizorie.
+// Ținta de cotă pe builder (12 dec 2026: „a × b × c pe la 1.5–1.7"): --target=1.5,1.7 implicit,
+// --target=off revine la compunerea veche (în ordinea legurilor).
+let targetOdds = [1.5, 1.7];
+if (args.target !== undefined) {
+  if (args.target === 'off') targetOdds = null;
+  else {
+    targetOdds = String(args.target).split(',').map(Number);
+    if (targetOdds.length !== 2 || !targetOdds.every((x) => x > 1) || targetOdds[1] < targetOdds[0]) {
+      console.error('--target cere două cote: --target=1.5,1.7 (sau --target=off)');
+      process.exit(2);
+    }
+  }
+}
 const safe = stage === 'decided'
-  ? buildSafeBuilders(safeLegs)
+  ? buildSafeBuilders(safeLegs, { targetOdds })
   : { builders: [], leftover: [], reason: `decizie provizorie (${stage}) — builderele sigure se compun după validarea tuturor meciurilor și toți votanții` };
+// Motivele din date (src/bot/pickReasons.js, fără LLM): pe fiecare leg de builder, și
+// „de ce a ajuns în sită" pe fiecare pick supus votului. Presa vine din scores24-<data>.json.
+const external = files.includes(`scores24-${date}.json`) ? (read(`scores24-${date}.json`)?.matches ?? {}) : {};
+const pickByKey = new Map(allPicks.map((p) => [`${p.slug}|${p.selection}`, p]));
+const rowByKey = new Map(decision.rows.map((r) => [`${r.slug}|${r.selection}`, r]));
+const reasonsFor = (slug, selection) => pickReasons({ selection, detail: detail?.matches?.[slug] ?? null,
+  pick: pickByKey.get(`${slug}|${selection}`) ?? null, panel: rowByKey.get(`${slug}|${selection}`) ?? null, external: external[slug] ?? null });
+for (const b of safe.builders) {
+  for (const l of b.legs) Object.assign(l, reasonsFor(l.slug, l.selection));
+}
+const inBuilder = new Map(safe.builders.flatMap((b) => b.legs.map((l) => [`${l.slug}|${l.selection}`, b.id])));
+const sieve = picks.map((p) => {
+  const k = `${p.slug}|${p.selection}`;
+  const r = rowByKey.get(k);
+  return { slug: p.slug, selection: p.selection, label: p.label, odds: parseFloat(p.odds) || null, prob: p.prob ?? null,
+    verdict: r?.verdict ?? null, final_prob: r?.final_prob ?? null, builder: inBuilder.get(k) ?? null,
+    why: sieveReason({ selection: p.selection, detail: detail?.matches?.[p.slug] ?? null, pick: p, external: external[p.slug] ?? null, major: isMajorLeague(p.slug) }) };
+});
 
 const out = {
   date,
@@ -303,6 +336,9 @@ const out = {
   // Sigure (≥ 80%, majoritatea votanților) fără cotă: nu intră în buildere până nu se citește cota.
   safe_unpriced: stage === 'decided' ? safeUnpriced : [],
   safe_builders: safe,
+  target_odds: targetOdds,
+  // Lista supusă votului, cu motivul (din date și presă) pentru care a ajuns acolo.
+  sieve,
   // scoase de crossCheck (rotație) — fără 1X2 pe echipa cu rezervele
   cross_excluded: crossBlocked.map((r) => ({ slug: r.slug, selection: r.selection, label: r.label,
     reason: crossUnverified.includes(r.slug) ? 'unverified' : 'rotation' })),
@@ -379,13 +415,28 @@ if (!args.markdown) {
     for (const d of gate.dropped.filter(relevant)) L.push(`- scos (fără granular utilizabil): ${cell(d.label ?? d.selection)} — ${d.reason}`);
     if (safe.builders.length) {
       for (const b of safe.builders) {
-        L.push('', `**Builder ${b.id}** → cotă ${b.odds}, șansă ${pct(b.prob)}` + (b.margin_note ? ` — _${b.margin_note}_` : `, EV +${b.ev_pct}%`), '',
-          '| Ora (RO) | Liga | Meci | Pick | Cotă | Șansă | Notă |', '|---|---|---|---|---|---|---|');
-        for (const l of sorted(b.legs)) L.push(`| ${head3(l.slug, l.label)} | ${cell(sel(l))} | ${l.odds} | ${pct(l.prob)} | ${cell(l.margin_note ?? '—')} |`);
+        L.push('', `**Builder ${b.id}** → cotă ${b.odds}${b.target ? ` (țintă ${b.target[0]}–${b.target[1]})` : ''}, șansă ${pct(b.prob)}` + (b.margin_note ? ` — _${b.margin_note}_` : `, EV +${b.ev_pct}%`), '');
+        if (b.target_note) L.push(`_⚠️ ${b.target_note}_`, '');
+        L.push('| Ora (RO) | Liga | Meci | Pick | Cotă | Șansă | De ce (motive din date) |', '|---|---|---|---|---|---|---|');
+        for (const l of sorted(b.legs)) {
+          const why = [
+            ...(l.reasons ?? []).map((x, n) => `${n + 1}) ${x}`),
+            ...((l.cautions ?? []).length ? [`⚠️ contra: ${l.cautions.join('; ')}`] : []),
+            ...(l.margin_note ? [`_${l.margin_note}_`] : []),
+          ];
+          L.push(`| ${head3(l.slug, l.label)} | ${cell(sel(l))} | ${l.odds} | ${pct(l.prob)} | ${cell(why.join(' · ') || '— (fără date în fișă: rulează cu --detail)')} |`);
+        }
       }
       if (safe.leftover.length) L.push('', `- rămase în afara builderelor: ${safe.leftover.map((l) => `${cell(mc(l.slug, l.label).name)} ${cell(sel(l))} @${l.odds}`).join(', ')}`);
     } else {
       L.push(`_${safe.reason}_`);
+    }
+    if (out.sieve.length) {
+      L.push('', '### Sita — meciurile supuse la vot', '', '| Ora (RO) | Liga | Meci | Pick | Cotă | Șansă | Panel | De ce a ajuns în sită |', '|---|---|---|---|---|---|---|---|');
+      for (const v of sorted(out.sieve)) {
+        const panelCell = [v.verdict ?? 'fără vot', v.final_prob !== null ? pct(v.final_prob) : null, v.builder ? `→ Builder ${v.builder}` : null].filter(Boolean).join(' ');
+        L.push(`| ${head3(v.slug, v.label)} | ${cell(sel(v))} | ${v.odds ?? '—'} | ${pct(v.prob)} | ${cell(panelCell)} | ${cell(v.why)} |`);
+      }
     }
     if (out.safe_unpriced.length) {
       L.push('', '**Sigure fără cotă** (citește cota la casă; intră în builder doar la o cotă ≥ cota minimă):', '', '| Ora (RO) | Liga | Meci | Pick | Șansă | Cota minimă |', '|---|---|---|---|---|---|');

@@ -315,7 +315,26 @@ vot orb, buildere).
 buildere merg doar cei din `shortlist-<data>.json` (`shortlistCouncil`): acord
 3/3, șansă ≥ 78%, cotă reală ≥ 1.15, un pick pe meci (rezultatul întâi), plafon
 pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și +2pp la sortare pentru ligile
-cu date complete. Plus 2 rezerve. `reviewPanel --all` ignoră lista, explicit.
+cu date complete. Plus 2 rezerve. Aceeași linie (ex. „Under 4.5") cel mult o
+dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista, explicit.
+
+**Builderele țintesc cota 1.5–1.7, cu motive din date** (cerința din 12 dec
+2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.7] })` alege combinația de
+2–3 leguri pe meciuri diferite, cu cota în țintă și cea mai mare șansă (−3pp
+pe leg neconfirmat la comparație; pool-ul pe meciuri, max. 3 linii pe meci). Aceeași
+linie apare cel mult o dată pe builder. `reviewPanel` folosește ținta implicit
+(`--target=off` o oprește). Fiecare leg primește `reasons[]` (max. 10) și
+`cautions[]` din `src/bot/pickReasons.js`, fără LLM, doar cifre din fișă,
+consiliu, panel și presă. Ce e împotrivă merge la `cautions`. `sieve[]` explică
+de ce fiecare pick a ajuns la vot. `--markdown` scoate ambele tabele, care se
+prezintă în chat.
+
+**Același meci și identitatea echipei** (secțiunile 3–4 din instrucțiunile
+proiectului). `selectMarkets` dă `same_match[]`: rezultat + goluri pe același
+meci (`src/bot/sameMatch.js`). Șansa vine din matrice, ca minim motor / propriu,
+cu cota minimă; nu intră în picks. `classifyFallback(…, { marketFair })` dă
+`FALLBACK_SUSPECT_IDENTITY` (notă) când echipa e pe fallback DC, deși piața îi
+dă ≥ 55%: posibil `team_id` duplicat.
 
 **Ce s-a schimbat după 12 dec 2026** (ambele buildere pierdute; analiza pe
 188 de pick-uri: sigurele 87–89% față de ~82% estimat, valoarea 5/15, ROI −32%):
@@ -323,7 +342,7 @@ cu date complete. Plus 2 rezerve. `reviewPanel --all` ignoră lista, explicit.
 - `--merge` recitește statusul (`src/bot/matchStatus.js`): CANCELLED / POSTPONED
   ies. La reglare, un meci ne-FINISHED e „nerezolvat", nu „void" (`settleBlock`).
   Corvinul – Botoșani era CANCELLED în PredictCamp, deși s-a jucat 2–1;
-- builderele iau întâi legurile `confirmed` (`buildSafeBuilders`);
+- în buildere, un leg ne-`confirmed` costă 3pp la comparația combinațiilor (`buildSafeBuilders`);
 - valoarea cere piața de-vigată în surse și șansă ≥ 40% (`MODEL_ONLY_EDGE`,
   `VALUE_LOW_PROB`, doar pe valoare; sigurul nu e atins).
 

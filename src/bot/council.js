@@ -269,8 +269,10 @@ export function mergePicks(existing, council) {
  * - plafon pe tip (`caps`): altfel lista devine iar „Sub 4.5 peste tot";
  * - ligile cu date complete (presă, loturi, granular pe sezoane) primesc `majorBonus` la sortare.
  */
+// sameSelection: aceeași selecție pe goluri / altele (ex. „Under 4.5") cel mult o dată
+// pe lista scurtă + rezerve (12 dec 2026: „tot Sub 4.5 peste tot").
 export const SHORTLIST = { top: 6, reserves: 2, minSupport: 3, minProb: 0.78, minOdds: 1.15, majorBonus: 0.02,
-  caps: { result: 3, under: 2, over: 2, other: 1 } };
+  caps: { result: 3, under: 2, over: 2, other: 1 }, sameSelection: 1 };
 export const MAJOR_LEAGUE_PREFIXES = ['premier-league-', 'laliga-', 'bundesliga-', 'serie-a-', 'ligue-1-', 'eredivisie-',
   'primeira-liga-', 'super-lig-', 'first-division-a-', 'championship-', 'liga-i-', 'scottish-premiership-', 'super-league-'];
 
@@ -305,21 +307,38 @@ export function shortlistCouncil(picks, opts = {}) {
   const perMatch = [];
   for (const list of bySlug.values()) {
     list.sort((a, b) => Number(b.class === 'result') - Number(a.class === 'result') || b.prob - a.prob);
-    perMatch.push(list[0]);
-    for (const x of list.slice(1)) why.push({ slug: x.slug, selection: x.selection, reason: `un pick pe meci: rămâne ${list[0].selection}` });
+    // Alternativele meciului rămân la îndemână: dacă linia lui e deja pe listă, se ia următoarea.
+    perMatch.push({ ...list[0], alts: list.slice(1) });
   }
   perMatch.sort((a, b) => b.score - a.score || b.prob - a.prob || a.slug.localeCompare(b.slug));
   const used = { result: 0, under: 0, over: 0, other: 0 };
+  const sameSel = new Map();
+  // Rezultatul (1, 1X…) e pe echipe diferite; doar liniile de goluri / altele se repetă identic.
+  const selFull = (p) => p.class !== 'result' && (sameSel.get(p.selection) ?? 0) >= o.sameSelection;
+  const take = (p) => { used[p.class] += 1; sameSel.set(p.selection, (sameSel.get(p.selection) ?? 0) + 1); };
   const chosen = [];
   const rest = [];
+  const dropAlts = (p, kept) => {
+    for (const x of [p, ...(p.alts ?? [])]) {
+      if (x === kept || x.selection === kept?.selection) continue;
+      why.push({ slug: x.slug, selection: x.selection, reason: selFull(x) && !kept ? `„${x.selection}" e deja pe listă (max. ${o.sameSelection})` : `un pick pe meci: rămâne ${kept?.selection ?? '—'}` });
+    }
+  };
+  // Primul pick al meciului care nu repetă o linie deja aleasă (rezultatul întâi, apoi cel mai sigur).
+  const firstFree = (p) => [p, ...(p.alts ?? [])].find((x) => !selFull(x)) ?? null;
+  const clean = ({ alts, ...x }) => x;
   for (const p of perMatch) {
-    if (chosen.length < o.top && used[p.class] < (o.caps[p.class] ?? 0)) { used[p.class] += 1; chosen.push(p); } else rest.push(p);
+    const c = firstFree(p);
+    if (!c) { dropAlts(p, null); continue; }
+    if (chosen.length < o.top && used[c.class] < (o.caps[c.class] ?? 0)) { take(c); chosen.push(clean(c)); dropAlts(p, c); } else rest.push(p);
   }
   // Rezervele: următoarele, tot cu plafonul pe tip (pe lista scurtă + rezerve).
   const reserves = [];
   for (const p of rest) {
-    if (reserves.length >= o.reserves) { why.push({ slug: p.slug, selection: p.selection, reason: 'în afara listei scurte (scor mai mic)' }); continue; }
-    if (used[p.class] < (o.caps[p.class] ?? 0) + 1) { used[p.class] += 1; reserves.push(p); } else why.push({ slug: p.slug, selection: p.selection, reason: `plafon pe tip „${p.class}" atins` });
+    if (reserves.length >= o.reserves) { why.push({ slug: p.slug, selection: p.selection, reason: 'în afara listei scurte (scor mai mic)' }); dropAlts(p, p); continue; }
+    const c = firstFree(p);
+    if (!c) { dropAlts(p, null); continue; }
+    if (used[c.class] < (o.caps[c.class] ?? 0) + 1) { take(c); reserves.push(clean(c)); dropAlts(p, c); } else { why.push({ slug: c.slug, selection: c.selection, reason: `plafon pe tip „${c.class}" atins` }); dropAlts(p, c); }
   }
   return { shortlist: chosen, reserves, excluded: why, rules: o };
 }

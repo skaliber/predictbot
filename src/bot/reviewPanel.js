@@ -499,10 +499,134 @@ export function granularGate(legs, detail) {
 const isConfirmed = (l) => l.verdict === undefined || l.verdict === null || l.verdict === 'confirmed';
 const confirmedFirst = (a, b) => Number(isConfirmed(b)) - Number(isConfirmed(a)) || b.prob - a.prob || b.odds - a.odds;
 
+const legNote = (l) => {
+  const legEv = Math.round((l.odds * l.prob - 1) * 1000) / 10;
+  return { ...l, ev_pct: legEv, margin_note: legEv < 0 ? `marja casei: EV ${legEv}% pe leg — sigur (${Math.round(l.prob * 100)}%), nu valoare` : null };
+};
+const builderOf = (id, chosen, extra = {}) => {
+  const odds = chosen.reduce((o, l) => o * l.odds, 1);
+  const prob = chosen.reduce((p, l) => p * l.prob, 1);
+  const ev = Math.round((odds * prob - 1) * 1000) / 10;
+  return {
+    id,
+    legs: chosen.map(legNote),
+    odds: Math.round(odds * 100) / 100,
+    prob: round3(prob),
+    ev_pct: ev,
+    margin_note: ev < 0
+      ? `marja casei: EV ${ev}% — pus pentru siguranță (șansă ${Math.round(prob * 100)}%), nu pentru valoare`
+      : null,
+    ...extra,
+  };
+};
+
+/**
+ * Builderele cu țintă de cotă (cerința din 12 dec 2026: „a × b × c pe la 1.5–1.7",
+ * nu „Sub 4.5 peste tot"). Caută combinațiile de 2–3 leguri pe meciuri diferite,
+ * cu cota totală în țintă, și o alege pe cea mai probabilă (confirmate întâi).
+ * Aceeași selecție (ex. „Under 4.5") apare cel mult `maxSameSelection` ori pe
+ * builder. Un meci intră într-un singur builder. Dacă nicio combinație nu atinge
+ * ținta, se dă cea mai apropiată, cu `target_note`.
+ */
+const CONFIRMED_BONUS = 0.03;
+const RESULT_SEL = /^([1X2]|1X|X2|12|DNB [12]|AH [12] [+-][\d.]+)$/;
+function targetBuilders(legs, { per, minLegsPerBuilder, maxBuilders, targetOdds: [lo, hi], maxSameSelection, poolSize }) {
+  // Pool pe meciuri, nu pe leguri: cel mult 3 leguri pe meci, apoi primele `poolSize` meciuri
+  // (după cel mai bun leg al lor), ca un meci cu multe linii să nu le împingă pe celelalte afară.
+  const bySlug = new Map();
+  for (const l of legs.slice().sort(confirmedFirst)) {
+    const list = bySlug.get(l.slug) ?? [];
+    if (list.length < 3) list.push(l);
+    bySlug.set(l.slug, list);
+  }
+  const pool = [...bySlug.values()].slice(0, poolSize).flat();
+  const usedSlugs = new Set();
+  const builders = [];
+  const okSel = (combo) => {
+    const n = new Map();
+    // 1 / 1X / AH pe echipe diferite sunt pariuri diferite; doar liniile (goluri, cornere) se repetă identic.
+    for (const l of combo) if (!RESULT_SEL.test(String(l.selection))) n.set(l.selection, (n.get(l.selection) ?? 0) + 1);
+    return [...n.values()].every((c) => c <= maxSameSelection);
+  };
+  // Șansa combinată decide; un leg neconfirmat (half_stake / dropped) costă 3pp la comparație,
+  // deci confirmatele câștigă doar la șanse apropiate (cerința: „să se câștige").
+  const score = (c) => c.prob + CONFIRMED_BONUS * c.conf;
+  const better = (a, b) => (b === null ? true
+    : Math.abs(score(a) - score(b)) > 1e-9 ? score(a) > score(b)
+      : a.odds > b.odds);
+  const search = (inRange) => {
+    const avail = pool.filter((l) => !usedSlugs.has(l.slug));
+    let best = null;
+    const rec = (start, combo, slugs) => {
+      if (combo.length >= minLegsPerBuilder) {
+        const odds = combo.reduce((o, l) => o * l.odds, 1);
+        const within = odds >= lo - 1e-9 && odds <= hi + 1e-9;
+        if (within === inRange && okSel(combo)) {
+          const cand = { combo: combo.slice(), odds, prob: combo.reduce((p, l) => p * l.prob, 1),
+            conf: combo.filter(isConfirmed).length - combo.length,
+            dist: within ? 0 : (odds < lo ? lo - odds : odds - hi) };
+          if (!inRange) {
+            if (best === null || cand.dist < best.dist - 1e-9 || (Math.abs(cand.dist - best.dist) <= 1e-9 && better(cand, best))) best = cand;
+          } else if (better(cand, best)) best = cand;
+        }
+      }
+      if (combo.length >= per) return;
+      for (let k = start; k < avail.length; k += 1) {
+        const l = avail[k];
+        if (slugs.has(l.slug)) continue;
+        combo.push(l); slugs.add(l.slug);
+        rec(k + 1, combo, slugs);
+        combo.pop(); slugs.delete(l.slug);
+      }
+    };
+    rec(0, [], new Set());
+    return best;
+  };
+  while (builders.length < maxBuilders) {
+    const b = search(true);
+    if (!b) break;
+    for (const l of b.combo) usedSlugs.add(l.slug);
+    builders.push(builderOf(builders.length + 1, b.combo.sort(confirmedFirst), { target: [lo, hi], target_note: null }));
+  }
+  if (!builders.length) {
+    const b = search(false);
+    if (b) {
+      for (const l of b.combo) usedSlugs.add(l.slug);
+      const odds = Math.round(b.odds * 100) / 100;
+      builders.push(builderOf(1, b.combo.sort(confirmedFirst), {
+        target: [lo, hi],
+        target_note: `nicio combinație în ținta ${lo}–${hi}: cea mai apropiată are cota ${odds}`,
+      }));
+    }
+  }
+  // Rămase: câte un leg pe meci, doar meciurile care n-au intrat în niciun builder.
+  const leftBySlug = new Map();
+  for (const l of legs.slice().sort(confirmedFirst)) if (!usedSlugs.has(l.slug) && !leftBySlug.has(l.slug)) leftBySlug.set(l.slug, l);
+  const leftover = [...leftBySlug.values()];
+  const slugCount = new Set(legs.map((l) => l.slug)).size;
+  return {
+    builders,
+    leftover,
+    reason: builders.length ? null
+      : `${slugCount} meci(uri) cu leguri ≥ 80% validate — un builder cere cel puțin ${minLegsPerBuilder}, pe meciuri diferite.`,
+  };
+}
+
 export function buildSafeBuilders(legs, {
   minLegProb = 0.8, legsPerBuilder = 3, minLegsPerBuilder = 2, maxBuilders = 3,
+  targetOdds = null, maxSameSelection = 1, poolSize = 16,
 } = {}) {
   const per = Math.max(minLegsPerBuilder, Math.floor(legsPerBuilder));
+  if (Array.isArray(targetOdds) && targetOdds.length === 2 && targetOdds[0] > 1 && targetOdds[1] >= targetOdds[0]) {
+    const all = [];
+    for (const raw of Array.isArray(legs) ? legs : []) {
+      if (!raw || typeof raw !== 'object') continue;
+      const l = { ...raw, prob: asFraction(raw.prob), odds: parseNum(raw.odds) };
+      if (l.prob === null || !(l.odds > 1) || l.prob < minLegProb) continue;
+      all.push(l);
+    }
+    return targetBuilders(all, { per, minLegsPerBuilder, maxBuilders, targetOdds, maxSameSelection, poolSize });
+  }
   const bySlug = new Map();
   for (const raw of Array.isArray(legs) ? legs : []) {
     if (!raw || typeof raw !== 'object') continue;
@@ -523,24 +647,9 @@ export function buildSafeBuilders(legs, {
       : Math.min(per, left);
     // Fiecare leg cu EV < 0 își poartă propria notă de marjă: suma builderului poate ieși pozitivă
     // și ar ascunde-o, iar SKILL.md promite „cu margin_note" pe legurile sub preț.
-    const chosen = pool.slice(i, i + size).map((l) => {
-      const legEv = Math.round((l.odds * l.prob - 1) * 1000) / 10;
-      return { ...l, ev_pct: legEv, margin_note: legEv < 0 ? `marja casei: EV ${legEv}% pe leg — sigur (${Math.round(l.prob * 100)}%), nu valoare` : null };
-    });
+    const chosen = pool.slice(i, i + size);
     i += size;
-    const odds = chosen.reduce((o, l) => o * l.odds, 1);
-    const prob = chosen.reduce((p, l) => p * l.prob, 1);
-    const ev = Math.round((odds * prob - 1) * 1000) / 10;
-    builders.push({
-      id: builders.length + 1,
-      legs: chosen,
-      odds: Math.round(odds * 100) / 100,
-      prob: round3(prob),
-      ev_pct: ev,
-      margin_note: ev < 0
-        ? `marja casei: EV ${ev}% — pus pentru siguranță (șansă ${Math.round(prob * 100)}%), nu pentru valoare`
-        : null,
-    });
+    builders.push(builderOf(builders.length + 1, chosen));
   }
   const leftover = pool.slice(i);
   return {

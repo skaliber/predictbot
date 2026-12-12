@@ -165,7 +165,7 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
 
   const flags = [
     ...compFlags,
-    ...classifyFallback(bundle.models, { pickedSide, market: analysis.market }),
+    ...classifyFallback(bundle.models, { pickedSide, market: analysis.market, marketFair }),
     ...(analysis.market === '1x2' ? formVeto(bundle.context, pickedSide) : []),
     ...consensusVsMarket(analysis.models_consensus, marketFair, { singleSource }),
   ];

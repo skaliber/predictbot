@@ -27,6 +27,16 @@ export function marketSelectionMarkdown(ms, { families = true } = {}) {
   }
   const picks = ms?.picks ?? [];
   L.push('', `**picks-<data>.json:** ${picks.length} intrări (${picks.filter((p) => p.role.includes('safe')).length} sigure, ${picks.filter((p) => p.role.includes('value') && !p.unvalidated).length} valoare, ${picks.filter((p) => p.unvalidated && p.role.includes('value')).length} umbră). Trec toate prin panel (Pasul 3d).`);
+  const sm = [...rows].filter((r) => r.same_match?.length).sort((a, b) => t(a) - t(b));
+  if (sm.length) {
+    L.push('', '**Același meci: rezultat + goluri** (șansa din matrice, minimul motor / propriu; fără cotă în surse — citește-o la casă, merită doar peste cota minimă):', '',
+      '| Ora (RO) | Liga | Meci | Combinație | Șansă | Doar rezultatul | Cost | Cota minimă |', '|---|---|---|---|---|---|---|---|');
+    for (const r of sm) {
+      const c = r.same_match[0];
+      const name = r.match?.home && r.match?.away ? `${r.match.home} – ${r.match.away}` : slugName(r.slug);
+      L.push(`| ${cell(kickoffRo(r.match?.kickoff))} | ${cell(leagueLabel(r.match?.league))} | ${cell(name)} | ${cell(c.selection)} | ${pct(c.prob)} | ${cell(c.result)} ${pct(c.result_prob)} | −${c.cost_pp}pp | ${c.break_even_odds} |`);
+    }
+  }
   if (families) {
     L.push('', '<details><summary>Motivul pe fiecare piață</summary>', '');
     for (const r of rows) {

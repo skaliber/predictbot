@@ -1107,3 +1107,105 @@ test('12 dec 2026: builderele iau întâi legurile confirmate; dropped / half_st
   // Nu se exclud: completează al doilea builder.
   assert.deepEqual(r.builders[1].legs.map((l) => l.slug), ['utrecht', 'brest']);
 });
+
+test('buildSafeBuilders --target: cota totală în 1.5–1.7, cea mai probabilă combinație, meciuri diferite (12 dec 2026)', () => {
+  const L = (slug, selection, prob, odds, verdict) => ({ slug, selection, prob, odds, verdict });
+  const legs = [
+    L('a', 'Under 4.5', 0.9, 1.1), L('a', '1X', 0.85, 1.25),
+    L('b', 'Under 4.5', 0.89, 1.12), L('c', 'Over 1.5', 0.84, 1.22),
+    L('d', '1', 0.82, 1.3), L('e', '1X', 0.86, 1.24),
+  ];
+  const { builders } = buildSafeBuilders(legs, { targetOdds: [1.5, 1.7] });
+  assert.ok(builders.length >= 1);
+  for (const b of builders) {
+    assert.ok(b.odds >= 1.5 && b.odds <= 1.7, `cota ${b.odds}`);
+    assert.equal(new Set(b.legs.map((l) => l.slug)).size, b.legs.length);
+    // „Under 4.5" cel mult o dată pe builder.
+    assert.ok(b.legs.filter((l) => l.selection === 'Under 4.5').length <= 1);
+    assert.equal(b.target_note, null);
+  }
+  // Un meci intră într-un singur builder.
+  const used = builders.flatMap((b) => b.legs.map((l) => l.slug));
+  assert.equal(new Set(used).size, used.length);
+  // Primul builder e cel mai probabil dintre combinațiile din țintă.
+  assert.ok(builders[0].prob >= (builders[1]?.prob ?? 0));
+});
+
+test('buildSafeBuilders --target: două „Under 4.5" nu fac un builder; fără combinație în țintă → cea mai apropiată, cu notă', () => {
+  const L = (slug, selection, prob, odds) => ({ slug, selection, prob, odds });
+  const only = buildSafeBuilders([L('a', 'Under 4.5', 0.9, 1.25), L('b', 'Under 4.5', 0.9, 1.25)], { targetOdds: [1.5, 1.7] });
+  assert.equal(only.builders.length, 0);
+  // 1 pe două echipe diferite e voie (rezultatul nu e o linie repetată).
+  const res = buildSafeBuilders([L('a', '1', 0.86, 1.14), L('b', '1', 0.86, 1.14)], { targetOdds: [1.5, 1.7] });
+  assert.equal(res.builders.length, 1);
+  assert.equal(res.builders[0].odds, 1.3);
+  assert.match(res.builders[0].target_note, /nicio combinație în ținta 1.5–1.7: cea mai apropiată are cota 1.3/);
+  // Confirmatele întâi doar la șanse apropiate (≤ 3pp pe leg neconfirmat).
+  const conf = buildSafeBuilders([
+    { slug: 'x', selection: '1', prob: 0.86, odds: 1.25, verdict: 'half_stake' },
+    { slug: 'y', selection: '1X', prob: 0.85, odds: 1.25, verdict: 'confirmed' },
+    { slug: 'z', selection: 'X2', prob: 0.85, odds: 1.25, verdict: 'confirmed' },
+  ], { targetOdds: [1.5, 1.7] });
+  assert.deepEqual(conf.builders[0].legs.map((l) => l.slug).sort(), ['y', 'z']);
+});
+
+test('scripts/reviewPanel --markdown: builder cu „De ce (motive din date)" și sita supusă la vot', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../scripts/reviewPanel.js', import.meta.url));
+  const date = '2026-12-11';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review-panel-'));
+  const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x));
+  const slugs = ['q', 'r', 's'];
+  write(`picks-${date}.json`, [
+    { slug: 'q', selection: '1', prob: 0.86, odds: 1.25, label: 'Q', council_support: 3 },
+    { slug: 'r', selection: '1', prob: 0.86, odds: 1.27, label: 'R', council_support: 3 },
+    { slug: 's', selection: '1', prob: 0.5, odds: 2.1, label: 'S', council_support: 3 },
+  ]);
+  for (const v of ['v1', 'v2', 'v3']) {
+    write(`review-${date}-${v}.json`, { validator: v, matches: slugs.map((slug) => ({ slug, sources_checked: ALL, data_checks: [] })) });
+  }
+  ['a1', 'a2', 'a3'].forEach((a) => write(`vote-${date}-${a}.json`, { voter: a, predictions: slugs.map((slug) => (
+    { slug, probs: slug === 's' ? { '1': 0.5, X: 0.3, '2': 0.2 } : { '1': 0.86, X: 0.09, '2': 0.05 } })) }));
+  const detailFile = path.join(dir, 'detail.json');
+  fs.writeFileSync(detailFile, JSON.stringify({ matches: {
+    q: { match: { home: 'Q', away: 'Q2', league: 'L', kickoff: '2026-12-11T18:00:00Z' }, own: { home: 70, draw: 18, away: 12 } },
+    r: { match: { home: 'R', away: 'R2', league: 'L', kickoff: '2026-12-11T19:00:00Z' }, monte_carlo: { home: 72, draw: 16, away: 12 } },
+    s: { match: { home: 'S', away: 'S2', league: 'L', kickoff: '2026-12-11T20:00:00Z' } },
+  } }));
+  const r = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline', `--detail=${detailFile}`, '--markdown'], { encoding: 'utf8', timeout: 10000 });
+  const j = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline', `--detail=${detailFile}`], { encoding: 'utf8', timeout: 10000 });
+  const bad = spawnSync(process.execPath, [script, `--date=${date}`, `--dir=${dir}`, '--no-pipeline', '--target=2'], { encoding: 'utf8', timeout: 10000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /\*\*Builder 1\*\* → cotă 1\.59 \(țintă 1\.5–1\.7\)/);
+  assert.match(r.stdout, /\| Ora \(RO\) \| Liga \| Meci \| Pick \| Cotă \| Șansă \| De ce \(motive din date\) \|/);
+  assert.match(r.stdout, /1\) panel orb: 86% \/ 86% \/ 86%/);
+  assert.match(r.stdout, /Poisson propriu: 1 70%/);
+  assert.match(r.stdout, /### Sita — meciurile supuse la vot/);
+  assert.match(r.stdout, /\| Panel \| De ce a ajuns în sită \|/);
+  assert.match(r.stdout, /→ Builder 1 \| consiliu 3\/3, șansă 86%, cotă 1\.25/);
+  const out = JSON.parse(j.stdout);
+  assert.deepEqual(out.target_odds, [1.5, 1.7]);
+  assert.equal(out.sieve.length, 3);
+  assert.ok(out.safe_builders.builders[0].legs.every((l) => Array.isArray(l.reasons) && Array.isArray(l.cautions)));
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /--target cere două cote/);
+});
+
+test('buildSafeBuilders --target: o șansă clar mai mare bate „confirmat"; un meci cu multe linii nu-i împinge pe ceilalți afară', () => {
+  const pick = buildSafeBuilders([
+    { slug: 'x', selection: '1', prob: 0.95, odds: 1.25, verdict: 'half_stake' },
+    { slug: 'y', selection: '1X', prob: 0.85, odds: 1.25, verdict: 'confirmed' },
+    { slug: 'z', selection: 'X2', prob: 0.85, odds: 1.25, verdict: 'confirmed' },
+  ], { targetOdds: [1.5, 1.7] });
+  assert.ok(pick.builders[0].legs.some((l) => l.slug === 'x'));
+  const many = [];
+  for (let i = 0; i < 30; i++) many.push({ slug: 'big', selection: `Over ${i}.5`, prob: 0.99 - i / 1000, odds: 1.11 });
+  many.push({ slug: 'm1', selection: '1', prob: 0.85, odds: 1.25 }, { slug: 'm2', selection: '1', prob: 0.85, odds: 1.27 });
+  const r = buildSafeBuilders(many, { targetOdds: [1.5, 1.7], poolSize: 3 });
+  assert.deepEqual(r.builders[0].legs.map((l) => l.slug).sort(), ['m1', 'm2']);
+});
