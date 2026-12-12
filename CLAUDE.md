@@ -257,7 +257,12 @@ verdict cu motiv. Rezultatul e `data/pipeline/<data>/<slug>.json` plus
 --pipeline=<dir>` refuză să pornească fără gate complet și cere, pentru fiecare
 candidat al matricei lipsă din pick-uri, motivul selectorului din
 `selector-<data>.json` (`explainUnpicked`). `--no-pipeline` doar explicit.
-Cotele pe goluri citite la casă intră prin `data/external/odds-<data>.json`.
+Cotele pe goluri citite la casă intră prin `data/external/odds-<data>.json`,
+citit și de `marketSelector` (implicit din `--dir`, sau `--odds=<fișier>`).
+Un citat scores24 care diferă de pagina casei cu > 3pp (probabilitate
+implicită) cedează în fața casei (`BOOK_OVER_QUOTE_PP`). Textul unui pick
+scores24 se mapează pe fraza de după ultimul conector concluziv („…, so
+Total Goals - Over 2.5"), nu pe prima mențiune over/under din argument.
 
 **Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,
 `src/bot/fiveDollarCheck.js`, `scripts/fiveDollarOdds.js`). Cheia e

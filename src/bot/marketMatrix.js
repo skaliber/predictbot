@@ -122,14 +122,26 @@ export function collectOdds({ candidate = null, external = null, fiveDollar = nu
   if (x) tri([x.home, x.draw, x.away], fiveDollar.market.bookmaker_name ?? 'bet365');
   // Cotele citite de agent la casă (odds-<data>.json): { source, odds: { "Under 3.5": 1.56 } }.
   if (manualOdds && typeof manualOdds.odds === 'object') {
-    for (const [sel, o] of Object.entries(manualOdds.odds)) add(normalizeSelection(sel), o, manualOdds.source ?? 'manual');
+    for (const [sel, o] of Object.entries(manualOdds.odds)) add(normalizeSelection(sel), o, manualOdds.source ?? 'manual', { bookmaker: true });
   }
   return offers;
 }
 
-/** Cea mai bună cotă reală; cea estimată doar dacă nu există alta. */
+/** Peste atât (pp de probabilitate implicită) un citat scores24 cedează în fața paginii casei. */
+export const BOOK_OVER_QUOTE_PP = 3;
+
+/**
+ * Cea mai bună cotă reală; cea estimată doar dacă nu există alta. Un citat
+ * scores24 care diferă de cota citită la casă (`bookmaker: true`) cu mai mult de
+ * BOOK_OVER_QUOTE_PP nu se mai ia în calcul (PSG U3.5: editor 1.75, casa 1.67).
+ */
 export function bestOffer(offers, selection) {
-  const list = offers.filter((o) => o.selection === selection);
+  let list = offers.filter((o) => o.selection === selection);
+  const books = list.filter((o) => o.bookmaker);
+  if (books.length) {
+    const ref = books.reduce((b, o) => (o.odds > b.odds ? o : b));
+    list = list.filter((o) => !/^scores24/.test(String(o.source)) || Math.abs(1 / o.odds - 1 / ref.odds) * 100 <= BOOK_OVER_QUOTE_PP);
+  }
   if (!list.length) return null;
   const real = list.filter((o) => !o.estimated);
   const pool = real.length ? real : list;

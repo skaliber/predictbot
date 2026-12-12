@@ -8,7 +8,11 @@
  *
  *   node scripts/marketSelector.js --report=<betslips.json> --date=YYYY-MM-DD
  *     [--detail=<matchDetail.json>[,b.json]] [--external=<scores24.json>] [--fivedollar=<5dollar.json>]
- *     [--rotated=slug:home,slug2:away] [--dir=data/external] [--write] [--markdown]
+ *     [--odds=<odds.json>] [--rotated=slug:home,slug2:away] [--dir=data/external] [--write] [--markdown]
+ *
+ * Cotele citite la casă vin din --odds, altfel din <dir>/odds-<data>.json dacă
+ * există (același fișier ca la matchPipeline: { "<slug>": { "source": "betano",
+ * "odds": { "Under 3.5": 1.56 } } }). Fără ele, legurile sigure rămân `odds: 0`.
  *
  * Fără --write doar afișează (JSON pe stdout, sau markdown). Cu --write scrie
  * <dir>/picks-<data>.json (și <dir>/selector-<data>.json, rezultatul complet).
@@ -23,7 +27,7 @@ import { marketSelectionMarkdown } from '../src/bot/marketReport.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
-const usage = 'Folosire: node scripts/marketSelector.js --report=<betslips.json> --date=YYYY-MM-DD [--detail=a.json[,b.json]] [--external=<scores24.json>] [--fivedollar=<5dollar.json>] [--rotated=slug:home] [--dir=data/external] [--write] [--markdown]\n';
+const usage = 'Folosire: node scripts/marketSelector.js --report=<betslips.json> --date=YYYY-MM-DD [--detail=a.json[,b.json]] [--external=<scores24.json>] [--fivedollar=<5dollar.json>] [--odds=<odds.json>] [--rotated=slug:home] [--dir=data/external] [--write] [--markdown]\n';
 if (typeof args.report !== 'string' || typeof args.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(args.date)) {
   process.stderr.write(usage);
   process.exit(2);
@@ -44,6 +48,9 @@ const detail = {};
 for (const f of typeof args.detail === 'string' ? args.detail.split(',').filter(Boolean) : []) Object.assign(detail, readJson(f, '--detail').matches ?? {});
 const ext = typeof args.external === 'string' ? readJson(args.external, '--external').matches ?? {} : {};
 const fdAll = typeof args.fivedollar === 'string' ? readJson(args.fivedollar, '--fivedollar').matches ?? {} : {};
+const dir = typeof args.dir === 'string' ? args.dir : 'data/external';
+const oddsFile = typeof args.odds === 'string' ? args.odds : path.join(dir, `odds-${args.date}.json`);
+const bookOdds = typeof args.odds === 'string' || existsSync(oddsFile) ? readJson(oddsFile, '--odds') : {};
 const manualRot = new Map();
 for (const part of typeof args.rotated === 'string' ? args.rotated.split(',').filter(Boolean) : []) {
   const [slug, side] = part.split(':');
@@ -83,13 +90,14 @@ for (const c of all) {
   const rotated = [...new Set([...(manualRot.get(c.slug) ?? []), ...['home', 'away'].filter((t) => rotationOf(e, t)?.heavy)])];
   if (rotated.length) notes.push(`${c.slug}: rotație masivă pe ${rotated.join(', ')} — fără piețe de rezultat pe ea`);
   const fd = fdAll[c.slug]?.found ? fdAll[c.slug].market : (e?.fivedollar?.found ? e.fivedollar.market : null);
-  results.push(compactSelection(selectMarkets(input, { fd, scores24Picks: s24, rotated, allowlist })));
+  const bm = bookOdds[c.slug];
+  if (bm?.unavailable) notes.push(`${c.slug}: cote la casă indisponibile — ${bm.unavailable}`);
+  results.push(compactSelection(selectMarkets(input, { fd, scores24Picks: s24, bookmakerOdds: bm?.odds ? bm : null, rotated, allowlist })));
 }
 
 const picks = picksFromSelection(results.filter((r) => r && (r.safe || r.value || r.value_unvalidated)));
-const out = { date: args.date, generated_at: new Date().toISOString(), notes, matches: results, picks };
+const out = { date: args.date, generated_at: new Date().toISOString(), odds_file: Object.keys(bookOdds).length ? oddsFile : null, notes, matches: results, picks };
 if (args.write) {
-  const dir = typeof args.dir === 'string' ? args.dir : 'data/external';
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   // Scriere atomică: reviewPanel citește doar .json.
   const write = (name, data) => {

@@ -260,3 +260,20 @@ test('formatele din 10 dec 2026: Editors\', off script, forecast, pick-uri făr�
   const page = P.parsePage({ text: txt, headings: H(['H2', '🚩 Corner kicks forecast'], ['H2', '👀 If the match goes off script']) });
   assert.deepEqual(page.picks.map((p) => [p.kind, p.raw]), [['main', 'Total Corners - Under 10.5'], ['alternative', 'Sunderland to win']]);
 });
+
+test('parsePick: argumentul dinaintea concluziei nu e pick-ul (Charlton–Swansea, 12.12.2026)', () => {
+  const body = 'However, 15 of Charlton Athletic’s last 17 home matches have seen under 3.5 goals, so Total Goals - Over 2.5 at odds of 1.87*';
+  const p = P.parsePick(body);
+  assert.equal(p.raw, 'Total Goals - Over 2.5');
+  assert.equal(p.odds, 1.87);
+});
+
+test('raw cu argument → piața din fraza finală: Over 2.5, nu Under 3.5', () => {
+  const raw = 'However, 15 of Charlton Athletic’s last 17 home matches have seen under 3.5 goals, so Total Goals - Over 2.5';
+  const names = { home: ['Charlton Athletic'], away: ['Swansea City'] };
+  assert.equal(parseExternalPick(raw, names), 'Over 2.5');
+  assert.equal(parseExternalPick('Swansea have lost five in a row away, therefore Charlton Athletic to win', names), '1');
+  // fără conector concluziv nimic nu se schimbă
+  assert.equal(parseExternalPick('Total Goals - Under 3.5', names), 'Under 3.5');
+  assert.equal(parseExternalPick('Charlton Athletic to win and Over 2.5', names), '1 & Over 2.5');
+});

@@ -182,3 +182,18 @@ test('pct: câmpurile în procente sub 1% rămân sub 1% (handicap 0.1 = 0.1%, n
   close(sourceProbs('AH 2 -1.5', { ...ctx, detail: d }).pc_totals, 0.001, 1e-6);
   close(sourceProbs('X', { ...ctx, detail: d }).pc_mc, 0.008, 1e-6);
 });
+
+test('bestOffer: citatul scores24 la > 3pp de cota citită la casă nu mai e „cea mai bună"', () => {
+  const offers = collectOdds({
+    external: { found: true, teams: { home: 'PSG', away: 'X' }, picks: [{ raw: 'Total Goals - Under 3.5', odds: 1.75, section: 'editor' }] },
+    manualOdds: { source: 'betano', odds: { 'Under 3.5': 1.62 } },
+    names: { home: 'PSG', away: 'X' },
+  });
+  // 1/1.62 − 1/1.75 = 4.6pp → pagina casei
+  assert.equal(bestOffer(offers, 'Under 3.5').odds, 1.62);
+  const close = collectOdds({ external: { found: true, picks: [{ raw: 'Total Goals - Under 3.5', odds: 1.75 }] }, manualOdds: { source: 'betano', odds: { 'Under 3.5': 1.70 } } });
+  // 1.7pp: citatul rămâne cea mai bună ofertă
+  assert.equal(bestOffer(close, 'Under 3.5').odds, 1.75);
+  // fără cotă la casă, nimic nu se schimbă
+  assert.equal(bestOffer(collectOdds({ external: { found: true, picks: [{ raw: 'Total Goals - Under 3.5', odds: 1.75 }] } }), 'Under 3.5').odds, 1.75);
+});
