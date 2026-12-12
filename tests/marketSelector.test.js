@@ -245,3 +245,26 @@ test('marketSelectionMarkdown: fără sigur, coloana arată doar motivul sigurul
   assert.match(row, /\| sigur: nimic \|/);
   assert.equal((row.match(/Corners Over 9\.5/g) ?? []).length, 1);
 });
+
+test('oddsBook: cotele de casă (odds-<data>.json) intră cu sursa bookmaker, inclusiv dubla șansă', () => {
+  const b = oddsBook({ bookmaker: { '1X': 1.3, 'Under 3.5': 1.5, 'BTTS No': 'x', 'X2': 1 } });
+  assert.deepEqual(b['1X'], { odds: 1.3, source: 'bookmaker' });
+  assert.deepEqual(b['Under 3.5'], { odds: 1.5, source: 'bookmaker' });
+  assert.equal(b['BTTS No'], undefined);
+  assert.equal(b.X2, undefined);
+});
+
+test('selectMarkets: un leg de rezultat (1X) cu cotă iese separat de linia de goluri', () => {
+  // Gazda favorită clară, meci cu puține goluri: Sub 4.5 și 1X trec ambele de 80%.
+  const input = selectorInput({
+    slug: 's', match: { home: 'A', away: 'B' },
+    dc: { lambda_home: 1.5, lambda_away: 0.6, rho: -0.05 },
+    own: { home: 1.5, away: 0.6 },
+    market1x2: [1.6, 4.0, 6.0],
+  });
+  const r = selectMarkets(input, { bookmakerOdds: { '1X': 1.18, 'Under 4.5': 1.12 } });
+  const all = [r.safe, r.safe_result].filter(Boolean).map((e) => e.selection);
+  assert.ok(all.some((s) => ['1', '1X'].includes(s)), `lipsește legul de rezultat: ${all.join(', ')}`);
+  const picks = picksFromSelection([r]);
+  assert.ok(picks.some((p) => ['1', '1X'].includes(p.selection) && p.role.includes('safe') && p.odds > 1));
+});

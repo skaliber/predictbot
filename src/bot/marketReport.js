@@ -17,11 +17,12 @@ export function marketSelectionMarkdown(ms, { families = true } = {}) {
   const t = (r) => Date.parse(r.match?.kickoff ?? '') || Infinity;
   for (const r of [...rows].sort((a, b) => t(a) - t(b))) {
     const name = r.match?.home && r.match?.away ? `${r.match.home} – ${r.match.away}` : slugName(r.slug);
-    const safe = r.safe ? `**${r.safe.selection}** ${pct(r.safe.prob)} ${odd(r.safe)}${r.safe.market_status === 'unvalidated' ? ' ⚠️ nevalidat' : ''}` : '—';
+    const one = (x) => `**${x.selection}** ${pct(x.prob)} ${odd(x)}${x.market_status === 'unvalidated' ? ' ⚠️ nevalidat' : ''}`;
+    const safe = [r.safe, r.safe_result].filter(Boolean).map(one).join(' + ') || '—';
     const val = r.value ? `**${r.value.selection}** ${odd(r.value)} EV +${r.value.ev_pct}%` : '—';
     const sh = r.value_unvalidated ? `${r.value_unvalidated.selection} ${odd(r.value_unvalidated)} EV +${r.value_unvalidated.ev_pct}%` : '—';
     // Fără sigur: doar motivul lui (prima parte a rezumatului), nu tot rezumatul repetat.
-    const safeCell = r.safe ? safe : r.error ? `eroare: ${r.error}` : String(r.summary ?? '—').split(' · ')[0];
+    const safeCell = r.safe || r.safe_result ? safe : r.error ? `eroare: ${r.error}` : String(r.summary ?? '—').split(' · ')[0];
     L.push(`| ${cell(kickoffRo(r.match?.kickoff))} | ${cell(leagueLabel(r.match?.league))} | ${cell(name)} | ${cell(safeCell)} | ${cell(val)} | ${cell(sh)} |`);
   }
   const picks = ms?.picks ?? [];

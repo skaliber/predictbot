@@ -221,6 +221,23 @@ export async function getMatchStats(slug) {
   return request(`/matches/${encodeURIComponent(slug)}/stats`);
 }
 
+/* ---------- Echipe (consiliul de agenți: evoluția fiecărei echipe) ---------- */
+
+/** Fișa echipei: formă, key_facts, meciuri recente. 404 dacă slug-ul nu există. */
+export async function getTeam(slug) {
+  return request(`/teams/${encodeURIComponent(slug)}`);
+}
+
+/** Tendințele echipei, ca text („a marcat și a primit gol în 8 din ultimele 10"). */
+export async function getTeamTrends(slug) {
+  return request(`/teams/${encodeURIComponent(slug)}/trends`);
+}
+
+/** Statisticile echipei pe o perioadă (last5, last10, last20, season_current…), cu lista meciurilor. */
+export async function getTeamStats(slug, period = 'last10') {
+  return request(`/teams/${encodeURIComponent(slug)}/stats`, { query: { period } });
+}
+
 /* ---------- ProphitBet Lab (experimental) — vezi src/bot/labCheck.js ---------- */
 
 /** Modelele de laborator publicate (lista se schimbă singură: nu o hardcoda). */
