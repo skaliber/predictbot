@@ -20,7 +20,9 @@
  *
  * Totul e determinist și testat (tests/council.test.js).
  */
-import { oddsBook, normalizeSelection } from './marketSelector.js';
+import { oddsBook, normalizeSelection, matrixProb, sideOfSelection } from './marketSelector.js';
+import { dixonColesMatrix } from '../models/dixonColes.js';
+import { scoreMatrix } from '../models/poisson.js';
 
 const r1 = (x) => (Number.isFinite(x) ? Math.round(x * 10) / 10 : null);
 
@@ -191,14 +193,45 @@ export function mergeCouncil(rounds, { minSupport = 2, minProb = 0 } = {}) {
 }
 
 /**
+ * Probabilitățile modelelor pentru o selecție, din intrarea selectorului (`selector_input`):
+ * motorul (matricea Dixon-Coles, din care eșantionează și Monte Carlo) și calculul propriu
+ * (Poisson din mediile acasă / deplasare). Între ligi diferite, calculul propriu nu intră
+ * pe piețele de rezultat, ca în selector. Cornerele și cartonașele nu au matrice: [].
+ */
+export function modelProbs(input, selection) {
+  if (!input || /^(Corners|Cards) /.test(String(selection))) return [];
+  const out = [];
+  const dc = input.dc;
+  if (dc && Number.isFinite(dc.lambda_home) && Number.isFinite(dc.lambda_away)) {
+    const p = matrixProb(dixonColesMatrix(dc.lambda_home, dc.lambda_away, dc.rho ?? -0.03, 10), selection);
+    if (Number.isFinite(p)) out.push({ source: 'motor', prob: Math.round(p * 1000) / 1000 });
+  }
+  const own = input.own;
+  const sideMarket = sideOfSelection(selection) !== null || /^(X|12)$/.test(String(selection));
+  if (own && Number.isFinite(own.home) && Number.isFinite(own.away) && !(input.cross_league && sideMarket)) {
+    const p = matrixProb(scoreMatrix(own.home, own.away, 10), selection);
+    if (Number.isFinite(p)) out.push({ source: 'own', prob: Math.round(p * 1000) / 1000 });
+  }
+  return out;
+}
+
+/**
  * Cota se atașează abia acum. `books[slug]` = cotele de casă (odds-<data>.json → odds),
  * `market1x2[slug]` = [1, X, 2] pentru dutching. Fără cotă → odds 0.
+ *
+ * `models[slug]` = `selector_input` din raport. Probabilitatea pick-ului e minimul dintre
+ * mediana consiliului și modele, ca în selector: pe 12 dec 2026 consiliul a dat 80% pe
+ * Brest / Heerenveen / Corvinul 1X, cu motorul la 76–77%, și pick-urile au ocolit pragul
+ * de 78% al listei scurte. Mediana consiliului rămâne în `council_prob`.
  */
-export function councilPicks(merged, { books = {}, market1x2 = {}, names = {} } = {}) {
+export function councilPicks(merged, { books = {}, market1x2 = {}, names = {}, models = {} } = {}) {
   return (merged ?? []).map((m) => {
     const price = oddsBook({ market1x2: market1x2[m.slug] ?? null, bookmaker: books[m.slug] ?? null })[m.selection] ?? null;
+    const mp = modelProbs(models[m.slug], m.selection);
+    const prob = Math.min(m.prob, ...mp.map((x) => x.prob));
     return {
-      slug: m.slug, selection: m.selection, prob: m.prob,
+      slug: m.slug, selection: m.selection, prob,
+      council_prob: m.prob, model_probs: mp,
       odds: price ? price.odds : 0, odds_source: price?.source ?? null,
       label: `${names[m.slug] ?? m.slug}: ${m.selection}`,
       role: 'council', council_support: m.support, council_members: m.members,
@@ -291,4 +324,4 @@ export function shortlistCouncil(picks, opts = {}) {
   return { shortlist: chosen, reserves, excluded: why, rules: o };
 }
 
-export default { stripOdds, teamSlug, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, mergePicks, shortlistCouncil, pickClass, isMajorLeague, SHORTLIST };
+export default { stripOdds, teamSlug, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, modelProbs, mergePicks, shortlistCouncil, pickClass, isMajorLeague, SHORTLIST };

@@ -1089,3 +1089,21 @@ test('scripts/reviewPanel --markdown: tabelele au Ora (RO) | Liga | Meci, din --
     assert.ok(!/\b(late|early)\b/.test(bare.stdout), 'niciun slug, nici fără --detail');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('12 dec 2026: builderele iau întâi legurile confirmate; dropped / half_stake doar completează', () => {
+  const legs = [
+    { slug: 'brest', selection: '1X', prob: 0.805, odds: 1.24, verdict: 'half_stake' },
+    { slug: 'utrecht', selection: 'Over 1.5', prob: 0.818, odds: 1.18, verdict: 'dropped' },
+    { slug: 'preston', selection: 'Under 4.5', prob: 0.882, odds: 1.21, verdict: 'confirmed' },
+    { slug: 'fcsb', selection: 'Under 4.5', prob: 0.9, odds: 1.19, verdict: 'confirmed' },
+    { slug: 'qpr', selection: 'Under 4.5', prob: 0.879, odds: 1.17, verdict: 'confirmed' },
+    { slug: 'qpr', selection: '1X', prob: 0.95, odds: 1.12, verdict: 'dropped' },
+  ];
+  const r = buildSafeBuilders(legs);
+  assert.deepEqual(r.builders[0].legs.map((l) => l.slug), ['fcsb', 'preston', 'qpr']);
+  assert.ok(r.builders[0].legs.every((l) => l.verdict === 'confirmed'));
+  // Pe același meci rămâne legul confirmat, nu cel cu șansă mai mare dar dropped.
+  assert.equal(r.builders[0].legs.find((l) => l.slug === 'qpr').selection, 'Under 4.5');
+  // Nu se exclud: completează al doilea builder.
+  assert.deepEqual(r.builders[1].legs.map((l) => l.slug), ['utrecht', 'brest']);
+});

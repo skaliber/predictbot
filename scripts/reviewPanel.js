@@ -214,7 +214,7 @@ const blockedKeys = new Set(crossBlocked.map((r) => `${r.slug}|${r.selection}`))
 // majoritatea votanților se cere abia la builder (valoarea are regula ei: confirmed + EV > 0).
 const gate = granularGate(decision.rows
   .filter((r) => SAFE_VERDICTS.has(r.verdict) && Number.isFinite(r.odds) && r.final_prob !== null && !blockedKeys.has(`${r.slug}|${r.selection}`))
-  .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, odds: r.odds })), detail);
+  .map((r) => ({ slug: r.slug, selection: r.selection, label: r.label, prob: r.final_prob, odds: r.odds, verdict: r.verdict })), detail);
 const votersOk = new Set(decision.rows.filter(votersSafe).map((r) => `${r.slug}|${r.selection}`));
 // Fără --detail, legurile pe goluri n-au fost verificate pe granular: builderele
 // nu se compun cu ele (1X2 trec). Cu --detail, cele scoase nu intră nici la valoare.
