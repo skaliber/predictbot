@@ -185,8 +185,9 @@ export function selectorFamily(sel) {
   const s = String(sel ?? '');
   const m = /^((?:1H|2H|Home|Away|Corners|Cards) )?(Over|Under) \d/.exec(s);
   if (m) return `${m[1] ?? ''}${m[2]}`;
+  // Selectorul numește familia după parte („AH home" / „AH away"), nu după cifră.
   const ah = /^AH ([12]) /.exec(s);
-  if (ah) return `AH ${ah[1]}`;
+  if (ah) return ah[1] === '1' ? 'AH home' : 'AH away';
   if (/^DNB/.test(s)) return 'DNB';
   if (/^(1X|X2|12)$/.test(s)) return 'double_chance';
   if (/^[1X2]$/.test(s)) return '1x2';
@@ -213,7 +214,8 @@ export function explainUnpicked(coverage, selector) {
     const ds = sm.decisions ?? [];
     // Selectorul a ales chiar selecția asta: trebuia să fie în picks — lipsa nu e explicată.
     const own = ds.find((x) => x.selection === m.selection);
-    if (own && !/^nimic/.test(String(own.decision))) {
+    // „valoare (a doua)": selectorul a preferat altă valoare pe același meci — e o decizie, nu o scăpare.
+    if (own && !/^(nimic|valoare \(a doua\))/.test(String(own.decision))) {
       return { ...m, explained: false, reason: `selectorul a ales-o (${own.decision}), dar lipsește din picks` };
     }
     const d = own ?? ds.find((x) => x.family === selectorFamily(m.selection));

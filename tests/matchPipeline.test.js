@@ -134,7 +134,22 @@ test('explainUnpicked: motivul selectorului pe selecție, pe familie sau din not
   assert.equal(r.ok, false);
   assert.equal(explainUnpicked(cov, null).unpicked.every((u) => !u.explained), true);
   assert.equal(selectorFamily('Home Over 1.5'), 'Home Over');
-  assert.equal(selectorFamily('AH 2 +1.5'), 'AH 2');
+  assert.equal(selectorFamily('AH 2 +1.5'), 'AH away');
+});
+
+test('selectorFamily folosește aceleași nume de familie ca selectorul (12 dec 2026: AH 2 vs AH away)', async () => {
+  const { familyOf, selectionUniverse } = await import('../src/bot/marketSelector.js');
+  for (const sel of selectionUniverse()) assert.equal(selectorFamily(sel), familyOf(sel).family, sel);
+});
+
+test('explainUnpicked: „valoare (a doua)" e o decizie a selectorului, nu o scăpare', () => {
+  const cov = { missing: [{ slug: 'a', selection: 'BTTS No', role: 'value' }] };
+  const selector = { matches: [{ slug: 'a', decisions: [
+    { family: 'BTTS', selection: 'BTTS No', decision: 'valoare (a doua)', reason: 'EV +4% la 1.9' },
+  ] }] };
+  const r = explainUnpicked(cov, selector);
+  assert.equal(r.ok, true);
+  assert.match(r.unpicked[0].reason, /valoare \(a doua\)/);
 });
 
 test('scripturile cap-coadă: matchPipeline scrie JSON per meci; reviewPanel cere gate complet și motiv pentru fiecare candidat nepus', () => {
