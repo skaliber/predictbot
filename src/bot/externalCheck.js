@@ -178,8 +178,23 @@ function parseOne(u, forcedSide) {
  * când ambele părți se înțeleg; altfel rămân neparsate.
  * @returns {{ selection: string|null, why?: string }}
  */
+/**
+ * Concluzia argumentului: „However, 15 of Charlton's last 17 home matches have seen
+ * under 3.5 goals, so Total Goals - Over 2.5" → „Total Goals - Over 2.5". Pick-ul e
+ * fraza de după ULTIMUL conector concluziv care are o piață în ea; prima mențiune
+ * de over/under din argument nu e pick-ul (12 dec 2026: Under 3.5 în loc de Over 2.5).
+ */
+const CONCLUSION = /(?:[,;:]|\s)\s*(?:and\s+)?(?:so|therefore|hence|thus|which is why|that is why|that['’]s why)\s+(?:we\s+(?:go|back|pick|take)\s+(?:with\s+)?)?/g;
+export function finalMarketPhrase(t) {
+  const s = String(t ?? '');
+  const parts = s.split(CONCLUSION).map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 2) return s;
+  for (let i = parts.length - 1; i >= 0; i--) if (MARKET_CUE.test(parts[i])) return parts[i];
+  return s;
+}
+
 export function classifyExternalPick(raw, names = {}, { side: forcedSide } = {}) {
-  const t = norm(raw);
+  const t = finalMarketPhrase(norm(raw));
   if (!t) return unparsed('gol');
   const u = maskTeams(t, names);
   if (CONNECTOR.test(u)) {

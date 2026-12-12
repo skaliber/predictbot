@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   selectionUniverse, familyOf, sideOfSelection, matrixProb, marketProbFor, oddsBook, normalizeSelection,
-  selectorInput, selectMarkets, picksFromSelection, SELECTOR,
+  selectorInput, selectMarkets, picksFromSelection, SELECTOR, BOOK_OVER_QUOTE_PP,
 } from '../src/bot/marketSelector.js';
+import { selectorFamily, explainUnpicked } from '../src/bot/matchPipeline.js';
 import { marketOf, marketStatus, isPromoted, valueAllowed } from '../src/bot/marketValidation.js';
 import { scoreMatrix } from '../src/models/poisson.js';
 
@@ -54,7 +55,8 @@ test('oddsBook: dutching din 1X2 dă exact cotele 1X / X2 / DNB, iar cota cea ma
 test('normalizeSelection și familiile', () => {
   assert.equal(normalizeSelection('2 Under 0.5'), 'Away Under 0.5');
   assert.deepEqual(familyOf('Corners Under 9.5'), { family: 'Corners Under', dir: 'Under', line: 9.5 });
-  assert.equal(familyOf('AH 2 +1.5').family, 'AH away');
+  assert.equal(familyOf('AH 2 +1.5').family, 'AH 2');
+  assert.equal(familyOf('AH 1 -1.5').family, 'AH 1');
   assert.equal(sideOfSelection('AH 2 +1.5'), 'away');
   assert.equal(sideOfSelection('X'), null);
   assert.ok(selectionUniverse().includes('Corners Over 12.5'));
@@ -244,4 +246,55 @@ test('marketSelectionMarkdown: fără sigur, coloana arată doar motivul sigurul
   const row = md.split('\n').find((l) => l.includes('| A – B |'));
   assert.match(row, /\| sigur: nimic \|/);
   assert.equal((row.match(/Corners Over 9\.5/g) ?? []).length, 1);
+});
+
+test('AH ±1.5 pe ambele părți: evaluat, cu familia pe care o caută pipeline-ul (fără „n-a evaluat familia AH 2")', () => {
+  const r = selectMarkets(baseInput(), { scores24Picks: [{ selection: 'AH 2 +1.5', odds: 1.3 }, { selection: 'AH 1 +1.5', odds: 1.12 }] });
+  for (const sel of ['AH 1 -1.5', 'AH 1 +1.5', 'AH 2 -1.5', 'AH 2 +1.5']) {
+    const e = r.evaluations.find((x) => x.selection === sel);
+    assert.ok(e && Number.isFinite(e.prob), sel);
+    assert.equal(e.family, selectorFamily(sel), sel);
+  }
+  // AH 1 −1.5 și AH 2 +1.5 sunt complementare pe liniile .5
+  const p = (sel) => r.evaluations.find((x) => x.selection === sel).sources.find((x) => x.source === 'motor').prob;
+  close(p('AH 1 -1.5') + p('AH 2 +1.5'), 1, 2e-3);
+  assert.equal(r.evaluations.find((x) => x.selection === 'AH 2 +1.5').odds, 1.3);
+  for (const fam of ['AH 1', 'AH 2']) assert.ok(r.decisions.some((d) => d.family === fam), fam);
+  // Candidații pipeline-ului pe AH se explică din deciziile selectorului.
+  const picked = new Set(picksFromSelection([r]).map((x) => x.selection));
+  const cov = { missing: ['AH 2 +1.5', 'AH 1 +1.5', 'AH 2 -1.5', 'AH 1 -1.5'].filter((x) => !picked.has(x)).map((selection) => ({ slug: 'a-b', selection, kind: 'sigur' })) };
+  assert.ok(cov.missing.length >= 3);
+  const ex = explainUnpicked(cov, { matches: [{ slug: 'a-b', decisions: r.decisions }] });
+  assert.ok(ex.ok, JSON.stringify(ex.unpicked));
+});
+
+test('oddsBook: cotele citite la casă; citatul scores24 la > 3pp de pagina casei cedează (PSG U3.5: 1.75 vs 1.67)', () => {
+  assert.equal(BOOK_OVER_QUOTE_PP, 3);
+  // Casa mai mică: rămâne casa (regula „cea mai mică").
+  let b = oddsBook({ scores24: [{ selection: 'Under 3.5', odds: 1.75 }], bookmaker: { source: 'betano', odds: { 'Under 3.5': 1.67 } } });
+  assert.deepEqual(b['Under 3.5'], { odds: 1.67, source: 'betano' });
+  // Casa mai mare cu > 3pp (1/1.87 − 1/2.00 = 3.5pp): pagina casei, nu citatul.
+  b = oddsBook({ scores24: [{ selection: 'Over 2.5', odds: 1.87 }], bookmaker: { source: 'superbet', odds: { 'over 2.5': 2.0 } } });
+  assert.equal(b['Over 2.5'].odds, 2.0);
+  assert.equal(b['Over 2.5'].source, 'superbet');
+  // Diferență ≤ 3pp: cea mai mică (prudent).
+  b = oddsBook({ scores24: [{ selection: 'Over 2.5', odds: 1.87 }], bookmaker: { source: 'superbet', odds: { 'Over 2.5': 1.9 } } });
+  assert.deepEqual(b['Over 2.5'], { odds: 1.87, source: 'scores24' });
+  // Doar casa: leg sigur cu cotă reală, nu `odds: 0`; „1 Over 1.5" → „Home Over 1.5".
+  b = oddsBook({ bookmaker: { source: 'betano', odds: { 'Under 4.5': '1,22', '1 Over 1.5': 1.9 } } });
+  assert.equal(b['Under 4.5'].odds, 1.22);
+  assert.equal(b['Home Over 1.5'].odds, 1.9);
+  // Bet365 sub casă: tot cea mai mică.
+  b = oddsBook({ fd: { over_under_odds: { 4.5: { over: 4, under: 1.18 } } }, bookmaker: { odds: { 'Under 4.5': 1.22 } } });
+  assert.equal(b['Under 4.5'].source, 'bet365');
+});
+
+test('selectMarkets: bookmakerOdds dau cota legului sigur', () => {
+  const without = selectMarkets(baseInput());
+  const sel = without.safe?.selection;
+  assert.ok(sel && !(without.safe.odds > 1), 'fixture-ul are un sigur fără cotă');
+  const withBook = selectMarkets(baseInput(), { bookmakerOdds: { source: 'betano', odds: { [sel]: 1.2 } } });
+  const e = withBook.evaluations.find((x) => x.selection === sel);
+  assert.equal(e.odds, 1.2);
+  assert.equal(e.odds_source, 'betano');
 });

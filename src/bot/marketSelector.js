@@ -69,7 +69,8 @@ export function familyOf(sel) {
   let m = /^(Corners|Home|Away)? ?(Over|Under) (\d+(?:\.\d+)?)$/.exec(s);
   if (m) return { family: `${m[1] ? `${m[1]} ` : ''}${m[2]}`, dir: m[2], line: Number(m[3]) };
   const ah = parseAh(s);
-  if (ah && ah.line !== 0) return { family: `AH ${ah.side}`, dir: 'AH', line: ah.line };
+  // Ca selectorFamily din pipeline („AH 2 +1.5" → „AH 2"): altfel explainUnpicked nu găsește familia.
+  if (ah && ah.line !== 0) return { family: `AH ${ah.side === 'home' ? '1' : '2'}`, dir: 'AH', line: ah.line };
   if (/^DNB/.test(s)) return { family: 'DNB', dir: null, line: null };
   if (/^(1X|X2|12)$/.test(s)) return { family: 'double_chance', dir: null, line: null };
   if (/^[1X2]$/.test(s)) return { family: '1x2', dir: null, line: null };
@@ -144,9 +145,14 @@ export function marketProbFor(sel, { fair1x2 = null, fd = null } = {}) {
  *  - 1X / X2 / 12 / DNB: replicate din aceleași cote 1X2 prin dutching (se pot
  *    juca exact așa, împărțind miza) — `source: 'dutching_1x2'`;
  *  - Peste/Sub, BTTS: Bet365 (5DollarFootballAPI, `over_under_odds` / `btts_odds`);
- *  - orice selecție citată cu cotă de scores24 (`picks[].odds`).
+ *  - orice selecție citată cu cotă de scores24 (`picks[].odds`);
+ *  - cotele citite de agent la casă (`bookmaker`, din odds-<data>.json).
+ * Excepție de la „cea mai mică": când cota citată de scores24 diferă de pagina
+ * casei cu mai mult de BOOK_OVER_QUOTE_PP (probabilitate implicită), rămâne
+ * cota casei — citatul editorului e vechi sau de la altă casă (PSG U3.5: 1.75 vs 1.67).
  */
-export function oddsBook({ market1x2 = null, fd = null, scores24 = [] } = {}) {
+export const BOOK_OVER_QUOTE_PP = 3;
+export function oddsBook({ market1x2 = null, fd = null, scores24 = [], bookmaker = null } = {}) {
   const book = {};
   const put = (sel, odds, source) => {
     if (!sel || !(Number.isFinite(odds) && odds > 1)) return;
@@ -169,6 +175,19 @@ export function oddsBook({ market1x2 = null, fd = null, scores24 = [] } = {}) {
   }
   if (fd?.btts_odds) { put('BTTS Yes', fd.btts_odds.yes, 'bet365'); put('BTTS No', fd.btts_odds.no, 'bet365'); }
   for (const p of Array.isArray(scores24) ? scores24 : []) put(normalizeSelection(p?.selection), Number(p?.odds), 'scores24');
+  if (bookmaker && typeof bookmaker.odds === 'object' && bookmaker.odds) {
+    const src = bookmaker.source ?? 'bookmaker';
+    for (const [k, v] of Object.entries(bookmaker.odds)) {
+      const sel = normalizeSelection(sheetKey(k));
+      const o = Math.round(Number(typeof v === 'string' ? v.replace(',', '.') : v) * 100) / 100;
+      if (!sel || !(o > 1)) continue;
+      const cur = book[sel];
+      const gapPp = cur ? Math.abs(1 / cur.odds - 1 / o) * 100 : 0;
+      if (!cur || o < cur.odds || (cur.source === 'scores24' && gapPp > BOOK_OVER_QUOTE_PP)) {
+        book[sel] = { odds: o, source: src, ...(cur && cur.source === 'scores24' && o > cur.odds ? { replaced: `scores24 ${cur.odds}` } : {}) };
+      }
+    }
+  }
   return book;
 }
 
@@ -361,16 +380,16 @@ function whyNot(e, kind) {
 /**
  * Selectorul pe un meci.
  * @param {object} input   selectorInput(...)
- * @param {{ fd?, scores24Picks?, rotated?: ('home'|'away')[], allowlist? }} opts
+ * @param {{ fd?, scores24Picks?, bookmakerOdds?: {source?, odds}, rotated?: ('home'|'away')[], allowlist? }} opts
  */
-export function selectMarkets(input, { fd = null, scores24Picks = [], rotated = [], allowlist = [] } = {}) {
+export function selectMarkets(input, { fd = null, scores24Picks = [], bookmakerOdds = null, rotated = [], allowlist = [] } = {}) {
   const mats = {
     motor: input.dc ? dixonColesMatrix(input.dc.lambda_home, input.dc.lambda_away, input.dc.rho, 10) : null,
     own: input.own ? scoreMatrix(input.own.home, input.own.away, 10) : null,
   };
   const corners = input.corners ? cornerMarkets(input.corners) : null;
   const fair1x2 = input.market1x2 ? devig(input.market1x2, { method: 'shin' }).fair_probabilities : null;
-  const book = oddsBook({ market1x2: input.market1x2, fd, scores24: scores24Picks });
+  const book = oddsBook({ market1x2: input.market1x2, fd, scores24: scores24Picks, bookmaker: bookmakerOdds });
   const ctx = { input, mats, corners, fair1x2, fd, book, rotated, allowlist };
   const evals = selectionUniverse().map((s) => evaluateSelection(s, ctx)).filter((e) => e.prob !== null);
 
@@ -482,6 +501,6 @@ export function picksFromSelection(results) {
 }
 
 export default {
-  SELECTOR, selectionUniverse, familyOf, sideOfSelection, matrixProb, marketProbFor, oddsBook, normalizeSelection,
+  SELECTOR, BOOK_OVER_QUOTE_PP, selectionUniverse, familyOf, sideOfSelection, matrixProb, marketProbFor, oddsBook, normalizeSelection,
   formFlag, selectorInput, cornersFromGranular, evaluateSelection, selectMarkets, picksFromSelection,
 };

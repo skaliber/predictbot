@@ -78,6 +78,8 @@
         // („vulnerable at the back recently, … Our pick is X" → „X")
         .replace(KEY, '')
         .replace(/^.*[.!?]\s+(?=[A-Z])/, '')
+        // argumentul dinaintea concluziei: „However, 15 of … under 3.5 goals, so Total Goals - Over 2.5"
+        .replace(/^.*[,;]\s*(?:and\s+)?(?:so|therefore|hence|thus|which is why|that['’]s why)\s+(?=[A-Z0-9])/, '')
         .replace(/^(?:for those willing to take a risk|for the brave|alternatively)\s*[-–:,]\s*/i, '')
         .replace(/^(?:Bet|Pick|Prediction)\s*:\s*/i, '')
         .replace(/^(?:is|that)\s+/i, '')
