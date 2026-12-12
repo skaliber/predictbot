@@ -45,6 +45,9 @@ export const SELECTOR = Object.freeze({
   minSafeOdds: 1.10,  // cu cotă: sub 1.10 linia nu se joacă (Benfica DNB @1.03)
 });
 
+/** Familiile de rezultat: au un leg sigur separat de cel pe goluri (`safe_result`). */
+export const RESULT_FAMILIES = new Set(['1x2', 'double_chance']);
+
 export const GOAL_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
 export const TEAM_LINES = [0.5, 1.5, 2.5];
 export const AH_PICK_LINES = [-2.5, -1.5, 1.5, 2.5]; // ±0.5 sunt 1 / 1X (și 2 / X2)
@@ -146,7 +149,7 @@ export function marketProbFor(sel, { fair1x2 = null, fd = null } = {}) {
  *  - Peste/Sub, BTTS: Bet365 (5DollarFootballAPI, `over_under_odds` / `btts_odds`);
  *  - orice selecție citată cu cotă de scores24 (`picks[].odds`).
  */
-export function oddsBook({ market1x2 = null, fd = null, scores24 = [] } = {}) {
+export function oddsBook({ market1x2 = null, fd = null, scores24 = [], bookmaker = null } = {}) {
   const book = {};
   const put = (sel, odds, source) => {
     if (!sel || !(Number.isFinite(odds) && odds > 1)) return;
@@ -169,6 +172,11 @@ export function oddsBook({ market1x2 = null, fd = null, scores24 = [] } = {}) {
   }
   if (fd?.btts_odds) { put('BTTS Yes', fd.btts_odds.yes, 'bet365'); put('BTTS No', fd.btts_odds.no, 'bet365'); }
   for (const p of Array.isArray(scores24) ? scores24 : []) put(normalizeSelection(p?.selection), Number(p?.odds), 'scores24');
+  // Cotele citite la casă (data/external/odds-<data>.json → `odds`): 1X2, dubla șansă,
+  // Peste/Sub, BTTS. Fără ele, liniile ligilor mari rămâneau „fără cotă" și nu intrau în buildere.
+  if (bookmaker && typeof bookmaker === 'object') {
+    for (const [sel, o] of Object.entries(bookmaker)) put(normalizeSelection(sel), Number(o), 'bookmaker');
+  }
   return book;
 }
 
@@ -363,14 +371,14 @@ function whyNot(e, kind) {
  * @param {object} input   selectorInput(...)
  * @param {{ fd?, scores24Picks?, rotated?: ('home'|'away')[], allowlist? }} opts
  */
-export function selectMarkets(input, { fd = null, scores24Picks = [], rotated = [], allowlist = [] } = {}) {
+export function selectMarkets(input, { fd = null, scores24Picks = [], rotated = [], allowlist = [], bookmakerOdds = null } = {}) {
   const mats = {
     motor: input.dc ? dixonColesMatrix(input.dc.lambda_home, input.dc.lambda_away, input.dc.rho, 10) : null,
     own: input.own ? scoreMatrix(input.own.home, input.own.away, 10) : null,
   };
   const corners = input.corners ? cornerMarkets(input.corners) : null;
   const fair1x2 = input.market1x2 ? devig(input.market1x2, { method: 'shin' }).fair_probabilities : null;
-  const book = oddsBook({ market1x2: input.market1x2, fd, scores24: scores24Picks });
+  const book = oddsBook({ market1x2: input.market1x2, fd, scores24: scores24Picks, bookmaker: bookmakerOdds });
   const ctx = { input, mats, corners, fair1x2, fd, book, rotated, allowlist };
   const evals = selectionUniverse().map((s) => evaluateSelection(s, ctx)).filter((e) => e.prob !== null);
 
@@ -398,22 +406,26 @@ export function selectMarkets(input, { fd = null, scores24Picks = [], rotated = 
   const byFamily = new Map();
   for (const e of evals) byFamily.set(e.family, [...(byFamily.get(e.family) ?? []), e]);
   const safe = safeRanked[0] ?? null;
+  // Un leg de rezultat (1X2 / dublă șansă) separat de cel pe goluri: altfel linia de goluri
+  // cea mai apropiată de 80% (de obicei Sub 4.5) îl împingea afară pe fiecare meci și
+  // panelul nu vedea niciodată 1 / 1X / X2. Doar cu cotă reală, ca să poată intra în buildere.
+  const safeResult = safeRanked.find((e) => RESULT_FAMILIES.has(e.family) && e.odds > 1) ?? null;
   const value = valueOk[0] ?? null;
   const shadow = valueShadow[0] ?? null;
   for (const [family, list] of byFamily) {
     // Sigurul și valoarea pot fi în aceeași familie (Peste 0.5 sigur, Peste 1.5 valoare): ambele se spun.
-    const chosenAll = [safe, value, shadow].filter((x) => x && x.family === family);
+    const chosenAll = [safe, safeResult !== safe ? safeResult : null, value, shadow].filter((x) => x && x.family === family);
     if (chosenAll.length > 1) {
       for (const c of chosenAll.slice(1)) {
-        const role = c === value ? 'valoare' : 'valoare nevalidată (umbră)';
+        const role = c === safeResult ? 'sigur (rezultat)' : c === value ? 'valoare' : 'valoare nevalidată (umbră)';
         decisions.push({ family, selection: c.selection, prob: c.prob, odds: c.odds, decision: role, reason: `EV +${c.ev_pct}% la ${c.odds} (${c.odds_source}), minim ${c.min_odds}` });
       }
     }
     const chosen = chosenAll[0];
     if (chosen) {
-      const role = chosen === safe ? 'sigur' : chosen === value ? 'valoare' : 'valoare nevalidată (umbră)';
+      const role = chosen === safe ? 'sigur' : chosen === safeResult ? 'sigur (rezultat)' : chosen === value ? 'valoare' : 'valoare nevalidată (umbră)';
       decisions.push({ family, selection: chosen.selection, prob: chosen.prob, odds: chosen.odds, decision: role,
-        reason: role === 'sigur' ? `cea mai strânsă linie ≥ ${SELECTOR.minSafe * 100}% (${pct1(chosen.prob)}%), ${chosen.confirming} surse${chosen.odds > 1 ? `, cotă ${chosen.odds} (${chosen.odds_source})` : ', fără cotă'}`
+        reason: role.startsWith('sigur') ? `cea mai strânsă linie ≥ ${SELECTOR.minSafe * 100}% (${pct1(chosen.prob)}%), ${chosen.confirming} surse${chosen.odds > 1 ? `, cotă ${chosen.odds} (${chosen.odds_source})` : ', fără cotă'}`
           : `EV +${chosen.ev_pct}% la ${chosen.odds} (${chosen.odds_source}), minim ${chosen.min_odds}` });
       continue;
     }
@@ -435,6 +447,7 @@ export function selectMarkets(input, { fd = null, scores24Picks = [], rotated = 
     match: input.match,
     evaluated: evals.length,
     safe,
+    safe_result: safeResult && safeResult !== safe ? safeResult : null,
     safe_alternatives: safeRanked.slice(1, 4),
     value,
     value_unvalidated: shadow,
@@ -474,6 +487,7 @@ export function picksFromSelection(results) {
       });
     };
     push(r.safe, 'safe', r.safe && r.safe.market_status === 'unvalidated' ? { unvalidated: true } : {});
+    push(r.safe_result, 'safe', r.safe_result && r.safe_result.market_status === 'unvalidated' ? { unvalidated: true } : {});
     push(r.value, 'value');
     push(r.value_unvalidated, 'value', { unvalidated: true });
     out.push(...entries.values());
