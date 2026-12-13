@@ -23,17 +23,21 @@ $ARGUMENTS
 
 Fiecare membru primește doar dosarul lui (`node scripts/withSecrets.js node scripts/bets.js dossier --role=council --round=1 --member=cN --agent=<secret>`), fără cote. Cel mult 2 pick-uri pe meci (rezultat + goluri), șansă ≥ 75%, argument din cifre. Fără pick: `no_pick_reason`. Pornește-i **unul câte unul**. Orchestratorul nu scrie în locul lor.
 
+- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.
+
 ## Forma cererii
 
 ```jsonc
 {"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…"}]}
-// fără pick: "picks":[], "no_pick_reason":"…". Un fișier pe membru și pe meci.
+// fără pick: "picks":[], "no_pick_reason":"…". O cerere pe membru și pe meci.
 ```
 
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js post council --round=1 --agent=<secret> --file=-   # JSON pe stdin, fără fișier
+node scripts/withSecrets.js node scripts/bets.js post council --round=1 --agent=<secret> --file=- <<'EOF'
+<JSON-ul din „Forma cererii”>
+EOF
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

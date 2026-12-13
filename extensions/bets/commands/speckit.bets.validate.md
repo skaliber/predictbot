@@ -18,6 +18,8 @@ $ARGUMENTS
 
 Fiecare validator primește doar dosarul lui (`node scripts/withSecrets.js node scripts/bets.js dossier --role=validator --member=vN --agent=<secret>`: slug, echipe, ligă, ora și `ours` = datele pașilor, fără pick-uri sau voturi) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `push-markets --slug=S` și `push-shortlist` refăcute.
 
+- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.
+
 ## Forma cererii
 
 ```jsonc
@@ -28,7 +30,9 @@ Fiecare validator primește doar dosarul lui (`node scripts/withSecrets.js node 
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js post validation --slug=<slug> --agent=<secret> --file=-
+node scripts/withSecrets.js node scripts/bets.js post validation --slug=<slug> --agent=<secret> --file=- <<'EOF'
+<JSON-ul din „Forma cererii”>
+EOF
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

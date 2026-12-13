@@ -16,6 +16,8 @@ $ARGUMENTS
 
 Același membru, același secret. Dosarul rundei 2 (`--round=2`) conține pozițiile rundei 1. Fiecare păstrează, schimbă sau renunță (`action`, `dropped[]` cu motiv), răspunzând argumentelor.
 
+- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.
+
 ## Forma cererii
 
 ```jsonc
@@ -25,7 +27,9 @@ Același membru, același secret. Dosarul rundei 2 (`--round=2`) conține poziț
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js post council --round=2 --agent=<secret> --file=-
+node scripts/withSecrets.js node scripts/bets.js post council --round=2 --agent=<secret> --file=- <<'EOF'
+<JSON-ul din „Forma cererii”>
+EOF
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

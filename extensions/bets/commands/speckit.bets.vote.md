@@ -18,6 +18,8 @@ $ARGUMENTS
 
 Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossier --role=voter --member=aN --agent=<secret> --slug=<slug>` (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.
 
+- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.
+
 ## Forma cererii
 
 ```jsonc
@@ -28,7 +30,9 @@ Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossie
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js post vote --slug=<slug> --agent=<secret> --file=-
+node scripts/withSecrets.js node scripts/bets.js post vote --slug=<slug> --agent=<secret> --file=- <<'EOF'
+<JSON-ul din „Forma cererii”>
+EOF
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

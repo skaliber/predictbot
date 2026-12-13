@@ -38,26 +38,26 @@ SLICES = [
   f"{B} push-markets --pipeline=data/pipeline/<data>", "`missing.markets` e gol."),
  ("council-r1", "Consiliu, runda 1", "council1", "Pasul 3c-ter", "3 subagenți (c1, c2, c3), independenți",
   f"**Locul tău, primul lucru:** `{B} seat --role=council --seat=cN --name=\"<numele tău>\"`. Secretul primit e doar al tău: îl dai în `--agent=` și **nu** îl scrii în fișiere, în răspuns sau în prompturi. Orchestratorul nu rulează `seat`. Agent căzut: cel nou preia cu `--takeover-reason=\"…\"`, iar tot ce trimisese locul nu mai numără și se reface.\n\nFiecare membru primește doar dosarul lui (`{B} dossier --role=council --round=1 --member=cN --agent=<secret>`), fără cote. Cel mult 2 pick-uri pe meci (rezultat + goluri), șansă ≥ 75%, argument din cifre. Fără pick: `no_pick_reason`. Pornește-i **unul câte unul**. Orchestratorul nu scrie în locul lor.",
-  f"{B} post council --round=1 --agent=<secret> --file=-   # JSON pe stdin, fără fișier", "3 poziții pe fiecare meci."),
+  f"{B} post council --round=1 --agent=<secret> --file=- <<'EOF'\n<JSON-ul din „Forma cererii”>\nEOF", "3 poziții pe fiecare meci."),
  ("council-r2", "Consiliu, runda 2", "council2", "Pasul 3c-ter (discuția)", "aceiași 3 subagenți",
   f"Același membru, același secret. Dosarul rundei 2 (`--round=2`) conține pozițiile rundei 1. Fiecare păstrează, schimbă sau renunță (`action`, `dropped[]` cu motiv), răspunzând argumentelor.",
-  f"{B} post council --round=2 --agent=<secret> --file=-", "3 poziții finale pe fiecare meci cu date."),
+  f"{B} post council --round=2 --agent=<secret> --file=- <<'EOF'\n<JSON-ul din „Forma cererii”>\nEOF", "3 poziții finale pe fiecare meci cu date."),
  ("shortlist", "Lista scurtă", "shortlist", "Pasul 3c-ter (lista scurtă)", "scriptul",
   "Lista o compune comanda din pozițiile rundei 2, cu cotele din matrice și filtrele serverului (rotație, motor, scores24/FotMob). Nu o edita de mână și nu rula `council.js`.",
   f"{B} push-shortlist --report={T}/report.json --external=data/external/scores24-<data>.json --pipeline=data/pipeline/<data>", "Serverul acceptă lista (verifică 3/3, praguri, plafoane, cote)."),
  ("validate", "Validarea datelor", "validation", "Pasul 3d, etapa 1", "3 subagenți (v1, v2, v3)",
   f"**Locul tău, primul lucru:** `{B} seat --role=validator --seat=vN --name=\"<numele tău>\"`. Secretul primit e doar al tău: îl dai în `--agent=` și **nu** îl scrii în fișiere, în răspuns sau în prompturi. Orchestratorul nu rulează `seat`. Agent căzut: cel nou preia cu `--takeover-reason=\"…\"`, iar tot ce trimisese locul nu mai numără și se reface.\n\nFiecare validator primește doar dosarul lui (`{B} dossier --role=validator --member=vN --agent=<secret>`: slug, echipe, ligă, ora și `ours` = datele pașilor, fără pick-uri sau voturi) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `push-markets --slug=S` și `push-shortlist` refăcute.",
-  f"{B} post validation --slug=<slug> --agent=<secret> --file=-", "Fiecare meci de pe listă e `validated`."),
+  f"{B} post validation --slug=<slug> --agent=<secret> --file=- <<'EOF'\n<JSON-ul din „Forma cererii”>\nEOF", "Fiecare meci de pe listă e `validated`."),
  ("vote", "Vot orb", "vote", "Pasul 3d, etapa 2", "3 subagenți (a1, a2, a3)",
   f"**Locul tău, primul lucru:** `{B} seat --role=voter --seat=aN --name=\"<numele tău>\"`. Secretul primit e doar al tău: îl dai în `--agent=` și **nu** îl scrii în fișiere, în răspuns sau în prompturi. Orchestratorul nu rulează `seat`. Agent căzut: cel nou preia cu `--takeover-reason=\"…\"`, iar tot ce trimisese locul nu mai numără și se reface.\n\nVotantul primește doar `{B} dossier --role=voter --member=aN --agent=<secret> --slug=<slug>` (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.",
-  f"{B} post vote --slug=<slug> --agent=<secret> --file=-", "3 voturi valide pe fiecare meci validat."),
+  f"{B} post vote --slug=<slug> --agent=<secret> --file=- <<'EOF'\n<JSON-ul din „Forma cererii”>\nEOF", "3 voturi valide pe fiecare meci validat."),
  ("decide", "Decizia", "decide", "Pasul 3d, etapa 3", "serverul",
   "Nu calcula și nu corecta nimic: decizia e a serverului.", f"{B} decide", "`report` arată un verdict pe fiecare rând."),
  ("slips", "Bilete", "slips", "Aceeași măsură de valoare, Miză și bankroll", "agentul, din decizie",
   f"Biletele le compune comanda din decizia serverului (valoare, apoi buildere cu ținta 1.5–1.7, motive din date). Nu adăuga legs și nu schimba cifre:\n`{B} compose-slips --detail={T}/detail.json --external=data/external/scores24-<data>.json --out={T}/slips.json`\nZero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-bets-present`, înainte să te oprești.",
   f"{B} post slips --file={T}/slips.json", "Serverul publică biletele."),
  ("present", "Prezentare", None, "Pasul 4", "orchestratorul",
-  f"Citește `{B} report` și prezintă **doar** ce e acolo: tabelele `Ora (RO) | Liga | Meci`, motivele, respingerile cu motiv.",
+  f"Dacă `takeovers` nu e gol, spune-o prima, cu loc și motiv. Citește `{B} report` și prezintă **doar** ce e acolo: tabelele `Ora (RO) | Liga | Meci`, motivele, respingerile cu motiv.",
   f"{B} report", "Utilizatorul a primit tabelele."),
  ("alerts", "Bilet pus și alerte", "alert", "Pasul 5", "orchestratorul",
   "`placed` așteaptă utilizatorul: nu-l inventa. După ce confirmă cotele și miza: `post placed --slip=N`, apoi câte o alertă pe leg cu `baseline` din ce ai citit la analiză (echipa FotMob, cote, status). Programează reverificările la `due_at`.",
@@ -71,7 +71,7 @@ SLICES = [
 ]
 
 BODY = {
- "council-r1": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…"}]}\n// fără pick: "picks":[], "no_pick_reason":"…". Un fișier pe membru și pe meci.',
+ "council-r1": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…"}]}\n// fără pick: "picks":[], "no_pick_reason":"…". O cerere pe membru și pe meci.',
  "council-r2": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep"}],"dropped":[{"selection":"1X","reason":"…"}]}',
  "validate": '{"validator":"v1","sources_checked":["predictcamp_match","predictcamp_models","predictcamp_context","predictcamp_granular","predictcamp_corner_card_trends","predictcamp_team_stats","scores24","fotmob","news"],"data_checks":[{"field":"absences_home","ours":"…","found":"…","source":"fotmob","source_url":"https://…","severity":"blocking"}]}\n// `ours` = din dosarul de validator. Rezolvare: post resolution --slug=S, cu {"field":"…","found":"…","resolved_value":"…","source_url":"https://…"}',
  "vote": '{"voter":"a1","dossier_sha256":"<din dosar>","probs":{"1":0.62,"Under 3.5":0.81},"picks":["Under 3.5"],"rationale":"…"}\n// probs = fracții, câte una pe fiecare cheie din grid',
@@ -103,6 +103,7 @@ def command(i, s):
     name, title, step, section, who, how, send, done = s
     steps = ([step] if step else []) + ALSO.get(name, [])
     before = f"`{B} next` arată pasul {' sau '.join(f'`{x}`' for x in steps)}. Dacă arată altceva, fă întâi pasul acela." if steps else "Fără precondiții de server."
+    keep = '\n- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.\n' if name in ("council-r1", "council-r2", "validate", "vote") else ""
     body = f"\n## Forma cererii\n\n```jsonc\n{BODY[name]}\n```\n" if name in BODY else ""
     return f"""---
 description: "{desc(i, title, step)}"
@@ -121,7 +122,7 @@ $ARGUMENTS
 ## Ce faci
 
 {how}
-{body}
+{keep}{body}
 ## Trimite
 
 ```bash
