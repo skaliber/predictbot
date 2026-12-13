@@ -120,6 +120,13 @@ export function collectOdds({ candidate = null, external = null, fiveDollar = nu
   }
   const x = fiveDollar?.found ? fiveDollar.market?.x12_odds : null;
   if (x) tri([x.home, x.draw, x.away], fiveDollar.market.bookmaker_name ?? 'bet365');
+  // Golurile și BTTS din același răspuns: fără ele push-odds cerea cote scrise de mână.
+  if (fiveDollar?.found) {
+    const book = fiveDollar.market?.bookmaker_name ?? 'bet365';
+    for (const [line, o] of Object.entries(fiveDollar.market?.over_under_odds ?? {})) { add(`Over ${line}`, o.over, book); add(`Under ${line}`, o.under, book); }
+    const b = fiveDollar.market?.btts_odds;
+    if (b) { add('BTTS Yes', b.yes, book); add('BTTS No', b.no, book); }
+  }
   // Cotele citite de agent la casă (odds-<data>.json): { source, odds: { "Under 3.5": 1.56 } }.
   if (manualOdds && typeof manualOdds.odds === 'object') {
     for (const [sel, o] of Object.entries(manualOdds.odds)) add(normalizeSelection(sel), o, manualOdds.source ?? 'manual');

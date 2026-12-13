@@ -14,7 +14,7 @@ $ARGUMENTS
 
 ## Ce faci
 
-Fiecare meci din rulare se deschide în browser. Scrie `data/external/scores24-<data>.json` cu ieșirea extractorului, întreagă. Pagină negăsită: `{"found": false, "reason": "…", "tried": ["url deschis"]}`.
+Fiecare meci din rulare se deschide în browser. Scrie `data/external/scores24-<data>.json` cu ieșirea extractorului, întreagă. Extractorul rulează în pagină cu `javascript_tool` (conținutul fișierului). Dacă browserul blochează ieșirea sau refuză acțiunea, nu o reformulezi ca să treacă și nu scoți datele pe altă cale (clipboard, server local, fetch din Node): pasul e `failed`, cu motivul, și spui utilizatorului. Dacă `data/external/` are deja fișiere din altă rulare a aceleiași zile, adaugi `-r<run_id>` la nume. Pagină negăsită: `{"found": false, "reason": "…", "tried": ["url deschis"]}`.
 
 ## Analiza
 

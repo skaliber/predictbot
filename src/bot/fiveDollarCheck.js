@@ -103,8 +103,17 @@ const LEAGUE_ALIASES = { primeradivision: 'laliga', laligaeasports: 'laliga', li
  * Ligile sunt compatibile? Necunoscut (lipsă pe o parte) → da. Incompatibil doar când e clar:
  * nivel diferit („Bundesliga" vs „2. Bundesliga", „Serie A" vs „Serie B") sau nume fără legătură.
  */
+// „Germany Bundesliga I” = „Bundesliga”: țara se ignoră doar înaintea ligii ei, iar „I” e prima ligă.
+const HOME_LEAGUE = { germany: 'bundesliga', england: 'premierleague', spain: 'laliga', italy: 'seriea', france: 'ligue1' };
+const ROMAN = { i: '', ii: '2', iii: '3' };
+
 export function leagueCompatible(a, b) {
-  const toks = (x) => normalizeName(x).split(' ').filter((t) => t && !LEAGUE_FILLER.has(t));
+  const toks = (x) => {
+    let t = normalizeName(x).split(' ').filter((w) => w && !LEAGUE_FILLER.has(w)).map((w) => ROMAN[w] ?? w).filter(Boolean);
+    const home = HOME_LEAGUE[t[0]];
+    if (home && (LEAGUE_ALIASES[t.slice(1).join('')] ?? t.slice(1).join('')).replace(/\d+$/, '') === home) t = t.slice(1);
+    return t;
+  };
   const ta = toks(a), tb = toks(b);
   if (!ta.length || !tb.length) return true;
   const markers = (ts) => ts.filter((t) => /^\d+$/.test(t) || t.length === 1).sort().join(',');

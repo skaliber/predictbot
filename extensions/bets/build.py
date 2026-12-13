@@ -28,7 +28,7 @@ SLICES = [
   f"`{W} scripts/matchDetail.js --report={T}/report.json --all --out={T}/detail.json`\nPentru fiecare slug din `granular_needs_fallback`: extrage forma de pe scores24 (Pasul 1b) și rulează din nou cu `--scores24-form=`. Lab rulează mereu (`--no-lab` e interzis).",
   f"{B} push-detail --detail={T}/detail.json", "`missing.detail` e gol."),
  ("scores24", "scores24", "scores24", "Pasul 3a–3c", "agentul, în browser real, meci cu meci",
-  f"Fiecare meci din rulare se deschide în browser. Scrie `data/external/scores24-<data>.json` cu ieșirea extractorului, întreagă. Pagină negăsită: `{{\"found\": false, \"reason\": \"…\", \"tried\": [\"url deschis\"]}}`.",
+  f"Fiecare meci din rulare se deschide în browser. Scrie `data/external/scores24-<data>.json` cu ieșirea extractorului, întreagă. Extractorul rulează în pagină cu `javascript_tool` (conținutul fișierului). Dacă browserul blochează ieșirea sau refuză acțiunea, nu o reformulezi ca să treacă și nu scoți datele pe altă cale (clipboard, server local, fetch din Node): pasul e `failed`, cu motivul, și spui utilizatorului. Dacă `data/external/` are deja fișiere din altă rulare a aceleiași zile, adaugi `-r<run_id>` la nume. Pagină negăsită: `{{\"found\": false, \"reason\": \"…\", \"tried\": [\"url deschis\"]}}`.",
   f"{B} push-scores24 --external=data/external/scores24-<data>.json", "`missing.scores24` e gol."),
  ("fotmob", "FotMob", "fotmob", "Pasul 3 (FotMob)", "agentul, în browser real, meci cu meci",
   "Pune în intrarea meciului, sub `fotmob`, **toată** ieșirea lui `fotmob-extract.js` (cu `starters`): ea e baza de comparație la reverificare. Negăsit: `{\"ok\": false, \"reason\": \"…\", \"tried\": [url]}`.",

@@ -77,7 +77,9 @@ export function composeSlips({ report, details, externals }) {
   const builders = buildSafeBuilders(safe, { targetOdds: [1.5, 1.7] }).builders
     // Ca în reviewPanel: același leg poate fi și la valoare, dar expunerea dublă se spune pe bilet.
     .map((b) => slip('builder', b.legs.map((x) => {
-      const l = safe.find((y) => y.slug === x.slug && y.selection === x.selection);
+      const found = safe.find((y) => y.slug === x.slug && y.selection === x.selection);
+      // Cota în afara țintei se spune pe bilet, nu doar în motorul de buildere.
+      const l = b.target_note ? { ...found, cautions: [...found.cautions, b.target_note] } : found;
       return value.some((v) => v.legs[0].slug === l.slug) ? { ...l, cautions: [...l.cautions, 'același meci e și în biletul de valoare: expunerea se adună'] } : l;
     })));
   return { slips: [...value, ...builders] };

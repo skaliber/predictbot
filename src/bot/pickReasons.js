@@ -13,6 +13,7 @@
  * ca să se vadă și ce e împotrivă.
  */
 
+import { countAbsent } from '../lib/playerNames.js';
 import { classifyExternalPick, relation } from './externalCheck.js';
 
 const LINE_RE = /^(?:(Home|Away)\s+)?(Over|Under)\s+(\d+(?:\.5)?)$/;
@@ -258,9 +259,9 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
     if (external.found && external.news_found === false) con.push('scores24: pagina fără „Latest news" — lotul nu e verificat de acolo');
     const abs = Array.isArray(external.absences) ? external.absences.filter((a) => a.status === 'out') : [];
     const fm = external.fotmob?.ok ? external.fotmob : null;
-    const un = (side) => (fm?.[side]?.unavailable ?? []).length;
     if (abs.length || fm) {
-      const per = (side) => abs.filter((a) => a.team === side).length + un(side);
+      // Același jucător apare și în presă, și pe FotMob, cu nume scrise diferit: se numără o dată.
+      const per = (side) => countAbsent(abs.filter((a) => a.team === side).map((a) => a.player), (fm?.[side]?.unavailable ?? []).map((u) => u.name));
       const keyOut = abs.filter((a) => a.key);
       const text = `lot: absenți ${sideName(m, 'home')} ${per('home')}, ${sideName(m, 'away')} ${per('away')}${keyOut.length ? ` (cheie: ${keyOut.map((a) => a.player).join(', ')})` : ''}${fm ? ` · FotMob ${fm.lineup_type ?? '?'}` : ''}`;
       const ourSide = sel.side ?? null;

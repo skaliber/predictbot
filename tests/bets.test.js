@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { validate } from '../src/lib/schema.js';
 import { createBetsClient, check, schema } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
-import { shortlist } from '../src/bot/fiveDollarCheck.js';
+import { countAbsent } from '../src/lib/playerNames.js';
+import { collectOdds } from '../src/bot/marketMatrix.js';
+import { pickReasons } from '../src/bot/pickReasons.js';
+import { leagueCompatible, shortlist } from '../src/bot/fiveDollarCheck.js';
+
 
 const AT = '2026-12-13T08:00:00Z';
 const fm = { ok: true, url: 'https://www.fotmob.com/match/1', kickoff_utc: AT, lineup_type: 'last_xi',
@@ -206,4 +210,29 @@ test('motorul: proza și sursa de piață nu intră în payload, codurile de fla
   assert.equal(payload.flags[0].code, 'MODEL_ONLY_EDGE');
   assert.equal(payload.flags[0].message, 'Forma e slabă.');
   assert.deepEqual(payload.support.sources, [{ source: 'motor', prob: 0.7, notes: [] }]);
+});
+
+test('cotele Bet365 de goluri și BTTS intră din 5Dollar, nu doar 1X2', () => {
+  const offers = collectOdds({ fiveDollar: { found: true, market: { over_under_odds: { 2.5: { over: 1.8, under: 2.0 } }, btts_odds: { yes: 1.7, no: 2.1 } } } });
+  assert.deepEqual(offers.map((o) => `${o.selection}@${o.odds}`), ['Over 2.5@1.8', 'Under 2.5@2', 'BTTS Yes@1.7', 'BTTS No@2.1']);
+});
+
+test('liga 5Dollar cu țară și „I” e aceeași ligă; alte ligi rămân diferite', () => {
+  assert.ok(leagueCompatible('Bundesliga', 'Germany Bundesliga I'));
+  assert.ok(leagueCompatible('Ligue 1', 'France Ligue 1'));
+  assert.ok(!leagueCompatible('Bundesliga', 'Germany Bundesliga II'));
+  assert.ok(!leagueCompatible('Serie A', 'Italy Serie B'));
+});
+
+test('absențele din presă și FotMob se numără o dată', () => {
+  const external = { found: true, absences: [{ team: 'away', player: 'Adrien Rabiot', status: 'out' }],
+    fotmob: { ok: true, away: { unavailable: [{ name: 'Rabiot' }, { name: 'Matteo Gabbia' }] } } };
+  const r = pickReasons({ selection: 'Under 4.5', detail: null, pick: {}, panel: null, external });
+  assert.match([...r.reasons, ...r.cautions].join(' '), /absenți gazda 0, oaspetele 2/);
+});
+
+test('același jucător scris diferit se numără o dată; omonimele de prenume nu se unesc', () => {
+  assert.equal(countAbsent(['Unai Egiluz', 'Emerson Palmieri', 'Víctor Valdepeñas'], ['Unai Eguiluz', 'Emerson', 'Valde']), 3);
+  assert.equal(countAbsent(['Dani Carvajal'], ['Daniel Carvajal']), 1);
+  assert.equal(countAbsent(['Vinicius Junior'], ['Neymar Junior']), 2);
 });
