@@ -175,3 +175,33 @@ Compunerea (ținta 1.5–1.7) rămâne în PredictBot.
 
 PredictCamp poate ajusta tipuri, constrângeri și nume de indexi după convențiile lui; corpurile cererilor,
 codurile de refuz și regulile rămân. Orice abatere se scrie în spec cu motiv.
+
+## Anexă 1.0.1: formele răspunsurilor la citire
+
+Scrierile întorc `201`/`200` cu `{ "id": <int> }` (POST /runs: `{ "run_id", "status", "matches": [{slug, match_id, kickoff_at, home, away, league, data_status}] }`).
+
+```jsonc
+GET /runs/{id}
+{ "run_id":1, "status":"collecting", "scope":"window", "window_from":"…", "window_to":"…",
+  "matches":[{"slug":"…","home":"…","away":"…","league":"…","kickoff_at":"…","data_status":"collecting","status_reason":null,
+              "steps":{"engine":"ok","detail":"missing"}}],
+  "missing":{"detail":["slug", "…"]} }            // gol = nimic de făcut la pasul respectiv
+
+GET /runs/{id}/next?limit=N
+{ "status":"collecting", "tasks":[{"step":"detail","slug":"…","agent_id":null}] }   // step: engine|detail|scores24|fotmob|news|odds|markets|council1|council2|shortlist|validation|resolution|vote|decide|slips|placed|alert|alert_check|result|close
+// "placed" e singura sarcină care așteaptă owner-ul: se marchează "waits_owner": true
+
+GET /runs/{id}/dossier?role=…&member=…&slug=…
+{ "role":"voter", "slug":"…", "match":{home,away,league,kickoff_at}, "steps":{"detail":{…},"news":{…}},
+  "grid":["1","X",…], "dossier_sha256":"<64 hex>" }   // grid și sha doar la voter; fără slug → listă în "matches"
+
+GET /runs/{id}/report
+{ "run_id":1, "status":"decided", "matches":[{slug,home,away,league,kickoff_at,data_status,status_reason}],
+  "shortlist":[{slug,selection,rank,is_reserve,prob,odds,odds_source,unvalidated}],
+  "decisions":[{id,slug,selection,verdict,reason,final_prob,ev,ballots:[{voter,prob,supports}]}],
+  "slips":[{id,kind,status,total_odds,prob,stake,legs:[{leg_no,slug,selection,odds,placed_odds,prob,reasons,cautions}]}],
+  "alerts":[{id,slip_id,leg_no,slug,due_at,status}] }
+
+GET /alerts/due
+{ "alerts":[{id,run_id,slip_id,leg_no,slug,selection,due_at,status,baseline,match:{home,away,league,kickoff_at}}] }
+```
