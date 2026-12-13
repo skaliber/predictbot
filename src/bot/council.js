@@ -262,18 +262,29 @@ export function mergePicks(existing, council) {
  * Lista scurtă (12 dec 2026, cerința utilizatorului): consiliul propune zeci de
  * candidați, dar la panel și în buildere merg cel mult `top` (implicit 6), bine
  * verificați. Reguli:
- * - doar acord unanim (`minSupport`, implicit 3/3), șansă ≥ `minProb`, cotă reală ≥ `minOdds`
- *   (un leg la 1.02 nu aduce nimic);
+ * - doar acord unanim (`minSupport`, implicit 3/3), șansă ≥ `minProb`, fără filtru pe cotă (informativă; lipsa ei
+ *   se completează cu o cotă estimată 1/prob);
  * - un singur pick pe meci; pe un meci cu pick de rezultat eligibil, rezultatul are prioritate;
  * - plafon pe tip (`caps`): altfel lista devine iar „Sub 4.5 peste tot";
  * - ligile cu date complete (presă, loturi, granular pe sezoane) primesc `majorBonus` la sortare.
  */
 // sameSelection: aceeași selecție pe goluri / altele (ex. „Under 4.5") cel mult o dată
 // pe lista scurtă + rezerve (12 dec 2026: „tot Sub 4.5 peste tot").
-export const SHORTLIST = { top: 6, reserves: 2, minSupport: 3, minProb: 0.78, minOdds: 1.15, majorBonus: 0.02,
+export const SHORTLIST = { top: 6, reserves: 2, minSupport: 3, minProb: 0.78, majorBonus: 0.02,
   caps: { result: 3, under: 2, over: 2, other: 1 }, sameSelection: 1 };
 export const MAJOR_LEAGUE_PREFIXES = ['premier-league-', 'laliga-', 'bundesliga-', 'serie-a-', 'ligue-1-', 'eredivisie-',
   'primeira-liga-', 'super-lig-', 'first-division-a-', 'championship-', 'liga-i-', 'scottish-premiership-', 'super-league-'];
+
+/**
+ * Cota e informativă (13 dec 2026): când nu există o cotă reală utilizabilă, se derivă una
+ * estimată din probabilitate (1/prob), marcată „estimată". Nu filtrează nimic.
+ */
+export const ESTIMATED = 'estimată';
+export function withOdds(p) {
+  if (p.odds > 1 && p.odds_source !== ESTIMATED) return { odds: p.odds, odds_source: p.odds_source ?? null, odds_estimated: false };
+  const prob = Number(p.prob);
+  return prob > 0 && prob <= 1 ? { odds: Math.max(1.01, Math.round(100 / prob) / 100), odds_source: ESTIMATED, odds_estimated: true } : { odds: 0, odds_source: null, odds_estimated: false };
+}
 
 export function pickClass(sel) {
   const s = String(sel);
@@ -296,9 +307,8 @@ export function shortlistCouncil(picks, opts = {}) {
     const reasons = [];
     if ((p.council_support ?? 0) < o.minSupport) reasons.push(`consiliu ${p.council_support ?? 0}/3 < ${o.minSupport}/3`);
     if (!(p.prob >= o.minProb)) reasons.push(`șansă ${Math.round((p.prob ?? 0) * 100)}% < ${Math.round(o.minProb * 100)}%`);
-    if (!(p.odds >= o.minOdds)) reasons.push(p.odds > 1 ? `cotă ${p.odds} < ${o.minOdds}` : 'fără cotă reală');
     if (reasons.length) why.push({ slug: p.slug, selection: p.selection, reason: reasons.join('; ') });
-    else eligible.push({ ...p, class: pickClass(p.selection), score: p.prob + (isMajorLeague(p.slug) ? o.majorBonus : 0) });
+    else eligible.push({ ...p, ...withOdds(p), class: pickClass(p.selection), score: p.prob + (isMajorLeague(p.slug) ? o.majorBonus : 0) });
   }
   // Un pick pe meci: rezultatul eligibil întâi, apoi cel mai sigur.
   const bySlug = new Map();
@@ -342,4 +352,4 @@ export function shortlistCouncil(picks, opts = {}) {
   return { shortlist: chosen, reserves, excluded: why, rules: o };
 }
 
-export default { stripOdds, teamSlug, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, modelProbs, mergePicks, shortlistCouncil, pickClass, isMajorLeague, SHORTLIST };
+export default { stripOdds, teamSlug, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, modelProbs, mergePicks, shortlistCouncil, pickClass, isMajorLeague, SHORTLIST, withOdds, ESTIMATED };

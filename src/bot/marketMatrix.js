@@ -303,7 +303,6 @@ export function evaluateRow(selection, ctx) {
   if (g && g.calibrated && !g.one_sided && (g.n ?? 0) >= MATRIX.granularMinN && g.freq_pct < 50 && (row.prob_max ?? 0) >= 0.5) {
     blockers.push(`granular calibrat sub 50% (${g.freq_pct}%, n=${g.n})`);
   }
-  if (row.odds && row.odds < MATRIX.minOdds) blockers.push(`cota ${row.odds} sub ${MATRIX.minOdds} — legul nu mișcă biletul`);
   if (engineExcluded && engineExcluded.selection === selection) {
     blockers.push(`motorul l-a exclus: ${engineExcluded.codes.join(', ')}`);
   }

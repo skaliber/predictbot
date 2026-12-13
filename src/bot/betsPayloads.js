@@ -127,8 +127,8 @@ export function marketsBody(record, agentId = 'matrix') {
 /** Din rezultatul composeShortlist în corpul cererii. */
 export function shortlistBody(c) {
   const row = (p, i, reserve) => ({ slug: p.slug, selection: p.selection, rank: i + 1, is_reserve: reserve, prob: p.prob,
-    council_prob: need(p.council_prob, 'council_prob'), model_probs: p.model_probs ?? [], odds: p.odds > 1 ? p.odds : 0,
-    odds_source: p.odds_source ?? null, unvalidated: Boolean(p.unvalidated) });
+    council_prob: need(p.council_prob, 'council_prob'), model_probs: p.model_probs ?? [], odds: p.odds > 1 && !p.odds_estimated ? p.odds : 0,
+    odds_source: p.odds > 1 && !p.odds_estimated ? p.odds_source ?? null : null, unvalidated: Boolean(p.unvalidated) });
   return { rows: [...c.shortlist.map((p, i) => row(p, i, false)), ...c.reserves.map((p, i) => row(p, c.shortlist.length + i, true))],
     excluded: (c.excluded ?? []).map((x) => ({ slug: x.slug, selection: x.selection, reason: x.reason })) };
 }

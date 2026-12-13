@@ -125,7 +125,6 @@ test('shortlistCouncil: cel mult 6, un pick pe meci, rezultatul întâi, plafon 
     mk('liga-x-r1', 'Under 4.5', 0.9, 1.2), mk('liga-x-r1', '1X', 0.8, 1.2), // același meci: rezultatul câștigă
     mk('liga-x-r2', '1X', 0.81, 1.18), mk('liga-x-r3', 'X2', 0.79, 1.25), mk('liga-x-r4', '1X', 0.79, 1.22),
     mk('liga-x-o1', 'Over 1.5', 0.82, 1.18),
-    mk('liga-x-low', '1X', 0.9, 1.03),          // cotă prea mică
     mk('liga-x-split', '1X', 0.9, 1.3, 2),      // fără unanimitate
     mk('liga-x-weak', '1X', 0.76, 1.3),         // sub prag
   ];
@@ -141,7 +140,7 @@ test('shortlistCouncil: cel mult 6, un pick pe meci, rezultatul întâi, plafon 
   assert.equal(count('result'), 3);
   assert.equal(count('over'), 1);
   assert.equal(r.shortlist.find((p) => p.slug === 'liga-x-r1').selection, '1X');
-  for (const s of ['liga-x-low', 'liga-x-split', 'liga-x-weak']) assert.ok(r.excluded.some((e) => e.slug === s), s);
+  for (const s of ['liga-x-split', 'liga-x-weak']) assert.ok(r.excluded.some((e) => e.slug === s), s);
   assert.ok(r.reserves.length <= 2);
 });
 
@@ -186,4 +185,52 @@ test('shortlistCouncil: dacă linia meciului e deja pe listă, se ia următorul 
   assert.deepEqual(r.shortlist.map((p) => `${p.slug} ${p.selection}`), ['a Under 4.5', 'b Over 0.5']);
   assert.ok(r.excluded.some((e) => e.slug === 'b' && e.selection === 'Under 4.5'));
   assert.ok(r.shortlist.every((p) => !('alts' in p)));
+});
+
+test('shortlistCouncil: cota e informativă — mică sau lipsă nu exclude, se estimează 1/prob (13 dec 2026)', async () => {
+  const { shortlistCouncil, withOdds, ESTIMATED } = await import('../src/bot/council.js');
+  const r = shortlistCouncil([
+    { slug: 'a', selection: '1X', prob: 0.9, odds: 1.03, council_support: 3 },
+    { slug: 'b', selection: 'Under 4.5', prob: 0.8, odds: 0, council_support: 3 },
+  ]);
+  assert.equal(r.shortlist.length, 2);
+  const a = r.shortlist.find((p) => p.slug === 'a');
+  const b = r.shortlist.find((p) => p.slug === 'b');
+  assert.equal(a.odds, 1.03); assert.equal(a.odds_estimated, false);
+  assert.equal(b.odds, 1.25); assert.equal(b.odds_source, ESTIMATED); assert.equal(b.odds_estimated, true);
+  assert.deepEqual(withOdds({ prob: 0 }), { odds: 0, odds_source: null, odds_estimated: false });
+  // prob și acordul rămân singurele filtre
+  assert.equal(shortlistCouncil([{ slug: 'c', selection: '1X', prob: 0.7, odds: 2, council_support: 3 }]).shortlist.length, 0);
+});
+
+test('composeSlips: leg fără cotă reală poartă cota estimată; nu intră la valoare; prob ≥ 0.995 rămâne > 1 (13 dec 2026)', async () => {
+  const { composeSlips } = await import('../src/bot/betsCompose.js');
+  const { withOdds } = await import('../src/bot/council.js');
+  const { shortlistBody } = await import('../src/bot/betsPayloads.js');
+  assert.ok(withOdds({ prob: 0.997 }).odds > 1);
+  assert.ok(Math.abs(withOdds({ prob: 0.83 }).odds - 1 / 0.83) <= 0.01);
+  const d = (slug, p) => ({ slug, selection: 'Under 4.5', verdict: 'confirmed', final_prob: p, ballots: [{ prob: p }, { prob: p }, { prob: p }] });
+  const report = { shortlist: [{ slug: 'a', selection: 'Under 4.5', odds: 0 }, { slug: 'b', selection: 'Over 0.5', odds: 0 }],
+    decisions: [d('a', 0.82), { ...d('b', 0.85), selection: 'Over 0.5' }] };
+  const details = { a: { granular_source: 'predictcamp' }, b: { granular_source: 'predictcamp' } };
+  const { slips } = composeSlips({ report, details, externals: {} });
+  assert.ok(!slips.some((s) => s.kind === 'value'));
+  assert.ok(slips.every((s) => s.legs.every((l) => l.odds > 1)));
+  const body = shortlistBody({ shortlist: [{ slug: 'a', selection: 'Under 4.5', prob: 0.8, council_prob: 0.8, odds: 1.25, odds_source: 'estimată', odds_estimated: true }], reserves: [] });
+  assert.equal(body.rows[0].odds, 0); assert.equal(body.rows[0].odds_source, null);
+});
+
+test('composeSlips: builder cu 3 leguri pe piețe diferite, cota ~1.5–1.6 (13 dec 2026)', async () => {
+  const { composeSlips } = await import('../src/bot/betsCompose.js');
+  const sels = [['a', '1X'], ['b', 'Over 1.5'], ['c', 'BTTS Yes'], ['d', 'Under 4.5'], ['e', 'Under 3.5']];
+  const mk = ([slug, selection]) => ({ slug, selection, verdict: 'confirmed', final_prob: 0.87, ballots: [{ prob: 0.87 }, { prob: 0.87 }, { prob: 0.87 }] });
+  const report = { shortlist: sels.map(([slug, selection]) => ({ slug, selection, odds: 0 })), decisions: sels.map(mk) };
+  const details = Object.fromEntries(sels.map(([s]) => [s, { granular_source: 'predictcamp' }]));
+  const { slips } = composeSlips({ report, details, externals: {} });
+  const b = slips.find((s) => s.kind === 'builder');
+  assert.ok(b, 'există builder');
+  assert.equal(b.legs.length, 3);
+  assert.ok(b.total_odds >= 1.5 && b.total_odds <= 1.6, String(b.total_odds));
+  const fams = b.legs.map((l) => l.selection.split(' ')[0]);
+  assert.equal(new Set(fams).size, 3);
 });

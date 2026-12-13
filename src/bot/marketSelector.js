@@ -382,7 +382,6 @@ function whyNot(e, kind) {
   if (dg.length) return `coborât: ${dg.join(', ')}`;
   if (kind === 'safe') {
     if (e.prob > SELECTOR.maxSafe) return `șansă ${pct1(e.prob)}% > ${SELECTOR.maxSafe * 100}% (cotă prea mică de jucat)`;
-    if (e.odds > 1 && e.odds < SELECTOR.minSafeOdds) return `cota ${e.odds} < ${SELECTOR.minSafeOdds}`;
     if (e.confirming < SELECTOR.minConfirming) return `doar ${e.confirming} surse`;
     return `șansă ${pct1(e.prob)}% < ${SELECTOR.minSafe * 100}%`;
   }
@@ -410,7 +409,6 @@ export function selectMarkets(input, { fd = null, scores24Picks = [], rotated = 
   // apoi între familii: cu cotă întâi, apoi tot cea mai strânsă (cea mai aproape de 80%:
   // cea mai bună cotă la același prag). Peste 93% (sau sub cota 1.10) linia nu se joacă.
   const safePool = evals.filter((e) => e.prob >= SELECTOR.minSafe && e.prob <= SELECTOR.maxSafe
-    && !(e.odds > 1 && e.odds < SELECTOR.minSafeOdds)
     && e.confirming >= SELECTOR.minConfirming && !blocking(e, { allowUnvalidated: true }));
   const tightest = new Map();
   for (const e of safePool) {

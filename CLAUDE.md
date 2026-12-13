@@ -316,15 +316,22 @@ server). Boții PredictCamp și `ml-1x2` apar doar în dosarul vechi
 cota abia acum. `mergePicks` le pune în `picks-<data>.json` lângă selector, apoi
 trec prin panel (validatori, vot orb, buildere).
 
+**Probabilitatea decide, cota informează** (cerința din 13 dec 2026, constituția
+v1.0.0, principiul I). Consiliul, lista scurtă, panelul și builderele aleg pe
+șansă și pe acord; nicio cotă (lipsă sau mică) nu exclude un pick. Fără cotă
+reală, `withOdds` (`src/bot/council.js`) derivă una estimată `1/prob`, marcată
+`odds_source: "estimată"` / `odds_estimated: true` și notată pe leg. Valoarea (EV)
+rămâne doar pe cote reale. Serverul trebuie să accepte `odds: 0` în shortlist.
+
 **Lista scurtă (max. 6).** Consiliul propune zeci de candidați; la panel și în
 buildere merg doar cei din `shortlist-<data>.json` (`shortlistCouncil`): acord
-3/3, șansă ≥ 78%, cotă reală ≥ 1.15, un pick pe meci (rezultatul întâi), plafon
+3/3, șansă ≥ 78%, un pick pe meci (rezultatul întâi), plafon
 pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și +2pp la sortare pentru ligile
 cu date complete. Plus 2 rezerve. Aceeași linie (ex. „Under 4.5") cel mult o
 dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista, explicit.
 
-**Builderele țintesc cota 1.5–1.7, cu motive din date** (cerința din 12 dec
-2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.7] })` alege combinația de
+**Builderele țintesc cota 1.5–1.6, min. 3 leguri pe piețe diferite, cu motive din date** (cerința din 12 dec
+2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.6], minLegsPerBuilder: 3, distinctMarkets: true })` alege combinația de
 2–3 leguri pe meciuri diferite, cu cota în țintă și cea mai mare șansă (−3pp
 pe leg neconfirmat la comparație; pool-ul pe meciuri, max. 3 linii pe meci). Aceeași
 linie apare cel mult o dată pe builder. `reviewPanel` folosește ținta implicit

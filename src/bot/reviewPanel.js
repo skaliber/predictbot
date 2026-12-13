@@ -18,6 +18,7 @@
  * vote-<data>-a<N>.json (votanți), review-<data>-resolutions.json.
  * Probabilitățile sunt fracții (0–1); procentele (0–100) se convertesc o dată.
  */
+import { marketOf } from './marketValidation.js';
 
 const round3 = (x) => Math.round(x * 1000) / 1000;
 
@@ -500,20 +501,23 @@ const isConfirmed = (l) => l.verdict === undefined || l.verdict === null || l.ve
 const confirmedFirst = (a, b) => Number(isConfirmed(b)) - Number(isConfirmed(a)) || b.prob - a.prob || b.odds - a.odds;
 
 const legNote = (l) => {
+  if (l.odds_estimated) return { ...l, ev_pct: null, margin_note: null };
   const legEv = Math.round((l.odds * l.prob - 1) * 1000) / 10;
   return { ...l, ev_pct: legEv, margin_note: legEv < 0 ? `marja casei: EV ${legEv}% pe leg — sigur (${Math.round(l.prob * 100)}%), nu valoare` : null };
 };
 const builderOf = (id, chosen, extra = {}) => {
   const odds = chosen.reduce((o, l) => o * l.odds, 1);
   const prob = chosen.reduce((p, l) => p * l.prob, 1);
-  const ev = Math.round((odds * prob - 1) * 1000) / 10;
+  const est = chosen.some((l) => l.odds_estimated);
+  const ev = est ? null : Math.round((odds * prob - 1) * 1000) / 10;
   return {
     id,
     legs: chosen.map(legNote),
     odds: Math.round(odds * 100) / 100,
     prob: round3(prob),
     ev_pct: ev,
-    margin_note: ev < 0
+    odds_estimated: est,
+    margin_note: ev !== null && ev < 0
       ? `marja casei: EV ${ev}% — pus pentru siguranță (șansă ${Math.round(prob * 100)}%), nu pentru valoare`
       : null,
     ...extra,
@@ -530,7 +534,7 @@ const builderOf = (id, chosen, extra = {}) => {
  */
 const CONFIRMED_BONUS = 0.03;
 const RESULT_SEL = /^([1X2]|1X|X2|12|DNB [12]|AH [12] [+-][\d.]+)$/;
-function targetBuilders(legs, { per, minLegsPerBuilder, maxBuilders, targetOdds: [lo, hi], maxSameSelection, poolSize }) {
+function targetBuilders(legs, { per, minLegsPerBuilder, maxBuilders, targetOdds: [lo, hi], maxSameSelection, poolSize, distinctMarkets = false }) {
   // Pool pe meciuri, nu pe leguri: cel mult 3 leguri pe meci, apoi primele `poolSize` meciuri
   // (după cel mai bun leg al lor), ca un meci cu multe linii să nu le împingă pe celelalte afară.
   const bySlug = new Map();
@@ -546,6 +550,11 @@ function targetBuilders(legs, { per, minLegsPerBuilder, maxBuilders, targetOdds:
     const n = new Map();
     // 1 / 1X / AH pe echipe diferite sunt pariuri diferite; doar liniile (goluri, cornere) se repetă identic.
     for (const l of combo) if (!RESULT_SEL.test(String(l.selection))) n.set(l.selection, (n.get(l.selection) ?? 0) + 1);
+    if (distinctMarkets) {
+      // Cerința din 13 dec 2026: piețe diferite pe același bilet (ex. 1X + Peste 1.5 + BTTS).
+      const fams = combo.map((l) => marketOf(l.selection) ?? `?${l.selection}`);
+      if (new Set(fams).size !== fams.length) return false;
+    }
     return [...n.values()].every((c) => c <= maxSameSelection);
   };
   // Șansa combinată decide; un leg neconfirmat (half_stake / dropped) costă 3pp la comparație,
@@ -614,7 +623,7 @@ function targetBuilders(legs, { per, minLegsPerBuilder, maxBuilders, targetOdds:
 
 export function buildSafeBuilders(legs, {
   minLegProb = 0.8, legsPerBuilder = 3, minLegsPerBuilder = 2, maxBuilders = 3,
-  targetOdds = null, maxSameSelection = 1, poolSize = 16,
+  targetOdds = null, maxSameSelection = 1, poolSize = 16, distinctMarkets = false,
 } = {}) {
   const per = Math.max(minLegsPerBuilder, Math.floor(legsPerBuilder));
   if (Array.isArray(targetOdds) && targetOdds.length === 2 && targetOdds[0] > 1 && targetOdds[1] >= targetOdds[0]) {
@@ -625,7 +634,7 @@ export function buildSafeBuilders(legs, {
       if (l.prob === null || !(l.odds > 1) || l.prob < minLegProb) continue;
       all.push(l);
     }
-    return targetBuilders(all, { per, minLegsPerBuilder, maxBuilders, targetOdds, maxSameSelection, poolSize });
+    return targetBuilders(all, { per, minLegsPerBuilder, maxBuilders, targetOdds, maxSameSelection, poolSize, distinctMarkets });
   }
   const bySlug = new Map();
   for (const raw of Array.isArray(legs) ? legs : []) {

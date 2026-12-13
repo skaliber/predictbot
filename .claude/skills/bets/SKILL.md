@@ -1105,7 +1105,7 @@ mari în primul rând), inclusiv 1 / X / 2 / 1X / X2. Cod: `src/bot/council.js`,
 Cerința utilizatorului (12 dec 2026): „de obicei ieșeau maxim 6, ca să fie bine
 gândite și exploatate". `council --merge --write` scrie și
 `shortlist-<data>.json` (`shortlistCouncil` în `src/bot/council.js`, testat):
-acord 3/3, șansă ≥ 78%, cotă reală ≥ 1.15, un pick pe meci (rezultatul întâi),
+acord 3/3, șansă ≥ 78%, un pick pe meci (rezultatul întâi),
 plafon pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele), plus 2 rezerve.
 Aceeași linie (ex. „Under 4.5") intră **o singură dată** pe listă și rezerve
 (`sameSelection: 1`; rezultatele pe echipe diferite nu se numără). Cerința din
@@ -1296,7 +1296,7 @@ ales noi. Sub se deduce din Peste doar pe liniile .5.
 - `safe_unpriced`: legurile ≥ 80% (majoritatea votanților) fără cotă. Nu
   intră în buildere. Le arăți cu `break_even_odds`, cota de la care merită.
 
-### Builderele: țintă de cotă 1.5–1.7 și motive din date
+### Builderele: țintă de cotă 1.5–1.6 (min. 3 leguri, piețe diferite, din 13 dec 2026) și motive din date
 
 Cerința utilizatorului (12 dec 2026): „bets care să se câștige în formă de
 buildere, a × b × c pe la 1.5–1.7, pick-uri nehalucinate, justificate pe date".
@@ -1423,7 +1423,7 @@ recomandat fără prag un bilet de trei favoriți. Calculat la fel, simplul la
 **În chat, după panel, mereu două tabele unul lângă altul** (cerința din 12 dec
 2026), copiate din `reviewPanel --markdown`, nu rescrise:
 1. **Builderele**, cu coloana „De ce (motive din date)": motivele numerotate,
-   apoi „⚠️ contra" și nota de marjă. Cota fiecărui builder și ținta 1.5–1.7.
+   apoi „⚠️ contra" și nota de marjă. Cota fiecărui builder și ținta 1.5–1.6.
 2. **Sita — meciurile supuse la vot**, cu coloanele „Panel" și „De ce a ajuns
    în sită".
 
