@@ -4,7 +4,7 @@
     "bets": {
       "version": "1.0.0",
       "source": "local",
-      "manifest_hash": "sha256:55d4f533c6ef693ff1ed085f7220e41a15a2032b8c353f701dfbc809367406db",
+      "manifest_hash": "sha256:f7112724804c5abccf966481b0b75a55f0df2ff0e2b47cef522529a71b85ece9",
       "enabled": true,
       "priority": 10,
       "registered_commands": {
@@ -32,7 +32,7 @@
         ]
       },
       "registered_skills": [],
-      "installed_at": "2026-12-13T06:34:32.650253+00:00"
+      "installed_at": "2026-12-13T06:47:19.081141+00:00"
     }
   }
 }

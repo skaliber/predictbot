@@ -8,7 +8,7 @@ const AT = '2026-12-13T08:00:00Z';
 const fm = { ok: true, url: 'https://www.fotmob.com/match/1', kickoff_utc: AT, lineup_type: 'last_xi',
   home: { name: 'A', formation: '4-3-3', starters: [{ name: 'x' }], unavailable: [] }, away: { name: 'B', formation: null, starters: [{ name: 'y' }] } };
 const ext = { found: true, url: 'https://scores24.live/m', match_date: '2026-12-13', odds_1x2: [1.5, 4, 6], news_summary: 'ok',
-  absences: [{ team: 'home', player: 'z', status: 'out', key: true }], fotmob: fm };
+  absences: [{ team: 'home', player: 'z', status: 'out', key: true, source_url: 'https://x.ro/a' }], fotmob: fm };
 const res = (status, body) => ({ status, ok: status < 400, headers: { get: () => '0' }, text: async () => JSON.stringify(body) });
 
 test('pașii construiți din fișiere respectă schemele', () => {
@@ -71,7 +71,8 @@ test('betsGuard: blochează cât sunt sarcini, se oprește fără progres, păze
   const mail = (subject) => decide({ hook_event_name: 'PreToolUse', tool_input: { subject } }, { state, api });
   assert.equal((await mail('[PredictBot] Biletele de azi')).code, 2);
   assert.equal((await mail('[PredictBot] Reverificare 18:00 RO')).code, 0);
-  assert.equal((await mail('altceva')).code, 0);
+  assert.equal((await mail('altceva')).code, 2);
+  assert.equal((await mail(undefined)).code, 2);
 });
 
 test('extensia speckit: fiecare pas din next are un slice instalat', async () => {
@@ -83,4 +84,41 @@ test('extensia speckit: fiecare pas din next are un slice instalat', async () =>
   for (const [, name] of run.matchAll(/`\/speckit-bets-([a-z0-9-]+)`/g)) {
     assert.ok(existsSync(new URL(`../extensions/bets/commands/speckit.bets.${name}.md`, import.meta.url)), name);
   }
+});
+
+test('slice-urile instalate trimit doar la fișiere și comenzi care există', async () => {
+  const { existsSync, readdirSync, readFileSync } = await import('node:fs');
+  const root = new URL('../', import.meta.url);
+  const cli = readFileSync(new URL('scripts/bets.js', root), 'utf8');
+  const skills = readdirSync(new URL('.claude/skills/', root)).filter((d) => d.startsWith('speckit-bets-'));
+  assert.equal(skills.length, 20);
+  for (const d of skills) {
+    const md = readFileSync(new URL(`.claude/skills/${d}/SKILL.md`, root), 'utf8');
+    for (const [p] of md.matchAll(/(?:\.specify\/[\w./-]*)?scripts\/[\w./-]+\.js/g)) assert.ok(existsSync(new URL(p, root)), `${d}: ${p}`);
+    for (const [, c] of md.matchAll(/scripts\/bets\.js ([a-z][a-z0-9-]*)/g)) assert.match(cli, new RegExp(`(async ${c}\\(\\)|'?${c}'?:|async '${c}'\\(\\))`), `${d}: ${c}`);
+  }
+});
+
+test('lista scurtă: cota din matrice, filtrele serverului; biletele din decizie', async () => {
+  const { composeShortlist, composeSlips } = await import('../src/bot/betsCompose.js');
+  const slugs = ['a', 'b', 'c', 'd'];
+  const rounds = ['c1', 'c2', 'c3'].flatMap((member) => slugs.map((slug) => ({ member, slug, picks: [{ selection: '1', prob: 0.85, argument: 'x' }] })));
+  const externals = { a: { found: true }, b: { found: true }, c: { found: true, rotation: [{ team: 'home', level: 'heavy' }] }, d: { found: false } };
+  const rows = Object.fromEntries(slugs.map((s) => [s, [{ selection: '1', odds: 1.45, odds_source: 'x' }]]));
+  const sl = composeShortlist({ rounds, candidates: slugs.map((slug) => ({ slug })), rows, externals, active: slugs, allowlist: [] });
+  assert.deepEqual(sl.shortlist.map((p) => [p.slug, p.odds]), [['a', 1.45], ['b', 1.45]]);
+  assert.equal(sl.excluded.filter((x) => /rotație|FotMob/.test(x.reason)).length, 2);
+  assert.deepEqual(validate(schema('shortlist'), P.shortlistBody(sl)), []);
+  const ballots = [1, 2, 3].map((i) => ({ voter: `a${i}`, prob: 0.85, supports: true }));
+  const report = { shortlist: sl.shortlist.map((p) => ({ ...p, odds: 1.27 })), decisions: ['a', 'b'].map((slug) => ({ slug, selection: '1', verdict: 'confirmed', final_prob: 0.85, ballots })) };
+  const { slips } = composeSlips({ report, details: {}, externals });
+  assert.deepEqual(slips.map((s) => s.kind), ['value', 'value', 'builder']);
+  assert.equal(slips[2].total_odds, 1.61);
+  assert.deepEqual(validate(schema('slips'), { slips }), []);
+});
+
+test('presa și FotMob fără XI', () => {
+  assert.throws(() => P.newsStep({ found: false, reason: 'pagina nu există' }), /news_summary/);
+  assert.match(P.newsStep({ news_reason: 'nimic', news_tried: ['https://x.ro'] }).payload.summary, /căutat/);
+  assert.equal(P.fotmobStep({ fotmob: { ok: true, url: fm.url, home: { name: 'A' }, away: { name: 'B' } } }, { at: AT }).status, 'unavailable');
 });

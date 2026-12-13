@@ -17,8 +17,8 @@ const MAX_STUCK = 3;
 export async function decide(input, { state, api }) {
   if (!state) return { code: 0 };
   if (input.hook_event_name === 'PreToolUse') {
-    const subject = String(input.tool_input?.subject ?? '');
-    if (!/predictbot/i.test(subject) || /reverificare/i.test(subject)) return { code: 0 };
+    // Cât rularea nu e publicată nu pleacă niciun email (reply / forward n-au subiect), în afară de reverificări.
+    if (/reverificare/i.test(String(input.tool_input?.subject ?? ''))) return { code: 0 };
     const { status } = await api.status(state.run_id);
     return ['published', 'monitoring', 'closed'].includes(status)
       ? { code: 0 }

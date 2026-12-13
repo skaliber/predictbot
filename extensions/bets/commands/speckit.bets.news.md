@@ -1,5 +1,5 @@
 ---
-description: "/bets pasul 05: Presă și lot"
+description: "/bets pasul 05: Presă și lot. Folosește când rularea /speckit-bets-run cere pasul `news`; nu pentru întrebări despre un singur meci."
 ---
 
 # Pasul 05: Presă și lot
@@ -10,11 +10,11 @@ $ARGUMENTS
 
 ## Precondiție
 
-`node scripts/withSecrets.js node scripts/bets.js next` trebuie să arate pasul `news`. Dacă arată altceva, fă întâi pasul acela.
+`node scripts/withSecrets.js node scripts/bets.js next` arată pasul `news`. Dacă arată altceva, fă întâi pasul acela.
 
 ## Ce faci
 
-`news_summary`, `absences[]` și `rotation[]` în aceeași intrare. Fiecare absență și rotație are `source_url` deschis de tine. Fără nimic găsit: `news_reason`, cu ce ai căutat.
+`news_summary`, `absences[]` și `rotation[]` în aceeași intrare. Fiecare absență și rotație are `source_url` deschis de tine. Fără nimic găsit: `news_reason` + `news_tried: [url]`.
 
 ## Trimite
 
@@ -30,8 +30,12 @@ node scripts/withSecrets.js node scripts/bets.js push-news --external=data/exter
 
 ## Reguli care nu se negociază
 
+- Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
+- Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
+
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.
-- Sursa nu răspunde: trimiți `unavailable` cu paginile deschise, ori `failed` / `blocked_budget` cu motivul. Meciul apare blocat în raport.
+- Pagina nu există: `unavailable`, din fișier, cu paginile deschise.
 - Serverul refuză (`SCHEMA_INVALID`, `STEP_OUT_OF_ORDER`, …): repari cauza. Nu schimbi datele ca să treacă.
 - Nu completezi din memorie și nu scrii în locul altui agent.
 - API-ul nu răspunde: te oprești și spui. Nu există variantă locală.

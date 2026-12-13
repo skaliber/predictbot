@@ -440,7 +440,7 @@ npm run serve                                      # HTTP API pe PORT (3081)
 ## `/speckit-bets-run` — fluxul /bets impus de server
 
 Același flux, în 20 de slice-uri Spec Kit (`extensions/bets/`, generate de
-`build.py`, instalate cu `specify extension add extensions/bets --dev --force`).
+`build.py --install`, care repară și căile rescrise de instalare).
 Fiecare pas se salvează prin `scripts/bets.js` în API-ul PredictCamp
 `/api/public/v1/bets` (contract: `specs/001-bets-pipeline/contracts/`). Serverul
 ține ordinea, voturile sigilate, decizia și biletele; `scripts/hooks/betsGuard.js`

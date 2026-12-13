@@ -1,5 +1,5 @@
 ---
-description: "/bets pasul 12: Vot orb"
+description: "/bets pasul 12: Vot orb. Folosește când rularea /speckit-bets-run cere pasul `vote`; nu pentru întrebări despre un singur meci."
 ---
 
 # Pasul 12: Vot orb
@@ -10,11 +10,18 @@ $ARGUMENTS
 
 ## Precondiție
 
-`node scripts/withSecrets.js node scripts/bets.js next` trebuie să arate pasul `vote`. Dacă arată altceva, fă întâi pasul acela.
+`node scripts/withSecrets.js node scripts/bets.js next` arată pasul `vote`. Dacă arată altceva, fă întâi pasul acela.
 
 ## Ce faci
 
 Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossier --role=voter --slug=<slug>` (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.
+
+## Forma cererii
+
+```jsonc
+{"voter":"a1","dossier_sha256":"<din dosar>","probs":{"1":0.62,"Under 3.5":0.81},"picks":["Under 3.5"],"rationale":"…"}
+// probs = fracții, câte una pe fiecare cheie din grid
+```
 
 ## Trimite
 
@@ -30,8 +37,12 @@ node scripts/withSecrets.js node scripts/bets.js post vote --slug=<slug> --file=
 
 ## Reguli care nu se negociază
 
+- Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
+- Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
+
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.
-- Sursa nu răspunde: trimiți `unavailable` cu paginile deschise, ori `failed` / `blocked_budget` cu motivul. Meciul apare blocat în raport.
+- Pagina nu există: `unavailable`, din fișier, cu paginile deschise.
 - Serverul refuză (`SCHEMA_INVALID`, `STEP_OUT_OF_ORDER`, …): repari cauza. Nu schimbi datele ca să treacă.
 - Nu completezi din memorie și nu scrii în locul altui agent.
 - API-ul nu răspunde: te oprești și spui. Nu există variantă locală.

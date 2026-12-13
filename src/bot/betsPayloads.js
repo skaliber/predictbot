@@ -3,8 +3,9 @@
  * payload-uri de mână: ce lipsește din sursă oprește cu eroare, nu se completează.
  */
 import { asFraction } from './reviewPanel.js';
+import { collectOdds } from './marketMatrix.js';
 
-export const SCHEMA_VERSION = '1.0.2';
+export const SCHEMA_VERSION = '1.0.3';
 const step = (agentId, status, extra) => ({ agent_id: agentId, status, schema_version: SCHEMA_VERSION, ...extra });
 const URL_RE = /^https?:\/\//;
 const need = (v, what) => { if (v === undefined || v === null || v === '') throw new Error(`lipsește ${what}`); return v; };
@@ -50,6 +51,8 @@ export function lineupOf(fm) {
 export function fotmobStep(e, { at, agentId = 'fotmob' }) {
   const fm = need(e?.fotmob, 'blocul fotmob');
   if (!fm.ok) return unavailable(agentId, fm.reason, fm.tried ?? [fm.url], at);
+  // Pagina există, dar echipele nu sunt încă publicate: e „indisponibil", nu o greșeală de salvare.
+  if (!fm.home?.starters && !fm.away?.starters && fm.url) return unavailable(agentId, 'FotMob deschis, dar fără XI publicat', [fm.url], at);
   // Extractorul se salvează întreg: fără `starters` nu există bază pentru rotație.
   need(fm.home?.starters, 'fotmob.home.starters (salvează ieșirea extractorului întreagă)');
   need(fm.away?.starters, 'fotmob.away.starters (salvează ieșirea extractorului întreagă)');
@@ -60,10 +63,17 @@ export function fotmobStep(e, { at, agentId = 'fotmob' }) {
 
 export function newsStep(e, { agentId = 'news' } = {}) {
   need(e, 'intrarea de presă a meciului');
-  const page = URL_RE.test(e.url ?? '') ? e.url : e.fotmob?.url;
-  const src = (x) => need([x.source_url, x.source, page].find((u) => URL_RE.test(u ?? '')), 'source_url');
+  // Fiecare absență și rotație cu pagina deschisă de agent; nimic împrumutat de la scores24 / FotMob.
+  const src = (x) => need([x.source_url, x.source].find((u) => URL_RE.test(u ?? '')), 'source_url pe absență / rotație');
+  const searched = (e.news_tried ?? []).filter((u) => URL_RE.test(u));
+  let summary = e.news_summary;
+  if (!summary) {
+    need(e.news_reason, 'news_summary, sau news_reason cu news_tried[]');
+    if (!searched.length) throw new Error('news_reason cere news_tried[] cu paginile căutate');
+    summary = `${e.news_reason} (căutat: ${searched.join(', ')})`;
+  }
   return step(agentId, 'ok', { payload: {
-    summary: need(e.news_summary ?? e.news_reason ?? e.reason, 'news_summary sau news_reason'),
+    summary,
     absences: (e.absences ?? []).map((a) => ({ team: a.team, player: a.player, status: a.status, key: Boolean(a.key), source_url: src(a) })),
     rotation: (e.rotation ?? []).map((r) => ({ team: r.team, level: r.level, ...(Number.isInteger(r.changes) ? { changes: r.changes } : {}), source_url: src(r) })),
   } });
@@ -71,13 +81,11 @@ export function newsStep(e, { agentId = 'news' } = {}) {
 
 /** Cotele din toate sursele reale, fiecare cu ora citirii. */
 export function oddsStep({ candidate, external = null, manual = null, bet365 = null, playerElo = null, at, agentId = 'odds' }) {
-  const offers = [];
-  const three = (arr, bookmaker, url) => {
-    if (Array.isArray(arr) && arr.length === 3 && arr.every((x) => x > 1)) ['1', 'X', '2'].forEach((selection, i) => offers.push({ bookmaker, selection, odds: arr[i], url, at }));
-  };
-  three(candidate?.market_odds, 'predictcamp', null);
-  three(external?.odds_1x2, 'scores24', URL_RE.test(external?.url ?? '') ? external.url : null);
-  for (const [selection, odds] of Object.entries(manual?.odds ?? {})) if (odds > 1) offers.push({ bookmaker: manual.source ?? 'manual', selection, odds, url: null, at });
+  const home = URL_RE.test(external?.url ?? '') ? external.url : null;
+  const offers = collectOdds({ candidate, external, fiveDollar: bet365, manualOdds: manual?.odds ? manual : null,
+    names: { home: candidate?.match?.home, away: candidate?.match?.away } })
+    .filter((o) => !o.estimated)
+    .map((o) => ({ bookmaker: String(o.source), selection: o.selection, odds: o.odds, url: /scores24/.test(o.source) ? home : null, at }));
   const has = (re) => offers.some((o) => re.test(o.selection));
   if (has(/^[1X2]$/) && has(/^(Over|Under) |^BTTS /)) return step(agentId, 'ok', { payload: { offers, bet365, playerelo: playerElo } });
   const attempts = attemptsOf(manual?.tried ?? external?.tried, at);
@@ -95,7 +103,7 @@ export function marketsBody(record, agentId = 'matrix') {
   })) };
 }
 
-/** Din council-<data>.json (după --merge) în corpul shortlist-ului. */
+/** Din rezultatul composeShortlist în corpul cererii. */
 export function shortlistBody(c) {
   const row = (p, i, reserve) => ({ slug: p.slug, selection: p.selection, rank: i + 1, is_reserve: reserve, prob: p.prob,
     council_prob: need(p.council_prob, 'council_prob'), model_probs: p.model_probs ?? [], odds: p.odds > 1 ? p.odds : 0,

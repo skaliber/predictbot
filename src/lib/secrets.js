@@ -23,7 +23,7 @@ export function missingSecrets(env) {
  * Mediul completat cu cheile lipsă. Ce e deja în mediu câștigă.
  * @returns {{ env: object, source: 'env'|'server', loaded: string[] }}
  */
-export function loadSecrets(env = process.env, { run = execFileSync, exists = existsSync } = {}) {
+export function loadSecrets(env = process.env, { run = execFileSync, exists = existsSync, need = ['PREDICT_KEY'] } = {}) {
   const missing = missingSecrets(env);
   if (!missing.length) return { env: { ...env }, source: 'env', loaded: [] };
   // Pe server tokenul e local; de pe altă mașină se trece prin SSH.
@@ -41,7 +41,8 @@ export function loadSecrets(env = process.env, { run = execFileSync, exists = ex
   const out = { ...env };
   const loaded = [];
   for (const n of missing) if (typeof values?.[n] === 'string' && values[n]) { out[n] = values[n]; loaded.push(n); }
-  const still = missingSecrets(out);
+  // Fără cheile opționale (5Dollar, PlayerElo) pașii lor se sar; fără PredictCamp nu merge nimic.
+  const still = missingSecrets(out).filter((n) => need.includes(n));
   if (still.length) throw new Error(`lipsesc din secret-manager predictbot/prd: ${still.join(', ')}`);
   return { env: out, source: 'server', loaded };
 }

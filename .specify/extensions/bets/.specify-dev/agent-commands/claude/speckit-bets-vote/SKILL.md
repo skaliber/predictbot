@@ -1,6 +1,6 @@
 ---
 name: speckit-bets-vote
-description: '/bets pasul 12: Vot orb'
+description: '/bets pasul 12: Vot orb. Folosește când rularea /speckit-bets-run cere pasul `vote`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
@@ -15,28 +15,39 @@ $ARGUMENTS
 
 ## Precondiție
 
-`node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js next` trebuie să arate pasul `vote`. Dacă arată altceva, fă întâi pasul acela.
+`node scripts/withSecrets.js node scripts/bets.js next` arată pasul `vote`. Dacă arată altceva, fă întâi pasul acela.
 
 ## Ce faci
 
-Votantul primește doar `node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js dossier --role=voter --slug=<slug>` (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.
+Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossier --role=voter --slug=<slug>` (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.
+
+## Forma cererii
+
+```jsonc
+{"voter":"a1","dossier_sha256":"<din dosar>","probs":{"1":0.62,"Under 3.5":0.81},"picks":["Under 3.5"],"rationale":"…"}
+// probs = fracții, câte una pe fiecare cheie din grid
+```
 
 ## Trimite
 
 ```bash
-node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js post vote --slug=<slug> --file=.bets/tmp/a1-<slug>.json
+node scripts/withSecrets.js node scripts/bets.js post vote --slug=<slug> --file=.bets/tmp/a1-<slug>.json
 ```
 
-(`node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js …`: prefixul ia cheile de pe server.)
+(`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)
 
 ## Gata când
 
-3 voturi valide pe fiecare meci validat. Verifică pe server cu `node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js status` sau `next`, nu din memorie.
+3 voturi valide pe fiecare meci validat. Verifică pe server cu `node scripts/withSecrets.js node scripts/bets.js status` sau `next`, nu din memorie.
 
 ## Reguli care nu se negociază
 
+- Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
+- Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
+
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.
-- Sursa nu răspunde: trimiți `unavailable` cu paginile deschise, ori `failed` / `blocked_budget` cu motivul. Meciul apare blocat în raport.
+- Pagina nu există: `unavailable`, din fișier, cu paginile deschise.
 - Serverul refuză (`SCHEMA_INVALID`, `STEP_OUT_OF_ORDER`, …): repari cauza. Nu schimbi datele ca să treacă.
 - Nu completezi din memorie și nu scrii în locul altui agent.
 - API-ul nu răspunde: te oprești și spui. Nu există variantă locală.

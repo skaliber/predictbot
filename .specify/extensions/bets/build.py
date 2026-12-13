@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generează comenzile extensiei `bets` dintr-un singur tabel, ca toate să aibă același șablon.
-După modificări: python3 extensions/bets/build.py && specify extension add extensions/bets --dev --force"""
-import pathlib
+După modificări: python3 extensions/bets/build.py --install"""
+import pathlib, subprocess, sys
 
 ROOT = pathlib.Path(__file__).parent
 B = "node scripts/withSecrets.js node scripts/bets.js"
@@ -28,11 +28,11 @@ SLICES = [
   "Pune în intrarea meciului, sub `fotmob`, **toată** ieșirea lui `fotmob-extract.js` (cu `starters`): ea e baza de comparație la reverificare. Negăsit: `{\"ok\": false, \"reason\": \"…\", \"tried\": [url]}`.",
   f"{B} push-fotmob --external=data/external/scores24-<data>.json", "`missing.fotmob` e gol."),
  ("news", "Presă și lot", "news", "Pasul 3 (știri) și 3b", "agentul",
-  "`news_summary`, `absences[]` și `rotation[]` în aceeași intrare. Fiecare absență și rotație are `source_url` deschis de tine. Fără nimic găsit: `news_reason`, cu ce ai căutat.",
+  "`news_summary`, `absences[]` și `rotation[]` în aceeași intrare. Fiecare absență și rotație are `source_url` deschis de tine. Fără nimic găsit: `news_reason` + `news_tried: [url]`.",
   f"{B} push-news --external=data/external/scores24-<data>.json", "`missing.news` e gol."),
  ("odds", "Cote", "odds", "Pasul 2b, 2c și „Cotele de goluri”", "scripturile + agentul",
-  f"Rulează `fiveDollarOdds.js` și `playerElo.js` pe lista scurtă. Cotele citite la casă în `data/external/odds-<data>.json`: `{{\"<slug>\": {{\"source\": \"…\", \"odds\": {{\"Under 3.5\": 1.45}}}}}}`; negăsite: `{{\"unavailable\": \"motiv\", \"tried\": [url]}}`.",
-  f"{B} push-odds --report={T}/report.json --external=data/external/scores24-<data>.json --manual=data/external/odds-<data>.json", "`missing.odds` e gol."),
+  f"`{W} scripts/fiveDollarOdds.js --report={T}/report.json --out=data/external/5dollar-<data>.json` și `{W} scripts/playerElo.js --report={T}/report.json --out=data/external/playerelo-<data>.json` (codul 3 = fără cheie: omiți flag-ul). Cotele citite la casă în `data/external/odds-<data>.json`: `{{\"<slug>\": {{\"source\": \"…\", \"odds\": {{\"Under 3.5\": 1.45}}}}}}`; negăsite: `{{\"unavailable\": \"motiv\", \"tried\": [url]}}`.",
+  f"{B} push-odds --report={T}/report.json --external=data/external/scores24-<data>.json --manual=data/external/odds-<data>.json --bet365=data/external/5dollar-<data>.json --playerelo=data/external/playerelo-<data>.json", "`missing.odds` e gol."),
  ("matrix", "Matricea de piețe", "markets", "Pasul 3c+ și 3c-bis", "scriptul",
   "Rulează `matchPipeline.js` și `marketSelector.js --write` (vezi SKILL). Gate-ul trebuie să fie complet.",
   f"{B} push-markets --pipeline=data/pipeline/<data>", "`missing.markets` e gol."),
@@ -43,8 +43,8 @@ SLICES = [
   f"Dosarul rundei 2 (`--round=2`) conține pozițiile rundei 1. Fiecare păstrează, schimbă sau renunță (`action`, `dropped[]` cu motiv), răspunzând argumentelor.",
   f"{B} post council --round=2 --file={T}/c1-<slug>.json", "3 poziții finale pe fiecare meci cu date."),
  ("shortlist", "Lista scurtă", "shortlist", "Pasul 3c-ter (lista scurtă)", "scriptul",
-  "`council.js --merge --write` face lista (max 6 + 2). Nu o edita de mână.",
-  f"{B} push-shortlist --council=data/external/council-<data>.json", "Serverul acceptă lista (verifică 3/3, praguri, plafoane, cote)."),
+  "Lista o compune comanda din pozițiile rundei 2, cu cotele din matrice și filtrele serverului (rotație, motor, scores24/FotMob). Nu o edita de mână și nu rula `council.js`.",
+  f"{B} push-shortlist --report={T}/report.json --external=data/external/scores24-<data>.json --pipeline=data/pipeline/<data>", "Serverul acceptă lista (verifică 3/3, praguri, plafoane, cote)."),
  ("validate", "Validarea datelor", "validation", "Pasul 3d, etapa 1", "3 subagenți (v1, v2, v3)",
   f"Fiecare validator primește doar slug, echipe, ligă, ora (`{B} dossier --role=validator`) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `matrix` și `shortlist` refăcute.",
   f"{B} post validation --slug=<slug> --file={T}/v1-<slug>.json", "Fiecare meci de pe listă e `validated`."),
@@ -54,36 +54,57 @@ SLICES = [
  ("decide", "Decizia", "decide", "Pasul 3d, etapa 3", "serverul",
   "Nu calcula și nu corecta nimic: decizia e a serverului.", f"{B} decide", "`report` arată un verdict pe fiecare rând."),
  ("slips", "Bilete", "slips", "Aceeași măsură de valoare, Miză și bankroll", "agentul, din decizie",
-  "Compune biletele doar din rândurile acceptate de decizie: valoare întâi, apoi buildere (cotă țintă 1.5–1.7). `reasons[]` pe fiecare leg din date (`reviewPanel` / `pickReasons`), `cautions[]` cu ce e împotrivă. Zero bilete e un rezultat valid: trimite `{\"slips\": []}`.",
+  f"Biletele le compune comanda din decizia serverului (valoare, apoi buildere cu ținta 1.5–1.7, motive din date). Nu adăuga legs și nu schimba cifre:\n`{B} compose-slips --detail={T}/detail.json --external=data/external/scores24-<data>.json --out={T}/slips.json`\nZero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-bets-present`, înainte să te oprești.",
   f"{B} post slips --file={T}/slips.json", "Serverul publică biletele."),
  ("present", "Prezentare", None, "Pasul 4", "orchestratorul",
   f"Citește `{B} report` și prezintă **doar** ce e acolo: tabelele `Ora (RO) | Liga | Meci`, motivele, respingerile cu motiv.",
   f"{B} report", "Utilizatorul a primit tabelele."),
  ("alerts", "Bilet pus și alerte", "alert", "Pasul 5", "orchestratorul",
   "`placed` așteaptă utilizatorul: nu-l inventa. După ce confirmă cotele și miza: `post placed --slip=N`, apoi câte o alertă pe leg cu `baseline` din ce ai citit la analiză (echipa FotMob, cote, status). Programează reverificările la `due_at`.",
-  f"{B} post alert --file={T}/alert.json", "Fiecare leg pus are alertă."),
+  f"{B} post placed --slip=N --file={T}/placed.json\n{B} post alert --file={T}/alert.json", "Fiecare leg pus are alertă."),
  ("recheck", "Reverificare", "alert_check", "Pasul 5.2–5.4", "agentul",
-  f"`{B} alerts-due`, apoi `alert-claim --alert=N`. Citește echipa oficială, cota și statusul; `observed.sources[]` = paginile deschise. Diferențele le calculează serverul. Apoi emailul, iar `email_message_id` intră în verificare.",
+  f"`{B} alerts-due`, apoi `alert-claim --alert=N`. Citește echipa oficială, cota și statusul; `observed.sources[]` = paginile deschise. Diferențele le calculează serverul. Trimiți verificarea (răspunsul are `attempt` și `shifts`), apoi emailul „[PredictBot] Reverificare …” din `shifts`, apoi `{B} alert-email --alert=N --check=<attempt> --message-id=<id>`.",
   f"{B} post alert-check --alert=N --file={T}/check.json", "Alerta e `done` și emailul a plecat."),
  ("settle", "Reglare", "result", "Pasul 5 (reglarea pe cifre)", "agentul",
   "Rezultat doar din statistica oficială PredictCamp (`settleCount`). Meci ne-FINISHED: `unresolved`. La final `close`.",
   f"{B} post result --slip=N --leg=N --file={T}/result.json", f"Toate legurile au rezultat; `{B} close` reușește."),
 ]
 
+BODY = {
+ "council-r1": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…"}]}\n// fără pick: "picks":[], "no_pick_reason":"…". Un fișier pe membru și pe meci.',
+ "council-r2": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep"}],"dropped":[{"selection":"1X","reason":"…"}]}',
+ "validate": '{"validator":"v1","sources_checked":["predictcamp_match","predictcamp_models","predictcamp_context","predictcamp_granular","predictcamp_corner_card_trends","predictcamp_team_stats","scores24","fotmob","news"],"data_checks":[{"field":"absences_home","ours":"…","found":"…","source":"fotmob","source_url":"https://…","severity":"blocking"}]}\n// `ours` = din dosarul de validator. Rezolvare: post resolution --slug=S, cu {"field":"…","found":"…","resolved_value":"…","source_url":"https://…"}',
+ "vote": '{"voter":"a1","dossier_sha256":"<din dosar>","probs":{"1":0.62,"Under 3.5":0.81},"picks":["Under 3.5"],"rationale":"…"}\n// probs = fracții, câte una pe fiecare cheie din grid',
+ "alerts": '// placed.json\n{"stake":50,"currency":"RON","legs":[{"leg_no":1,"placed_odds":1.3}]}\n// alert.json (slip_id, leg_no din `report`; lineup = ieșirea `bets.js lineup --external=… --slug=…`)\n{"slip_id":12,"leg_no":1,"baseline":{"lineup":null,"odds":{"1":1.4},"status":"TIMED"}}',
+ "recheck": '{"agent_id":"recheck","verdict":"still_valid","rationale":"…","observed":{"lineup":{"lineup_type":"confirmed","home":{"formation":"4-3-3","starters":["…"]},"away":{"formation":null,"starters":["…"]}},"odds":{"1":1.42},"status":"TIMED","sources":[{"url":"https://…","at":"2026-12-13T17:05:00Z"}]}}\n// verdict: still_valid | warning | invalid | unpublished_lineup',
+ "settle": '{"result":"won","official":{"score":"2-1"}}\n// won | lost | void | unresolved',
+}
+ALSO = {"validate": ["resolution"], "alerts": ["placed"], "settle": ["close"]}
+
 RULES = """## Reguli care nu se negociază
 
+- Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
+- Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
+
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.
-- Sursa nu răspunde: trimiți `unavailable` cu paginile deschise, ori `failed` / `blocked_budget` cu motivul. Meciul apare blocat în raport.
+- Pagina nu există: `unavailable`, din fișier, cu paginile deschise.
 - Serverul refuză (`SCHEMA_INVALID`, `STEP_OUT_OF_ORDER`, …): repari cauza. Nu schimbi datele ca să treacă.
 - Nu completezi din memorie și nu scrii în locul altui agent.
 - API-ul nu răspunde: te oprești și spui. Nu există variantă locală.
 """
 
+def desc(i, title, step):
+    when = f"cere pasul `{step}`" if step else "ajunge la el"
+    return f"/bets pasul {i:02d}: {title}. Folosește când rularea /speckit-bets-run {when}; nu pentru întrebări despre un singur meci."
+
 def command(i, s):
     name, title, step, section, who, how, send, done = s
-    before = f"`{B} next` trebuie să arate pasul `{step}`. Dacă arată altceva, fă întâi pasul acela." if step else "Fără precondiții de server."
+    steps = ([step] if step else []) + ALSO.get(name, [])
+    before = f"`{B} next` arată pasul {' sau '.join(f'`{x}`' for x in steps)}. Dacă arată altceva, fă întâi pasul acela." if steps else "Fără precondiții de server."
+    body = f"\n## Forma cererii\n\n```jsonc\n{BODY[name]}\n```\n" if name in BODY else ""
     return f"""---
-description: "/bets pasul {i:02d}: {title}"
+description: "{desc(i, title, step)}"
 ---
 
 # Pasul {i:02d}: {title}
@@ -99,7 +120,7 @@ $ARGUMENTS
 ## Ce faci
 
 {how}
-
+{body}
 ## Trimite
 
 ```bash
@@ -117,11 +138,11 @@ $ARGUMENTS
 names = []
 for i, s in enumerate(SLICES):
     (ROOT / "commands" / f"speckit.bets.{s[0]}.md").write_text(command(i, s))
-    names.append((s[0], f"/bets pasul {i:02d}: {s[1]}"))
+    names.append((s[0], desc(i, s[1], s[2]).replace("`", "")))
 
-order = "\n".join(f"| `{s[2] or '—'}` | `/speckit-bets-{s[0]}` |" for s in SLICES)
+order = "\n".join(f"| `{x}` | `/speckit-bets-{s[0]}` |" for s in SLICES for x in ([s[2]] if s[2] else ["—"]) + ALSO.get(s[0], []))
 (ROOT / "commands" / "speckit.bets.run.md").write_text(f"""---
-description: "Rulează tot fluxul /bets, pas cu pas, dictat de server"
+description: "Fluxul /bets complet, impus de server: bilete de pariuri cu fiecare pas salvat. Folosește când utilizatorul cere /speckit-bets-run sau bilete prin Spec Kit; pentru simplu /bets rămâne skill-ul `bets` până la trecere."
 ---
 
 # /bets în Spec Kit
@@ -130,9 +151,9 @@ $ARGUMENTS
 
 Tu ești orchestratorul. Ordinea o dă serverul, nu tu.
 
-1. Fără rulare activă (`.bets/active-run.json`): `/speckit-bets-matchlist`.
+1. Fără rulare activă (`.bets/active-run.json`): `/speckit-bets-matchlist`. Cu o rulare veche (altă fereastră, biletele publicate, nimic pus): `{B} close`, apoi deschide alta.
 2. Buclă: `{B} next` → deschide slice-ul pasului (tabelul de jos) → execută-l integral → repetă.
-3. Te oprești doar când `next` e gol sau singurele sarcini au `waits_owner: true`. Alertele nescadente se programează.
+3. După `slips` rulezi `/speckit-bets-present`. Te oprești doar când `next` e gol sau singurele sarcini au `waits_owner: true`. Alertele nescadente se programează.
 4. Renunțarea se face doar la cererea utilizatorului: `{B} abandon --reason="…"`.
 
 Subagenții pornesc unul câte unul și niciunul cât rulează o suită de teste.
@@ -163,3 +184,10 @@ provides:
 {cmds}
 ''')
 print(len(names))
+
+if "--install" in sys.argv:
+    repo = ROOT.parent.parent
+    subprocess.run(["specify", "extension", "add", str(ROOT), "--dev", "--force"], cwd=repo, check=True)
+    # Instalarea rescrie `scripts/` în `.specify/extensions/bets/scripts/`, care nu există: punem căile la loc.
+    for f in [*repo.glob(".claude/skills/speckit-bets-*/SKILL.md"), *repo.glob(".specify/extensions/bets/commands/*.md")]:
+        f.write_text(f.read_text().replace(".specify/extensions/bets/scripts/", "scripts/"))

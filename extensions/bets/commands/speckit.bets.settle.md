@@ -1,5 +1,5 @@
 ---
-description: "/bets pasul 18: Reglare"
+description: "/bets pasul 18: Reglare. Folosește când rularea /speckit-bets-run cere pasul `result`; nu pentru întrebări despre un singur meci."
 ---
 
 # Pasul 18: Reglare
@@ -10,11 +10,18 @@ $ARGUMENTS
 
 ## Precondiție
 
-`node scripts/withSecrets.js node scripts/bets.js next` trebuie să arate pasul `result`. Dacă arată altceva, fă întâi pasul acela.
+`node scripts/withSecrets.js node scripts/bets.js next` arată pasul `result` sau `close`. Dacă arată altceva, fă întâi pasul acela.
 
 ## Ce faci
 
 Rezultat doar din statistica oficială PredictCamp (`settleCount`). Meci ne-FINISHED: `unresolved`. La final `close`.
+
+## Forma cererii
+
+```jsonc
+{"result":"won","official":{"score":"2-1"}}
+// won | lost | void | unresolved
+```
 
 ## Trimite
 
@@ -30,8 +37,12 @@ Toate legurile au rezultat; `node scripts/withSecrets.js node scripts/bets.js cl
 
 ## Reguli care nu se negociază
 
+- Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
+- Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
+
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.
-- Sursa nu răspunde: trimiți `unavailable` cu paginile deschise, ori `failed` / `blocked_budget` cu motivul. Meciul apare blocat în raport.
+- Pagina nu există: `unavailable`, din fișier, cu paginile deschise.
 - Serverul refuză (`SCHEMA_INVALID`, `STEP_OUT_OF_ORDER`, …): repari cauza. Nu schimbi datele ca să treacă.
 - Nu completezi din memorie și nu scrii în locul altui agent.
 - API-ul nu răspunde: te oprești și spui. Nu există variantă locală.

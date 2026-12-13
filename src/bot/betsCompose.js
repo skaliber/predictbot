@@ -1,0 +1,78 @@
+/**
+ * Lista scurtă și biletele din fluxul /speckit-bets: determinist, din datele
+ * rulării, cu aceleași filtre pe care le impune serverul (contract 1.0.2).
+ */
+import { mergeCouncil, councilPicks, shortlistCouncil } from './council.js';
+import { buildSafeBuilders } from './reviewPanel.js';
+import { sideOfSelection } from './marketSelector.js';
+import { rotationOf } from './externalCheck.js';
+import { marketStatus, marketOf, loadAllowlist } from './marketValidation.js';
+import { pickReasons } from './pickReasons.js';
+
+export const isGoals = (s) => /^(Home |Away )?(Over|Under) |^BTTS /.test(String(s));
+// Contract 1.0.3 §1: piețele care nu sunt validate orice ar spune clientul.
+const NEVER_PROMOTED = /^(AH |DNB |Home |Away |Corners |Cards )/;
+export const isUnvalidated = (selection, allowlist = loadAllowlist()) => NEVER_PROMOTED.test(selection)
+  || ['ah', 'dnb', 'team_total', 'corners', 'cards'].includes(marketOf(selection))
+  || marketStatus(selection, { allowlist }).status === 'unvalidated';
+
+export const rotated = (selection, external) => {
+  const side = sideOfSelection(selection);
+  return Boolean(side && rotationOf(external, side)?.heavy);
+};
+
+/**
+ * @param rounds  pozițiile din runda 2: [{ member, slug, picks }]
+ * @param rows    slug → rândurile evaluării `markets` trimise serverului
+ */
+export function composeShortlist({ rounds, candidates, rows, externals, active, allowlist = loadAllowlist() }) {
+  const byMember = new Map();
+  for (const r of rounds) {
+    if (!byMember.has(r.member)) byMember.set(r.member, { member: r.member, picks: [] });
+    byMember.get(r.member).picks.push(...r.picks.map((p) => ({ ...p, slug: r.slug })));
+  }
+  const models = Object.fromEntries(candidates.filter((c) => c.selector_input).map((c) => [c.slug, c.selector_input]));
+  const bySlug = new Map(candidates.map((c) => [c.slug, c]));
+  const removed = [];
+  const picks = [];
+  for (const p of councilPicks(mergeCouncil([...byMember.values()]), { models })) {
+    const c = bySlug.get(p.slug);
+    const ext = externals[p.slug];
+    const row = (rows[p.slug] ?? []).find((r) => r.selection === p.selection);
+    const why = !active.includes(p.slug) ? 'meciul nu mai e în joc'
+      : rotated(p.selection, ext) ? 'rotație masivă pe partea selecției'
+        : c?.excluded && c.pick?.selection === p.selection ? 'pick exclus de motor'
+          : !(ext && (ext.found !== false || ext.fotmob?.ok)) ? 'nici scores24, nici FotMob' : null;
+    if (why) removed.push({ slug: p.slug, selection: p.selection, reason: why });
+    else picks.push({ ...p, odds: row?.odds > 1 ? row.odds : 0, odds_source: row?.odds > 1 ? row.odds_source ?? null : null, unvalidated: isUnvalidated(p.selection, allowlist) });
+  }
+  const sl = shortlistCouncil(picks);
+  return { shortlist: sl.shortlist, reserves: sl.reserves, excluded: [...removed, ...sl.excluded] };
+}
+
+const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+
+/** Biletele din decizia serverului: valoare (1 leg), apoi buildere cu ținta de cotă. */
+export function composeSlips({ report, details, externals }) {
+  const short = new Map(report.shortlist.map((r) => [`${r.slug}|${r.selection}`, r]));
+  const legs = [];
+  for (const d of report.decisions) {
+    const s = short.get(`${d.slug}|${d.selection}`);
+    const detail = details[d.slug];
+    const ext = externals[d.slug] ?? null;
+    if (!s || !(s.odds > 1) || d.verdict === 'rejected' || rotated(d.selection, ext)) continue;
+    if (isGoals(d.selection) && !['predictcamp', 'scores24'].includes(detail?.granular_source)) continue;
+    const panel = { votes: d.ballots, final_prob: d.final_prob, verdict: d.verdict };
+    const { reasons, cautions } = pickReasons({ selection: d.selection, detail, pick: s, panel, external: ext });
+    legs.push({ slug: d.slug, selection: d.selection, odds: s.odds, prob: d.final_prob, verdict: d.verdict,
+      unvalidated: s.unvalidated, majority: d.ballots.filter((b) => b.prob >= 0.8).length >= 2,
+      reasons: reasons.length ? reasons : [`decizia panelului: ${d.verdict}, ${Math.round(d.final_prob * 100)}%`], cautions });
+  }
+  const leg = ({ slug, selection, odds, prob, reasons, cautions }) => ({ slug, selection, odds, prob, reasons, cautions });
+  const slip = (kind, ls) => ({ kind, total_odds: round(ls.reduce((o, l) => o * l.odds, 1), 2), prob: round(ls.reduce((p, l) => p * l.prob, 1), 4), stake: null, legs: ls.map(leg) });
+  const value = legs.filter((l) => l.verdict === 'confirmed' && !l.unvalidated && l.prob * l.odds - 1 > 0).map((l) => slip('value', [l]));
+  const safe = legs.filter((l) => ['confirmed', 'half_stake', 'dropped'].includes(l.verdict) && l.prob >= 0.8 && l.majority);
+  const builders = buildSafeBuilders(safe, { targetOdds: [1.5, 1.7] }).builders
+    .map((b) => slip('builder', b.legs.map((x) => safe.find((l) => l.slug === x.slug && l.selection === x.selection))));
+  return { slips: [...value, ...builders] };
+}

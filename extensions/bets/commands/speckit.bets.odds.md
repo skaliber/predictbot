@@ -1,5 +1,5 @@
 ---
-description: "/bets pasul 06: Cote"
+description: "/bets pasul 06: Cote. Folosește când rularea /speckit-bets-run cere pasul `odds`; nu pentru întrebări despre un singur meci."
 ---
 
 # Pasul 06: Cote
@@ -10,16 +10,16 @@ $ARGUMENTS
 
 ## Precondiție
 
-`node scripts/withSecrets.js node scripts/bets.js next` trebuie să arate pasul `odds`. Dacă arată altceva, fă întâi pasul acela.
+`node scripts/withSecrets.js node scripts/bets.js next` arată pasul `odds`. Dacă arată altceva, fă întâi pasul acela.
 
 ## Ce faci
 
-Rulează `fiveDollarOdds.js` și `playerElo.js` pe lista scurtă. Cotele citite la casă în `data/external/odds-<data>.json`: `{"<slug>": {"source": "…", "odds": {"Under 3.5": 1.45}}}`; negăsite: `{"unavailable": "motiv", "tried": [url]}`.
+`node scripts/withSecrets.js node scripts/fiveDollarOdds.js --report=.bets/tmp/report.json --out=data/external/5dollar-<data>.json` și `node scripts/withSecrets.js node scripts/playerElo.js --report=.bets/tmp/report.json --out=data/external/playerelo-<data>.json` (codul 3 = fără cheie: omiți flag-ul). Cotele citite la casă în `data/external/odds-<data>.json`: `{"<slug>": {"source": "…", "odds": {"Under 3.5": 1.45}}}`; negăsite: `{"unavailable": "motiv", "tried": [url]}`.
 
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js push-odds --report=.bets/tmp/report.json --external=data/external/scores24-<data>.json --manual=data/external/odds-<data>.json
+node scripts/withSecrets.js node scripts/bets.js push-odds --report=.bets/tmp/report.json --external=data/external/scores24-<data>.json --manual=data/external/odds-<data>.json --bet365=data/external/5dollar-<data>.json --playerelo=data/external/playerelo-<data>.json
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)
@@ -30,8 +30,12 @@ node scripts/withSecrets.js node scripts/bets.js push-odds --report=.bets/tmp/re
 
 ## Reguli care nu se negociază
 
+- Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
+- Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
+
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.
-- Sursa nu răspunde: trimiți `unavailable` cu paginile deschise, ori `failed` / `blocked_budget` cu motivul. Meciul apare blocat în raport.
+- Pagina nu există: `unavailable`, din fișier, cu paginile deschise.
 - Serverul refuză (`SCHEMA_INVALID`, `STEP_OUT_OF_ORDER`, …): repari cauza. Nu schimbi datele ca să treacă.
 - Nu completezi din memorie și nu scrii în locul altui agent.
 - API-ul nu răspunde: te oprești și spui. Nu există variantă locală.

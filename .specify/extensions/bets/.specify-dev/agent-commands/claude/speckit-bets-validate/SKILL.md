@@ -1,6 +1,6 @@
 ---
 name: speckit-bets-validate
-description: '/bets pasul 11: Validarea datelor'
+description: '/bets pasul 11: Validarea datelor. Folosește când rularea /speckit-bets-run cere pasul `validation`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
@@ -15,28 +15,39 @@ $ARGUMENTS
 
 ## Precondiție
 
-`node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js next` trebuie să arate pasul `validation`. Dacă arată altceva, fă întâi pasul acela.
+`node scripts/withSecrets.js node scripts/bets.js next` arată pasul `validation` sau `resolution`. Dacă arată altceva, fă întâi pasul acela.
 
 ## Ce faci
 
-Fiecare validator primește doar slug, echipe, ligă, ora (`node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js dossier --role=validator`) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `matrix` și `shortlist` refăcute.
+Fiecare validator primește doar slug, echipe, ligă, ora (`node scripts/withSecrets.js node scripts/bets.js dossier --role=validator`) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `matrix` și `shortlist` refăcute.
+
+## Forma cererii
+
+```jsonc
+{"validator":"v1","sources_checked":["predictcamp_match","predictcamp_models","predictcamp_context","predictcamp_granular","predictcamp_corner_card_trends","predictcamp_team_stats","scores24","fotmob","news"],"data_checks":[{"field":"absences_home","ours":"…","found":"…","source":"fotmob","source_url":"https://…","severity":"blocking"}]}
+// `ours` = din dosarul de validator. Rezolvare: post resolution --slug=S, cu {"field":"…","found":"…","resolved_value":"…","source_url":"https://…"}
+```
 
 ## Trimite
 
 ```bash
-node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js post validation --slug=<slug> --file=.bets/tmp/v1-<slug>.json
+node scripts/withSecrets.js node scripts/bets.js post validation --slug=<slug> --file=.bets/tmp/v1-<slug>.json
 ```
 
-(`node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js …`: prefixul ia cheile de pe server.)
+(`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)
 
 ## Gata când
 
-Fiecare meci de pe listă e `validated`. Verifică pe server cu `node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js status` sau `next`, nu din memorie.
+Fiecare meci de pe listă e `validated`. Verifică pe server cu `node scripts/withSecrets.js node scripts/bets.js status` sau `next`, nu din memorie.
 
 ## Reguli care nu se negociază
 
+- Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
+- Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
+
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.
-- Sursa nu răspunde: trimiți `unavailable` cu paginile deschise, ori `failed` / `blocked_budget` cu motivul. Meciul apare blocat în raport.
+- Pagina nu există: `unavailable`, din fișier, cu paginile deschise.
 - Serverul refuză (`SCHEMA_INVALID`, `STEP_OUT_OF_ORDER`, …): repari cauza. Nu schimbi datele ca să treacă.
 - Nu completezi din memorie și nu scrii în locul altui agent.
 - API-ul nu răspunde: te oprești și spui. Nu există variantă locală.

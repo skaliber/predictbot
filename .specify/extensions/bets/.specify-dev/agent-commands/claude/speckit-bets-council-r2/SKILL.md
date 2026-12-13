@@ -1,6 +1,6 @@
 ---
 name: speckit-bets-council-r2
-description: '/bets pasul 09: Consiliu, runda 2'
+description: '/bets pasul 09: Consiliu, runda 2. Folosește când rularea /speckit-bets-run cere pasul `council2`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
@@ -15,28 +15,38 @@ $ARGUMENTS
 
 ## Precondiție
 
-`node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js next` trebuie să arate pasul `council2`. Dacă arată altceva, fă întâi pasul acela.
+`node scripts/withSecrets.js node scripts/bets.js next` arată pasul `council2`. Dacă arată altceva, fă întâi pasul acela.
 
 ## Ce faci
 
 Dosarul rundei 2 (`--round=2`) conține pozițiile rundei 1. Fiecare păstrează, schimbă sau renunță (`action`, `dropped[]` cu motiv), răspunzând argumentelor.
 
+## Forma cererii
+
+```jsonc
+{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep"}],"dropped":[{"selection":"1X","reason":"…"}]}
+```
+
 ## Trimite
 
 ```bash
-node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js post council --round=2 --file=.bets/tmp/c1-<slug>.json
+node scripts/withSecrets.js node scripts/bets.js post council --round=2 --file=.bets/tmp/c1-<slug>.json
 ```
 
-(`node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js …`: prefixul ia cheile de pe server.)
+(`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)
 
 ## Gata când
 
-3 poziții finale pe fiecare meci cu date. Verifică pe server cu `node .specify/extensions/bets/scripts/withSecrets.js node .specify/extensions/bets/scripts/bets.js status` sau `next`, nu din memorie.
+3 poziții finale pe fiecare meci cu date. Verifică pe server cu `node scripts/withSecrets.js node scripts/bets.js status` sau `next`, nu din memorie.
 
 ## Reguli care nu se negociază
 
+- Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
+- Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
+
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.
-- Sursa nu răspunde: trimiți `unavailable` cu paginile deschise, ori `failed` / `blocked_budget` cu motivul. Meciul apare blocat în raport.
+- Pagina nu există: `unavailable`, din fișier, cu paginile deschise.
 - Serverul refuză (`SCHEMA_INVALID`, `STEP_OUT_OF_ORDER`, …): repari cauza. Nu schimbi datele ca să treacă.
 - Nu completezi din memorie și nu scrii în locul altui agent.
 - API-ul nu răspunde: te oprești și spui. Nu există variantă locală.

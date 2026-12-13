@@ -29,6 +29,7 @@ test('eroarea nu conține ieșirea comenzii', () => {
 });
 
 test('o cheie lipsă din secret-manager oprește', () => {
-  assert.throws(() => loadSecrets({}, { exists: () => true, run: () => JSON.stringify({ PREDICT_KEY: 'a' }) }), /FIVE_DOLLAR_APIKEY/);
+  assert.throws(() => loadSecrets({}, { exists: () => true, run: () => JSON.stringify({ FIVE_DOLLAR_APIKEY: 'a' }) }), /PREDICT_KEY/);
+  assert.equal(loadSecrets({}, { exists: () => true, run: () => JSON.stringify({ PREDICT_KEY: 'a' }) }).env.PREDICT_KEY, 'a');
   assert.deepEqual(missingSecrets({ PREDICT_KEY: ' ' }).length, 3);
 });

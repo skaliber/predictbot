@@ -11,7 +11,10 @@
  *   push-scores24|push-fotmob|push-news --external=scores24-<data>.json
  *   push-odds --report=r.json --external=s.json [--manual=odds.json] [--bet365=5dollar.json] [--playerelo=p.json]
  *   push-markets --pipeline=data/pipeline/<data>
- *   push-shortlist --council=council-<data>.json
+ *   push-shortlist --report=r.json --external=s.json --pipeline=data/pipeline/<data>
+ *   compose-slips --detail=d.json --external=s.json --out=slips.json
+ *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
+ *   lineup --external=s.json --slug=S | alert-email --alert=N --check=N --message-id=ID
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result> --file=f.json
  *        [--slug=S] [--round=1] [--slip=N] [--leg=N] [--alert=N]
  *   decide | alerts-due | alert-claim --alert=N | close | abandon --reason="…"
@@ -21,6 +24,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import path from 'node:path';
 import { createBetsClient, BetsError } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
+import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
 const args = Object.fromEntries(rest.filter((s) => s.startsWith('--')).map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
@@ -31,6 +35,10 @@ const json = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const runId = () => args.run ?? (existsSync(ACTIVE) ? json(ACTIVE).run_id : (() => { throw new Error('nicio rulare activă: bets.js open sau --run=N'); })());
 const out = (v) => process.stdout.write(`${JSON.stringify(v, null, 2)}\n`);
 const api = createBetsClient();
+mkdirSync('.bets/tmp', { recursive: true });
+const councilDir = () => `.bets/run-${runId()}/council`;
+const records = () => { const dir = req('pipeline'); return Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json').map((f) => { const r = json(path.join(dir, f)); return [r.slug, r]; })); };
+const candidatesOf = (r) => [...(r.candidates ?? []), ...(r.excluded ?? [])];
 
 /** Trimite pe fiecare meci și raportează toate eșecurile; cod de ieșire 1 dacă e vreunul. */
 async function each(slugs, fn) {
@@ -42,17 +50,28 @@ async function each(slugs, fn) {
   out({ sent, failed });
   if (failed.length) process.exitCode = 1;
 }
-const runSlugs = async () => (await api.status(runId())).matches.filter((m) => m.data_status !== 'ruled_out').map((m) => m.slug);
+const activeSlugs = (s) => s.matches.filter((m) => m.data_status !== 'ruled_out').map((m) => m.slug);
+const runSlugs = async () => activeSlugs(await api.status(runId()));
+/** Doar meciurile cărora le lipsește pasul (server: `missing`). */
+const missing = async (name) => { const s = await api.status(runId()); const want = s.missing?.[name]; return want ? activeSlugs(s).filter((x) => want.includes(x)) : activeSlugs(s); };
 
 const commands = {
   async open() {
     const from = req('from'); const to = req('to');
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     const slugs = typeof args.slugs === 'string' ? args.slugs.split(',') : null;
-    const r = await api.openRun({ idempotency_key: `${from}|${to}|${slugs?.join(',') ?? '*'}`, window_from: from, window_to: to,
-      flow_version: P.SCHEMA_VERSION, code_sha: sha, ...(slugs ? { scope_slugs: slugs } : {}) });
-    mkdirSync('.bets', { recursive: true });
-    writeFileSync(ACTIVE, JSON.stringify({ run_id: r.run_id, opened_at: new Date().toISOString() }));
+    if (existsSync(ACTIVE)) {
+      const a = json(ACTIVE);
+      if (a.window !== `${from}|${to}`) throw new Error(`rularea ${a.run_id} (${a.window}) e încă activă: termin-o, închide-o (close) sau, la cererea utilizatorului, abandon`);
+    }
+    let r;
+    // O rulare abandonată păstrează cheia; fereastra se redeschide cu o generație nouă.
+    for (let gen = 1; gen < 10; gen += 1) {
+      r = await api.openRun({ idempotency_key: `${from}|${to}|${slugs?.join(',') ?? '*'}${gen > 1 ? `#${gen}` : ''}`, window_from: from, window_to: to,
+        flow_version: P.SCHEMA_VERSION, code_sha: sha, ...(slugs ? { scope_slugs: slugs } : {}) });
+      if (!['abandoned', 'closed'].includes(r.status)) break;
+    }
+    writeFileSync(ACTIVE, JSON.stringify({ run_id: r.run_id, window: `${from}|${to}`, opened_at: new Date().toISOString() }));
     out(r);
   },
   status: async () => out(await api.status(runId())),
@@ -63,12 +82,12 @@ const commands = {
   async 'push-engine'() {
     const r = json(req('report'));
     const by = new Map([...(r.candidates ?? []), ...(r.excluded ?? [])].map((c) => [c.slug, c]));
-    await each(await runSlugs(), (s) => api.step(runId(), s, 'engine', by.has(s) ? P.engineStep(by.get(s))
+    await each(await missing('engine'), (s) => api.step(runId(), s, 'engine', by.has(s) ? P.engineStep(by.get(s))
       : { agent_id: 'engine', status: 'failed', schema_version: P.SCHEMA_VERSION, reason: 'meciul nu e în raportul motorului' }));
   },
   async 'push-detail'() {
     const d = json(req('detail')).matches ?? {};
-    await each(await runSlugs(), (s) => api.step(runId(), s, 'detail', P.detailStep(d[s])));
+    await each(await missing('detail'), (s) => api.step(runId(), s, 'detail', P.detailStep(d[s])));
   },
   'push-scores24': () => pushExternal('scores24', P.scores24Step),
   'push-fotmob': () => pushExternal('fotmob', P.fotmobStep),
@@ -81,14 +100,35 @@ const commands = {
     const bet365 = args.bet365 ? json(args.bet365).matches ?? {} : {};
     const pe = args.playerelo ? json(args.playerelo).matches ?? {} : {};
     const at = new Date().toISOString();
-    await each(await runSlugs(), (s) => api.step(runId(), s, 'odds', P.oddsStep({ candidate: by.get(s), external: ext[s], manual: manual[s], bet365: bet365[s] ?? null, playerElo: pe[s] ?? null, at })));
+    await each(await missing('odds'), (s) => api.step(runId(), s, 'odds', P.oddsStep({ candidate: by.get(s), external: ext[s], manual: manual[s], bet365: bet365[s] ?? null, playerElo: pe[s] ?? null, at })));
   },
   async 'push-markets'() {
-    const dir = req('pipeline');
-    const records = new Map(readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json').map((f) => { const r = json(path.join(dir, f)); return [r.slug, r]; }));
-    await each(await runSlugs(), (s) => { if (!records.has(s)) throw new Error('lipsește din pipeline'); return api.markets(runId(), s, P.marketsBody(records.get(s))); });
+    const by = records();
+    await each(await missing('markets'), (s) => { if (!by[s]) throw new Error('lipsește din pipeline'); return api.markets(runId(), s, P.marketsBody(by[s])); });
   },
-  'push-shortlist': async () => out(await api.shortlist(runId(), P.shortlistBody(json(req('council'))))),
+  async 'push-shortlist'() {
+    const dir = councilDir();
+    const rounds = existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith('r2-')).map((f) => json(path.join(dir, f))) : [];
+    if (new Set(rounds.map((r) => r.member)).size < 3) throw new Error(`runda 2 nu are 3 membri în ${dir}`);
+    const rows = Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, P.marketsBody(r).rows]));
+    const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {}, active: await runSlugs() });
+    out({ ...(await api.shortlist(runId(), P.shortlistBody(list))), ...list });
+  },
+  async 'compose-slips'() {
+    const body = composeSlips({ report: await api.report(runId()), details: json(req('detail')).matches ?? {}, externals: json(req('external')).matches ?? {} });
+    writeFileSync(req('out'), JSON.stringify(body, null, 2));
+    out(body);
+  },
+  async step() {
+    const status = req('status');
+    if (!['failed', 'blocked_budget'].includes(status)) throw new Error('--status=failed|blocked_budget (unavailable se trimite din fișier, cu tried[])');
+    out(await api.step(runId(), req('slug'), req('step'), { agent_id: req('step'), status, schema_version: P.SCHEMA_VERSION, reason: req('reason') }));
+  },
+  async lineup() {
+    const fm = (json(req('external')).matches ?? {})[req('slug')]?.fotmob;
+    out(fm?.ok && fm.home?.starters ? P.lineupOf(fm) : null);
+  },
+  'alert-email': async () => out(await api.alertEmail(req('alert'), req('check'), req('message-id'))),
   async post() {
     const body = json(req('file'));
     const posts = {
@@ -104,6 +144,11 @@ const commands = {
     };
     if (!posts[sub]) throw new Error(`post necunoscut: ${sub}`);
     out(await posts[sub]());
+    // Lista scurtă se compune din pozițiile trimise, păstrate local după ce serverul le-a primit.
+    if (sub === 'council') {
+      mkdirSync(councilDir(), { recursive: true });
+      writeFileSync(path.join(councilDir(), `r${req('round')}-${body.member}-${body.slug}.json`), JSON.stringify(body));
+    }
   },
   decide: async () => out(await api.decide(runId())),
   'alerts-due': async () => out(await api.alertsDue()),
@@ -115,7 +160,7 @@ const commands = {
 async function pushExternal(name, build) {
   const file = json(req('external'));
   const at = file.fetched_at ?? new Date().toISOString();
-  await each(await runSlugs(), (s) => api.step(runId(), s, name, build(file.matches?.[s], { at })));
+  await each(await missing(name), (s) => api.step(runId(), s, name, build(file.matches?.[s], { at })));
 }
 
 if (!commands[cmd]) { process.stderr.write(`comandă necunoscută: ${cmd ?? ''}\n`); process.exit(2); }
