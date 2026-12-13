@@ -21,7 +21,9 @@ export function engineStep(c, agentId = 'engine') {
 export function detailStep(d, agentId = 'detail') {
   if (!d || d.error) return step(agentId, 'failed', { reason: d?.error ?? 'meciul lipsește din matchDetail' });
   const src = ['predictcamp', 'scores24'].includes(d.granular_source) ? d.granular_source : 'missing';
-  return step(agentId, 'ok', { payload: { granular_source: src, sheet: d } });
+  // Fișa ajunge în dosarul consiliului și al votanților orbi: fără pick-ul nostru și verdictul pe el.
+  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, ...sheet } = d;
+  return step(agentId, 'ok', { payload: { granular_source: src, sheet } });
 }
 
 const attemptsOf = (tried, at) => (tried ?? []).filter((u) => URL_RE.test(u)).map((url) => ({ url, at }));

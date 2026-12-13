@@ -14,7 +14,7 @@ const res = (status, body) => ({ status, ok: status < 400, headers: { get: () =>
 test('pașii construiți din fișiere respectă schemele', () => {
   const steps = {
     engine: P.engineStep({ slug: 's', tier: 'SAFE', flags: [{ code: 'NO_ODDS', severity: 'note' }], pick: { selection: '1', prob_pct: 71, odds: 1.4 } }),
-    detail: P.detailStep({ granular_source: 'predictcamp_one_sided' }),
+    detail: P.detailStep({ granular_source: 'predictcamp_one_sided', engine_pick: { selection: '1' }, granular_check: {}, own_vs_engine_pick: 1 }),
     scores24: P.scores24Step(ext, { at: AT }),
     fotmob: P.fotmobStep(ext, { at: AT }),
     news: P.newsStep(ext),
@@ -26,6 +26,7 @@ test('pașii construiți din fișiere respectă schemele', () => {
   }
   assert.equal(steps.engine.payload.pick.prob, 0.71);
   assert.equal(steps.detail.payload.granular_source, 'missing');
+  assert.doesNotMatch(JSON.stringify(steps.detail.payload), /engine_pick|granular_check/);
 });
 
 test('nu se completează ce lipsește', () => {
@@ -115,6 +116,7 @@ test('lista scurtă: cota din matrice, filtrele serverului; biletele din decizie
   const { slips } = composeSlips({ report, details: {}, externals });
   assert.deepEqual(slips.map((s) => s.kind), ['value', 'value', 'builder']);
   assert.equal(slips[2].total_odds, 1.61);
+  assert.match(slips[2].legs[0].cautions.at(-1), /expunerea/);
   assert.deepEqual(validate(schema('slips'), { slips }), []);
 });
 
