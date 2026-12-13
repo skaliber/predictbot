@@ -283,7 +283,7 @@ export const ESTIMATED = 'estimată';
 export function withOdds(p) {
   if (p.odds > 1 && p.odds_source !== ESTIMATED) return { odds: p.odds, odds_source: p.odds_source ?? null, odds_estimated: false };
   const prob = Number(p.prob);
-  return prob > 0 && prob <= 1 ? { odds: Math.round(100 / prob) / 100, odds_source: ESTIMATED, odds_estimated: true } : { odds: 0, odds_source: null, odds_estimated: false };
+  return prob > 0 && prob <= 1 ? { odds: Math.max(1.01, Math.round(100 / prob) / 100), odds_source: ESTIMATED, odds_estimated: true } : { odds: 0, odds_source: null, odds_estimated: false };
 }
 
 export function pickClass(sel) {

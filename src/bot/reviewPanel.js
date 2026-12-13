@@ -500,20 +500,23 @@ const isConfirmed = (l) => l.verdict === undefined || l.verdict === null || l.ve
 const confirmedFirst = (a, b) => Number(isConfirmed(b)) - Number(isConfirmed(a)) || b.prob - a.prob || b.odds - a.odds;
 
 const legNote = (l) => {
+  if (l.odds_estimated) return { ...l, ev_pct: null, margin_note: null };
   const legEv = Math.round((l.odds * l.prob - 1) * 1000) / 10;
   return { ...l, ev_pct: legEv, margin_note: legEv < 0 ? `marja casei: EV ${legEv}% pe leg — sigur (${Math.round(l.prob * 100)}%), nu valoare` : null };
 };
 const builderOf = (id, chosen, extra = {}) => {
   const odds = chosen.reduce((o, l) => o * l.odds, 1);
   const prob = chosen.reduce((p, l) => p * l.prob, 1);
-  const ev = Math.round((odds * prob - 1) * 1000) / 10;
+  const est = chosen.some((l) => l.odds_estimated);
+  const ev = est ? null : Math.round((odds * prob - 1) * 1000) / 10;
   return {
     id,
     legs: chosen.map(legNote),
     odds: Math.round(odds * 100) / 100,
     prob: round3(prob),
     ev_pct: ev,
-    margin_note: ev < 0
+    odds_estimated: est,
+    margin_note: ev !== null && ev < 0
       ? `marja casei: EV ${ev}% — pus pentru siguranță (șansă ${Math.round(prob * 100)}%), nu pentru valoare`
       : null,
     ...extra,

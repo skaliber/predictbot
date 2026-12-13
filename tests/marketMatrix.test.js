@@ -120,7 +120,7 @@ test('evaluateRow: sigur ≥ 80% chiar cu EV negativ; fără cotă → fara_cota
   assert.equal(n.min_odds, Math.ceil((1.03 / n.prob_eval) * 100) / 100);
 });
 
-test('evaluateRow: reguli care resping — o sursă, granular de goluri neutilizabil, granular sub 50%, cotă < 1.05, excluderea motorului', () => {
+test('evaluateRow: reguli care resping — o sursă, granular de goluri neutilizabil, granular sub 50%, excluderea motorului', () => {
   const offers = [{ selection: 'Over 4.5', odds: 9, source: 'x', estimated: false }];
   // O singură sursă (totalurile): nu confirmă singură.
   const one = evaluateRow('Over 4.5', { ...ctx, offers });
@@ -135,7 +135,7 @@ test('evaluateRow: reguli care resping — o sursă, granular de goluri neutiliz
   assert.equal(against.verdict, 'respins');
   assert.match(against.reasons.join(), /sub 50%/);
   const tiny = evaluateRow('X2', { ...ctx, offers: [{ selection: 'X2', odds: 1.02, source: 'x', estimated: true }] });
-  assert.match(tiny.reasons.join(), /sub 1.05/);
+  assert.doesNotMatch(tiny.reasons.join(), /sub 1.05/); // cota e informativă (13 dec 2026)
   const ex = evaluateRow('2', { ...ctx, offers: collectOdds(ctx), engineExcluded: { selection: '2', codes: ['NO_ENSEMBLE'] } });
   assert.equal(ex.verdict, 'respins');
   assert.match(ex.reasons.join(), /NO_ENSEMBLE/);
