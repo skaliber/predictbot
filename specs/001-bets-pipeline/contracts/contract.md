@@ -213,3 +213,12 @@ GET /alerts/due
 3. **Motorul:** dacă pasul `engine` are `excluded: true`, selecția egală cu `pick.selection` nu intră pe shortlist.
 4. **Cotele nu se inventează:** un rând de shortlist cu `odds > 0` trebuie să aibă aceeași cotă (±0.01) ca rândul acelei selecții din ultima evaluare `markets` a meciului.
 5. **D12:** al doilea `unpublished_lineup` închide alerta ca `missed` (nu `done`) și trimite emailul, cu motivul „echipele n-au fost publicate". Ownerul trebuie să afle că reverificarea nu s-a făcut.
+
+## Anexă 1.0.3: corecturi din review (au prioritate)
+
+1. `bets_shortlist.unvalidated` se calculează pe server: `true` pentru handicap asiatic, DNB, totaluri pe echipă, cornere și cartonașe, indiferent ce trimite clientul (allowlist-ul de piețe promovate e azi gol).
+2. `GET /runs/{id}/dossier?role=validator` întoarce pe fiecare meci, pe lângă identitate, `ours`: `steps.{detail,scores24,fotmob,news,odds}` cu payload-urile curente. Fără shortlist, consiliu, motor sau voturi.
+3. `POST /alerts/{id}/checks` întoarce `{ "id", "attempt", "shifts", "alert_status" }`.
+4. `GET /runs/{id}/next` întoarce doar sarcini care se pot face acum: `alert_check` doar dacă `due_at ≤ now`; `result` doar dacă meciul e FINISHED, CANCELLED sau POSTPONED; `close` doar dacă închiderea ar reuși. `placed` are `waits_owner: true` și dispare după ultimul start al legurilor rulării.
+5. `unresolved` contează ca rezultat la `close` (meci CANCELLED / POSTPONED sau fără statistică oficială).
+6. `GET /runs/{id}/report` și `/history` nu dau `shortlist[].selection/prob/odds` pentru un meci `validated` cu mai puțin de 3 voturi (confirmă D14).
