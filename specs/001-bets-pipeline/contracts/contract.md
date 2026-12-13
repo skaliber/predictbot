@@ -225,3 +225,14 @@ GET /alerts/due
 
 7. Plafonul de probabilitate al unui rând de shortlist ține cont și de sursele `model` și `own` din ultima evaluare `markets` (±0.01); clientul aplică același plafon.
 8. `next` întoarce `close` doar dacă (a) există cel puțin un leg pus, toate legurile puse au rezultat și alertele sunt închise, sau (b) nu există niciun leg pus și a trecut ultimul start al legurilor din bilete, sau (c) rularea n-are niciun bilet. Cât `placed` (`waits_owner`) e în listă, `close` nu apare.
+
+## Anexă 1.0.4: locurile agenților (au prioritate)
+
+Fiecare agent cu rol își generează singur un secret (32 octeți aleatori, hex) și ocupă un loc cu un nume. Serverul păstrează doar `sha256(secret)`. Secretul merge în headerul `X-Bets-Agent`, pe lângă cheia admin.
+
+1. `POST /runs/{id}/seats` cu `{ "role": "council"|"validator"|"voter", "seat": "c1..c3"|"v1..v3"|"a1..a3", "name": "<1–60 caractere>", "takeover_reason"?: "<text>" }` și headerul. Răspuns `{ "id", "role", "seat", "name" }`. Același secret pe același loc → 200.
+2. Un secret ține un singur loc într-o rulare (`UNIQUE(run_id, agent_hash)`): al doilea → 409 `SEAT_TAKEN`. Loc ocupat de alt secret → 409 `SEAT_TAKEN`, afară de cazul cu `takeover_reason`.
+3. **Preluare** (agent căzut): cu `takeover_reason`, locul trece la noul secret, iar **tot ce trimisese locul** (poziții, validări, voturi) devine `superseded` și nu mai numără. Deținătorul vechi rămâne în istoric, cu motivul. După decizie preluarea e refuzată.
+4. Headerul e obligatoriu și trebuie să fie al locului din cerere la: `POST …/council/{round}` (`member`), `POST …/validations` (`validator`), `POST …/votes` (`voter`) și `GET …/dossier?role=council|validator|voter` (`member` = locul). Fără header, secret necunoscut sau alt loc → 403 `SEAT_MISMATCH`.
+5. Rapoartele și istoricul arată lângă fiecare poziție, validare și vot: `seat`, `name`, `agent_hash` (primele 12 caractere). Tabela `bets_seats(id, run_id, role, seat, name, agent_hash, claimed_at, superseded_at, takeover_reason)`; `UNIQUE(run_id, role, seat) WHERE superseded_at IS NULL`; rândurile de poziții, validări și voturi au `seat_id`.
+6. `GET /runs/{id}/council?round=2` întoarce `{ "positions": [{ "member", "slug", "picks": [...] }] }`, doar când toți cei 3 membri au trimis runda pe fiecare meci cu date; altfel 409 `SEALED`. Clientul compune lista scurtă din el și **nu mai păstrează copii locale** ale pozițiilor.
