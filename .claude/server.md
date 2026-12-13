@@ -87,6 +87,13 @@ ssh -i ~/.ssh/new_contabo root@62.171.157.32 'cd /var/www/predictbot && node src
 
 ## Secrete
 
+**Cheile de comunicare** (`PREDICT_KEY`, `FIVE_DOLLAR_APIKEY`, `PLAYERELO_API_KEY`)
+stau în secret-manager, proiect `predictbot/prd` (același serviciu ca PredictCamp,
+proiect separat). Token de citire: `/etc/predictbot/secret-manager/predictbot-prd.token`
+(0600 root); clientul: `sm-client.js` în același director. De pe local:
+`node scripts/withSecrets.js <comandă>`. Schimbare de valoare, pe server, cu
+valoarea pe stdin: `docker exec -i secret-manager sm secret set predictbot prd NUME`.
+
 `PREDICTCAMP_API_KEY` (sau `PREDICT_KEY`, numele canonic — `resolveApiKey` le citește pe amândouă) trăiește **doar** în `/var/www/predictbot/.env` (chmod 600).
 Nu se commit-ează niciodată — `.env` e în `.gitignore`. Dacă o cheie ajunge
 într-un commit, în chat sau într-un log, se revocă și se regenerează din

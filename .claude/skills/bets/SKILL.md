@@ -85,7 +85,16 @@ Fără nicio valoare, toate cererile dau `401 INVALID_API_KEY` — nu e o eroare
 **Local, pe Mac (OpenCode):** `set -a; source ~/.local/secrets/.env; set +a`,
 apoi comenzile direct — numele din fișier sunt cele canonice de mai sus.
 
-Dacă nu există nicio cheie PredictCamp, **nu** încerca SSH pe server
+**Local (Claude Code, nu cloud): cheile stau pe server**, în secret-manager
+(`predictbot/prd`). Pune `node scripts/withSecrets.js` în fața comenzii care
+cheamă un API: ia cheile lipsă prin SSH și le dă doar procesului copil. Nu le
+afișa, nu le scrie pe disc și nu le pune pe linia de comandă.
+
+```bash
+node scripts/withSecrets.js node scripts/betslips.js --hours=48 --hours-min=0 --markets=all > "$TMP/report.json"
+```
+
+**Doar în cloud** (fără SSH): dacă nu există nicio cheie PredictCamp, **nu** încerca SSH pe server
 (`62.171.157.32`) ca s-o iei din `/var/www/predictbot/.env` — sandbox-ul cloud
 n-are cheia SSH `new_contabo`. Cere-i utilizatorului cheia sau rezultatul
 rulării locale.

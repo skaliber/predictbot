@@ -433,6 +433,6 @@ npm run serve                                      # HTTP API pe PORT (3081)
    **3081**, cu procese PM2 proprii (`predictbot-api`, `predictbot-crawler`).
    Nu atinge DosarJust, SEAP, pretbox sau PredictCamp. Detalii de conectare,
    harta porturilor și pașii de deploy: **[.claude/server.md](.claude/server.md)**.
-5. **Secretele nu se commit-ează.** Cheia PredictCamp (`PREDICT_KEY` / `PREDICTCAMP_API_KEY`) trăiește doar în
+5. **Secretele nu se commit-ează.** Pe local cheile se iau de pe server: `node scripts/withSecrets.js <comandă>` (secret-manager `predictbot/prd`, vezi `.claude/server.md`). Cheia PredictCamp (`PREDICT_KEY` / `PREDICTCAMP_API_KEY`) trăiește doar în
    `/var/www/predictbot/.env` (chmod 600) și în `.env`-ul local.
 6. Commit: `tip(modul): descriere` — ex. `feat(models): adaugă Glicko-2`.
