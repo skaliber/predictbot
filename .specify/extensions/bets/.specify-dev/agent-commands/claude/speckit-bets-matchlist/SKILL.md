@@ -19,12 +19,12 @@ Fără precondiții de server.
 
 ## Ce faci
 
-Deschide rularea pe fereastra cerută de utilizator (ISO, cu fus). Lista o face serverul. `--slugs` doar dacă utilizatorul a dat el meciurile.
+Deschide rularea pe fereastra cerută de utilizator (ISO, cu fus). Dacă n-a cerut un interval: rulezi `open` fără `--from`/`--to` (următoarele 48 de ore) și îi spui asta. Lista o face serverul. `--slugs` doar dacă utilizatorul a dat el meciurile.
 
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js open --from=<ISO> --to=<ISO>
+node scripts/withSecrets.js node scripts/bets.js open [--from=<ISO> --to=<ISO>]
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

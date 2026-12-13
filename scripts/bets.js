@@ -3,7 +3,7 @@
  * CLI-ul slice-urilor /speckit-bets-*. Cheia vine din mediu: rulează prin
  * `node scripts/withSecrets.js node scripts/bets.js …`.
  *
- *   open --from=<ISO> --to=<ISO> [--slugs=a,b]     deschide rularea (serverul face lista)
+ *   open [--from=<ISO> --to=<ISO>] [--slugs=a,b]   deschide rularea; implicit următoarele 48 h
  *   status | next | report | history --slug=S      citiri (rularea activă sau --run=N)
  *   seat --role=council|validator|voter --seat=c1|v1|a1 --name="…" [--takeover-reason="…"]
  *        agentul își generează secretul și ocupă locul; îl dă apoi în --agent=
@@ -93,7 +93,9 @@ const commands = {
       open_tasks: now.current.tasks.filter((t) => !t.done).length, tasks: now.current.tasks.length });
   },
   async open() {
-    const from = req('from'); const to = req('to');
+    // Fără interval cerut: următoarele 48 de ore (ca /bets).
+    const from = typeof args.from === 'string' ? args.from : new Date().toISOString();
+    const to = typeof args.to === 'string' ? args.to : new Date(Date.parse(from) + 48 * 3600e3).toISOString();
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     const slugs = typeof args.slugs === 'string' ? args.slugs.split(',') : null;
     if (existsSync(ACTIVE)) {
