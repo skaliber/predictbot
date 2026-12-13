@@ -1,0 +1,22 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/step-detail.json",
+ "type": "object",
+ "required": [
+  "granular_source",
+  "sheet"
+ ],
+ "properties": {
+  "granular_source": {
+   "enum": [
+    "predictcamp",
+    "scores24",
+    "missing"
+   ]
+  },
+  "sheet": {
+   "type": "object"
+  }
+ },
+ "additionalProperties": true
+}

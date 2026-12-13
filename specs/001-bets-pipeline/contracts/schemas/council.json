@@ -1,0 +1,105 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/council.json",
+ "type": "object",
+ "required": [
+  "member",
+  "slug",
+  "rationale",
+  "picks"
+ ],
+ "properties": {
+  "member": {
+   "enum": [
+    "c1",
+    "c2",
+    "c3"
+   ]
+  },
+  "slug": {
+   "type": "string",
+   "minLength": 1
+  },
+  "rationale": {
+   "type": "string",
+   "minLength": 1
+  },
+  "picks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "selection",
+     "prob",
+     "argument"
+    ],
+    "properties": {
+     "selection": {
+      "type": "string",
+      "minLength": 1
+     },
+     "prob": {
+      "type": "number",
+      "minimum": 0.75,
+      "maximum": 1
+     },
+     "argument": {
+      "type": "string",
+      "minLength": 1
+     },
+     "action": {
+      "enum": [
+       "keep",
+       "change",
+       "add"
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "maxItems": 2
+  },
+  "dropped": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "selection",
+     "reason"
+    ],
+    "properties": {
+     "selection": {
+      "type": "string",
+      "minLength": 1
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "no_pick_reason": {
+   "type": "string",
+   "minLength": 1
+  }
+ },
+ "additionalProperties": false,
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "picks": {
+      "maxItems": 0
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "no_pick_reason"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,130 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/shortlist.json",
+ "type": "object",
+ "required": [
+  "rows",
+  "excluded"
+ ],
+ "properties": {
+  "rows": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "slug",
+     "selection",
+     "rank",
+     "is_reserve",
+     "prob",
+     "council_prob",
+     "model_probs",
+     "odds"
+    ],
+    "properties": {
+     "slug": {
+      "type": "string",
+      "minLength": 1
+     },
+     "selection": {
+      "type": "string",
+      "minLength": 1
+     },
+     "rank": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "is_reserve": {
+      "type": "boolean"
+     },
+     "prob": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "council_prob": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "model_probs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "source",
+        "prob"
+       ],
+       "properties": {
+        "source": {
+         "type": "string",
+         "minLength": 1
+        },
+        "prob": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "odds": {
+      "type": "number",
+      "anyOf": [
+       {
+        "const": 0
+       },
+       {
+        "exclusiveMinimum": 1
+       }
+      ]
+     },
+     "odds_source": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "unvalidated": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false
+   },
+   "maxItems": 8
+  },
+  "excluded": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "slug",
+     "selection",
+     "reason"
+    ],
+    "properties": {
+     "slug": {
+      "type": "string",
+      "minLength": 1
+     },
+     "selection": {
+      "type": "string",
+      "minLength": 1
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ "additionalProperties": false
+}

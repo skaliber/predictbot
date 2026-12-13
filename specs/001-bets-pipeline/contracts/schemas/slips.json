@@ -1,0 +1,117 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/slips.json",
+ "type": "object",
+ "required": [
+  "slips"
+ ],
+ "properties": {
+  "slips": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "kind",
+     "total_odds",
+     "prob",
+     "legs"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "value",
+       "builder"
+      ]
+     },
+     "total_odds": {
+      "type": "number",
+      "anyOf": [
+       {
+        "const": 0
+       },
+       {
+        "exclusiveMinimum": 1
+       }
+      ]
+     },
+     "prob": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "stake": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "legs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "slug",
+        "selection",
+        "odds",
+        "prob",
+        "reasons"
+       ],
+       "properties": {
+        "slug": {
+         "type": "string",
+         "minLength": 1
+        },
+        "selection": {
+         "type": "string",
+         "minLength": 1
+        },
+        "odds": {
+         "type": "number",
+         "anyOf": [
+          {
+           "const": 0
+          },
+          {
+           "exclusiveMinimum": 1
+          }
+         ]
+        },
+        "prob": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "reasons": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1
+         },
+         "minItems": 1,
+         "maxItems": 10
+        },
+        "cautions": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1
+         }
+        }
+       },
+       "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 3
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ "additionalProperties": false
+}

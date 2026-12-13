@@ -1,0 +1,95 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/step-engine.json",
+ "type": "object",
+ "required": [
+  "tier",
+  "excluded",
+  "flags"
+ ],
+ "properties": {
+  "tier": {
+   "anyOf": [
+    {
+     "type": "string",
+     "minLength": 1
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "excluded": {
+   "type": "boolean"
+  },
+  "pick": {
+   "anyOf": [
+    {
+     "type": "object",
+     "required": [
+      "selection",
+      "prob"
+     ],
+     "properties": {
+      "selection": {
+       "type": "string",
+       "minLength": 1
+      },
+      "prob": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "odds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "anyOf": [
+          {
+           "const": 0
+          },
+          {
+           "exclusiveMinimum": 1
+          }
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "additionalProperties": true
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "flags": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "code",
+     "severity"
+    ],
+    "properties": {
+     "code": {
+      "type": "string",
+      "minLength": 1
+     },
+     "severity": {
+      "enum": [
+       "exclude",
+       "downgrade",
+       "note"
+      ]
+     }
+    },
+    "additionalProperties": true
+   }
+  }
+ },
+ "additionalProperties": true
+}

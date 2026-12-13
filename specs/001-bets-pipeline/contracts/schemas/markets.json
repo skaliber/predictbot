@@ -1,0 +1,102 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/markets.json",
+ "type": "object",
+ "required": [
+  "agent_id",
+  "rows"
+ ],
+ "properties": {
+  "agent_id": {
+   "type": "string",
+   "minLength": 1
+  },
+  "rows": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "selection",
+     "prob_by_source",
+     "prob_eval",
+     "odds",
+     "verdict",
+     "reason"
+    ],
+    "properties": {
+     "selection": {
+      "type": "string",
+      "minLength": 1
+     },
+     "prob_by_source": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      }
+     },
+     "prob_eval": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "odds": {
+      "type": "number",
+      "anyOf": [
+       {
+        "const": 0
+       },
+       {
+        "exclusiveMinimum": 1
+       }
+      ]
+     },
+     "odds_source": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ev": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "verdict": {
+      "enum": [
+       "candidat_valoare",
+       "candidat_sigur",
+       "fara_cota",
+       "respins",
+       "neevaluat"
+      ]
+     },
+     "reason": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   },
+   "minItems": 1
+  }
+ },
+ "additionalProperties": false
+}

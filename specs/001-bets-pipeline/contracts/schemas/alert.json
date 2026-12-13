@@ -1,0 +1,137 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/alert.json",
+ "type": "object",
+ "required": [
+  "slip_id",
+  "leg_no",
+  "baseline"
+ ],
+ "properties": {
+  "slip_id": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "leg_no": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "baseline": {
+   "type": "object",
+   "required": [
+    "lineup",
+    "odds",
+    "status"
+   ],
+   "properties": {
+    "lineup": {
+     "anyOf": [
+      {
+       "type": "object",
+       "required": [
+        "lineup_type",
+        "home",
+        "away"
+       ],
+       "properties": {
+        "lineup_type": {
+         "enum": [
+          "last_xi",
+          "predicted",
+          "confirmed",
+          "unknown"
+         ]
+        },
+        "home": {
+         "type": "object",
+         "required": [
+          "starters"
+         ],
+         "properties": {
+          "formation": {
+           "anyOf": [
+            {
+             "type": "string",
+             "minLength": 1
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "starters": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "minLength": 1
+           }
+          }
+         },
+         "additionalProperties": true
+        },
+        "away": {
+         "type": "object",
+         "required": [
+          "starters"
+         ],
+         "properties": {
+          "formation": {
+           "anyOf": [
+            {
+             "type": "string",
+             "minLength": 1
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "starters": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "minLength": 1
+           }
+          }
+         },
+         "additionalProperties": true
+        }
+       },
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "odds": {
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": {
+        "type": "number",
+        "anyOf": [
+         {
+          "const": 0
+         },
+         {
+          "exclusiveMinimum": 1
+         }
+        ]
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "status": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "additionalProperties": false
+}

@@ -1,0 +1,142 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/step.json",
+ "type": "object",
+ "required": [
+  "agent_id",
+  "status",
+  "schema_version"
+ ],
+ "properties": {
+  "agent_id": {
+   "type": "string",
+   "minLength": 1
+  },
+  "status": {
+   "enum": [
+    "ok",
+    "unavailable",
+    "blocked_budget",
+    "failed"
+   ]
+  },
+  "schema_version": {
+   "type": "string",
+   "minLength": 1
+  },
+  "payload": {
+   "type": "object"
+  },
+  "reason": {
+   "type": "string",
+   "minLength": 1
+  },
+  "attempts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "url",
+     "at"
+    ],
+    "properties": {
+     "url": {
+      "type": "string",
+      "pattern": "^https?://"
+     },
+     "http_status": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "note": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "additionalProperties": false
+   },
+   "minItems": 1
+  },
+  "sources": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "url",
+     "at"
+    ],
+    "properties": {
+     "url": {
+      "type": "string",
+      "pattern": "^https?://"
+     },
+     "http_status": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "note": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ "additionalProperties": false,
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "status": {
+      "const": "ok"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "payload"
+    ]
+   },
+   "else": {
+    "required": [
+     "reason"
+    ]
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "status": {
+      "const": "unavailable"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "attempts"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,80 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/step-odds.json",
+ "type": "object",
+ "required": [
+  "offers"
+ ],
+ "properties": {
+  "offers": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "bookmaker",
+     "selection",
+     "odds",
+     "at"
+    ],
+    "properties": {
+     "bookmaker": {
+      "type": "string",
+      "minLength": 1
+     },
+     "selection": {
+      "type": "string",
+      "minLength": 1
+     },
+     "odds": {
+      "type": "number",
+      "anyOf": [
+       {
+        "const": 0
+       },
+       {
+        "exclusiveMinimum": 1
+       }
+      ]
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^https?://"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "bet365": {
+   "anyOf": [
+    {
+     "type": "object"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "playerelo": {
+   "anyOf": [
+    {
+     "type": "object"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  }
+ },
+ "additionalProperties": false
+}

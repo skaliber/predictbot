@@ -1,0 +1,46 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/vote.json",
+ "type": "object",
+ "required": [
+  "voter",
+  "dossier_sha256",
+  "probs",
+  "picks",
+  "rationale"
+ ],
+ "properties": {
+  "voter": {
+   "enum": [
+    "a1",
+    "a2",
+    "a3"
+   ]
+  },
+  "dossier_sha256": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "probs": {
+   "type": "object",
+   "minProperties": 1,
+   "additionalProperties": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 1
+   }
+  },
+  "picks": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1
+   }
+  },
+  "rationale": {
+   "type": "string",
+   "minLength": 1
+  }
+ },
+ "additionalProperties": false
+}

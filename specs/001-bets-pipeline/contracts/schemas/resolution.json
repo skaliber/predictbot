@@ -1,0 +1,32 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/resolution.json",
+ "type": "object",
+ "required": [
+  "field",
+  "found",
+  "resolved_value",
+  "source_url"
+ ],
+ "properties": {
+  "field": {
+   "type": "string",
+   "minLength": 1
+  },
+  "found": {},
+  "resolved_value": {
+   "not": {
+    "type": "null"
+   }
+  },
+  "source_url": {
+   "type": "string",
+   "pattern": "^https?://"
+  },
+  "note": {
+   "type": "string",
+   "minLength": 1
+  }
+ },
+ "additionalProperties": false
+}

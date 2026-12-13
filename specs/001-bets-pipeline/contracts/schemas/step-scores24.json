@@ -1,0 +1,67 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/step-scores24.json",
+ "type": "object",
+ "required": [
+  "url",
+  "match_date",
+  "raw"
+ ],
+ "properties": {
+  "url": {
+   "type": "string",
+   "pattern": "^https?://"
+  },
+  "match_date": {
+   "type": "string",
+   "format": "date"
+  },
+  "odds_1x2": {
+   "anyOf": [
+    {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "anyOf": [
+       {
+        "const": 0
+       },
+       {
+        "exclusiveMinimum": 1
+       }
+      ]
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "picks": {
+   "type": "array",
+   "items": {
+    "type": "object"
+   }
+  },
+  "editor_pick": {
+   "anyOf": [
+    {
+     "type": "object"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "news": {
+   "type": "array",
+   "items": {}
+  },
+  "raw": {
+   "type": "object"
+  }
+ },
+ "additionalProperties": true
+}

@@ -1,0 +1,73 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/validation.json",
+ "type": "object",
+ "required": [
+  "validator",
+  "sources_checked",
+  "data_checks"
+ ],
+ "properties": {
+  "validator": {
+   "enum": [
+    "v1",
+    "v2",
+    "v3"
+   ]
+  },
+  "sources_checked": {
+   "type": "array",
+   "items": {
+    "enum": [
+     "predictcamp_match",
+     "predictcamp_models",
+     "predictcamp_context",
+     "predictcamp_granular",
+     "predictcamp_corner_card_trends",
+     "predictcamp_team_stats",
+     "scores24",
+     "fotmob",
+     "news"
+    ]
+   },
+   "uniqueItems": true
+  },
+  "data_checks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "field",
+     "ours",
+     "found",
+     "source",
+     "severity"
+    ],
+    "properties": {
+     "field": {
+      "type": "string",
+      "minLength": 1
+     },
+     "ours": {},
+     "found": {},
+     "source": {
+      "type": "string",
+      "minLength": 1
+     },
+     "source_url": {
+      "type": "string",
+      "pattern": "^https?://"
+     },
+     "severity": {
+      "enum": [
+       "blocking",
+       "minor"
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ "additionalProperties": false
+}

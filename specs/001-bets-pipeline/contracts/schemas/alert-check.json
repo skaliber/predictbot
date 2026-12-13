@@ -1,0 +1,190 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/alert-check.json",
+ "type": "object",
+ "required": [
+  "agent_id",
+  "observed",
+  "verdict",
+  "rationale"
+ ],
+ "properties": {
+  "agent_id": {
+   "type": "string",
+   "minLength": 1
+  },
+  "verdict": {
+   "enum": [
+    "still_valid",
+    "warning",
+    "invalid",
+    "unpublished_lineup"
+   ]
+  },
+  "rationale": {
+   "type": "string",
+   "minLength": 1
+  },
+  "email_message_id": {
+   "type": "string",
+   "minLength": 1
+  },
+  "observed": {
+   "type": "object",
+   "required": [
+    "lineup",
+    "odds",
+    "status",
+    "sources"
+   ],
+   "properties": {
+    "lineup": {
+     "anyOf": [
+      {
+       "type": "object",
+       "required": [
+        "lineup_type",
+        "home",
+        "away"
+       ],
+       "properties": {
+        "lineup_type": {
+         "enum": [
+          "last_xi",
+          "predicted",
+          "confirmed",
+          "unknown"
+         ]
+        },
+        "home": {
+         "type": "object",
+         "required": [
+          "starters"
+         ],
+         "properties": {
+          "formation": {
+           "anyOf": [
+            {
+             "type": "string",
+             "minLength": 1
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "starters": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "minLength": 1
+           }
+          }
+         },
+         "additionalProperties": true
+        },
+        "away": {
+         "type": "object",
+         "required": [
+          "starters"
+         ],
+         "properties": {
+          "formation": {
+           "anyOf": [
+            {
+             "type": "string",
+             "minLength": 1
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "starters": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "minLength": 1
+           }
+          }
+         },
+         "additionalProperties": true
+        }
+       },
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "odds": {
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": {
+        "type": "number",
+        "anyOf": [
+         {
+          "const": 0
+         },
+         {
+          "exclusiveMinimum": 1
+         }
+        ]
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "status": {
+     "type": "string",
+     "minLength": 1
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "url",
+       "at"
+      ],
+      "properties": {
+       "url": {
+        "type": "string",
+        "pattern": "^https?://"
+       },
+       "http_status": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "at": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "note": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "additionalProperties": false
+     },
+     "minItems": 1
+    },
+    "raw": {
+     "type": "object"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "additionalProperties": false
+}

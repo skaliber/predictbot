@@ -1,0 +1,114 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/step-fotmob.json",
+ "type": "object",
+ "required": [
+  "url",
+  "kickoff_utc",
+  "home_name",
+  "away_name",
+  "lineup",
+  "raw"
+ ],
+ "properties": {
+  "url": {
+   "type": "string",
+   "pattern": "^https?://"
+  },
+  "kickoff_utc": {
+   "type": "string",
+   "format": "date-time"
+  },
+  "home_name": {
+   "type": "string",
+   "minLength": 1
+  },
+  "away_name": {
+   "type": "string",
+   "minLength": 1
+  },
+  "lineup": {
+   "type": "object",
+   "required": [
+    "lineup_type",
+    "home",
+    "away"
+   ],
+   "properties": {
+    "lineup_type": {
+     "enum": [
+      "last_xi",
+      "predicted",
+      "confirmed",
+      "unknown"
+     ]
+    },
+    "home": {
+     "type": "object",
+     "required": [
+      "starters"
+     ],
+     "properties": {
+      "formation": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "starters": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
+     "additionalProperties": true
+    },
+    "away": {
+     "type": "object",
+     "required": [
+      "starters"
+     ],
+     "properties": {
+      "formation": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "starters": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
+     "additionalProperties": true
+    }
+   },
+   "additionalProperties": true
+  },
+  "unavailable": {
+   "type": "array",
+   "items": {
+    "type": "object"
+   }
+  },
+  "raw": {
+   "type": "object"
+  }
+ },
+ "additionalProperties": true
+}

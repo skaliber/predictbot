@@ -1,0 +1,281 @@
+{
+ "slugs": [
+  "ok",
+  "incomplete",
+  "disputed",
+  "stale"
+ ],
+ "validators": [
+  {
+   "validator": "v1",
+   "matches": [
+    {
+     "slug": "ok",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": []
+    },
+    {
+     "slug": "incomplete",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": []
+    },
+    {
+     "slug": "disputed",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": [
+      {
+       "field": "absences_home",
+       "ours": "apt",
+       "found": "out",
+       "source": "fotmob",
+       "severity": "blocking"
+      }
+     ]
+    },
+    {
+     "slug": "stale",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": [
+      {
+       "field": "absences_home",
+       "ours": "apt",
+       "found": "out",
+       "source": "fotmob",
+       "severity": "blocking"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "validator": "v2",
+   "matches": [
+    {
+     "slug": "ok",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": []
+    },
+    {
+     "slug": "incomplete",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": []
+    },
+    {
+     "slug": "disputed",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": []
+    },
+    {
+     "slug": "stale",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": []
+    }
+   ]
+  },
+  {
+   "validator": "v3",
+   "matches": [
+    {
+     "slug": "ok",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": []
+    },
+    {
+     "slug": "incomplete",
+     "sources_checked": [
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": []
+    },
+    {
+     "slug": "disputed",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": []
+    },
+    {
+     "slug": "stale",
+     "sources_checked": [
+      "predictcamp_match",
+      "predictcamp_models",
+      "predictcamp_context",
+      "predictcamp_granular",
+      "predictcamp_corner_card_trends",
+      "predictcamp_team_stats",
+      "scores24",
+      "fotmob",
+      "news"
+     ],
+     "data_checks": []
+    }
+   ]
+  }
+ ],
+ "resolutions": [
+  {
+   "slug": "stale",
+   "field": "absences_home",
+   "found": "out",
+   "resolved_value": "out",
+   "source": "club"
+  }
+ ],
+ "expected": {
+  "ok": {
+   "status": "validated",
+   "reason": "3/3 validatori, toate sursele",
+   "checks": [],
+   "resolutions": []
+  },
+  "incomplete": {
+   "status": "incomplete",
+   "reason": "v3 fără predictcamp_match — se reia validarea",
+   "checks": [],
+   "resolutions": []
+  },
+  "disputed": {
+   "status": "disputed",
+   "reason": "absences_home: noi apt, v1 out (fotmob) — se lămurește din sursa primară",
+   "checks": [
+    {
+     "validator": "v1",
+     "field": "absences_home",
+     "ours": "apt",
+     "found": "out",
+     "source": "fotmob",
+     "severity": "blocking"
+    }
+   ],
+   "resolutions": []
+  },
+  "stale": {
+   "status": "stale_pick",
+   "reason": "absences_home: noi aveam apt, corect e out (club) — recalculează pick-ul, rescrie picks-<data>.json și marchează rezolvarea cu picks_updated: true",
+   "checks": [
+    {
+     "validator": "v1",
+     "field": "absences_home",
+     "ours": "apt",
+     "found": "out",
+     "source": "fotmob",
+     "severity": "blocking"
+    }
+   ],
+   "resolutions": [
+    {
+     "slug": "stale",
+     "field": "absences_home",
+     "found": "out",
+     "resolved_value": "out",
+     "source": "club"
+    }
+   ]
+  }
+ }
+}

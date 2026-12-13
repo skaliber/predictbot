@@ -1,0 +1,50 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "bets/placed.json",
+ "type": "object",
+ "required": [
+  "stake",
+  "currency",
+  "legs"
+ ],
+ "properties": {
+  "stake": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "currency": {
+   "type": "string",
+   "minLength": 1
+  },
+  "legs": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "leg_no",
+     "placed_odds"
+    ],
+    "properties": {
+     "leg_no": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "placed_odds": {
+      "type": "number",
+      "anyOf": [
+       {
+        "const": 0
+       },
+       {
+        "exclusiveMinimum": 1
+       }
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "minItems": 1
+  }
+ },
+ "additionalProperties": false
+}
