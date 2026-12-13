@@ -7,7 +7,9 @@
   "dossier_sha256",
   "probs",
   "picks",
-  "rationale"
+  "rationale",
+  "evidence",
+  "reasons"
  ],
  "properties": {
   "voter": {
@@ -40,6 +42,92 @@
   "rationale": {
    "type": "string",
    "minLength": 1
+  },
+  "evidence": {
+   "type": "array",
+   "minItems": 3,
+   "uniqueItems": true,
+   "items": {
+    "type": "object",
+    "required": [
+     "path",
+     "value"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "type": "string",
+      "minLength": 1
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "reasons": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "selection",
+     "argument",
+     "evidence"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "selection": {
+      "type": "string",
+      "minLength": 1
+     },
+     "argument": {
+      "type": "string",
+      "minLength": 1
+     },
+     "evidence": {
+      "type": "array",
+      "minItems": 3,
+      "uniqueItems": true,
+      "items": {
+       "type": "object",
+       "required": [
+        "path",
+        "value"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "path": {
+         "type": "string",
+         "minLength": 1
+        },
+        "value": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "number"
+          },
+          {
+           "type": "boolean"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "additionalProperties": false

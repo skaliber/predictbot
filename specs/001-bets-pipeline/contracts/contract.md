@@ -239,3 +239,25 @@ Fiecare agent cu rol își generează singur un secret (32 octeți aleatori, hex
 7. `GET /runs/{id}/council?round=2` răspunde 409 `SEALED` dacă există deja o listă scurtă curentă, afară de cazul în care un meci de pe ea e `stale_pick` sau fiecare meci de pe ea are 3 voturi. `GET /runs/{id}/history` și `/report` nu dau pozițiile consiliului pentru un meci de pe lista curentă cu mai puțin de 3 voturi.
 9. Dosarele `council` și `voter` nu conțin, la nicio adâncime din pașii de date, cheile `engine_pick`, `own_vs_engine_pick`, `granular_check` (pick-ul nostru). `decide` fără listă scurtă curentă → 409 `GATE_INCOMPLETE`.
 8. `GET /runs/{id}/report` întoarce `takeovers: [{ "role", "seat", "name", "reason" }]` (gol dacă n-a fost niciuna).
+
+## Anexă 1.0.5: dovezi exacte, versiuni și runde (au prioritate)
+
+### Dovezi (nimic inventat)
+`evidence[]` = `{ "path": "<cale>", "value": <string|number|boolean> }`. Calea e cu puncte și indecși numerici (`detail.sheet.form.home.0`), relativă la `steps` al meciului **din dosarul rolului** (după filtrare).
+1. `council`: fiecare `picks[]` are `evidence` cu minimum 3 intrări distincte.
+2. `vote`: `evidence` cu minimum 3 intrări (și când `picks` e gol) și `reasons[]` = `{ selection, argument, evidence (≥3) }`, câte una pentru **fiecare** selecție din `picks`.
+3. Serverul rezolvă fiecare cale în dosarul curent și compară: numere ±0.001, restul identic. Cale inexistentă, valoare diferită, valoare ne-scalară, selecție fără motiv → 422 `SCHEMA_INVALID`, cu căile greșite în `details`.
+4. Dovezile se salvează cu poziția / votul (JSONB) și apar în istoric și raport.
+
+### Versiuni și runde (doar inserare)
+5. Fiecare retrimitere cu alt conținut a aceluiași loc pe același meci e o **versiune** nouă (`version` 1, 2, …); cele vechi rămân, cu `superseded: true`.
+6. Rundele consiliului sunt `1..5`. Runda `n` cere runda `n−1` de la toți 3 pe toate meciurile cu date; minimum 2 runde. Lista scurtă folosește **ultima rundă completă**. `GET /runs/{id}/council` fără `round` întoarce ultima rundă completă (`{ "round": n, "positions": [...] }`).
+7. `GET /runs/{id}/history?match=<slug>` (și `report.matches[]`, cu aceeași sigilare):
+```jsonc
+{ "slug":"…",
+  "rounds":[ { "round":1, "positions":[ {"member":"c1","name":"…","agent_hash":"…","version":1,"superseded":false,"picks":[…],"rationale":"…","created_at":"…"} ] } ],
+  "votes":[ { "version":1, "ballots":[ {"voter":"a1","name":"…","agent_hash":"…","probs":{…},"picks":[…],"reasons":[…],"evidence":[…],"rationale":"…","dossier_sha256":"…","shortlist_attempt":1,"superseded":false,"created_at":"…"} ] } ],
+  "validations":[ { "version":1, "records":[ … ] } ],
+  "markets":[ { "version":1, "rows":[ … ] } ], "shortlists":[ { "version":1, "rows":[ … ] } ], "decisions":[ { "version":1, "rows":[ … ] } ] }
+```
+`rounds`, `votes` și celelalte sunt mereu array-uri, chiar cu un singur element sau goale.
