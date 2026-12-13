@@ -32,7 +32,7 @@ Răspunde fiecărui argument contrar din runda 1 cu o cifră din dosar; altfel s
 ## Forma cererii
 
 ```jsonc
-{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5/…","value":0},{"path":"/…","value":"…"}]}],"dropped":[{"selection":"1X","reason":"…"}]}
+{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5","value":0},{"path":"/…","value":"…"}]}],"dropped":[{"selection":"1X","reason":"…"}]}
 ```
 
 ## Trimite

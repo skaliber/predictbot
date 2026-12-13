@@ -264,7 +264,10 @@ export function createFakeServer(fixtures) {
       if (held) {
         if (r.slips?.some((s) => s.placed)) no(409, 'STEP_OUT_OF_ORDER', 'bilet deja pus');
         held.superseded = true;
-        for (const x of [...r.council, ...r.validations, ...r.votes]) if (x.seatId === held.id) x.superseded = true;
+        // 1.0.5 §10: voturile deja dezvăluite (3 pe lista curentă) rămân și numără.
+        const revealed = new Set(r.votes.map((x) => x.slug).filter((s) => r.shortlist && votesOf(r, s).length >= 3));
+        for (const x of [...r.council, ...r.validations]) if (x.seatId === held.id) x.superseded = true;
+        for (const x of r.votes) if (x.seatId === held.id && !revealed.has(x.slug)) x.superseded = true;
         if (body.role === 'council' && r.shortlist) r.shortlist = null;
         r.decisions = null;
       }

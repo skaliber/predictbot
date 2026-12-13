@@ -243,7 +243,7 @@ Fiecare agent cu rol își generează singur un secret (32 octeți aleatori, hex
 ## Anexă 1.0.5: dovezi exacte, versiuni și runde (au prioritate)
 
 ### Dovezi (nimic inventat)
-`evidence[]` = `{ "path": "<cale>", "value": <string|number|boolean> }`. Calea e un **JSON Pointer (RFC 6901)**, relativ la `steps` al meciului din dosarul rolului (după filtrare); `/<pas>` este payload-ul pasului (ex. `/detail/sheet/totals_goals/lines/2.5/over`).
+`evidence[]` = `{ "path": "<cale>", "value": <string|number|boolean> }`. Calea e un **JSON Pointer (RFC 6901)**, relativ la `steps` al meciului din dosarul rolului (după filtrare); `/<pas>` este payload-ul pasului (ex. `/detail/sheet/totals_goals/lines/2.5`).
 1. `council`: fiecare `picks[]` are `evidence` cu minimum 3 intrări distincte.
 2. `vote`: `evidence` cu minimum 3 intrări (și când `picks` e gol) și `reasons[]` = `{ selection, argument, evidence (≥3) }`, câte una pentru **fiecare** selecție din `picks`.
 3. Serverul rezolvă fiecare cale în dosarul curent și compară: numere ±0.001, restul identic. Cale inexistentă, valoare diferită, valoare ne-scalară, selecție fără motiv → 422 `SCHEMA_INVALID`, cu căile greșite în `details`.
@@ -263,4 +263,4 @@ Fiecare agent cu rol își generează singur un secret (32 octeți aleatori, hex
 `rounds`, `votes` și celelalte sunt mereu array-uri, chiar cu un singur element sau goale.
 8. Căile dintr-un `evidence[]` sunt distincte; minimum 2 valori numerice; nu sunt dovezi căile care trec prin `slug`, `match`, `source`, `granular_source`, `url`, `fetched_at`, `updated_at`, `at`, `date`, `kickoff`, `utc_date`.
 9. Sigilarea (1.0.4 §7) se aplică pe `GET /runs/{id}/council` cu orice `round` și fără. În `history` / `report`, pozițiile rundei n pe un meci apar doar după ce toți 3 au trimis runda n pe acel meci.
-10. Vot orb: după ce un meci are 3 voturi valide pe lista curentă, un vot cu alt conținut → 409 `SEALED`, afară de cazul în care s-au schimbat `dossier_sha256` sau lista scurtă. Un loc preluat după dezvăluire nu votează pe acel meci până la o listă scurtă nouă.
+10. Vot orb: după ce un meci are 3 voturi valide pe lista curentă, un vot cu alt conținut → 409 `SEALED`, afară de cazul în care s-au schimbat `dossier_sha256` sau lista scurtă. Preluarea unui loc de votant nu anulează voturile acelui loc pe meciurile deja dezvăluite (3 voturi valide pe lista curentă): ele rămân și numără, iar noul agent votează doar meciurile rămase. Are prioritate față de 1.0.4 §3.

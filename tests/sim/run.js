@@ -161,7 +161,13 @@ async function play(name, sc) {
     const picks = ours.filter((p) => clamp(p.prob + (sc.voterBias ?? 0.01)) >= 0.75).map((p) => p.selection);
     await cli(['post', 'vote', `--slug=${slug}`, `--agent=${seats[a]}`, '--file=-'], sent[`${a}|${slug}`] = { voter: a, dossier_sha256: d.dossier_sha256, probs: Object.fromEntries(d.grid.map((k) => [k, prob(k)])), picks, reasons: picks.map((s) => ({ selection: s, argument: 'sim: cifrele citate', evidence: ev })), evidence: ev, rationale: `sim: vot ${note}` });
   };
-  for (const a of ['a1', 'a2', 'a3']) for (const slug of slugs) await vote(a, slug);
+  for (const a of ['a1', 'a2', 'a3']) for (const slug of (a === 'a3' && sc.diesMidway ? slugs.slice(0, 1) : slugs)) await vote(a, slug);
+  if (sc.diesMidway) {
+    await seat('voter', 'a3', ['--takeover-reason=a murit la jumătate']);
+    const rest = (await nx()).filter((t) => t.step === 'vote');
+    notes.push(`a3 nou are de votat ${rest.length} din ${slugs.length} meciuri`);
+    for (const slug of slugs.slice(1)) await vote('a3', slug);
+  }
   if (sc.takeover) {
     const stolen = await cli(['seat', '--role=voter', '--seat=a1', '--name=intrus'], undefined, { expectFail: true });
     notes.push(`loc ocupat fără motiv: ${stolen.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
@@ -169,7 +175,7 @@ async function play(name, sc) {
     notes.push(`a2 votează ca a1: ${fake.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
     await seat('voter', 'a1', ['--takeover-reason=agent căzut']);
     notes.push(`după preluare: ${[...new Set((await nx()).map((t) => t.step))].join(',')}`);
-    for (const slug of slugs) await vote('a1', slug);
+    // voturile dezvăluite ale lui a1 rămân: preluarea nu cere vot nou pe ele
   }
   if (sc.revote && slugs.length) {
     const late = await cli(['post', 'vote', `--slug=${slugs[0]}`, `--agent=${seats.a1}`, '--file=-'], { ...sent[`a1|${slugs[0]}`], rationale: 'rescris după dezvăluire' }, { expectFail: true });
@@ -239,6 +245,7 @@ export const SCENARIOS = {
   E: { title: 'votanții nu sunt de acord', voterBias: -0.3 },
   F: { title: 'sursă sărită + dispută blocantă', dispute: true, missingSource: true },
   G: { title: 'votant căzut, intrus', takeover: true },
+  K: { title: 'votant mort la jumătatea meciurilor', diesMidway: true },
   H: { title: 'bilet nepus, rularea de mâine', noPlace: true },
   I: { title: 'rotație la reverificare, meci nereglabil', lateRotation: true, unresolved: true },
   J: { title: 'dovezi inventate, runda 3 renunță, vot rescris', invented: true, rounds: [1, 2, 3], dropLate: true, revote: true },

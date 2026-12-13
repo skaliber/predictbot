@@ -34,7 +34,7 @@ Ordinea de judecată: 1) formă și formă pe teren; 2) `own` vs ensemble / Mont
 ## Forma cererii
 
 ```jsonc
-{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5/…","value":0},{"path":"/…","value":"…"}]}]}
+{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5","value":0},{"path":"/…","value":"…"}]}]}
 // fără pick: "picks":[], "no_pick_reason":"…". O cerere pe membru și pe meci.
 ```
 
