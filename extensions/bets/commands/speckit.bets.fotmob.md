@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 04: FotMob. Folosește când rularea /speckit-bets-run cere pasul `fotmob`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 06: FotMob. Folosește când rularea /speckit-bets-run cere pasul `fotmob`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 04: FotMob
+# Pasul 06: FotMob
 
 $ARGUMENTS
 

@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 14: Bilete. Folosește când rularea /speckit-bets-run cere pasul `slips`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 16: Bilete. Folosește când rularea /speckit-bets-run cere pasul `slips`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 14: Bilete
+# Pasul 16: Bilete
 
 $ARGUMENTS
 

@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-shortlist
-description: '/bets pasul 10: Lista scurtă. Folosește când rularea /speckit-bets-run cere pasul `shortlist`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 12: Lista scurtă. Folosește când rularea /speckit-bets-run cere pasul `shortlist`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.shortlist.md
 ---
 
-# Pasul 10: Lista scurtă
+# Pasul 12: Lista scurtă
 
 $ARGUMENTS
 

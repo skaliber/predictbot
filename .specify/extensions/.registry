@@ -4,12 +4,14 @@
     "bets": {
       "version": "1.0.0",
       "source": "local",
-      "manifest_hash": "sha256:f7112724804c5abccf966481b0b75a55f0df2ff0e2b47cef522529a71b85ece9",
+      "manifest_hash": "sha256:6f27797ad99b3c6a0f1c572d1afa3bd9826fe405d70c81dfd7c199fdb6bbd9ea",
       "enabled": true,
       "priority": 10,
       "registered_commands": {
         "claude": [
           "speckit.bets.matchlist",
+          "speckit.bets.docs",
+          "speckit.bets.preflight",
           "speckit.bets.engine",
           "speckit.bets.detail",
           "speckit.bets.scores24",
@@ -32,7 +34,7 @@
         ]
       },
       "registered_skills": [],
-      "installed_at": "2026-12-13T07:42:46.205995+00:00"
+      "installed_at": "2026-12-13T07:50:31.091174+00:00"
     }
   }
 }

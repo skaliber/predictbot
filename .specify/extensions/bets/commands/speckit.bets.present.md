@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 15: Prezentare. Folosește când rularea /speckit-bets-run ajunge la el; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 17: Prezentare. Folosește când rularea /speckit-bets-run ajunge la el; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 15: Prezentare
+# Pasul 17: Prezentare
 
 $ARGUMENTS
 

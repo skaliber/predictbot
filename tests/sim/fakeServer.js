@@ -54,7 +54,30 @@ export function createFakeServer(fixtures) {
       : r.votes.length ? 'voting' : r.validations.length ? 'validating' : r.shortlist ? 'shortlisted' : r.council.length ? 'council'
         : r.matches.some((m) => Object.keys(m.steps).length) ? 'collecting' : 'open';
 
+  const docsSha = (d) => sha(JSON.stringify([d.spec, d.plan, d.tasks]));
+  const cleanDocs = (r) => { const d = r.docs.at(-1); return Boolean(d?.reviews.at(-1)?.verdict === 'CLEAN'); };
+  const RULE_IDS = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'];
+  function taskState(r, t) {
+    const m = t.slug && r.matches.find((x) => x.slug === t.slug);
+    if (m && out(m)) return { done: true, note: `scos: ${m.ruled_out ?? 'ruled_out'}` };
+    if (m) {
+      if (t.stage === 'markets') return { done: Boolean(m.markets) };
+      if (/^council/.test(t.stage)) return m.steps.detail && m.steps.detail.status !== 'ok' ? { done: true, note: 'fără date' } : { done: councilDone(r, m, Number(t.stage.at(-1))) };
+      return { done: Boolean(m.steps[t.stage]) };
+    }
+    const sm = r.shortlist ? shortMatches(r) : [];
+    const placed = (r.slips ?? []).filter((s) => s.placed);
+    const none = r.slips && !r.slips.length;
+    const done = { shortlist: () => Boolean(r.shortlist), validation: () => Boolean(r.shortlist) && (Boolean(r.slips) || sm.every((x) => state(r, x).status === 'validated')),
+      vote: () => Boolean(r.shortlist) && sm.every((x) => votesOf(r, x.slug).length >= 3), decide: () => Boolean(r.decisions), slips: () => Boolean(r.slips),
+      placed: () => Boolean(none || placed.length), alert: () => Boolean(none || (placed.length && placed.every((s) => s.legs.every((l) => r.alerts.some((a) => a.slip_id === s.id && a.leg_no === l.leg_no))))),
+      result: () => Boolean(none || (placed.length && placed.every((s) => s.legs.every((l) => l.result)))) }[t.stage];
+    return { done: done?.() ?? false };
+  }
+
   function next(r) {
+    if (!r.docs.length) return [{ step: 'docs' }];
+    if (!cleanDocs(r)) return [{ step: 'docs_review' }];
     const t = [];
     const add = (step, m, extra = {}) => t.push({ step, slug: m?.slug ?? null, ...extra });
     for (const step of [...STEPS, 'markets']) {
@@ -197,7 +220,7 @@ export function createFakeServer(fixtures) {
       must('run', body);
       const same = runs.find((r) => r.key === body.idempotency_key);
       if (same) return view(same);
-      const r = { id: runs.length + 1, key: body.idempotency_key, seats: [], council: [], validations: [], resolutions: [], votes: [], alerts: [],
+      const r = { id: runs.length + 1, key: body.idempotency_key, seats: [], docs: [], council: [], validations: [], resolutions: [], votes: [], alerts: [],
         matches: fixtures.matches.filter((m) => !body.scope_slugs || body.scope_slugs.includes(m.slug)).map((m) => ({ ...m, steps: {} })) };
       runs.push(r);
       return view(r);
@@ -233,6 +256,11 @@ export function createFakeServer(fixtures) {
     const [, , a, slug, b] = p;
     if (method === 'GET') {
       if (!a) return view(r);
+      if (a === 'docs') {
+        const d = r.docs.at(-1);
+        return { current: d ? { version: r.docs.length, sha256: d.sha256, spec: d.spec, plan: d.plan, tasks: d.tasks.map((t) => ({ ...t, ...taskState(r, t) })), review: d.reviews.at(-1) ?? null } : null,
+          versions: r.docs.map((x, i) => ({ version: i + 1, sha256: x.sha256, reviews: x.reviews })) };
+      }
       if (a === 'next') return { status: status(r), tasks: next(r).slice(0, Number(q.limit ?? 50)) };
       if (a === 'dossier') return dossier(r, q, secret);
       if (a === 'council') {
@@ -255,6 +283,23 @@ export function createFakeServer(fixtures) {
     }
     if (a === 'abandon') { r.abandoned = true; return { id: r.id }; }
     if (r.closed || r.abandoned) no(409, 'RUN_CLOSED', 'rulare închisă');
+    if (a === 'docs') {
+      must('docs', body);
+      const h = docsSha(body);
+      if (r.docs.at(-1)?.sha256 !== h) r.docs.push({ ...body, sha256: h, reviews: [] });
+      return { version: r.docs.length, sha256: h };
+    }
+    if (a === 'docs-review') {
+      must('docs-review', body);
+      const seat = seatOf(r, secret, 'reviewer', 'r1');
+      const d = r.docs.at(-1);
+      if (d?.sha256 !== body.sha256) no(409, 'STEP_OUT_OF_ORDER', 'review pe o versiune veche');
+      const unchecked = [...r.matches.map((m) => m.slug).filter((s) => !body.checked.matches.includes(s)), ...RULE_IDS.filter((i) => !body.checked.rules.includes(i))];
+      if (body.verdict === 'CLEAN' && (body.findings.length || unchecked.length)) no(422, 'SCHEMA_INVALID', `CLEAN cere findings gol și tot verificat; neverificat: ${unchecked.join(', ')}`);
+      if (body.verdict === 'NOT_CLEAN' && !body.findings.length) no(422, 'SCHEMA_INVALID', 'NOT_CLEAN fără findings');
+      d.reviews.push({ ...body, name: seat.name });
+      return { version: r.docs.length, verdict: body.verdict };
+    }
     if (a === 'seats') {
       const hash = sha(secret ?? '');
       const held = r.seats.find((s) => !s.superseded && s.role === body.role && s.seat === body.seat);
@@ -298,10 +343,15 @@ export function createFakeServer(fixtures) {
       r.alerts.push({ id: ++ids, run_id: r.id, slip_id: s.id, leg_no: leg.leg_no, slug: leg.slug, due_at: new Date(Date.parse(m.kickoff_at) - 55 * 60000).toISOString(), status: 'scheduled', baseline: body.baseline });
       return { id: ids };
     }
-    if (a === 'close') { if (!r.slips || !canClose(r)) no(409, 'GATE_INCOMPLETE', 'alerte sau rezultate lipsă'); r.closed = true; return { id: r.id }; }
+    if (a === 'close') {
+      if (!r.slips || !canClose(r)) no(409, 'GATE_INCOMPLETE', 'alerte sau rezultate lipsă');
+      const open = (r.docs.at(-1)?.tasks ?? []).filter((t) => !taskState(r, t).done);
+      if (open.length) no(409, 'GATE_INCOMPLETE', `taskuri nebifate: ${open.map((t) => t.id).join(', ')}`);
+      r.closed = true; return { id: r.id }; }
     if (a === 'matches') {
       const m = r.matches.find((x) => x.slug === slug) ?? no(404, 'NOT_FOUND', 'meci');
       if (b === 'steps') {
+        if (!cleanDocs(r)) no(409, 'GATE_INCOMPLETE', 'spec / plan / taskuri fără review CLEAN');
         const step = p[5];
         must('step', body);
         if (body.status === 'ok') must(`step-${step}`, body.payload);

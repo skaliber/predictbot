@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-council-r2
-description: '/bets pasul 09: Consiliu, runda 2. Folosește când rularea /speckit-bets-run cere pasul `council2`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 11: Consiliu, runda 2. Folosește când rularea /speckit-bets-run cere pasul `council2`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.council-r2.md
 ---
 
-# Pasul 09: Consiliu, runda 2
+# Pasul 11: Consiliu, runda 2
 
 $ARGUMENTS
 

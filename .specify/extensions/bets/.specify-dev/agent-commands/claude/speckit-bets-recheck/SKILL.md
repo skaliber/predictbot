@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-recheck
-description: '/bets pasul 17: Reverificare. Folosește când rularea /speckit-bets-run cere pasul `alert_check`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 19: Reverificare. Folosește când rularea /speckit-bets-run cere pasul `alert_check`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.recheck.md
 ---
 
-# Pasul 17: Reverificare
+# Pasul 19: Reverificare
 
 $ARGUMENTS
 

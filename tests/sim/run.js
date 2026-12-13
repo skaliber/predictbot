@@ -75,6 +75,26 @@ async function play(name, sc) {
   await cli(['open', `--from=${kick[0]}`, `--to=${kick.at(-1)}`]);
   const early = await cli(['decide'], undefined, { expectFail: true });
   notes.push(`decide înainte de date: ${early.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
+  const seats = {};
+  const seat = async (role, s, extra = []) => { const r = await cli(['seat', `--role=${role}`, `--seat=${s}`, `--name=sim-${s}`, ...extra]); seats[s] = r.json?.secret; };
+  const noDocs = await cli(['push-engine', `--report=${rep}`], undefined, { expectFail: true });
+  notes.push(`motor înainte de spec/plan/taskuri: ${noDocs.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
+  await seat('reviewer', 'r1');
+  const review = async (verdict, findings, slugs, extra = {}) => {
+    const d = (await cli(['docs', '--show'])).json;
+    return cli(['post', 'docs-review', `--agent=${seats.r1}`, '--file=-'], { sha256: d.sha256, verdict, findings, checked: { matches: slugs, rules: ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'] } }, extra);
+  };
+  await cli(['docs']);
+  const slate = (await cli(['status'])).json.matches.map((m) => m.slug);
+  if (sc.dirtyReview) {
+    const lazy = await review('CLEAN', [], slate.slice(1), { expectFail: true });
+    notes.push(`CLEAN cu un meci neverificat: ${lazy.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
+    await review('NOT_CLEAN', ['lipsește cerința: fără Under 4.5'], slate);
+    const blocked = await cli(['push-engine', `--report=${rep}`], undefined, { expectFail: true });
+    notes.push(`motor după NOT_CLEAN: ${blocked.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
+    await cli(['docs', '--note=fără Under 4.5']);
+  }
+  await review('CLEAN', [], slate);
   await cli(['push-engine', `--report=${rep}`]);
   await cli(['push-detail', `--detail=${det}`]);
   for (const s of ['scores24', 'fotmob', 'news']) await cli([`push-${s}`, `--external=${ex}`]);
@@ -86,8 +106,6 @@ async function play(name, sc) {
   await cli(['push-markets', `--pipeline=${pdir}`]);
   const rec = (slug) => JSON.parse(fs.readFileSync(path.join(pdir, `${slug}.json`)));
 
-  const seats = {};
-  const seat = async (role, s, extra = []) => { const r = await cli(['seat', `--role=${role}`, `--seat=${s}`, `--name=sim-${s}`, ...extra]); seats[s] = r.json?.secret; };
   for (const c of ['c1', 'c2', 'c3']) await seat('council', c);
   const status = (await cli(['status'])).json;
   const data = status.matches.filter((m) => m.data_status !== 'ruled_out' && m.steps.detail === 'ok');
@@ -231,6 +249,13 @@ async function play(name, sc) {
     notes.push(`rularea de mâine cu cea de azi publicată: ${tomorrow.code ? `refuzată — ${tomorrow.stderr.split('\n')[0]}` : 'deschisă'}`);
   }
   notes.push(`status final: ${sim.runs[0] ? (await cli(['status', '--run=1'])).json?.status : '—'}`);
+  const tasksFile = path.join(tmp, '.bets', 'runs', '1', 'tasks.md');
+  await cli(['next'], undefined, { expectFail: true });
+  if (fs.existsSync(tasksFile)) {
+    const t = fs.readFileSync(tasksFile, 'utf8');
+    notes.push(`taskuri bifate: ${(t.match(/- \[x\]/g) ?? []).length}/${(t.match(/- \[.\]/g) ?? []).length}`);
+    if (args.keep) fs.copyFileSync(tasksFile, args.keep);
+  }
   sim.server.close();
   if (args.trace) fs.writeFileSync(args.trace, JSON.stringify(sim.trace));
   fs.rmSync(tmp, { recursive: true, force: true });
@@ -248,6 +273,7 @@ export const SCENARIOS = {
   K: { title: 'votant mort la jumătatea meciurilor', diesMidway: true },
   H: { title: 'bilet nepus, rularea de mâine', noPlace: true },
   I: { title: 'rotație la reverificare, meci nereglabil', lateRotation: true, unresolved: true },
+  L: { title: 'review NOT_CLEAN, spec actualizat, apoi CLEAN', dirtyReview: true },
   J: { title: 'dovezi inventate, runda 3 renunță, vot rescris', invented: true, rounds: [1, 2, 3], dropLate: true, revote: true },
 };
 

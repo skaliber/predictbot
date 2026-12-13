@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-vote
-description: '/bets pasul 12: Vot orb. Folosește când rularea /speckit-bets-run cere pasul `vote`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 14: Vot orb. Folosește când rularea /speckit-bets-run cere pasul `vote`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.vote.md
 ---
 
-# Pasul 12: Vot orb
+# Pasul 14: Vot orb
 
 $ARGUMENTS
 

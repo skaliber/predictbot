@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 06: Cote. Folosește când rularea /speckit-bets-run cere pasul `odds`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 08: Cote. Folosește când rularea /speckit-bets-run cere pasul `odds`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 06: Cote
+# Pasul 08: Cote
 
 $ARGUMENTS
 

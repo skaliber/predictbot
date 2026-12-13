@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 07: Matricea de piețe. Folosește când rularea /speckit-bets-run cere pasul `markets`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 09: Matricea de piețe. Folosește când rularea /speckit-bets-run cere pasul `markets`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 07: Matricea de piețe
+# Pasul 09: Matricea de piețe
 
 $ARGUMENTS
 

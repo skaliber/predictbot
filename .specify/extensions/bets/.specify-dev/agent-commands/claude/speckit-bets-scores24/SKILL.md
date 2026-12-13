@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-scores24
-description: '/bets pasul 03: scores24. Folosește când rularea /speckit-bets-run cere pasul `scores24`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 05: scores24. Folosește când rularea /speckit-bets-run cere pasul `scores24`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.scores24.md
 ---
 
-# Pasul 03: scores24
+# Pasul 05: scores24
 
 $ARGUMENTS
 

@@ -15,6 +15,12 @@ SLICES = [
  ("matchlist", "Lista de meciuri", None, "Pasul 1 (fereastra și slate-ul complet)", "orchestratorul",
   "Deschide rularea pe fereastra cerută de utilizator (ISO, cu fus). Lista o face serverul. `--slugs` doar dacă utilizatorul a dat el meciurile.",
   f"{B} open --from=<ISO> --to=<ISO>", "`status` arată rularea și toate meciurile din fereastră."),
+ ("docs", "Spec, plan, taskuri", "docs", "Pasul 1 (fereastra și slate-ul complet)", "orchestratorul",
+  f"Comanda le generează din rularea de pe server în `.bets/runs/<id>/` (`spec.md`: ce căutăm și regulile; `plan.md`: meciurile cu ID și cum se face fiecare; `tasks.md`: un task pe meci și etapă). **Nu le edita de mână** și nu bifa nimic: bifele vin din ce e salvat pe server. O cerință nouă a utilizatorului: `{B} docs --note=\"…\"` (versiune nouă, cere review din nou). Apoi arată utilizatorului spec-ul și lista de meciuri.",
+  f"{B} docs", "`next` cere `docs_review`."),
+ ("preflight", "Review înainte de flux", "docs_review", "Pasul 1 (fereastra și slate-ul complet)", "un subagent independent (r1)",
+  f"**Locul tău, primul lucru:** `{B} seat --role=reviewer --seat=r1 --name=\"<numele tău>\"`; secretul e doar al tău. Subagent nou: nu el a scris documentele și nu le repară. `{B} docs --show`, apoi citește cele 3 fișiere și `{B} status`. Verifici: fereastra și meciurile sunt cele cerute de utilizator; fiecare meci are ID, oră și taskuri pe toate etapele; regulile și cerințele utilizatorului sunt în spec; planul spune cum se face fiecare. `CLEAN` doar fără nicio problemă. La `NOT_CLEAN` orchestratorul repară cauza (`docs --note`, sau `abandon` și rulare nouă pentru fereastră greșită), apoi **alt** review. Nimic nu pornește până la `CLEAN`.",
+  f"{B} post docs-review --agent=<secret> --file=- <<'EOF'\n<JSON-ul din „Forma cererii”>\nEOF", "`next` trece la `engine`."),
  ("engine", "Motorul", "engine", "Pasul 1 și Pasul 2", "scriptul (fără judecată de agent)",
   f"Rulează motorul o singură dată, cu fereastra rulării:\n`{W} scripts/betslips.js --hours=<N> --hours-min=0 --markets=all > {T}/report.json`",
   f"{B} push-engine --report={T}/report.json", "`missing.engine` e gol."),
@@ -71,6 +77,7 @@ SLICES = [
 ]
 
 BODY = {
+ "preflight": '{"sha256":"<din docs --show>","verdict":"CLEAN","findings":[],"checked":{"matches":["<fiecare slug din plan>"],"rules":["R1","R2","R3","R4","R5","R6","R7","R8"]}}\n// verdict: CLEAN | NOT_CLEAN (cu findings)',
  "council-r1": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5","value":0},{"path":"/…","value":"…"}]}]}\n// fără pick: "picks":[], "no_pick_reason":"…". O cerere pe membru și pe meci.',
  "council-r2": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5","value":0},{"path":"/…","value":"…"}]}],"dropped":[{"selection":"1X","reason":"…"}]}',
  "validate": '{"validator":"v1","sources_checked":["predictcamp_match","predictcamp_models","predictcamp_context","predictcamp_granular","predictcamp_corner_card_trends","predictcamp_team_stats","scores24","fotmob","news"],"data_checks":[{"field":"absences_home","ours":"…","found":"…","source":"fotmob","source_url":"https://…","severity":"blocking"}]}\n// `ours` = din dosarul de validator. Rezolvare: post resolution --slug=S, cu {"field":"…","found":"…","resolved_value":"…","source_url":"https://…"}',
@@ -85,6 +92,8 @@ PROOF = """- **Dovezi, nu afirmații.** `dossier … --paths --slug=<meci>` (mer
 - Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
 """
 ANALYSIS = {
+ "docs": "Citește spec-ul și planul generate: fereastra, numărul de meciuri și ligile corespund cererii? Dacă nu, spune înainte de review.",
+ "preflight": "Caută ce lipsește sau contrazice cererea, nu confirma din oficiu. Fiecare finding spune fișierul și ce trebuie schimbat.",
  "engine": "Citește `flags[]` pe fiecare meci: `exclude` scoate pick-ul motorului, `downgrade` îl coboară. Nu corecta raportul de mână.",
  "detail": "Pe fiecare meci: sursa granularului, forma pe teren, `own` (probabilitățile noastre, în %; λ sunt în `splits`) vs ensemble și piață (≥15pp = spune-o), cornere / cartonașe cu `eligible`.",
  "scores24": "Data din antet și ambele echipe se potrivesc. Extrage absențe, rotație, cota la zi; pick-urile lor nu se copiază.",

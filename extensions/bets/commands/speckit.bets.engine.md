@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 01: Motorul. Folosește când rularea /speckit-bets-run cere pasul `engine`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 03: Motorul. Folosește când rularea /speckit-bets-run cere pasul `engine`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 01: Motorul
+# Pasul 03: Motorul
 
 $ARGUMENTS
 

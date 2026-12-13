@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-odds
-description: '/bets pasul 06: Cote. Folosește când rularea /speckit-bets-run cere pasul `odds`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 08: Cote. Folosește când rularea /speckit-bets-run cere pasul `odds`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.odds.md
 ---
 
-# Pasul 06: Cote
+# Pasul 08: Cote
 
 $ARGUMENTS
 

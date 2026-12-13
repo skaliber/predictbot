@@ -261,6 +261,16 @@ Fiecare agent cu rol își generează singur un secret (32 octeți aleatori, hex
   "markets":[ { "version":1, "rows":[ … ] } ], "shortlists":[ { "version":1, "rows":[ … ] } ], "decisions":[ { "version":1, "rows":[ … ] } ] }
 ```
 `rounds`, `votes` și celelalte sunt mereu array-uri, chiar cu un singur element sau goale.
-8. Căile dintr-un `evidence[]` sunt distincte; minimum 2 valori numerice; nu sunt dovezi căile care trec prin `slug`, `match`, `source`, `granular_source`, `url`, `fetched_at`, `updated_at`, `at`, `date`, `kickoff`, `utc_date`.
+8. Căile dintr-un `evidence[]` sunt distincte; minimum 2 valori numerice; nu sunt dovezi căile care trec prin `slug`, `match`, `source`, `granular_source`, `url`, `fetched_at`, `updated_at`, `at`, `date`, `kickoff`, `kickoff_utc`, `utc_date`.
 9. Sigilarea (1.0.4 §7) se aplică pe `GET /runs/{id}/council` cu orice `round` și fără. În `history` / `report`, pozițiile rundei n pe un meci apar doar după ce toți 3 au trimis runda n pe acel meci.
 10. Vot orb: după ce un meci are 3 voturi valide pe lista curentă, un vot cu alt conținut → 409 `SEALED`, afară de cazul în care s-au schimbat `dossier_sha256` sau lista scurtă. Preluarea unui loc de votant nu anulează voturile acelui loc pe meciurile deja dezvăluite (3 voturi valide pe lista curentă): ele rămân și numără, iar noul agent votează doar meciurile rămase. Are prioritate față de 1.0.4 §3.
+
+## Anexă 1.0.6: spec, plan, taskuri și review înainte de flux
+Scheme: `schemas/docs.json`, `schemas/docs-review.json`. Tabele: `bets_docs(run_id, version, sha256, spec, plan, tasks jsonb, created_at)`, `bets_doc_reviews(doc_id, seat_id, verdict, findings jsonb, checked jsonb, created_at)`. Doar inserare.
+1. `POST /runs/{id}/docs` `{spec, plan, tasks[{id,stage,slug,title}]}` → `{version, sha256}`. Serverul calculează `sha256`; același conținut → aceeași versiune. Fiecare meci al rulării apare în `plan` și are taskuri.
+2. `POST /runs/{id}/docs-review` cu headerul locului `role: "reviewer"`, `seat: "r1"` (rol nou în `seats`). `sha256` diferit de versiunea curentă → 409. `CLEAN` cere `findings: []`, `checked.matches` = toate meciurile și `checked.rules` = R1..R8 (altfel 422); `NOT_CLEAN` cere findings.
+3. **Poartă:** fără `CLEAN` pe versiunea curentă, `steps`, `markets`, `council`, `shortlist`, `validations`, `votes`, `decide`, `slips` → 409 `GATE_INCOMPLETE`. O versiune nouă închide poarta la loc.
+4. `next` întoarce `{step:"docs"}` fără documente și `{step:"docs_review"}` fără `CLEAN`, înaintea oricărui alt pas.
+5. `GET /runs/{id}/docs` → `{ current: {version, sha256, spec, plan, tasks[{id,stage,slug,title,done,note?}], review}, versions:[{version, sha256, reviews[]}] }`. `done` îl calculează serverul din ce e salvat: pași pe meci (meci scos = bifat, cu nota), matrice, runda completă a meciului, lista scurtă, toate validările, 3 voturi pe fiecare meci de pe listă, decizia, biletele, puse, alerte, rezultate (fără bilete: bifate).
+6. `close` cu vreun task nebifat → 409 `GATE_INCOMPLETE`.
+7. `report` include `docs` (ca la §5).

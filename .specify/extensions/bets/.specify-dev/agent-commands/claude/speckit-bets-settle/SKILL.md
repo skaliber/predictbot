@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-settle
-description: '/bets pasul 18: Reglare. Folosește când rularea /speckit-bets-run cere pasul `result`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 20: Reglare. Folosește când rularea /speckit-bets-run cere pasul `result`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.settle.md
 ---
 
-# Pasul 18: Reglare
+# Pasul 20: Reglare
 
 $ARGUMENTS
 

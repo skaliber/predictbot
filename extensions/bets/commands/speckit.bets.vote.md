@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 12: Vot orb. Folosește când rularea /speckit-bets-run cere pasul `vote`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 14: Vot orb. Folosește când rularea /speckit-bets-run cere pasul `vote`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 12: Vot orb
+# Pasul 14: Vot orb
 
 $ARGUMENTS
 

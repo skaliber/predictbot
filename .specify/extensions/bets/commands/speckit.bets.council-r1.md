@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 08: Consiliu, runda 1. Folosește când rularea /speckit-bets-run cere pasul `council1`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 10: Consiliu, runda 1. Folosește când rularea /speckit-bets-run cere pasul `council1`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 08: Consiliu, runda 1
+# Pasul 10: Consiliu, runda 1
 
 $ARGUMENTS
 

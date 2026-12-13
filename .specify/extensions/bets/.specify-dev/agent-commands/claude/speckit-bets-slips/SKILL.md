@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-slips
-description: '/bets pasul 14: Bilete. Folosește când rularea /speckit-bets-run cere pasul `slips`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 16: Bilete. Folosește când rularea /speckit-bets-run cere pasul `slips`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.slips.md
 ---
 
-# Pasul 14: Bilete
+# Pasul 16: Bilete
 
 $ARGUMENTS
 

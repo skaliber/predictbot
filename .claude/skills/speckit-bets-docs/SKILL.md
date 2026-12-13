@@ -1,0 +1,1 @@
+../../../.specify/extensions/bets/.specify-dev/agent-commands/claude/speckit-bets-docs/SKILL.md

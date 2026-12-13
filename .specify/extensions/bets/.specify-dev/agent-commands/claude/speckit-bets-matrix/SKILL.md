@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-matrix
-description: '/bets pasul 07: Matricea de piețe. Folosește când rularea /speckit-bets-run cere pasul `markets`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 09: Matricea de piețe. Folosește când rularea /speckit-bets-run cere pasul `markets`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.matrix.md
 ---
 
-# Pasul 07: Matricea de piețe
+# Pasul 09: Matricea de piețe
 
 $ARGUMENTS
 

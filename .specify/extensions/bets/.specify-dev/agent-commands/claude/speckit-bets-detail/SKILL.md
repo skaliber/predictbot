@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-detail
-description: '/bets pasul 02: Fișa completă și granular. Folosește când rularea /speckit-bets-run cere pasul `detail`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 04: Fișa completă și granular. Folosește când rularea /speckit-bets-run cere pasul `detail`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.detail.md
 ---
 
-# Pasul 02: Fișa completă și granular
+# Pasul 04: Fișa completă și granular
 
 $ARGUMENTS
 

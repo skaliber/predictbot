@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-fotmob
-description: '/bets pasul 04: FotMob. Folosește când rularea /speckit-bets-run cere pasul `fotmob`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 06: FotMob. Folosește când rularea /speckit-bets-run cere pasul `fotmob`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.fotmob.md
 ---
 
-# Pasul 04: FotMob
+# Pasul 06: FotMob
 
 $ARGUMENTS
 

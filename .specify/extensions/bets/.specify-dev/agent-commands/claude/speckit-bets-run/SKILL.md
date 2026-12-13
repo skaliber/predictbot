@@ -23,6 +23,8 @@ Subagenții pornesc unul câte unul și niciunul cât rulează o suită de teste
 | pasul din `next` | slice |
 |---|---|
 | `—` | `/speckit-bets-matchlist` |
+| `docs` | `/speckit-bets-docs` |
+| `docs_review` | `/speckit-bets-preflight` |
 | `engine` | `/speckit-bets-engine` |
 | `detail` | `/speckit-bets-detail` |
 | `scores24` | `/speckit-bets-scores24` |

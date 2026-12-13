@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-alerts
-description: '/bets pasul 16: Bilet pus și alerte. Folosește când rularea /speckit-bets-run cere pasul `alert`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 18: Bilet pus și alerte. Folosește când rularea /speckit-bets-run cere pasul `alert`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.alerts.md
 ---
 
-# Pasul 16: Bilet pus și alerte
+# Pasul 18: Bilet pus și alerte
 
 $ARGUMENTS
 

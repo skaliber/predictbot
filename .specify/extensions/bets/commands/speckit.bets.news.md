@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 05: Presă și lot. Folosește când rularea /speckit-bets-run cere pasul `news`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 07: Presă și lot. Folosește când rularea /speckit-bets-run cere pasul `news`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 05: Presă și lot
+# Pasul 07: Presă și lot
 
 $ARGUMENTS
 

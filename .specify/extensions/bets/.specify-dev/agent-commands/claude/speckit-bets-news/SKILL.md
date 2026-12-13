@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-news
-description: '/bets pasul 05: Presă și lot. Folosește când rularea /speckit-bets-run cere pasul `news`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 07: Presă și lot. Folosește când rularea /speckit-bets-run cere pasul `news`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.news.md
 ---
 
-# Pasul 05: Presă și lot
+# Pasul 07: Presă și lot
 
 $ARGUMENTS
 

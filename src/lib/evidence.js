@@ -7,7 +7,7 @@ const esc = (k) => k.replaceAll('~', '~0').replaceAll('/', '~1');
 const unesc = (k) => k.replaceAll('~1', '/').replaceAll('~0', '~');
 
 // Identificatori și metadate: reale, dar nu susțin nimic.
-const NOT_PROOF = /\/(slug|match|source|granular_source|url|fetched_at|updated_at|at|date|kickoff|utc_date)(\/|$)/;
+const NOT_PROOF = /\/(slug|match|source|granular_source|url|fetched_at|updated_at|at|date|kickoff|kickoff_utc|utc_date)(\/|$)/;
 
 export function flatten(obj, prefix = '', out = []) {
   if (obj !== null && typeof obj === 'object') {

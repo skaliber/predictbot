@@ -18,7 +18,8 @@
  *   compose-slips --detail=d.json --external=s.json --out=slips.json
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
  *   lineup --external=s.json --slug=S | alert-email --alert=N --check=N --message-id=ID
- *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result> --file=f.json
+ *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result|docs-review> --file=f.json
+ *   docs [--note="cerință"] [--show]   spec, plan și taskuri ale rulării (.bets/runs/<id>/)
  *        [--slug=S] [--round=1] [--slip=N] [--leg=N] [--alert=N] [--agent=SECRET]; --file=- citește stdin
  *   decide | alerts-due | alert-claim --alert=N | close | abandon --reason="…"
  */
@@ -29,6 +30,7 @@ import path from 'node:path';
 import { createBetsClient, BetsError } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
 import { flatten } from '../src/lib/evidence.js';
+import { buildDocs, checkDocs, renderTasks } from '../src/bot/runDocs.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -61,7 +63,31 @@ const runSlugs = async () => activeSlugs(await api.status(runId()));
 /** Doar meciurile cărora le lipsește pasul (server: `missing`). */
 const missing = async (name) => { if (typeof args.slug === 'string') return [args.slug]; if (args.resend) return runSlugs(); const s = await api.status(runId()); const want = s.missing?.[name]; return want ? activeSlugs(s).filter((x) => want.includes(x)) : activeSlugs(s); };
 
+/** Copia locală a documentelor rulării; bifele vin de la server. */
+function saveDocs(current) {
+  if (!current) return null;
+  const dir = `.bets/runs/${runId()}`;
+  mkdirSync(dir, { recursive: true });
+  for (const [name, text] of [['spec', current.spec], ['plan', current.plan], ['tasks', renderTasks(current.tasks)]]) writeFileSync(`${dir}/${name}.md`, `${text.trimEnd()}\n`);
+  return dir;
+}
+
 const commands = {
+  async docs() {
+    const { current } = await api.docs(runId());
+    if (!args.show) {
+      const active = existsSync(ACTIVE) ? json(ACTIVE) : {};
+      const notes = [...(current?.spec.split('## Cerințe ale utilizatorului\n')[1]?.split('\n').map((l) => l.replace(/^- /, '')).filter(Boolean) ?? []), ...(typeof args.note === 'string' ? [args.note] : [])];
+      const run = await api.status(runId());
+      const docs = buildDocs(run, { window: (active.window ?? '').split('|'), notes });
+      const gaps = checkDocs(run, docs);
+      if (gaps.length) throw new Error(`documente incomplete: ${gaps.slice(0, 5).join('; ')}`);
+      await api.pushDocs(runId(), docs);
+    }
+    const now = await api.docs(runId());
+    out({ dir: saveDocs(now.current), version: now.current.version, sha256: now.current.sha256, review: now.current.review,
+      open_tasks: now.current.tasks.filter((t) => !t.done).length, tasks: now.current.tasks.length });
+  },
   async open() {
     const from = req('from'); const to = req('to');
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -84,7 +110,11 @@ const commands = {
     out(r);
   },
   status: async () => out(await api.status(runId())),
-  next: async () => out(await api.next(runId())),
+  next: async () => {
+    const n = await api.next(runId());
+    saveDocs((await api.docs(runId())).current);
+    out(n);
+  },
   report: async () => out(await api.report(runId())),
   history: async () => out(await api.history(runId(), req('slug'))),
   dossier: async () => {
@@ -164,6 +194,7 @@ const commands = {
       placed: () => api.placed(req('slip'), body),
       alert: () => api.alert(runId(), body),
       'alert-check': () => api.alertCheck(req('alert'), body),
+      'docs-review': () => api.docsReview(runId(), body, req('agent')),
       result: () => api.result(req('slip'), req('leg'), body),
     };
     if (!posts[sub]) throw new Error(`post necunoscut: ${sub}`);
@@ -172,7 +203,11 @@ const commands = {
   decide: async () => out(await api.decide(runId())),
   'alerts-due': async () => out(await api.alertsDue()),
   'alert-claim': async () => out(await api.alertClaim(req('alert'))),
-  async close() { out(await api.close(runId())); forget(); },
+  async close() {
+    const r = await api.close(runId());
+    saveDocs((await api.docs(runId())).current); // toate bifele, înainte să uităm rularea
+    out(r); forget();
+  },
   async abandon() { out(await api.abandon(runId(), req('reason'))); forget(); },
 };
 

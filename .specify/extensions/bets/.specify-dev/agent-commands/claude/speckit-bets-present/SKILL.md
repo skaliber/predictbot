@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-present
-description: '/bets pasul 15: Prezentare. Folosește când rularea /speckit-bets-run ajunge la el; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 17: Prezentare. Folosește când rularea /speckit-bets-run ajunge la el; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.present.md
 ---
 
-# Pasul 15: Prezentare
+# Pasul 17: Prezentare
 
 $ARGUMENTS
 

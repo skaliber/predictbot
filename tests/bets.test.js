@@ -93,7 +93,7 @@ test('slice-urile instalate trimit doar la fișiere și comenzi care există', a
   const root = new URL('../', import.meta.url);
   const cli = readFileSync(new URL('scripts/bets.js', root), 'utf8');
   const skills = readdirSync(new URL('.claude/skills/', root)).filter((d) => d.startsWith('speckit-bets-'));
-  assert.equal(skills.length, 20);
+  assert.equal(skills.length, 22);
   for (const d of skills) {
     const md = readFileSync(new URL(`.claude/skills/${d}/SKILL.md`, root), 'utf8');
     for (const [p] of md.matchAll(/(?:\.specify\/[\w./-]*)?scripts\/[\w./-]+\.js/g)) assert.ok(existsSync(new URL(p, root)), `${d}: ${p}`);
@@ -154,4 +154,16 @@ test('dovezile: pointeri reali, distincte, cu cifre; liniile „2.5” merg', as
   assert.deepEqual(wrongEvidence(steps, [a, b, { ...a, value: 45.2005 }]), [a.path]);
   assert.deepEqual(wrongEvidence(steps, [a, b, { path: '/detail/slug', value: 's' }]), ['/detail/slug']);
   assert.deepEqual(wrongEvidence(steps, [a, c, { path: '/detail/__proto__', value: 'x' }]), ['/detail/__proto__', '(sub 2 dovezi numerice)']);
+});
+
+test('spec, plan, taskuri: acoperă fiecare meci; lipsurile se văd', async () => {
+  const { buildDocs, checkDocs, renderTasks } = await import('../src/bot/runDocs.js');
+  const m = (slug, kickoff_at) => ({ slug, kickoff_at, league: 'L', home: slug, away: 'x' });
+  const run = { run_id: 7, matches: [m('b', '2026-12-13T12:00:00Z'), m('a', '2026-12-13T10:00:00Z')] };
+  const d = buildDocs(run, { window: ['f', 't'], notes: ['fără Under 4.5'] });
+  assert.deepEqual(checkDocs(run, d), []);
+  assert.match(d.spec, /fără Under 4\.5/);
+  assert.equal(d.tasks[0].slug, 'a'); // cronologic
+  assert.deepEqual(checkDocs({ run_id: 7, matches: [...run.matches, m('c', 'z')] }, d).slice(0, 2), ['plan fără c', 'fără task engine pe c']);
+  assert.match(renderTasks([{ id: 'T001', title: 'x', done: true }, { id: 'T002', title: 'y', done: false }]), /- \[x\] ~~T001 x~~\n- \[ \] T002 y/);
 });

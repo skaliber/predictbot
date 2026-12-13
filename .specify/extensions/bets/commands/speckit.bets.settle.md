@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 18: Reglare. Folosește când rularea /speckit-bets-run cere pasul `result`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 20: Reglare. Folosește când rularea /speckit-bets-run cere pasul `result`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 18: Reglare
+# Pasul 20: Reglare
 
 $ARGUMENTS
 

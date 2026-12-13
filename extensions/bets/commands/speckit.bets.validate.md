@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 11: Validarea datelor. Folosește când rularea /speckit-bets-run cere pasul `validation`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 13: Validarea datelor. Folosește când rularea /speckit-bets-run cere pasul `validation`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 11: Validarea datelor
+# Pasul 13: Validarea datelor
 
 $ARGUMENTS
 
