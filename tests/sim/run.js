@@ -54,7 +54,7 @@ async function play(name, sc) {
   const errors = [];
   const sh = async (script, argv, input) => {
     const p = exec('node', [path.join(repo, 'scripts', script), ...argv], { cwd: tmp, env, maxBuffer: 1 << 26 });
-    if (input !== undefined) { p.child.stdin.end(JSON.stringify(input)); }
+    if (input !== undefined) { p.child.stdin.end(typeof input === 'string' ? input : JSON.stringify(input)); }
     try { const { stdout } = await p; return { code: 0, stdout }; } catch (e) { return { code: e.code, stdout: e.stdout, stderr: e.stderr }; }
   };
   const cli = async (argv, input, { expectFail = false } = {}) => {
@@ -86,7 +86,8 @@ async function play(name, sc) {
   };
   const noRequest = await cli(['docs'], undefined, { expectFail: true });
   notes.push(`docs fără cererea utilizatorului: ${noRequest.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
-  await cli(['docs', '--request=fa-mi bilete sigure pe meciurile de azi']);
+  await cli(['docs', '--request=-'], 'fa-mi bilete sigure pe meciurile de azi, miza `mică` $50');
+  notes.push(`cerere verbatim: ${(await cli(['docs', '--show'])).code === 0 && sim.runs[0].docs[0].spec.includes('`mică` $50') ? 'da' : 'NU (bug)'}`);
   const slate = (await cli(['status'])).json.matches.map((m) => m.slug);
   if (sc.dirtyReview) {
     const lazy = await review('CLEAN', [], slate.slice(1), { expectFail: true });

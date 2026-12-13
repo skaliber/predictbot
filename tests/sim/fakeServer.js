@@ -62,7 +62,7 @@ export function createFakeServer(fixtures) {
     && r.slips.every((s) => s.legs.every((l) => r.matches.find((x) => x.slug === l.slug).kickoff_at <= fixtures.now));
   function taskState(r, t) {
     const m = t.slug && r.matches.find((x) => x.slug === t.slug);
-    if (m && dataStatus(m) === 'blocked' && !(t.stage === 'markets' ? m.markets : m.steps[t.stage])) return { done: true, note: 'blocat: sursă eșuată' };
+    if (m && dataStatus(m) === 'blocked' && !(/^council/.test(t.stage) && m.steps.detail?.status === 'ok') && !(t.stage === 'markets' ? m.markets : m.steps[t.stage])) return { done: true, note: 'blocat: sursă eșuată' };
     if (['placed', 'alert', 'result'].includes(t.stage) && unplayed(r)) return { done: true, note: 'bilet nepus' };
     if (m && out(m)) return { done: true, note: `scos: ${m.ruled_out ?? 'ruled_out'}` };
     if (m) {

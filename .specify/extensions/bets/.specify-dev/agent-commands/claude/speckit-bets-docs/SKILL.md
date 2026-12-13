@@ -28,7 +28,9 @@ Citește spec-ul și planul generate: fereastra, numărul de meciuri și ligile 
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js docs --request="<cererea utilizatorului, cuvânt cu cuvânt>"
+node scripts/withSecrets.js node scripts/bets.js docs --request=- <<'EOF'
+<cererea utilizatorului, cuvânt cu cuvânt>
+EOF
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

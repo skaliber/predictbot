@@ -77,7 +77,8 @@ const commands = {
     const { current } = await api.docs(runId());
     if (!args.show) {
       const prev = readSpec(current?.spec);
-      const request = typeof args.request === 'string' ? args.request.trim() : prev.request;
+      // --request=- citește de pe stdin (heredoc): shell-ul nu atinge `$` sau backtick-urile.
+      const request = args.request === '-' ? readFileSync(0, 'utf8').trim() : typeof args.request === 'string' ? args.request.trim() : prev.request;
       if (!request) throw new Error('lipsește --request="<cererea utilizatorului, cuvânt cu cuvânt>": review-ul se face față de ea');
       // --reset-notes: o cerință greșită se scoate; altfel se adună.
       const notes = [...(args['reset-notes'] ? [] : prev.notes), ...(typeof args.note === 'string' ? [args.note] : [])];
