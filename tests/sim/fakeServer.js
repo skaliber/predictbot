@@ -9,6 +9,7 @@ import { validate } from '../../src/lib/schema.js';
 import { schema } from '../../src/lib/betsApi.js';
 import { validateDossier, reconcile, voteGrid, median, probFor } from '../../src/bot/reviewPanel.js';
 import { sideOfSelection } from '../../src/bot/marketSelector.js';
+import { wrongEvidence } from '../../src/lib/evidence.js';
 
 const STEPS = ['engine', 'detail', 'scores24', 'fotmob', 'news', 'odds'];
 const PRE = { detail: ['engine'], scores24: ['detail'], fotmob: ['detail'], news: ['scores24', 'fotmob'], odds: ['news'] };
@@ -21,6 +22,7 @@ const near = (a, b) => Math.abs(a - b) <= 0.011;
 export function createFakeServer(fixtures) {
   const runs = [];
   const log = [];
+  const trace = [];
   let ids = 0;
 
   const out = (m) => m.ruled_out;
@@ -31,6 +33,9 @@ export function createFakeServer(fixtures) {
   const withData = (r) => live(r).filter((m) => m.steps.detail?.status === 'ok');
   const councilDone = (r, m, round) => ['c1', 'c2', 'c3'].every((c) => r.council.some((x) => x.round === round && x.slug === m.slug && x.member === c && !x.superseded));
   const short = (r) => r.shortlist?.rows ?? [];
+  const lastRound = (r) => [5, 4, 3, 2, 1].find((n) => withData(r).every((m) => councilDone(r, m, n))) ?? 0;
+  const version = (list, match) => list.filter(match).length + 1;
+  const proven = (steps, lists) => { const bad = lists.flatMap((e) => wrongEvidence(steps, e)); if (bad.length) no(422, 'SCHEMA_INVALID', `dovezi care nu există în dosar: ${bad.join(', ')}`); };
   const shortMatches = (r) => [...new Set(short(r).map((x) => x.slug))].map((s) => r.matches.find((m) => m.slug === s)).filter((m) => !out(m));
   const votesOf = (r, slug) => r.votes.filter((v) => v.slug === slug && !v.superseded && v.shortlist === r.shortlist?.attempt);
   const state = (r, m) => {
@@ -102,7 +107,7 @@ export function createFakeServer(fixtures) {
     if (q.role === 'council') {
       const strip = (v) => Array.isArray(v) ? v.map(strip) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !/odds|market|price|bookmaker|implied|edge|ev_pct|favourite/i.test(k)).map(([k, x]) => [k, strip(x)])) : v;
       return { matches: withData(r).map((m) => ({ slug: m.slug, steps: strip(Object.fromEntries(['detail', 'scores24', 'fotmob', 'news'].map((k) => [k, m.steps[k]?.payload]))),
-        ...(q.round === '2' ? { council_r1: r.council.filter((x) => x.round === 1 && x.slug === m.slug) } : {}) })) };
+        ...(Number(q.round) > 1 ? { previous_rounds: r.council.filter((x) => x.round < Number(q.round) && x.slug === m.slug && !x.superseded).map(({ member, round, picks, rationale }) => ({ member, round, picks, rationale })) } : {}) })) };
     }
     const ms = shortMatches(r).filter((m) => !q.slug || m.slug === q.slug);
     const base = (m) => ({ slug: m.slug, match: { home: m.home, away: m.away, league: m.league, kickoff_at: m.kickoff_at } });
@@ -124,7 +129,7 @@ export function createFakeServer(fixtures) {
       const bad = (w) => no(422, 'SCHEMA_INVALID', `${row.slug} ${row.selection}: ${w}`);
       if (!m || out(m)) bad('meci ruled_out');
       if (seen.has(row.slug)) bad('două rânduri pe meci'); seen.add(row.slug);
-      const ps = r.council.filter((x) => x.round === 2 && x.slug === row.slug && !x.superseded).map((x) => x.picks.find((p) => p.selection === row.selection)).filter(Boolean);
+      const ps = r.council.filter((x) => x.round === lastRound(r) && x.slug === row.slug && !x.superseded).map((x) => x.picks.find((p) => p.selection === row.selection)).filter(Boolean);
       if (ps.length < 3) bad(`doar ${ps.length}/3`);
       if (Math.abs(median(ps.map((p) => p.prob)) - row.council_prob) > 0.001) bad('council_prob ≠ mediana');
       const mk = m.markets?.find((x) => x.selection === row.selection);
@@ -231,9 +236,18 @@ export function createFakeServer(fixtures) {
       if (a === 'next') return { status: status(r), tasks: next(r).slice(0, Number(q.limit ?? 50)) };
       if (a === 'dossier') return dossier(r, q, secret);
       if (a === 'council') {
-        if (!withData(r).every((m) => councilDone(r, m, 2))) no(409, 'SEALED', 'runda 2 incompletă');
+        const round = Number(q.round ?? lastRound(r));
+        if (lastRound(r) < 2) no(409, 'SEALED', 'runda 2 incompletă');
         if (r.shortlist && !shortMatches(r).some((m) => state(r, m).status === 'stale_pick') && !shortMatches(r).every((m) => votesOf(r, m.slug).length >= 3)) no(409, 'SEALED', 'există listă scurtă curentă');
-        return { positions: r.council.filter((x) => x.round === 2 && !x.superseded).map(({ member, slug: s, picks }) => ({ member, slug: s, picks })) };
+        return { round, positions: r.council.filter((x) => x.round === round && !x.superseded).map(({ member, slug: s, picks }) => ({ member, slug: s, picks })) };
+      }
+      if (a === 'history') {
+        const s = q.match;
+        const sealed = short(r).some((x) => x.slug === s) && votesOf(r, s).length < 3;
+        const group = (list, key) => [...new Set(list.map((x) => x[key]))].sort().map((v) => [v, list.filter((x) => x[key] === v)]);
+        return { slug: s,
+          rounds: sealed ? [] : group(r.council.filter((x) => x.slug === s), 'round').map(([round, positions]) => ({ round, positions: positions.map(({ member, name, version: v, superseded = false, picks, rationale, created_at }) => ({ member, name, version: v, superseded, picks, rationale, created_at })) })),
+          votes: sealed ? [] : group(r.votes.filter((x) => x.slug === s), 'version').map(([v, ballots]) => ({ version: v, ballots: ballots.map(({ voter, name, probs, picks, reasons, evidence, rationale, dossier_sha256, shortlist: n, superseded = false, created_at }) => ({ voter, name, probs, picks, reasons, evidence, rationale, dossier_sha256, shortlist_attempt: n, superseded, created_at })) })) };
       }
       if (a === 'report') return { run_id: r.id, status: status(r), matches: view(r).matches, shortlist: short(r), decisions: r.decisions ?? [], slips: r.slips ?? [], alerts: r.alerts,
         takeovers: r.seats.filter((s) => s.reason).map((s) => ({ role: s.role, seat: s.seat, name: s.name, reason: s.reason })) };
@@ -263,8 +277,11 @@ export function createFakeServer(fixtures) {
       const seat = seatOf(r, secret, 'council', body.member);
       const m = r.matches.find((x) => x.slug === body.slug);
       if (!m?.markets || out(m)) no(409, 'STEP_OUT_OF_ORDER', 'markets lipsă sau meci scos');
-      if (round === 2 && !withData(r).every((x) => councilDone(r, x, 1))) no(409, 'STEP_OUT_OF_ORDER', 'runda 1 incompletă');
-      r.council.push({ ...body, round, seatId: seat.id });
+      if (!(round >= 1 && round <= 5) || (round > 1 && !withData(r).every((x) => councilDone(r, x, round - 1)))) no(409, 'STEP_OUT_OF_ORDER', `runda ${round - 1} incompletă`);
+      proven(dossier(r, { role: 'council', member: body.member, round: String(round) }, secret).matches.find((x) => x.slug === m.slug).steps, body.picks.map((p) => p.evidence));
+      const prev = r.council.filter((x) => x.round === round && x.slug === m.slug && x.member === body.member);
+      for (const x of prev) x.superseded = true;
+      r.council.push({ ...body, round, seatId: seat.id, name: seat.name, version: prev.length + 1, created_at: new Date().toISOString() });
       return { id: ++ids };
     }
     if (a === 'shortlist') { if (r.slips?.some((s) => s.placed)) no(409, 'STEP_OUT_OF_ORDER', 'bilet pus'); return shortlist(r, body); }
@@ -314,8 +331,12 @@ export function createFakeServer(fixtures) {
         if (d.dossier_sha256 !== body.dossier_sha256) no(409, 'STEP_OUT_OF_ORDER', 'dosar vechi');
         const lack = d.grid.filter((k) => !/corner|card/i.test(k) && !(k in body.probs));
         if (lack.length) no(422, 'SCHEMA_INVALID', `lipsesc din probs: ${lack.join(', ')}`);
+        proven(d.steps, [body.evidence, ...body.reasons.map((x) => x.evidence)]);
+        const unexplained = body.picks.filter((p) => !body.reasons.some((x) => x.selection === p));
+        if (unexplained.length) no(422, 'SCHEMA_INVALID', `fără motiv: ${unexplained.join(', ')}`);
+        const v = version(r.votes, (x) => x.slug === m.slug && x.voter === body.voter);
         for (const x of r.votes) if (x.slug === m.slug && x.voter === body.voter) x.superseded = true;
-        r.votes.push({ ...body, slug: m.slug, shortlist: r.shortlist.attempt, seatId: seat.id });
+        r.votes.push({ ...body, slug: m.slug, shortlist: r.shortlist.attempt, seatId: seat.id, name: seat.name, version: v, created_at: new Date().toISOString() });
         return { id: ++ids };
       }
     }
@@ -332,9 +353,10 @@ export function createFakeServer(fixtures) {
         code = err.status ?? 500; body = { code: err.code ?? 'SIM_BUG', error: err.status ? err.message : err.stack };
         log.push(`${code} ${body.code} ${req.method} ${req.url.replace(/.*\/bets/, '')}: ${err.message.slice(0, 160)}`);
       }
+      trace.push({ method: req.method, path: req.url.replace(/.*\/bets/, ''), seat: Boolean(req.headers['x-bets-agent']), body: raw ? JSON.parse(raw) : null, code, response: body });
       res.writeHead(code, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));
     });
   });
-  return { server, runs, log, fixtures };
+  return { server, runs, log, trace, fixtures };
 }

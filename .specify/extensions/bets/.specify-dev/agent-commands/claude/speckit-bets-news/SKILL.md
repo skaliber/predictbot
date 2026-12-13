@@ -21,6 +21,10 @@ $ARGUMENTS
 
 `news_summary`, `absences[]` și `rotation[]` în aceeași intrare. Fiecare absență și rotație are `source_url` deschis de tine. Fără nimic găsit: `news_reason` + `news_tried: [url]`.
 
+## Analiza
+
+Pentru fiecare absență: titular sau rezervă, rol, sursa. Rotație = meciuri în 3–4 zile + schimbări anunțate.
+
 ## Trimite
 
 ```bash

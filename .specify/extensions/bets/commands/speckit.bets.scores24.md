@@ -16,6 +16,10 @@ $ARGUMENTS
 
 Fiecare meci din rulare se deschide în browser. Scrie `data/external/scores24-<data>.json` cu ieșirea extractorului, întreagă. Pagină negăsită: `{"found": false, "reason": "…", "tried": ["url deschis"]}`.
 
+## Analiza
+
+Data din antet și ambele echipe se potrivesc. Extrage absențe, rotație, cota la zi; pick-urile lor nu se copiază.
+
 ## Trimite
 
 ```bash

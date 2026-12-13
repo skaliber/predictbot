@@ -25,6 +25,10 @@ Fiecare validator primește doar dosarul lui (`node scripts/withSecrets.js node 
 
 - Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.
 
+## Analiza
+
+Câmp cu câmp: compari `ours` cu sursa deschisă de tine (scor, dată, absențe, cote, XI). Diferența care schimbă o probabilitate e `blocking`.
+
 ## Forma cererii
 
 ```jsonc

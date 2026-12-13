@@ -16,6 +16,10 @@ $ARGUMENTS
 
 `placed` așteaptă utilizatorul: nu-l inventa. După ce confirmă cotele și miza: `post placed --slip=N`, apoi câte o alertă pe leg cu `baseline` din ce ai citit la analiză (echipa FotMob, cote, status). Programează reverificările la `due_at`.
 
+## Analiza
+
+Baseline = exact ce s-a citit la analiză (XI, cote, status).
+
 ## Forma cererii
 
 ```jsonc

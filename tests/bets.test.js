@@ -43,6 +43,7 @@ test('schema refuză câmpurile de ocolire și voturile în procente', () => {
   assert.throws(() => check('run', { idempotency_key: 'k', window_from: AT, window_to: AT, flow_version: '1', code_sha: 'a', skip: true }), /nepermis skip/);
   assert.throws(() => check('vote', { voter: 'a1', dossier_sha256: '0'.repeat(64), probs: { 1: 55 }, picks: [], rationale: 'r' }), /> 1/);
   assert.throws(() => check('council', { member: 'c1', slug: 's', rationale: 'r', picks: [] }), /no_pick_reason/);
+  assert.throws(() => check('council', { member: 'c1', slug: 's', rationale: 'r', picks: [{ selection: '1', prob: 0.8, argument: 'a' }] }), /evidence/);
 });
 
 test('clientul reia pe 500, apoi raportează codul serverului; validează înainte de trimitere', async () => {
@@ -140,4 +141,12 @@ test('locul agentului: secretul merge în header, nu în corp', async () => {
   assert.ok(!seen[0].o.body.includes('s3cret'));
   assert.equal(seen[1].o.headers['X-Bets-Agent'], 's3cret');
   assert.equal(seen[2].o.headers['X-Bets-Agent'], undefined);
+});
+
+test('dovezile: doar valori care chiar sunt în dosar', async () => {
+  const { flatten, wrongEvidence } = await import('../src/lib/evidence.js');
+  const steps = { detail: { sheet: { own: { home: 1.62 }, form: { home: ['W'] }, x: null } } };
+  assert.deepEqual(flatten(steps).map((e) => e.path), ['detail.sheet.own.home', 'detail.sheet.form.home.0']);
+  assert.deepEqual(wrongEvidence(steps, flatten(steps)), []);
+  assert.deepEqual(wrongEvidence(steps, [{ path: 'detail.sheet.own.home', value: 2 }, { path: 'detail.__proto__', value: 'x' }, { path: 'detail.sheet.form.home.0', value: 'L' }]).length, 3);
 });

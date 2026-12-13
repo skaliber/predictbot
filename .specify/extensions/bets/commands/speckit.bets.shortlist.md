@@ -16,6 +16,10 @@ $ARGUMENTS
 
 Lista o compune comanda din pozițiile rundei 2, cu cotele din matrice și filtrele serverului (rotație, motor, scores24/FotMob). Nu o edita de mână și nu rula `council.js`.
 
+## Analiza
+
+Citește `excluded[]`: fiecare candidat scos are motiv. Prezinți și motivele.
+
 ## Trimite
 
 ```bash

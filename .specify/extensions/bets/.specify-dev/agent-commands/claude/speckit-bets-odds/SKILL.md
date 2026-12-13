@@ -21,6 +21,10 @@ $ARGUMENTS
 
 `node scripts/withSecrets.js node scripts/fiveDollarOdds.js --report=.bets/tmp/report.json --out=data/external/5dollar-<data>.json` și `node scripts/withSecrets.js node scripts/playerElo.js --report=.bets/tmp/report.json --out=data/external/playerelo-<data>.json` (codul 3 = fără cheie: omiți flag-ul). Cotele citite la casă în `data/external/odds-<data>.json`: `{"<slug>": {"source": "…", "odds": {"Under 3.5": 1.45}}}`; negăsite: `{"unavailable": "motiv", "tried": [url]}`.
 
+## Analiza
+
+Fiecare cotă are sursă și oră. Compară casele; o diferență ≥5pp se notează.
+
 ## Trimite
 
 ```bash

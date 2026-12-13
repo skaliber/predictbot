@@ -21,6 +21,10 @@ Fără precondiții de server.
 
 Dacă `takeovers` nu e gol, spune-o prima, cu loc și motiv. Citește `node scripts/withSecrets.js node scripts/bets.js report` și prezintă **doar** ce e acolo: tabelele `Ora (RO) | Liga | Meci`, motivele, respingerile cu motiv.
 
+## Analiza
+
+Pe fiecare piață aleasă: cifrele pro și contra, voturile pe versiuni și rundele, din `history`.
+
 ## Trimite
 
 ```bash

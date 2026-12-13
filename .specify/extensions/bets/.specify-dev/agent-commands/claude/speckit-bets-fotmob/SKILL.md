@@ -21,6 +21,10 @@ $ARGUMENTS
 
 Pune în intrarea meciului, sub `fotmob`, **toată** ieșirea lui `fotmob-extract.js` (cu `starters`): ea e baza de comparație la reverificare. Negăsit: `{"ok": false, "reason": "…", "tried": [url]}`.
 
+## Analiza
+
+Verifică `lineup_type`, numărul de titulari (11+11) și indisponibilii. XI-ul ăsta e baza reverificării.
+
 ## Trimite
 
 ```bash

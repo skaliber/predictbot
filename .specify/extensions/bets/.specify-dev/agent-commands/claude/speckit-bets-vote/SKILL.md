@@ -21,14 +21,20 @@ $ARGUMENTS
 
 **Locul tău, primul lucru:** `node scripts/withSecrets.js node scripts/bets.js seat --role=voter --seat=aN --name="<numele tău>"`. Secretul primit e doar al tău: îl dai în `--agent=` și **nu** îl scrii în fișiere, în răspuns sau în prompturi. Orchestratorul nu rulează `seat`. Agent căzut: cel nou preia cu `--takeover-reason="…"`, iar tot ce trimisese locul nu mai numără și se reface.
 
-Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossier --role=voter --member=aN --agent=<secret> --slug=<slug>` (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.
+Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossier --role=voter --member=aN --agent=<secret> --slug=<slug>` (și cu `--paths`) (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.
 
 - Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.
+
+## Analiza
+
+Judeci fiecare cheie din grid din date, independent: probabilitate, apoi motivele pe ce alegi. Nu rotunji spre ce pare «sigur».
+- **Dovezi, nu afirmații.** `dossier … --paths` listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
+- Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
 
 ## Forma cererii
 
 ```jsonc
-{"voter":"a1","dossier_sha256":"<din dosar>","probs":{"1":0.62,"Under 3.5":0.81},"picks":["Under 3.5"],"rationale":"…"}
+{"voter":"a1","dossier_sha256":"<din dosar>","probs":{"1":0.62,"Under 3.5":0.81},"picks":["Under 3.5"],"reasons":[{"selection":"Under 3.5","argument":"…","evidence":[{"path":"detail.sheet.own.home","value":1.62},{"path":"…","value":0},{"path":"…","value":"…"}]}],"evidence":[{"path":"detail.sheet.own.home","value":1.62},{"path":"…","value":0},{"path":"…","value":"…"}],"rationale":"…"}
 // probs = fracții, câte una pe fiecare cheie din grid
 ```
 

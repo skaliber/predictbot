@@ -18,6 +18,10 @@ Biletele le compune comanda din decizia serverului (valoare, apoi buildere cu ț
 `node scripts/withSecrets.js node scripts/bets.js compose-slips --detail=.bets/tmp/detail.json --external=data/external/scores24-<data>.json --out=.bets/tmp/slips.json`
 Zero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-bets-present`, înainte să te oprești.
 
+## Analiza
+
+Verifică pe fiecare leg că motivele sunt cifre din date și că `cautions` spune ce e împotrivă, inclusiv expunerea dublă.
+
 ## Trimite
 
 ```bash

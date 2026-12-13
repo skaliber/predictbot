@@ -17,6 +17,10 @@ $ARGUMENTS
 `node scripts/withSecrets.js node scripts/matchDetail.js --report=.bets/tmp/report.json --all --out=.bets/tmp/detail.json`
 Pentru fiecare slug din `granular_needs_fallback`: extrage forma de pe scores24 (Pasul 1b) și rulează din nou cu `--scores24-form=`. Lab rulează mereu (`--no-lab` e interzis).
 
+## Analiza
+
+Pe fiecare meci: sursa granularului, forma pe teren, `own` (λ gazdă/oaspete) vs ensemble și piață (≥15pp = spune-o), cornere / cartonașe cu `eligible`.
+
 ## Trimite
 
 ```bash

@@ -16,14 +16,20 @@ $ARGUMENTS
 
 **Locul tău, primul lucru:** `node scripts/withSecrets.js node scripts/bets.js seat --role=council --seat=cN --name="<numele tău>"`. Secretul primit e doar al tău: îl dai în `--agent=` și **nu** îl scrii în fișiere, în răspuns sau în prompturi. Orchestratorul nu rulează `seat`. Agent căzut: cel nou preia cu `--takeover-reason="…"`, iar tot ce trimisese locul nu mai numără și se reface.
 
-Fiecare membru primește doar dosarul lui (`node scripts/withSecrets.js node scripts/bets.js dossier --role=council --round=1 --member=cN --agent=<secret>`), fără cote. Cel mult 2 pick-uri pe meci (rezultat + goluri), șansă ≥ 75%, argument din cifre. Fără pick: `no_pick_reason`. Pornește-i **unul câte unul**. Orchestratorul nu scrie în locul lor.
+Fiecare membru primește doar dosarul lui (`node scripts/withSecrets.js node scripts/bets.js dossier --role=council --round=1 --member=cN --agent=<secret>`, apoi același cu `--paths`), fără cote. Cel mult 2 pick-uri pe meci (rezultat + goluri), șansă ≥ 75%, argument din cifre. Fără pick: `no_pick_reason`. Pornește-i **unul câte unul**. Orchestratorul nu scrie în locul lor.
 
 - Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.
+
+## Analiza
+
+Ordinea de judecată: 1) formă și formă pe teren; 2) `own` vs ensemble / Monte Carlo; 3) H2H; 4) granular (linie calibrată, n, interval); 5) oboseală și rotație; 6) absențe. Abia apoi alegi piața.
+- **Dovezi, nu afirmații.** `dossier … --paths` listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
+- Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
 
 ## Forma cererii
 
 ```jsonc
-{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…"}]}
+{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…","evidence":[{"path":"detail.sheet.own.home","value":1.62},{"path":"…","value":0},{"path":"…","value":"…"}]}]}
 // fără pick: "picks":[], "no_pick_reason":"…". O cerere pe membru și pe meci.
 ```
 

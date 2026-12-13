@@ -17,6 +17,10 @@ $ARGUMENTS
 Rulează motorul o singură dată, cu fereastra rulării:
 `node scripts/withSecrets.js node scripts/betslips.js --hours=<N> --hours-min=0 --markets=all > .bets/tmp/report.json`
 
+## Analiza
+
+Citește `flags[]` pe fiecare meci: `exclude` scoate pick-ul motorului, `downgrade` îl coboară. Nu corecta raportul de mână.
+
 ## Trimite
 
 ```bash

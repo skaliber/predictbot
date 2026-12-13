@@ -16,6 +16,10 @@ $ARGUMENTS
 
 Nu calcula și nu corecta nimic: decizia e a serverului.
 
+## Analiza
+
+Citește verdictele și `panel_suggestions`; nu le schimba.
+
 ## Trimite
 
 ```bash

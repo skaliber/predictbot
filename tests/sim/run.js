@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createFakeServer } from './fakeServer.js';
+import { flatten } from '../../src/lib/evidence.js';
 
 const repo = path.resolve(new URL('../..', import.meta.url).pathname);
 const exec = promisify(execFile);
@@ -92,11 +93,21 @@ async function play(name, sc) {
   const data = status.matches.filter((m) => m.data_status !== 'ruled_out' && m.steps.detail === 'ok');
   // Consiliul: cel mai probabil rezultat și cea mai probabilă linie de goluri, din matricea reală.
   const best = (slug, re) => rec(slug).markets.filter((m) => re.test(m.selection) && m.prob_eval >= 0.73 && m.odds >= 1.15).sort((a, b) => b.prob_eval - a.prob_eval)[0];
+  // Agentul citează din dosarul primit: 3 valori reale, preferând cifrele despre formă și modele.
+  const cite = (steps) => { const all3 = flatten(steps); const nice = all3.filter((e) => /\.(own|ensemble|form|monte_carlo|granular)\b/.test(e.path) && typeof e.value === 'number'); return (nice.length >= 3 ? nice : all3).slice(0, 3); };
   const picksFor = (slug) => [best(slug, /^(1|2|1X|X2)$/), best(slug, /^(Over|Under) /)].filter(Boolean).map((m) => ({ selection: m.selection, prob: Math.min(1, Math.max(0.75, m.prob_eval + (sc.optimism ?? 0.05))), argument: 'sim: matrice' }));
-  for (const round of [1, 2]) {
-    for (const c of ['c1', 'c2', 'c3']) for (const m of data) {
-      const picks = picksFor(m.slug).map((p) => (round === 2 ? { ...p, action: 'keep' } : p));
-      await cli(['post', 'council', `--round=${round}`, `--agent=${seats[c]}`, '--file=-'], { member: c, slug: m.slug, rationale: 'sim', picks, ...(picks.length ? {} : { no_pick_reason: 'nimic peste 73%' }) });
+  for (const round of sc.rounds ?? [1, 2]) {
+    for (const c of ['c1', 'c2', 'c3']) {
+      const dos = (await cli(['dossier', '--role=council', `--round=${round}`, `--member=${c}`, `--agent=${seats[c]}`])).json;
+      for (const m of data) {
+        const ev = cite(dos.matches.find((x) => x.slug === m.slug).steps);
+        const picks = picksFor(m.slug).map((p) => ({ ...p, evidence: ev, ...(round > 1 ? { action: 'keep' } : {}) }));
+        if (sc.invented && c === 'c1' && round === 1 && m === data[0] && picks.length) {
+          const lie = await cli(['post', 'council', `--round=${round}`, `--agent=${seats[c]}`, '--file=-'], { member: c, slug: m.slug, rationale: 'sim', picks: picks.map((p) => ({ ...p, evidence: [{ path: ev[0].path, value: 99.9 }, ev[1], ev[2]] })) }, { expectFail: true });
+          notes.push(`dovadă inventată: ${lie.code ? 'refuzată' : 'ACCEPTATĂ (bug)'}`);
+        }
+        await cli(['post', 'council', `--round=${round}`, `--agent=${seats[c]}`, '--file=-'], { member: c, slug: m.slug, rationale: 'sim', picks, ...(picks.length ? {} : { no_pick_reason: 'nimic peste 73%' }) });
+      }
     }
   }
   const sl = await cli(['push-shortlist', `--report=${rep}`, `--external=${ex}`, `--pipeline=${pdir}`]);
@@ -131,7 +142,7 @@ async function play(name, sc) {
   }
 
   for (const a of ['a1', 'a2', 'a3']) await seat('voter', a);
-  const vote = async (a, slug) => {
+  const vote = async (a, slug, note = 'inițial') => {
     const d = (await cli(['dossier', '--role=voter', `--member=${a}`, `--agent=${seats[a]}`, `--slug=${slug}`])).json;
     if (!d) return;
     const leak = JSON.stringify(d).match(/"(picks_ours|shortlist|council|council_prob|engine_pick|granular_check|tier)"/);
@@ -145,7 +156,9 @@ async function play(name, sc) {
       const q = ours.find((x) => x.selection === flip(k) && x.selection !== k);
       return p ? clamp(p.prob + (sc.voterBias ?? 0.01)) : q ? clamp(1 - q.prob - (sc.voterBias ?? 0.01)) : 0.4;
     };
-    await cli(['post', 'vote', `--slug=${slug}`, `--agent=${seats[a]}`, '--file=-'], { voter: a, dossier_sha256: d.dossier_sha256, probs: Object.fromEntries(d.grid.map((k) => [k, prob(k)])), picks: ours.filter((p) => clamp(p.prob + (sc.voterBias ?? 0.01)) >= 0.75).map((p) => p.selection), rationale: 'sim' });
+    const ev = cite(d.steps);
+    const picks = ours.filter((p) => clamp(p.prob + (sc.voterBias ?? 0.01)) >= 0.75).map((p) => p.selection);
+    await cli(['post', 'vote', `--slug=${slug}`, `--agent=${seats[a]}`, '--file=-'], { voter: a, dossier_sha256: d.dossier_sha256, probs: Object.fromEntries(d.grid.map((k) => [k, prob(k)])), picks, reasons: picks.map((s) => ({ selection: s, argument: 'sim: cifrele citate', evidence: ev })), evidence: ev, rationale: `sim: vot ${note}` });
   };
   for (const a of ['a1', 'a2', 'a3']) for (const slug of slugs) await vote(a, slug);
   if (sc.takeover) {
@@ -157,7 +170,12 @@ async function play(name, sc) {
     notes.push(`după preluare: ${[...new Set((await nx()).map((t) => t.step))].join(',')}`);
     for (const slug of slugs) await vote('a1', slug);
   }
+  if (sc.revote) for (const a of ['a1', 'a2', 'a3']) for (const slug of slugs) await vote(a, slug, 'reluat');
   await cli(['decide']);
+  if (sc.revote && slugs.length) {
+    const h = (await cli(['history', `--slug=${slugs[0]}`])).json;
+    notes.push(`istoric: runde ${h.rounds.map((x) => x.round).join(',')}; voturi ${h.votes.map((x) => `v${x.version}×${x.ballots.length}${x.ballots.every((b) => b.superseded) ? ' (înlocuit)' : ''}`).join(', ')}`);
+  }
   let rp = (await cli(['report'])).json;
   const verdicts = {};
   for (const d of rp.decisions) verdicts[d.verdict] = (verdicts[d.verdict] ?? 0) + 1;
@@ -204,6 +222,7 @@ async function play(name, sc) {
   }
   notes.push(`status final: ${sim.runs[0] ? (await cli(['status', '--run=1'])).json?.status : '—'}`);
   sim.server.close();
+  if (args.trace) fs.writeFileSync(args.trace, JSON.stringify(sim.trace));
   fs.rmSync(tmp, { recursive: true, force: true });
   return { notes, errors: errors.slice(0, 8), more: Math.max(0, errors.length - 8), refusals: [...new Set(sim.log.map((l) => l.slice(0, 170)))].slice(0, 8) };
 }
@@ -218,6 +237,7 @@ export const SCENARIOS = {
   G: { title: 'votant căzut, intrus', takeover: true },
   H: { title: 'bilet nepus, rularea de mâine', noPlace: true },
   I: { title: 'rotație la reverificare, meci nereglabil', lateRotation: true, unresolved: true },
+  J: { title: 'dovezi inventate, 3 runde, vot reluat', invented: true, rounds: [1, 2, 3], revote: true },
 };
 
 for (const [k, sc] of Object.entries(SCENARIOS)) {

@@ -16,6 +16,10 @@ $ARGUMENTS
 
 `node scripts/withSecrets.js node scripts/bets.js alerts-due`, apoi `alert-claim --alert=N`. Citește echipa oficială, cota și statusul; `observed.sources[]` = paginile deschise. Diferențele le calculează serverul. Trimiți verificarea (răspunsul are `attempt` și `shifts`), apoi emailul „[PredictBot] Reverificare …” din `shifts`, apoi `node scripts/withSecrets.js node scripts/bets.js alert-email --alert=N --check=<attempt> --message-id=<id>`.
 
+## Analiza
+
+Compari XI-ul oficial cu baseline-ul, cota și statusul; verdictul se sprijină pe `shifts`, cu sursele deschise.
+
 ## Forma cererii
 
 ```jsonc

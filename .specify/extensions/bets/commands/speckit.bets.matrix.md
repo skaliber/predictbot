@@ -17,6 +17,10 @@ $ARGUMENTS
 `node scripts/withSecrets.js node scripts/matchPipeline.js --report=.bets/tmp/report.json --detail=.bets/tmp/detail.json --date=<data>`
 Codul 3 = etape lipsă (lista e în `data/pipeline/<data>/index.json`): completează-le și rulează din nou. Selectorul (`marketSelector.js`) nu se rulează în fluxul ăsta. Dacă matricea se reface (dispută rezolvată, `stale_pick`), trimiți cu `--slug=S`.
 
+## Analiza
+
+Pe fiecare piață: sursele, `prob_eval` = minimul, EV, verdictul și motivul. O piață fără cotă rămâne `fara_cota`, nu dispare.
+
 ## Trimite
 
 ```bash

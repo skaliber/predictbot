@@ -7,7 +7,7 @@
  *   status | next | report | history --slug=S      citiri (rularea activă sau --run=N)
  *   seat --role=council|validator|voter --seat=c1|v1|a1 --name="…" [--takeover-reason="…"]
  *        agentul își generează secretul și ocupă locul; îl dă apoi în --agent=
- *   dossier --role=council|validator|voter --member=c1|v1|a1 --agent=SECRET [--round=1] [--slug=S]
+ *   dossier --role=council|validator|voter --member=c1|v1|a1 --agent=SECRET [--round=1] [--slug=S] [--paths]
  *   push-engine --report=r.json
  *   push-detail --detail=d.json
  *   push-scores24|push-fotmob|push-news --external=scores24-<data>.json
@@ -28,6 +28,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import path from 'node:path';
 import { createBetsClient, BetsError } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
+import { flatten } from '../src/lib/evidence.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -88,7 +89,14 @@ const commands = {
   history: async () => out(await api.history(runId(), req('slug'))),
   dossier: async () => {
     const agent = req('agent'); req('role'); req('member');
-    out(await api.dossier(runId(), Object.fromEntries(['role', 'round', 'member', 'slug'].filter((k) => args[k]).map((k) => [k, args[k]])), agent));
+    const d = await api.dossier(runId(), Object.fromEntries(['role', 'round', 'member', 'slug'].filter((k) => args[k]).map((k) => [k, args[k]])), agent);
+    if (!args.paths) return out(d);
+    // Liniile citabile drept dovezi: calea (relativă la `steps`) și valoarea exactă.
+    for (const m of d.matches ?? [d]) {
+      process.stdout.write(`# ${m.slug}\n`);
+      for (const { path: p, value } of flatten(m.steps ?? {})) process.stdout.write(`${p}\t${JSON.stringify(value)}\n`);
+    }
+    return undefined;
   },
   async seat() {
     // Secretul nu se scrie pe disc: rămâne doar în contextul agentului care l-a generat.

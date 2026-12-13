@@ -16,6 +16,10 @@ $ARGUMENTS
 
 Rezultat doar din statistica oficială PredictCamp (`settleCount`). Meci ne-FINISHED: `unresolved`. La final `close`.
 
+## Analiza
+
+Numai statistica oficială; diferența față de alte surse se raportează.
+
 ## Forma cererii
 
 ```jsonc
