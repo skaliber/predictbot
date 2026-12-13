@@ -278,3 +278,4 @@ Scheme: `schemas/docs.json`, `schemas/docs-review.json`. Tabele: `bets_docs(run_
 9. Locul `reviewer` se poate prelua oricând, și după decizie; preluarea nu anulează nimic și nu apare în `takeovers`.
 10. După publicarea biletelor, `alert`, `alert_check`, `result` și `close` apar în `next` și fără `CLEAN`; `close` nu cere review.
 11. `spec` conține cererea utilizatorului cuvânt cu cuvânt. `GET /runs/{id}` întoarce `window_from` și `window_to`.
+12. `NOT_CLEAN` leagă versiunea: `CLEAN` pe o versiune care are deja un `NOT_CLEAN` → 409 `STEP_OUT_OF_ORDER`, oricine ar fi reviewerul. E nevoie de o versiune nouă (`sha256` diferit).

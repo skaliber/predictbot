@@ -95,6 +95,8 @@ async function play(name, sc) {
     await review('NOT_CLEAN', ['lipsește cerința: fără Under 4.5'], slate);
     const blocked = await cli(['push-engine', `--report=${rep}`], undefined, { expectFail: true });
     notes.push(`motor după NOT_CLEAN: ${blocked.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
+    const flip = await review('CLEAN', [], slate, { expectFail: true });
+    notes.push(`CLEAN peste NOT_CLEAN, aceeași versiune: ${flip.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
     await cli(['docs', '--note=fără Under 4.5']);
   }
   await review('CLEAN', [], slate);
