@@ -18,7 +18,7 @@ $ARGUMENTS
 
 Fiecare membru primește doar dosarul lui (`node scripts/withSecrets.js node scripts/bets.js dossier --role=council --round=1 --member=cN --agent=<secret>`, apoi același cu `--paths`), fără cote. Cel mult 2 pick-uri pe meci (rezultat + goluri), șansă ≥ 75%, argument din cifre. Fără pick: `no_pick_reason`. Pornește-i **unul câte unul**. Orchestratorul nu scrie în locul lor.
 
-- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.
+- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface ce trimisese locul (la vot: doar meciurile nedezvăluite).
 
 ## Analiza
 

@@ -23,7 +23,7 @@ $ARGUMENTS
 
 Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossier --role=voter --member=aN --agent=<secret> --slug=<slug>` (și cu `--paths`) (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.
 
-- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.
+- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface ce trimisese locul (la vot: doar meciurile nedezvăluite).
 
 ## Analiza
 

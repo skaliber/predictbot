@@ -128,7 +128,7 @@ def command(i, s):
     steps = ([step] if step else []) + ALSO.get(name, [])
     before = f"`{B} next` arată pasul {' sau '.join(f'`{x}`' for x in steps)}. Dacă arată altceva, fă întâi pasul acela." if steps else "Fără precondiții de server."
     analysis = f"\n## Analiza\n\n{ANALYSIS[name]}\n" + (PROOF if name in ("council-r1", "council-r2", "vote") else "") if name in ANALYSIS else ""
-    keep = '\n- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface tot ce trimisese locul.\n' if name in ("council-r1", "council-r2", "validate", "vote") else ""
+    keep = '\n- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface ce trimisese locul (la vot: doar meciurile nedezvăluite).\n' if name in ("council-r1", "council-r2", "validate", "vote") else ""
     body = f"\n## Forma cererii\n\n```jsonc\n{BODY[name]}\n```\n" if name in BODY else ""
     return f"""---
 description: "{desc(i, title, step)}"
