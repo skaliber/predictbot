@@ -44,7 +44,8 @@ export function composeShortlist({ rounds, candidates, rows, externals, active, 
         : c?.excluded && c.pick?.selection === p.selection ? 'pick exclus de motor'
           : !(ext && (ext.found !== false || ext.fotmob?.ok)) ? 'nici scores24, nici FotMob' : null;
     if (why) removed.push({ slug: p.slug, selection: p.selection, reason: why });
-    else picks.push({ ...p, odds: row?.odds > 1 ? row.odds : 0, odds_source: row?.odds > 1 ? row.odds_source ?? null : null, unvalidated: isUnvalidated(p.selection, allowlist) });
+    // Serverul plafonează și la sursele `model` / `own` din evaluarea `markets` (contract, D18).
+    else picks.push({ ...p, prob: Math.min(p.prob, ...['model', 'own'].map((k) => row?.prob_by_source?.[k]).filter(Number.isFinite)), odds: row?.odds > 1 ? row.odds : 0, odds_source: row?.odds > 1 ? row.odds_source ?? null : null, unvalidated: isUnvalidated(p.selection, allowlist) });
   }
   const sl = shortlistCouncil(picks);
   return { shortlist: sl.shortlist, reserves: sl.reserves, excluded: [...removed, ...sl.excluded] };

@@ -222,3 +222,5 @@ GET /alerts/due
 4. `GET /runs/{id}/next` întoarce doar sarcini care se pot face acum: `alert_check` doar dacă `due_at ≤ now`; `result` doar dacă meciul e FINISHED, CANCELLED sau POSTPONED; `close` doar dacă închiderea ar reuși. `placed` are `waits_owner: true` și dispare după ultimul start al legurilor rulării.
 5. `unresolved` contează ca rezultat la `close` (meci CANCELLED / POSTPONED sau fără statistică oficială).
 6. `GET /runs/{id}/report` și `/history` nu dau `shortlist[].selection/prob/odds` pentru un meci `validated` cu mai puțin de 3 voturi (confirmă D14).
+
+7. Plafonul de probabilitate al unui rând de shortlist ține cont și de sursele `model` și `own` din ultima evaluare `markets` (±0.01); clientul aplică același plafon.
