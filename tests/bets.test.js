@@ -127,3 +127,15 @@ test('presa și FotMob fără XI', () => {
 test('ieșire FotMob tăiată nu trece drept „fără XI”', () => {
   assert.throws(() => P.fotmobStep({ fotmob: { ...fm, home: { name: 'A' }, away: { name: 'B' } } }, { at: AT }), /starters/);
 });
+
+test('locul agentului: secretul merge în header, nu în corp', async () => {
+  const seen = [];
+  const api = createBetsClient({ base: 'http://x/bets', apiKey: 'k', fetchImpl: async (url, o) => { seen.push({ url, o }); return res(200, { positions: [] }); } });
+  await api.seat(1, { role: 'voter', seat: 'a1', name: 'n' }, 's3cret');
+  await api.dossier(1, { role: 'voter', member: 'a1' }, 's3cret');
+  await api.councilPositions(1);
+  assert.equal(seen[0].o.headers['X-Bets-Agent'], 's3cret');
+  assert.ok(!seen[0].o.body.includes('s3cret'));
+  assert.equal(seen[1].o.headers['X-Bets-Agent'], 's3cret');
+  assert.equal(seen[2].o.headers['X-Bets-Agent'], undefined);
+});

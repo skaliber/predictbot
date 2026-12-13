@@ -19,7 +19,9 @@ $ARGUMENTS
 
 ## Ce faci
 
-Fiecare membru primește doar dosarul lui (`node scripts/withSecrets.js node scripts/bets.js dossier --role=council --round=1 --member=cN`), fără cote. Cel mult 2 pick-uri pe meci (rezultat + goluri), șansă ≥ 75%, argument din cifre. Fără pick: `no_pick_reason`. Pornește-i **unul câte unul**. Orchestratorul nu scrie în locul lor.
+**Locul tău, primul lucru:** `node scripts/withSecrets.js node scripts/bets.js seat --role=council --seat=cN --name="<numele tău>"`. Secretul primit e doar al tău: îl dai în `--agent=` și **nu** îl scrii în fișiere, în răspuns sau în prompturi. Orchestratorul nu rulează `seat`. Agent căzut: cel nou preia cu `--takeover-reason="…"`, iar tot ce trimisese locul nu mai numără și se reface.
+
+Fiecare membru primește doar dosarul lui (`node scripts/withSecrets.js node scripts/bets.js dossier --role=council --round=1 --member=cN --agent=<secret>`), fără cote. Cel mult 2 pick-uri pe meci (rezultat + goluri), șansă ≥ 75%, argument din cifre. Fără pick: `no_pick_reason`. Pornește-i **unul câte unul**. Orchestratorul nu scrie în locul lor.
 
 ## Forma cererii
 
@@ -31,7 +33,7 @@ Fiecare membru primește doar dosarul lui (`node scripts/withSecrets.js node scr
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js post council --round=1 --file=.bets/tmp/c1-<slug>.json
+node scripts/withSecrets.js node scripts/bets.js post council --round=1 --agent=<secret> --file=-   # JSON pe stdin, fără fișier
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

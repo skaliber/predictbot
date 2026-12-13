@@ -21,11 +21,11 @@ export function check(name, body) {
 }
 
 export function createBetsClient({ fetchImpl = fetch, base = BASE(), apiKey = resolveApiKey(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  async function call(method, path, body) {
+  async function call(method, path, body, agent) {
     if (!apiKey) throw new BetsError('lipsește PREDICT_KEY (rulează prin node scripts/withSecrets.js)', { code: 'NO_API_KEY' });
     for (let attempt = 1; ; attempt += 1) {
       const res = await fetchImpl(`${base}${path}`, {
-        method, headers: { 'X-Api-Key': apiKey, ...(body ? { 'content-type': 'application/json' } : {}) },
+        method, headers: { 'X-Api-Key': apiKey, ...(agent ? { 'X-Bets-Agent': agent } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       });
       // Scrierile sunt idempotente pe server, deci reluarea e sigură.
@@ -37,14 +37,16 @@ export function createBetsClient({ fetchImpl = fetch, base = BASE(), apiKey = re
       return json;
     }
   }
-  const post = (path, name, body) => call('POST', path, name ? check(name, body) : body);
+  const post = (path, name, body, agent) => call('POST', path, name ? check(name, body) : body, agent);
   const run = (id) => `/runs/${encodeURIComponent(id)}`;
   const match = (id, slug) => `${run(id)}/matches/${encodeURIComponent(slug)}`;
   return {
     openRun: (b) => post('/runs', 'run', b),
     status: (id) => call('GET', run(id)),
     next: (id, limit = 50) => call('GET', `${run(id)}/next?limit=${limit}`),
-    dossier: (id, q) => call('GET', `${run(id)}/dossier?${new URLSearchParams(q)}`),
+    dossier: (id, q, agent) => call('GET', `${run(id)}/dossier?${new URLSearchParams(q)}`, undefined, agent),
+    seat: (id, b, agent) => call('POST', `${run(id)}/seats`, b, agent),
+    councilPositions: (id) => call('GET', `${run(id)}/council?round=2`),
     report: (id) => call('GET', `${run(id)}/report`),
     history: (id, slug) => call('GET', `${run(id)}/history?match=${encodeURIComponent(slug)}`),
     abandon: (id, reason) => call('POST', `${run(id)}/abandon`, { reason }),
@@ -54,11 +56,11 @@ export function createBetsClient({ fetchImpl = fetch, base = BASE(), apiKey = re
       return call('POST', `${match(id, slug)}/steps/${step}`, body);
     },
     markets: (id, slug, b) => post(`${match(id, slug)}/markets`, 'markets', b),
-    council: (id, round, b) => post(`${run(id)}/council/${round}`, 'council', b),
+    council: (id, round, b, agent) => post(`${run(id)}/council/${round}`, 'council', b, agent),
     shortlist: (id, b) => post(`${run(id)}/shortlist`, 'shortlist', b),
-    validation: (id, slug, b) => post(`${match(id, slug)}/validations`, 'validation', b),
+    validation: (id, slug, b, agent) => post(`${match(id, slug)}/validations`, 'validation', b, agent),
     resolution: (id, slug, b) => post(`${match(id, slug)}/resolutions`, 'resolution', b),
-    vote: (id, slug, b) => post(`${match(id, slug)}/votes`, 'vote', b),
+    vote: (id, slug, b, agent) => post(`${match(id, slug)}/votes`, 'vote', b, agent),
     decide: (id) => call('POST', `${run(id)}/decide`, {}),
     slips: (id, b) => post(`${run(id)}/slips`, 'slips', b),
     placed: (slipId, b) => post(`/slips/${slipId}/placed`, 'placed', b),

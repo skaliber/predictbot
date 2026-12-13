@@ -14,7 +14,9 @@ $ARGUMENTS
 
 ## Ce faci
 
-Fiecare validator primește doar dosarul lui (`node scripts/withSecrets.js node scripts/bets.js dossier --role=validator`: slug, echipe, ligă, ora și `ours` = datele pașilor, fără pick-uri sau voturi) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `push-markets --slug=S` și `push-shortlist` refăcute.
+**Locul tău, primul lucru:** `node scripts/withSecrets.js node scripts/bets.js seat --role=validator --seat=vN --name="<numele tău>"`. Secretul primit e doar al tău: îl dai în `--agent=` și **nu** îl scrii în fișiere, în răspuns sau în prompturi. Orchestratorul nu rulează `seat`. Agent căzut: cel nou preia cu `--takeover-reason="…"`, iar tot ce trimisese locul nu mai numără și se reface.
+
+Fiecare validator primește doar dosarul lui (`node scripts/withSecrets.js node scripts/bets.js dossier --role=validator --member=vN --agent=<secret>`: slug, echipe, ligă, ora și `ours` = datele pașilor, fără pick-uri sau voturi) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `push-markets --slug=S` și `push-shortlist` refăcute.
 
 ## Forma cererii
 
@@ -26,7 +28,7 @@ Fiecare validator primește doar dosarul lui (`node scripts/withSecrets.js node 
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js post validation --slug=<slug> --file=.bets/tmp/v1-<slug>.json
+node scripts/withSecrets.js node scripts/bets.js post validation --slug=<slug> --agent=<secret> --file=-
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

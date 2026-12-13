@@ -5,7 +5,7 @@
 import { asFraction } from './reviewPanel.js';
 import { collectOdds } from './marketMatrix.js';
 
-export const SCHEMA_VERSION = '1.0.3';
+export const SCHEMA_VERSION = '1.0.4';
 const step = (agentId, status, extra) => ({ agent_id: agentId, status, schema_version: SCHEMA_VERSION, ...extra });
 const URL_RE = /^https?:\/\//;
 const need = (v, what) => { if (v === undefined || v === null || v === '') throw new Error(`lipsește ${what}`); return v; };

@@ -5,7 +5,9 @@
  *
  *   open --from=<ISO> --to=<ISO> [--slugs=a,b]     deschide rularea (serverul face lista)
  *   status | next | report | history --slug=S      citiri (rularea activă sau --run=N)
- *   dossier --role=council|validator|voter [--round=1] [--member=c1] [--slug=S]
+ *   seat --role=council|validator|voter --seat=c1|v1|a1 --name="…" [--takeover-reason="…"]
+ *        agentul își generează secretul și ocupă locul; îl dă apoi în --agent=
+ *   dossier --role=council|validator|voter --member=c1|v1|a1 --agent=SECRET [--round=1] [--slug=S]
  *   push-engine --report=r.json
  *   push-detail --detail=d.json
  *   push-scores24|push-fotmob|push-news --external=scores24-<data>.json
@@ -17,10 +19,11 @@
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
  *   lineup --external=s.json --slug=S | alert-email --alert=N --check=N --message-id=ID
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result> --file=f.json
- *        [--slug=S] [--round=1] [--slip=N] [--leg=N] [--alert=N]
+ *        [--slug=S] [--round=1] [--slip=N] [--leg=N] [--alert=N] [--agent=SECRET]; --file=- citește stdin
  *   decide | alerts-due | alert-claim --alert=N | close | abandon --reason="…"
  */
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createBetsClient, BetsError } from '../src/lib/betsApi.js';
@@ -32,14 +35,13 @@ const args = Object.fromEntries(rest.filter((s) => s.startsWith('--')).map((s) =
 const sub = rest.find((s) => !s.startsWith('--'));
 const ACTIVE = '.bets/active-run.json';
 const req = (k) => { if (typeof args[k] !== 'string' || !args[k]) throw new Error(`lipsește --${k}=`); return args[k]; };
-const json = (f) => JSON.parse(readFileSync(f, 'utf8'));
+const json = (f) => JSON.parse(readFileSync(f === '-' ? 0 : f, 'utf8'));
 const runId = () => args.run ?? (existsSync(ACTIVE) ? json(ACTIVE).run_id : (() => { throw new Error('nicio rulare activă: bets.js open sau --run=N'); })());
 // Închiderea unei rulări vechi nu atinge starea celei active (garda se sprijină pe ea).
 const forget = () => { if (existsSync(ACTIVE) && String(json(ACTIVE).run_id) === String(runId())) rmSync(ACTIVE); };
 const out = (v) => process.stdout.write(`${JSON.stringify(v, null, 2)}\n`);
 const api = createBetsClient();
 mkdirSync('.bets/tmp', { recursive: true });
-const councilDir = () => `.bets/run-${runId()}/council`;
 const records = () => { const dir = req('pipeline'); return Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json').map((f) => { const r = json(path.join(dir, f)); return [r.slug, r]; })); };
 const candidatesOf = (r) => [...(r.candidates ?? []), ...(r.excluded ?? [])];
 
@@ -84,7 +86,16 @@ const commands = {
   next: async () => out(await api.next(runId())),
   report: async () => out(await api.report(runId())),
   history: async () => out(await api.history(runId(), req('slug'))),
-  dossier: async () => out(await api.dossier(runId(), Object.fromEntries(['role', 'round', 'member', 'slug'].filter((k) => args[k]).map((k) => [k, args[k]])))),
+  dossier: async () => {
+    const agent = req('agent'); req('role'); req('member');
+    out(await api.dossier(runId(), Object.fromEntries(['role', 'round', 'member', 'slug'].filter((k) => args[k]).map((k) => [k, args[k]])), agent));
+  },
+  async seat() {
+    // Secretul nu se scrie pe disc: rămâne doar în contextul agentului care l-a generat.
+    const secret = typeof args.agent === 'string' ? args.agent : randomBytes(32).toString('hex');
+    const body = { role: req('role'), seat: req('seat'), name: req('name'), ...(typeof args['takeover-reason'] === 'string' ? { takeover_reason: args['takeover-reason'] } : {}) };
+    out({ ...(await api.seat(runId(), body, secret)), secret });
+  },
   async 'push-engine'() {
     const r = json(req('report'));
     const by = new Map([...(r.candidates ?? []), ...(r.excluded ?? [])].map((c) => [c.slug, c]));
@@ -113,9 +124,7 @@ const commands = {
     await each(await missing('markets'), (s) => { if (!by[s]) throw new Error('lipsește din pipeline'); return api.markets(runId(), s, P.marketsBody(by[s])); });
   },
   async 'push-shortlist'() {
-    const dir = councilDir();
-    const rounds = existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith('r2-')).map((f) => json(path.join(dir, f))) : [];
-    if (new Set(rounds.map((r) => r.member)).size < 3) throw new Error(`runda 2 nu are 3 membri în ${dir}`);
+    const rounds = (await api.councilPositions(runId())).positions;
     const rows = Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, P.marketsBody(r).rows]));
     const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {},
       ...(await api.status(runId()).then((s) => ({ active: activeSlugs(s), steps: Object.fromEntries(s.matches.map((m) => [m.slug, m.steps ?? {}])) }))) });
@@ -139,10 +148,10 @@ const commands = {
   async post() {
     const body = json(req('file'));
     const posts = {
-      council: () => api.council(runId(), req('round'), body),
-      validation: () => api.validation(runId(), req('slug'), body),
+      council: () => api.council(runId(), req('round'), body, req('agent')),
+      validation: () => api.validation(runId(), req('slug'), body, req('agent')),
       resolution: () => api.resolution(runId(), req('slug'), body),
-      vote: () => api.vote(runId(), req('slug'), body),
+      vote: () => api.vote(runId(), req('slug'), body, req('agent')),
       slips: () => api.slips(runId(), body),
       placed: () => api.placed(req('slip'), body),
       alert: () => api.alert(runId(), body),
@@ -151,11 +160,6 @@ const commands = {
     };
     if (!posts[sub]) throw new Error(`post necunoscut: ${sub}`);
     out(await posts[sub]());
-    // Lista scurtă se compune din pozițiile trimise, păstrate local după ce serverul le-a primit.
-    if (sub === 'council') {
-      mkdirSync(councilDir(), { recursive: true });
-      writeFileSync(path.join(councilDir(), `r${req('round')}-${body.member}-${body.slug}.json`), JSON.stringify(body));
-    }
   },
   decide: async () => out(await api.decide(runId())),
   'alerts-due': async () => out(await api.alertsDue()),

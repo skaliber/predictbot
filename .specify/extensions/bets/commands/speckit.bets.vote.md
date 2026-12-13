@@ -14,7 +14,9 @@ $ARGUMENTS
 
 ## Ce faci
 
-Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossier --role=voter --slug=<slug>` (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.
+**Locul tău, primul lucru:** `node scripts/withSecrets.js node scripts/bets.js seat --role=voter --seat=aN --name="<numele tău>"`. Secretul primit e doar al tău: îl dai în `--agent=` și **nu** îl scrii în fișiere, în răspuns sau în prompturi. Orchestratorul nu rulează `seat`. Agent căzut: cel nou preia cu `--takeover-reason="…"`, iar tot ce trimisese locul nu mai numără și se reface.
+
+Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossier --role=voter --member=aN --agent=<secret> --slug=<slug>` (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.
 
 ## Forma cererii
 
@@ -26,7 +28,7 @@ Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossie
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js post vote --slug=<slug> --file=.bets/tmp/a1-<slug>.json
+node scripts/withSecrets.js node scripts/bets.js post vote --slug=<slug> --agent=<secret> --file=-
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

@@ -19,7 +19,7 @@ $ARGUMENTS
 
 ## Ce faci
 
-Dosarul rundei 2 (`--round=2`) conține pozițiile rundei 1. Fiecare păstrează, schimbă sau renunță (`action`, `dropped[]` cu motiv), răspunzând argumentelor.
+Același membru, același secret. Dosarul rundei 2 (`--round=2`) conține pozițiile rundei 1. Fiecare păstrează, schimbă sau renunță (`action`, `dropped[]` cu motiv), răspunzând argumentelor.
 
 ## Forma cererii
 
@@ -30,7 +30,7 @@ Dosarul rundei 2 (`--round=2`) conține pozițiile rundei 1. Fiecare păstrează
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js post council --round=2 --file=.bets/tmp/c1-<slug>.json
+node scripts/withSecrets.js node scripts/bets.js post council --round=2 --agent=<secret> --file=-
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)
