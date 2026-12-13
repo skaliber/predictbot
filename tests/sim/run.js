@@ -84,7 +84,9 @@ async function play(name, sc) {
     const d = (await cli(['docs', '--show'])).json;
     return cli(['post', 'docs-review', `--agent=${seats.r1}`, '--file=-'], { sha256: d.sha256, verdict, findings, checked: { matches: slugs, rules: ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'] } }, extra);
   };
-  await cli(['docs']);
+  const noRequest = await cli(['docs'], undefined, { expectFail: true });
+  notes.push(`docs fără cererea utilizatorului: ${noRequest.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
+  await cli(['docs', '--request=fa-mi bilete sigure pe meciurile de azi']);
   const slate = (await cli(['status'])).json.matches.map((m) => m.slug);
   if (sc.dirtyReview) {
     const lazy = await review('CLEAN', [], slate.slice(1), { expectFail: true });
@@ -97,6 +99,11 @@ async function play(name, sc) {
   await review('CLEAN', [], slate);
   await cli(['push-engine', `--report=${rep}`]);
   await cli(['push-detail', `--detail=${det}`]);
+  if (sc.blocked) {
+    const m = sim.runs[0].matches.at(-1);
+    m.steps.fotmob = { status: 'failed' };
+    notes.push('un meci blocat după o sursă eșuată');
+  }
   for (const s of ['scores24', 'fotmob', 'news']) await cli([`push-${s}`, `--external=${ex}`]);
   await cli(['push-odds', `--report=${rep}`, `--external=${ex}`, `--manual=${od}`]);
   const pl = await sh('matchPipeline.js', [`--report=${rep}`, `--detail=${det}`, `--date=${DATE}`, `--dir=${path.join(tmp, 'ext')}`, `--out=${path.join(tmp, 'pipeline')}`]);
@@ -200,6 +207,12 @@ async function play(name, sc) {
     notes.push(`vot rescris după dezvăluire: ${late.code ? 'refuzat' : 'ACCEPTAT (bug)'}`);
   }
   await cli(['decide']);
+  if (sc.lateNote) {
+    await cli(['docs', '--note=miză maximă 50 lei']);
+    notes.push(`next după cerință târzie: ${(await nx()).map((t) => t.step).join(',')}`);
+    await seat('reviewer', 'r1', ['--takeover-reason=review nou']);
+    await review('CLEAN', [], slate);
+  }
   if (sc.revote && slugs.length) {
     const h = (await cli(['history', `--slug=${slugs[0]}`])).json;
     notes.push(`istoric: runde ${h.rounds.map((x) => x.round).join(',')}; voturi ${h.votes.map((x) => `v${x.version}×${x.ballots.length}${x.ballots.every((b) => b.superseded) ? ' (înlocuit)' : ''}`).join(', ')}`);
@@ -216,7 +229,7 @@ async function play(name, sc) {
   if (rp.takeovers.length) notes.push(`preluări în raport: ${rp.takeovers.map((t) => `${t.seat} (${t.reason})`).join(', ')}`);
   notes.push(`next după publicare: ${[...new Set((await nx()).map((t) => t.step))].join(',') || 'gol'}`);
 
-  if (rp.slips.length && !sc.noPlace) {
+  if (rp.slips.length && !sc.noPlace && !sc.expire) {
     const s = rp.slips[0];
     await cli(['post', 'placed', `--slip=${s.id}`, '--file=-'], { stake: 50, currency: 'RON', legs: s.legs.map((l) => ({ leg_no: l.leg_no, placed_odds: l.odds })) });
     for (const l of s.legs) {
@@ -244,6 +257,11 @@ async function play(name, sc) {
       await cli(['post', 'result', `--slip=${s.id}`, `--leg=${l.leg_no}`, '--file=-'], { result: sc.unresolved ? 'unresolved' : 'won', official: { score: '2-0' } });
     }
     await cli(['close']);
+  } else if (sc.expire && rp.slips.length) {
+    fx.now = '2100-01-01T00:00:00Z';
+    notes.push(`next după ultimul start, bilete nepuse: ${(await nx()).map((t) => t.step).filter((v, i, a) => a.indexOf(v) === i).join(',')}`);
+    const c = await cli(['close']);
+    notes.push(`close cu bilete nepuse: ${c.code ? 'REFUZAT (bug)' : 'reușit'}`);
   } else if (sc.noPlace) {
     const tomorrow = await cli(['open', '--from=2100-01-01T00:00:00Z', '--to=2100-01-02T00:00:00Z'], undefined, { expectFail: true });
     notes.push(`rularea de mâine cu cea de azi publicată: ${tomorrow.code ? `refuzată — ${tomorrow.stderr.split('\n')[0]}` : 'deschisă'}`);
@@ -274,6 +292,9 @@ export const SCENARIOS = {
   H: { title: 'bilet nepus, rularea de mâine', noPlace: true },
   I: { title: 'rotație la reverificare, meci nereglabil', lateRotation: true, unresolved: true },
   L: { title: 'review NOT_CLEAN, spec actualizat, apoi CLEAN', dirtyReview: true },
+  M: { title: 'bilete nepuse, închidere după ultimul start', expire: true },
+  N: { title: 'meci blocat, rularea tot se închide', blocked: true },
+  O: { title: 'cerință adăugată după decizie, al doilea review', lateNote: true },
   J: { title: 'dovezi inventate, runda 3 renunță, vot rescris', invented: true, rounds: [1, 2, 3], dropLate: true, revote: true },
 };
 

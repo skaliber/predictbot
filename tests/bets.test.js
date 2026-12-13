@@ -157,13 +157,14 @@ test('dovezile: pointeri reali, distincte, cu cifre; liniile „2.5” merg', as
 });
 
 test('spec, plan, taskuri: acoperă fiecare meci; lipsurile se văd', async () => {
-  const { buildDocs, checkDocs, renderTasks } = await import('../src/bot/runDocs.js');
+  const { buildDocs, checkDocs, readSpec, renderTasks } = await import('../src/bot/runDocs.js');
   const m = (slug, kickoff_at) => ({ slug, kickoff_at, league: 'L', home: slug, away: 'x' });
   const run = { run_id: 7, matches: [m('b', '2026-12-13T12:00:00Z'), m('a', '2026-12-13T10:00:00Z')] };
-  const d = buildDocs(run, { window: ['f', 't'], notes: ['fără Under 4.5'] });
+  const d = buildDocs(run, { window: ['f', 't'], request: 'bilete sigure', notes: ['fără Under 4.5'] });
   assert.deepEqual(checkDocs(run, d), []);
   assert.match(d.spec, /fără Under 4\.5/);
   assert.equal(d.tasks[0].slug, 'a'); // cronologic
+  assert.deepEqual(readSpec(d.spec), { request: 'bilete sigure', notes: ['fără Under 4.5'] });
   assert.deepEqual(checkDocs({ run_id: 7, matches: [...run.matches, m('c', 'z')] }, d).slice(0, 2), ['plan fără c', 'fără task engine pe c']);
   assert.match(renderTasks([{ id: 'T001', title: 'x', done: true }, { id: 'T002', title: 'y', done: false }]), /- \[x\] ~~T001 x~~\n- \[ \] T002 y/);
 });

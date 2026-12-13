@@ -19,7 +19,7 @@ $ARGUMENTS
 
 ## Ce faci
 
-Comanda le generează din rularea de pe server în `.bets/runs/<id>/` (`spec.md`: ce căutăm și regulile; `plan.md`: meciurile cu ID și cum se face fiecare; `tasks.md`: un task pe meci și etapă). **Nu le edita de mână** și nu bifa nimic: bifele vin din ce e salvat pe server. O cerință nouă a utilizatorului: `node scripts/withSecrets.js node scripts/bets.js docs --note="…"` (versiune nouă, cere review din nou). Apoi arată utilizatorului spec-ul și lista de meciuri.
+Comanda le generează din rularea de pe server în `.bets/runs/<id>/` (`spec.md`: ce căutăm și regulile; `plan.md`: meciurile cu ID și cum se face fiecare; `tasks.md`: un task pe meci și etapă). **Nu le edita de mână** și nu bifa nimic: bifele vin din ce e salvat pe server. Prima dată dai `--request`. O cerință nouă a utilizatorului (cele greșite se scot cu `--reset-notes`): `node scripts/withSecrets.js node scripts/bets.js docs --note="…"` (versiune nouă, cere review din nou). Apoi arată utilizatorului spec-ul și lista de meciuri.
 
 ## Analiza
 
@@ -28,7 +28,7 @@ Citește spec-ul și planul generate: fereastra, numărul de meciuri și ligile 
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js docs
+node scripts/withSecrets.js node scripts/bets.js docs --request="<cererea utilizatorului, cuvânt cu cuvânt>"
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

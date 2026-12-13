@@ -19,7 +19,7 @@
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
  *   lineup --external=s.json --slug=S | alert-email --alert=N --check=N --message-id=ID
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result|docs-review> --file=f.json
- *   docs [--note="cerință"] [--show]   spec, plan și taskuri ale rulării (.bets/runs/<id>/)
+ *   docs --request="…" [--note="cerință"] [--reset-notes] [--show]   spec, plan și taskuri ale rulării (.bets/runs/<id>/)
  *        [--slug=S] [--round=1] [--slip=N] [--leg=N] [--alert=N] [--agent=SECRET]; --file=- citește stdin
  *   decide | alerts-due | alert-claim --alert=N | close | abandon --reason="…"
  */
@@ -30,7 +30,7 @@ import path from 'node:path';
 import { createBetsClient, BetsError } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
 import { flatten } from '../src/lib/evidence.js';
-import { buildDocs, checkDocs, renderTasks } from '../src/bot/runDocs.js';
+import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -76,10 +76,13 @@ const commands = {
   async docs() {
     const { current } = await api.docs(runId());
     if (!args.show) {
-      const active = existsSync(ACTIVE) ? json(ACTIVE) : {};
-      const notes = [...(current?.spec.split('## Cerințe ale utilizatorului\n')[1]?.split('\n').map((l) => l.replace(/^- /, '')).filter(Boolean) ?? []), ...(typeof args.note === 'string' ? [args.note] : [])];
+      const prev = readSpec(current?.spec);
+      const request = typeof args.request === 'string' ? args.request.trim() : prev.request;
+      if (!request) throw new Error('lipsește --request="<cererea utilizatorului, cuvânt cu cuvânt>": review-ul se face față de ea');
+      // --reset-notes: o cerință greșită se scoate; altfel se adună.
+      const notes = [...(args['reset-notes'] ? [] : prev.notes), ...(typeof args.note === 'string' ? [args.note] : [])];
       const run = await api.status(runId());
-      const docs = buildDocs(run, { window: (active.window ?? '').split('|'), notes });
+      const docs = buildDocs(run, { window: [run.window_from, run.window_to], request, notes });
       const gaps = checkDocs(run, docs);
       if (gaps.length) throw new Error(`documente incomplete: ${gaps.slice(0, 5).join('; ')}`);
       await api.pushDocs(runId(), docs);

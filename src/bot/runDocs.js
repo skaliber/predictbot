@@ -26,18 +26,26 @@ const HOW = {
   news: 'presă cu source_url → push-news', odds: 'surse cu oră → push-odds', markets: 'matchPipeline.js → push-markets',
   council1: '3 agenți independenți → post council --round=1', council2: 'aceiași 3, cu argumente → post council --round=2',
 };
+const REQUEST = '## Cererea utilizatorului (cuvânt cu cuvânt)';
+const NOTES = '## Cerințe adăugate';
+/** Cererea și cerințele din spec-ul curent, ca să treacă în versiunea următoare. */
+export function readSpec(spec = '') {
+  const part = (h) => spec.split(`${h}\n`)[1]?.split('\n## ')[0].trim() ?? '';
+  return { request: part(REQUEST), notes: part(NOTES).split('\n').map((l) => l.replace(/^- /, '')).filter(Boolean) };
+}
 const teams = (m) => `${m.home} – ${m.away}`;
 const sorted = (matches) => [...matches].sort((a, b) => String(a.kickoff_at).localeCompare(String(b.kickoff_at)));
 
-export function buildDocs(run, { window: [from, to] = [], notes = [] } = {}) {
+export function buildDocs(run, { window: [from, to] = [], request, notes = [] } = {}) {
   const matches = sorted(run.matches);
   const spec = [
     `# Spec — rularea ${run.run_id}`, '',
     `Fereastră: ${from ?? '?'} → ${to ?? '?'}. Meciuri: ${matches.length}.`, '',
+    REQUEST, request, '',
     '## Ce căutăm', '- Valoare: piețe confirmate de panel, cu cotă reală și EV > 0.', '- Buildere sigure: 2–3 legs pe meciuri diferite, cotă 1.5–1.7.', '',
     '## Ce trebuie obținut', '- Date complete pe fiecare meci (sau motivul pentru care lipsesc).', '- Decizie pe fiecare rând de pe lista scurtă și bilete (sau zero, cu motiv).', '',
     '## Reguli', ...RULES.map(([id, t]) => `- ${id}: ${t}`),
-    ...(notes.length ? ['', '## Cerințe ale utilizatorului', ...notes.map((n) => `- ${n}`)] : []),
+    ...(notes.length ? ['', NOTES, ...notes.map((n) => `- ${n}`)] : []),
   ].join('\n');
   const plan = [
     `# Plan — rularea ${run.run_id}`, '', '## Meciuri', '| ID | Start (UTC) | Liga | Meci |', '|---|---|---|---|',

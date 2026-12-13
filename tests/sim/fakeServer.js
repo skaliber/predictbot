@@ -57,8 +57,13 @@ export function createFakeServer(fixtures) {
   const docsSha = (d) => sha(JSON.stringify([d.spec, d.plan, d.tasks]));
   const cleanDocs = (r) => { const d = r.docs.at(-1); return Boolean(d?.reviews.at(-1)?.verdict === 'CLEAN'); };
   const RULE_IDS = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'];
+  // Bilete publicate, niciunul pus, iar ultimul start al legurilor a trecut.
+  const unplayed = (r) => Boolean(r.slips?.length) && !r.slips.some((s) => s.placed)
+    && r.slips.every((s) => s.legs.every((l) => r.matches.find((x) => x.slug === l.slug).kickoff_at <= fixtures.now));
   function taskState(r, t) {
     const m = t.slug && r.matches.find((x) => x.slug === t.slug);
+    if (m && dataStatus(m) === 'blocked' && !(t.stage === 'markets' ? m.markets : m.steps[t.stage])) return { done: true, note: 'blocat: sursă eșuată' };
+    if (['placed', 'alert', 'result'].includes(t.stage) && unplayed(r)) return { done: true, note: 'bilet nepus' };
     if (m && out(m)) return { done: true, note: `scos: ${m.ruled_out ?? 'ruled_out'}` };
     if (m) {
       if (t.stage === 'markets') return { done: Boolean(m.markets) };
@@ -76,8 +81,9 @@ export function createFakeServer(fixtures) {
   }
 
   function next(r) {
-    if (!r.docs.length) return [{ step: 'docs' }];
-    if (!cleanDocs(r)) return [{ step: 'docs_review' }];
+    // După publicare, alertele, rezultatele și close nu depind de review.
+    if (!r.slips && !r.docs.length) return [{ step: 'docs' }];
+    if (!r.slips && !cleanDocs(r)) return [{ step: 'docs_review' }];
     const t = [];
     const add = (step, m, extra = {}) => t.push({ step, slug: m?.slug ?? null, ...extra });
     for (const step of [...STEPS, 'markets']) {
@@ -111,12 +117,12 @@ export function createFakeServer(fixtures) {
       else if (al.status === 'scheduled' && al.due_at <= fixtures.now) add('alert_check', { slug: l.slug }, { alert_id: al.id });
       if (!l.result && fixtures.finished.has(l.slug)) add('result', { slug: l.slug }, { slip_id: s.id, leg_no: l.leg_no });
     }
-    if (!t.length && (!r.slips.length || (r.slips.some((s) => s.placed) && canClose(r)))) add('close');
+    if (!t.filter((x) => x.step !== 'placed').length && (!r.slips.length || unplayed(r) || (r.slips.some((s) => s.placed) && canClose(r)))) add('close');
     return t;
   }
   const canClose = (r) => r.slips && r.slips.filter((s) => s.placed).every((s) => s.legs.every((l) => l.result && r.alerts.some((a) => a.slip_id === s.id && a.leg_no === l.leg_no && ['done', 'missed', 'cancelled'].includes(a.status))));
 
-  const view = (r) => ({ run_id: r.id, status: status(r), matches: r.matches.map((m) => ({ slug: m.slug, home: m.home, away: m.away, league: m.league, kickoff_at: m.kickoff_at, data_status: dataStatus(m), status_reason: m.ruled_out ?? null, steps: Object.fromEntries(Object.entries(m.steps).map(([k, v]) => [k, v.status])) })),
+  const view = (r) => ({ run_id: r.id, window_from: r.window_from, window_to: r.window_to, status: status(r), matches: r.matches.map((m) => ({ slug: m.slug, home: m.home, away: m.away, league: m.league, kickoff_at: m.kickoff_at, data_status: dataStatus(m), status_reason: m.ruled_out ?? null, steps: Object.fromEntries(Object.entries(m.steps).map(([k, v]) => [k, v.status])) })),
     missing: Object.fromEntries([...STEPS, 'markets'].map((k) => [k, live(r).filter((m) => (k === 'markets' ? !m.markets : !m.steps[k])).map((m) => m.slug)])) });
 
   function seatOf(r, secret, role, seat) {
@@ -220,7 +226,7 @@ export function createFakeServer(fixtures) {
       must('run', body);
       const same = runs.find((r) => r.key === body.idempotency_key);
       if (same) return view(same);
-      const r = { id: runs.length + 1, key: body.idempotency_key, seats: [], docs: [], council: [], validations: [], resolutions: [], votes: [], alerts: [],
+      const r = { id: runs.length + 1, window_from: body.window_from, window_to: body.window_to, key: body.idempotency_key, seats: [], docs: [], council: [], validations: [], resolutions: [], votes: [], alerts: [],
         matches: fixtures.matches.filter((m) => !body.scope_slugs || body.scope_slugs.includes(m.slug)).map((m) => ({ ...m, steps: {} })) };
       runs.push(r);
       return view(r);
@@ -278,7 +284,7 @@ export function createFakeServer(fixtures) {
           votes: sealed ? [] : group(r.votes.filter((x) => x.slug === s), 'version').map(([v, ballots]) => ({ version: v, ballots: ballots.map(({ voter, name, probs, picks, reasons, evidence, rationale, dossier_sha256, shortlist: n, superseded = false, created_at }) => ({ voter, name, probs, picks, reasons, evidence, rationale, dossier_sha256, shortlist_attempt: n, superseded, created_at })) })) };
       }
       if (a === 'report') return { run_id: r.id, status: status(r), matches: view(r).matches, shortlist: short(r), decisions: r.decisions ?? [], slips: r.slips ?? [], alerts: r.alerts,
-        takeovers: r.seats.filter((s) => s.reason).map((s) => ({ role: s.role, seat: s.seat, name: s.name, reason: s.reason })) };
+        takeovers: r.seats.filter((s) => s.reason && s.role !== 'reviewer').map((s) => ({ role: s.role, seat: s.seat, name: s.name, reason: s.reason })) };
       no(404, 'NOT_FOUND', a);
     }
     if (a === 'abandon') { r.abandoned = true; return { id: r.id }; }
@@ -306,7 +312,8 @@ export function createFakeServer(fixtures) {
       if (held?.hash === hash) return { id: held.id, ...body };
       if (r.seats.some((s) => !s.superseded && s.hash === hash)) no(409, 'SEAT_TAKEN', 'secretul ține deja un loc');
       if (held && !body.takeover_reason) no(409, 'SEAT_TAKEN', `${body.seat} e ocupat`);
-      if (held) {
+      if (held && body.role === 'reviewer') held.superseded = true;
+      if (held && body.role !== 'reviewer') {
         if (r.slips?.some((s) => s.placed)) no(409, 'STEP_OUT_OF_ORDER', 'bilet deja pus');
         held.superseded = true;
         // 1.0.5 §10: voturile deja dezvăluite (3 pe lista curentă) rămân și numără.

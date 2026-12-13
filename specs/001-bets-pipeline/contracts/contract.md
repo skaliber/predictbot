@@ -274,3 +274,7 @@ Scheme: `schemas/docs.json`, `schemas/docs-review.json`. Tabele: `bets_docs(run_
 5. `GET /runs/{id}/docs` → `{ current: {version, sha256, spec, plan, tasks[{id,stage,slug,title,done,note?}], review}, versions:[{version, sha256, reviews[]}] }`. `done` îl calculează serverul din ce e salvat: pași pe meci (meci scos = bifat, cu nota), matrice, runda completă a meciului, lista scurtă, toate validările, 3 voturi pe fiecare meci de pe listă, decizia, biletele, puse, alerte, rezultate (fără bilete: bifate).
 6. `close` cu vreun task nebifat → 409 `GATE_INCOMPLETE`.
 7. `report` include `docs` (ca la §5).
+8. `done` = true și pentru etapele rămase ale unui meci `blocked` (nota „blocat: <motiv>”) și pentru `placed`, `alert`, `result` când niciun leg n-a fost pus și a trecut ultimul start al legurilor din bilete, sau rularea n-are bilete.
+9. Locul `reviewer` se poate prelua oricând, și după decizie; preluarea nu anulează nimic și nu apare în `takeovers`.
+10. După publicarea biletelor, `alert`, `alert_check`, `result` și `close` apar în `next` și fără `CLEAN`; `close` nu cere review.
+11. `spec` conține cererea utilizatorului cuvânt cu cuvânt. `GET /runs/{id}` întoarce `window_from` și `window_to`.
