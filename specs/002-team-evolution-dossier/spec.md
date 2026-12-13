@@ -2,7 +2,7 @@
 
 **Feature Branch**: `claude/team-evolution-dossier-20261213-1700`
 **Created**: 2026-12-13
-**Status**: Draft
+**Status**: Implemented (verificat pe producție, 13 dec 2026, rularea 12)
 **Input**: dosarul consiliului din /speckit-bets-run nu conține `teamEvolution` (forma pe 10, scorurile, tendințele, zilele de pauză, meciurile din 14 zile).
 
 ## Problema
@@ -28,6 +28,7 @@ din 14 zile, ultimul meci cu competiția și forma pe 10, și le poate cita ca d
 - Are fișă, dar statistici indisponibile (404): obiect cu `last10: null`, `fatigue.rest_days: null`.
 - Niciun meci terminat înainte de start: `rest_days: null`, `matches_last_14d: 0`, `last_match: null`.
 - Altă eroare de rețea / server la citire: pasul `detail` al meciului **nu** se trimite, apare în `failed` și se reia. O eroare nu devine `null`.
+- **Limită cunoscută:** `fatigue` și forma numără doar meciurile pe care le are PredictCamp. O echipă din ligă neacoperită apare falsă ca odihnită (rularea 12: Palermo, `rest_days: 103.2`, doar 2 meciuri de cupă; Serie B lipsește). `form_last10` cu mai puțin de 10 caractere e semnalul.
 
 ## Requirements
 
