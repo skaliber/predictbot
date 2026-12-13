@@ -105,7 +105,8 @@ test('lista scurtă: cota din matrice, filtrele serverului; biletele din decizie
   const rounds = ['c1', 'c2', 'c3'].flatMap((member) => slugs.map((slug) => ({ member, slug, picks: [{ selection: '1', prob: 0.85, argument: 'x' }] })));
   const externals = { a: { found: true }, b: { found: true }, c: { found: true, rotation: [{ team: 'home', level: 'heavy' }] }, d: { found: false } };
   const rows = Object.fromEntries(slugs.map((s) => [s, [{ selection: '1', odds: 1.45, odds_source: 'x' }]]));
-  const sl = composeShortlist({ rounds, candidates: slugs.map((slug) => ({ slug })), rows, externals, active: slugs, allowlist: [] });
+  const steps = { a: { scores24: 'ok' }, b: { fotmob: 'ok' }, c: { scores24: 'ok' }, d: { scores24: 'unavailable', fotmob: 'unavailable' } };
+  const sl = composeShortlist({ rounds, candidates: slugs.map((slug) => ({ slug })), rows, externals, steps, active: slugs, allowlist: [] });
   assert.deepEqual(sl.shortlist.map((p) => [p.slug, p.odds]), [['a', 1.45], ['b', 1.45]]);
   assert.equal(sl.excluded.filter((x) => /rotație|FotMob/.test(x.reason)).length, 2);
   assert.deepEqual(validate(schema('shortlist'), P.shortlistBody(sl)), []);
@@ -121,4 +122,8 @@ test('presa și FotMob fără XI', () => {
   assert.throws(() => P.newsStep({ found: false, reason: 'pagina nu există' }), /news_summary/);
   assert.match(P.newsStep({ news_reason: 'nimic', news_tried: ['https://x.ro'] }).payload.summary, /căutat/);
   assert.equal(P.fotmobStep({ fotmob: { ok: true, url: fm.url, home: { name: 'A' }, away: { name: 'B' } } }, { at: AT }).status, 'unavailable');
+});
+
+test('ieșire FotMob tăiată nu trece drept „fără XI”', () => {
+  assert.throws(() => P.fotmobStep({ fotmob: { ...fm, home: { name: 'A' }, away: { name: 'B' } } }, { at: AT }), /starters/);
 });

@@ -34,7 +34,7 @@ SLICES = [
   f"`{W} scripts/fiveDollarOdds.js --report={T}/report.json --out=data/external/5dollar-<data>.json` și `{W} scripts/playerElo.js --report={T}/report.json --out=data/external/playerelo-<data>.json` (codul 3 = fără cheie: omiți flag-ul). Cotele citite la casă în `data/external/odds-<data>.json`: `{{\"<slug>\": {{\"source\": \"…\", \"odds\": {{\"Under 3.5\": 1.45}}}}}}`; negăsite: `{{\"unavailable\": \"motiv\", \"tried\": [url]}}`.",
   f"{B} push-odds --report={T}/report.json --external=data/external/scores24-<data>.json --manual=data/external/odds-<data>.json --bet365=data/external/5dollar-<data>.json --playerelo=data/external/playerelo-<data>.json", "`missing.odds` e gol."),
  ("matrix", "Matricea de piețe", "markets", "Pasul 3c+ și 3c-bis", "scriptul",
-  "Rulează `matchPipeline.js` și `marketSelector.js --write` (vezi SKILL). Gate-ul trebuie să fie complet.",
+  f"`{W} scripts/matchPipeline.js --report={T}/report.json --detail={T}/detail.json --date=<data>`\nCodul 3 = etape lipsă (lista e în `data/pipeline/<data>/index.json`): completează-le și rulează din nou. Selectorul (`marketSelector.js`) nu se rulează în fluxul ăsta. Dacă matricea se reface (dispută rezolvată, `stale_pick`), trimiți cu `--slug=S`.",
   f"{B} push-markets --pipeline=data/pipeline/<data>", "`missing.markets` e gol."),
  ("council-r1", "Consiliu, runda 1", "council1", "Pasul 3c-ter", "3 subagenți (c1, c2, c3), independenți",
   f"Fiecare membru primește doar dosarul lui (`{B} dossier --role=council --round=1 --member=cN`), fără cote. Cel mult 2 pick-uri pe meci (rezultat + goluri), șansă ≥ 75%, argument din cifre. Fără pick: `no_pick_reason`. Pornește-i **unul câte unul**. Orchestratorul nu scrie în locul lor.",
@@ -46,7 +46,7 @@ SLICES = [
   "Lista o compune comanda din pozițiile rundei 2, cu cotele din matrice și filtrele serverului (rotație, motor, scores24/FotMob). Nu o edita de mână și nu rula `council.js`.",
   f"{B} push-shortlist --report={T}/report.json --external=data/external/scores24-<data>.json --pipeline=data/pipeline/<data>", "Serverul acceptă lista (verifică 3/3, praguri, plafoane, cote)."),
  ("validate", "Validarea datelor", "validation", "Pasul 3d, etapa 1", "3 subagenți (v1, v2, v3)",
-  f"Fiecare validator primește doar slug, echipe, ligă, ora (`{B} dossier --role=validator`) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `matrix` și `shortlist` refăcute.",
+  f"Fiecare validator primește doar dosarul lui (`{B} dossier --role=validator`: slug, echipe, ligă, ora și `ours` = datele pașilor, fără pick-uri sau voturi) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `push-markets --slug=S` și `push-shortlist` refăcute.",
   f"{B} post validation --slug=<slug> --file={T}/v1-<slug>.json", "Fiecare meci de pe listă e `validated`."),
  ("vote", "Vot orb", "vote", "Pasul 3d, etapa 2", "3 subagenți (a1, a2, a3)",
   f"Votantul primește doar `{B} dossier --role=voter --slug=<slug>` (nu lista, nu pick-urile, nu celelalte voturi). Probabilitate pentru fiecare cheie din `grid`, `dossier_sha256` din dosar, `rationale`. Subagent nou pe votant; orchestratorul nu votează.",
@@ -85,6 +85,7 @@ RULES = """## Reguli care nu se negociază
 
 - Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
 - Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Retrimiți un pas deja acceptat (date corectate, sursă revenită) cu `push-… --slug=S`.
 - Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
 
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.

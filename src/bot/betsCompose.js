@@ -24,8 +24,9 @@ export const rotated = (selection, external) => {
 /**
  * @param rounds  pozițiile din runda 2: [{ member, slug, picks }]
  * @param rows    slug → rândurile evaluării `markets` trimise serverului
+ * @param steps   slug → starea pașilor pe server (`status.matches[].steps`)
  */
-export function composeShortlist({ rounds, candidates, rows, externals, active, allowlist = loadAllowlist() }) {
+export function composeShortlist({ rounds, candidates, rows, externals, steps, active, allowlist = loadAllowlist() }) {
   const byMember = new Map();
   for (const r of rounds) {
     if (!byMember.has(r.member)) byMember.set(r.member, { member: r.member, picks: [] });
@@ -42,7 +43,7 @@ export function composeShortlist({ rounds, candidates, rows, externals, active, 
     const why = !active.includes(p.slug) ? 'meciul nu mai e în joc'
       : rotated(p.selection, ext) ? 'rotație masivă pe partea selecției'
         : c?.excluded && c.pick?.selection === p.selection ? 'pick exclus de motor'
-          : !(ext && (ext.found !== false || ext.fotmob?.ok)) ? 'nici scores24, nici FotMob' : null;
+          : ![steps[p.slug]?.scores24, steps[p.slug]?.fotmob].includes('ok') ? 'nici scores24, nici FotMob nu sunt „ok” pe server' : null;
     if (why) removed.push({ slug: p.slug, selection: p.selection, reason: why });
     // Serverul plafonează și la sursele `model` / `own` din evaluarea `markets` (contract, D18).
     else picks.push({ ...p, prob: Math.min(p.prob, ...['model', 'own'].map((k) => row?.prob_by_source?.[k]).filter(Number.isFinite)), odds: row?.odds > 1 ? row.odds : 0, odds_source: row?.odds > 1 ? row.odds_source ?? null : null, unvalidated: isUnvalidated(p.selection, allowlist) });

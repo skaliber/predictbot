@@ -37,6 +37,7 @@ node scripts/withSecrets.js node scripts/bets.js push-fotmob --external=data/ext
 
 - Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
 - Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Retrimiți un pas deja acceptat (date corectate, sursă revenită) cu `push-… --slug=S`.
 - Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
 
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.

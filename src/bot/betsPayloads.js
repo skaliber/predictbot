@@ -52,7 +52,8 @@ export function fotmobStep(e, { at, agentId = 'fotmob' }) {
   const fm = need(e?.fotmob, 'blocul fotmob');
   if (!fm.ok) return unavailable(agentId, fm.reason, fm.tried ?? [fm.url], at);
   // Pagina există, dar echipele nu sunt încă publicate: e „indisponibil", nu o greșeală de salvare.
-  if (!fm.home?.starters && !fm.away?.starters && fm.url) return unavailable(agentId, 'FotMob deschis, dar fără XI publicat', [fm.url], at);
+  // Cu `lineup_type` pus, extractorul avea XI-ul: lipsa lui înseamnă ieșire tăiată, nu pagină fără echipe.
+  if (!fm.home?.starters && !fm.away?.starters && fm.url && ['unknown', undefined, null].includes(fm.lineup_type)) return unavailable(agentId, 'FotMob deschis, dar fără XI publicat', [fm.url], at);
   // Extractorul se salvează întreg: fără `starters` nu există bază pentru rotație.
   need(fm.home?.starters, 'fotmob.home.starters (salvează ieșirea extractorului întreagă)');
   need(fm.away?.starters, 'fotmob.away.starters (salvează ieșirea extractorului întreagă)');

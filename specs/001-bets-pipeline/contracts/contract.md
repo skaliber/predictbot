@@ -224,3 +224,4 @@ GET /alerts/due
 6. `GET /runs/{id}/report` și `/history` nu dau `shortlist[].selection/prob/odds` pentru un meci `validated` cu mai puțin de 3 voturi (confirmă D14).
 
 7. Plafonul de probabilitate al unui rând de shortlist ține cont și de sursele `model` și `own` din ultima evaluare `markets` (±0.01); clientul aplică același plafon.
+8. `next` întoarce `close` doar dacă (a) există cel puțin un leg pus, toate legurile puse au rezultat și alertele sunt închise, sau (b) nu există niciun leg pus și a trecut ultimul start al legurilor din bilete, sau (c) rularea n-are niciun bilet. Cât `placed` (`waits_owner`) e în listă, `close` nu apare.

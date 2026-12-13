@@ -11,6 +11,7 @@
  *   push-scores24|push-fotmob|push-news --external=scores24-<data>.json
  *   push-odds --report=r.json --external=s.json [--manual=odds.json] [--bet365=5dollar.json] [--playerelo=p.json]
  *   push-markets --pipeline=data/pipeline/<data>
+ *   (orice push-* primește --slug=S sau --resend, ca să retrimită un pas deja acceptat)
  *   push-shortlist --report=r.json --external=s.json --pipeline=data/pipeline/<data>
  *   compose-slips --detail=d.json --external=s.json --out=slips.json
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
@@ -53,7 +54,7 @@ async function each(slugs, fn) {
 const activeSlugs = (s) => s.matches.filter((m) => m.data_status !== 'ruled_out').map((m) => m.slug);
 const runSlugs = async () => activeSlugs(await api.status(runId()));
 /** Doar meciurile cărora le lipsește pasul (server: `missing`). */
-const missing = async (name) => { const s = await api.status(runId()); const want = s.missing?.[name]; return want ? activeSlugs(s).filter((x) => want.includes(x)) : activeSlugs(s); };
+const missing = async (name) => { if (typeof args.slug === 'string') return [args.slug]; if (args.resend) return runSlugs(); const s = await api.status(runId()); const want = s.missing?.[name]; return want ? activeSlugs(s).filter((x) => want.includes(x)) : activeSlugs(s); };
 
 const commands = {
   async open() {
@@ -62,7 +63,10 @@ const commands = {
     const slugs = typeof args.slugs === 'string' ? args.slugs.split(',') : null;
     if (existsSync(ACTIVE)) {
       const a = json(ACTIVE);
-      if (a.window !== `${from}|${to}`) throw new Error(`rularea ${a.run_id} (${a.window}) e încă activă: termin-o, închide-o (close) sau, la cererea utilizatorului, abandon`);
+      // Cu biletele publicate, rularea veche rămâne accesibilă cu --run=N (rezultate, reverificări).
+      const settledLater = a.window !== `${from}|${to}` && ['published', 'monitoring', 'closed', 'abandoned'].includes((await api.status(a.run_id)).status);
+      if (settledLater) process.stderr.write(`rularea ${a.run_id} rămâne deschisă: folosește --run=${a.run_id} pentru ea\n`);
+      else if (a.window !== `${from}|${to}`) throw new Error(`rularea ${a.run_id} (${a.window}) e încă activă: termin-o, închide-o (close) sau, la cererea utilizatorului, abandon`);
     }
     let r;
     // O rulare abandonată păstrează cheia; fereastra se redeschide cu o generație nouă.
@@ -111,7 +115,8 @@ const commands = {
     const rounds = existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith('r2-')).map((f) => json(path.join(dir, f))) : [];
     if (new Set(rounds.map((r) => r.member)).size < 3) throw new Error(`runda 2 nu are 3 membri în ${dir}`);
     const rows = Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, P.marketsBody(r).rows]));
-    const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {}, active: await runSlugs() });
+    const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {},
+      ...(await api.status(runId()).then((s) => ({ active: activeSlugs(s), steps: Object.fromEntries(s.matches.map((m) => [m.slug, m.steps ?? {}])) }))) });
     out({ ...(await api.shortlist(runId(), P.shortlistBody(list))), ...list });
   },
   async 'compose-slips'() {

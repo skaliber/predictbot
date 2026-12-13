@@ -14,7 +14,7 @@ $ARGUMENTS
 
 ## Ce faci
 
-Fiecare validator primește doar slug, echipe, ligă, ora (`node scripts/withSecrets.js node scripts/bets.js dossier --role=validator`) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `matrix` și `shortlist` refăcute.
+Fiecare validator primește doar dosarul lui (`node scripts/withSecrets.js node scripts/bets.js dossier --role=validator`: slug, echipe, ligă, ora și `ours` = datele pașilor, fără pick-uri sau voturi) și reia **toate** cele 9 surse. `sources_checked` = doar ce a deschis. Disputele `blocking` le lămurești din sursa primară și trimiți `post resolution` cu `source_url`. `stale_pick` se închide doar cu `push-markets --slug=S` și `push-shortlist` refăcute.
 
 ## Forma cererii
 
@@ -39,6 +39,7 @@ Fiecare meci de pe listă e `validated`. Verifică pe server cu `node scripts/wi
 
 - Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
 - Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Retrimiți un pas deja acceptat (date corectate, sursă revenită) cu `push-… --slug=S`.
 - Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
 
 - Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.

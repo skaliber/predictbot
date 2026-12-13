@@ -35,6 +35,8 @@ export function loadSecrets(env = process.env, { run = execFileSync, exists = ex
   try {
     values = JSON.parse(run(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 }));
   } catch (err) {
+    // Lipsesc doar chei opționale: serverul de secrete nu e o condiție.
+    if (!missing.some((n) => need.includes(n))) return { env: { ...env }, source: 'env', loaded: [] };
     // Fără stdout-ul comenzii în mesaj: ar putea conține valori.
     throw new Error(`nu pot citi secretele de pe server (cod ${err.status ?? 'necunoscut'}): verifică SSH (~/.ssh/new_contabo) și secret-manager predictbot/prd`);
   }
