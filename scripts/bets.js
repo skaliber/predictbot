@@ -29,6 +29,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import path from 'node:path';
 import { createBetsClient, BetsError } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
+import { teamsOf } from '../src/bot/teamData.js';
+import { getTeam, getTeamStats, getTeamTrends } from '../src/dataFetcher.js';
 import { flatten } from '../src/lib/evidence.js';
 import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
@@ -152,7 +154,13 @@ const commands = {
   },
   async 'push-detail'() {
     const d = json(req('detail')).matches ?? {};
-    await each(await missing('detail'), (s) => api.step(runId(), s, 'detail', P.detailStep(d[s])));
+    const matches = new Map((await api.status(runId())).matches.map((m) => [m.slug, m]));
+    const cache = new Map();
+    await each(await missing('detail'), async (s) => {
+      if (!matches.has(s)) throw new Error('meciul nu e în rulare');
+      const teams = d[s] && !d[s].error ? await teamsOf(matches.get(s), { getTeam, getTeamTrends, getTeamStats }, cache) : undefined;
+      return api.step(runId(), s, 'detail', P.detailStep(d[s], 'detail', teams));
+    });
   },
   'push-scores24': () => pushExternal('scores24', P.scores24Step),
   'push-fotmob': () => pushExternal('fotmob', P.fotmobStep),

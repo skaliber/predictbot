@@ -16,6 +16,254 @@
   },
   "sheet": {
    "type": "object"
+  },
+  "teams": {
+   "type": "object",
+   "required": [
+    "home",
+    "away"
+   ],
+   "properties": {
+    "home": {
+     "anyOf": [
+      {
+       "type": "object",
+       "required": [
+        "form_last10",
+        "season",
+        "last10",
+        "fatigue",
+        "trends"
+       ],
+       "properties": {
+        "form_last10": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "season": {
+         "anyOf": [
+          {
+           "type": "object"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "last10": {
+         "anyOf": [
+          {
+           "type": "object"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "fatigue": {
+         "type": "object",
+         "required": [
+          "rest_days",
+          "matches_last_14d",
+          "last_match"
+         ],
+         "properties": {
+          "rest_days": {
+           "anyOf": [
+            {
+             "type": "number",
+             "minimum": 0
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "matches_last_14d": {
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": 0
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "last_match": {
+           "anyOf": [
+            {
+             "type": "object",
+             "required": [
+              "date",
+              "match",
+              "competition"
+             ],
+             "properties": {
+              "date": {
+               "type": "string",
+               "minLength": 1
+              },
+              "match": {
+               "type": "string",
+               "minLength": 1
+              },
+              "competition": {
+               "type": "string"
+              }
+             },
+             "additionalProperties": true
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "additionalProperties": true
+        },
+        "trends": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 8
+        }
+       },
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "away": {
+     "anyOf": [
+      {
+       "type": "object",
+       "required": [
+        "form_last10",
+        "season",
+        "last10",
+        "fatigue",
+        "trends"
+       ],
+       "properties": {
+        "form_last10": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "season": {
+         "anyOf": [
+          {
+           "type": "object"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "last10": {
+         "anyOf": [
+          {
+           "type": "object"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "fatigue": {
+         "type": "object",
+         "required": [
+          "rest_days",
+          "matches_last_14d",
+          "last_match"
+         ],
+         "properties": {
+          "rest_days": {
+           "anyOf": [
+            {
+             "type": "number",
+             "minimum": 0
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "matches_last_14d": {
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": 0
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "last_match": {
+           "anyOf": [
+            {
+             "type": "object",
+             "required": [
+              "date",
+              "match",
+              "competition"
+             ],
+             "properties": {
+              "date": {
+               "type": "string",
+               "minLength": 1
+              },
+              "match": {
+               "type": "string",
+               "minLength": 1
+              },
+              "competition": {
+               "type": "string"
+              }
+             },
+             "additionalProperties": true
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "additionalProperties": true
+        },
+        "trends": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 8
+        }
+       },
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "additionalProperties": false
   }
  },
  "additionalProperties": true

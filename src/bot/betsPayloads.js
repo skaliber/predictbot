@@ -5,7 +5,7 @@
 import { asFraction } from './reviewPanel.js';
 import { collectOdds } from './marketMatrix.js';
 
-export const SCHEMA_VERSION = '1.0.5';
+export const SCHEMA_VERSION = '1.0.7';
 const step = (agentId, status, extra) => ({ agent_id: agentId, status, schema_version: SCHEMA_VERSION, ...extra });
 const URL_RE = /^https?:\/\//;
 const need = (v, what) => { if (v === undefined || v === null || v === '') throw new Error(`lipsește ${what}`); return v; };
@@ -23,12 +23,12 @@ export function engineStep(c, agentId = 'engine') {
     flags: scrubMarketText(c.flags ?? []), pick } });
 }
 
-export function detailStep(d, agentId = 'detail') {
+export function detailStep(d, agentId = 'detail', teams) {
   if (!d || d.error) return step(agentId, 'failed', { reason: d?.error ?? 'meciul lipsește din matchDetail' });
   const src = ['predictcamp', 'scores24'].includes(d.granular_source) ? d.granular_source : 'missing';
   // Fișa ajunge în dosarul consiliului și al votanților orbi: fără pick-ul nostru și verdictul pe el.
   const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, ...sheet } = d;
-  return step(agentId, 'ok', { payload: { granular_source: src, sheet } });
+  return step(agentId, 'ok', { payload: { granular_source: src, sheet, ...(teams ? { teams: scrubMarketText(teams) } : {}) } });
 }
 
 // Serverul scoate din dosarul consiliului doar cheile de cote; proza („odds of 1.96”, „bookmakers

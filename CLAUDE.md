@@ -302,14 +302,19 @@ fără medie. Lab e informație, nu sursă de pick: fără EV, miză sau ROI din
 
 ## Consiliul de agenți (`src/bot/council.js`, Pasul 3c-ter)
 
-Pick-urile pornesc din **date**, iar cotele se atașează la final. `council.js
---dossier` scrie fișa fără cote (`stripOdds`) cu tot ce dă PredictCamp, plus
-evoluția fiecărei echipe (`teamEvolution`: forma pe 10, scorurile, tendințele,
-zilele de pauză și meciurile din 14 zile, pentru rotație). Trei agenți propun
-independent (runda 1), apoi discută (runda 2). `mergeCouncil` păstrează ce
-susțin ≥ 2 din 3, iar `councilPicks` caută cota abia acum. `mergePicks` le
-pune în `picks-<data>.json` lângă selector, apoi trec prin panel (validatori,
-vot orb, buildere).
+Pick-urile pornesc din **date**, iar cotele se atașează la final. În
+`/speckit-bets-run`, dosarul consiliului îl dă serverul (`bets.js dossier`), din
+pașii salvați, fără cote. Evoluția fiecărei echipe (`teamEvolution`: forma pe 10,
+scorurile, tendințele, zilele de pauză și meciurile din 14 zile) intră prin
+`push-detail`: `src/bot/teamData.js` citește `/teams/{slug}`, `/trends` și
+`/stats?period=last10`, iar rezultatul pleacă în `payload.teams` (contract
+1.0.7, `/detail/teams/home|away/…`). Echipa fără fișă (404) = `null` explicit;
+altă eroare oprește pasul meciului. Votantul orb nu vede `teams` (regulă de
+server). Boții PredictCamp și `ml-1x2` apar doar în dosarul vechi
+(`council.js --dossier`). Trei agenți propun independent (runda 1), apoi discută
+(runda 2). `mergeCouncil` păstrează ce susțin ≥ 2 din 3, iar `councilPicks` caută
+cota abia acum. `mergePicks` le pune în `picks-<data>.json` lângă selector, apoi
+trec prin panel (validatori, vot orb, buildere).
 
 **Lista scurtă (max. 6).** Consiliul propune zeci de candidați; la panel și în
 buildere merg doar cei din `shortlist-<data>.json` (`shortlistCouncil`): acord

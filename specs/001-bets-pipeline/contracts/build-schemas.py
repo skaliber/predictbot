@@ -19,6 +19,10 @@ NAMES = arr(S)
 LINEUP = obj(["lineup_type", "home", "away"], {"lineup_type": enum("last_xi", "predicted", "confirmed", "unknown"),
     "home": obj(["starters"], {"formation": NUL(S), "starters": NAMES}, True),
     "away": obj(["starters"], {"formation": NUL(S), "starters": NAMES}, True)}, True)
+FATIGUE = obj(["rest_days", "matches_last_14d", "last_match"], {"rest_days": NUL({"type": "number", "minimum": 0}),
+    "matches_last_14d": NUL(INT), "last_match": NUL(obj(["date", "match", "competition"], {"date": S, "match": S, "competition": {"type": "string"}}, True))}, True)
+TEAMEV = obj(["form_last10", "season", "last10", "fatigue", "trends"], {"form_last10": NUL({"type": "string"}), "season": NUL(ANY),
+    "last10": NUL(ANY), "fatigue": FATIGUE, "trends": arr({"type": "string"}, maxItems=8)}, True)
 schemas = {
  "run": obj(["idempotency_key", "window_from", "window_to", "flow_version", "code_sha"],
    {"idempotency_key": S, "window_from": T, "window_to": T, "flow_version": S, "code_sha": S, "scope_slugs": arr(S, minItems=1)}),
@@ -29,7 +33,8 @@ schemas = {
  "step-engine": obj(["tier", "excluded", "flags"], {"tier": NUL(S), "excluded": {"type": "boolean"},
    "pick": NUL(obj(["selection", "prob"], {"selection": S, "prob": P, "odds": NUL(ODDS)}, True)),
    "flags": arr(obj(["code", "severity"], {"code": S, "severity": enum("exclude", "downgrade", "note")}, True))}, True),
- "step-detail": obj(["granular_source", "sheet"], {"granular_source": enum("predictcamp", "scores24", "missing"), "sheet": ANY}, True),
+ "step-detail": obj(["granular_source", "sheet"], {"granular_source": enum("predictcamp", "scores24", "missing"), "sheet": ANY,
+   "teams": obj(["home", "away"], {"home": NUL(TEAMEV), "away": NUL(TEAMEV)})}, True),
  "step-scores24": obj(["url", "match_date", "raw"], {"url": URL, "match_date": {"type": "string", "format": "date"},
    "odds_1x2": NUL(arr(ODDS, minItems=3, maxItems=3)), "picks": arr(ANY), "editor_pick": NUL(ANY), "news": arr({}), "raw": ANY}, True),
  "step-fotmob": obj(["url", "kickoff_utc", "home_name", "away_name", "lineup", "raw"],

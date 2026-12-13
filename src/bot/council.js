@@ -107,7 +107,7 @@ export function teamEvolution({ team = null, trends = null, stats = null } = {},
     .sort((a, b) => Date.parse(b.match_date) - Date.parse(a.match_date));
   const last = played[0] ?? null;
   const restDays = last && Number.isFinite(ko) ? Math.round((ko - Date.parse(last.match_date)) / DAY * 10) / 10 : null;
-  const in14 = Number.isFinite(ko) ? played.filter((m) => ko - Date.parse(m.match_date) <= 14 * DAY).length : null;
+  const in14 = stats && Number.isFinite(ko) ? played.filter((m) => ko - Date.parse(m.match_date) <= 14 * DAY).length : null;
   const comp = (m) => String(m?.slug ?? '').replace(/-\d{4}-\d{2}-\d{2}$/, '').split('-vs-')[0].split('-').slice(0, 2).join('-');
   const ou = (stats?.over_under?.all?.lines ?? stats?.over_under?.selection?.lines ?? []);
   const n = stats?.results?.matches ?? null;

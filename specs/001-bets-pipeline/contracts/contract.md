@@ -279,3 +279,44 @@ Scheme: `schemas/docs.json`, `schemas/docs-review.json`. Tabele: `bets_docs(run_
 10. După publicarea biletelor, `alert`, `alert_check`, `result` și `close` apar în `next` și fără `CLEAN`; `close` nu cere review.
 11. `spec` conține cererea utilizatorului cuvânt cu cuvânt. `GET /runs/{id}` întoarce `window_from` și `window_to`.
 12. `NOT_CLEAN` leagă versiunea: `CLEAN` pe o versiune care are deja un `NOT_CLEAN` → 409 `STEP_OUT_OF_ORDER`, oricine ar fi reviewerul. E nevoie de o versiune nouă (`sha256` diferit). Un `sha256` respins rămâne respins și dacă e retrimis mai târziu ca versiune nouă.
+
+## Anexă 1.0.7: evoluția echipelor în pasul `detail` (au prioritate)
+
+`POST /runs/{id}/matches/{slug}/steps/detail`:
+
+```jsonc
+"payload": {
+  "granular_source": "predictcamp",
+  "sheet": { },
+  "teams": {                       // opțional (clienți ≤ 1.0.6 nu îl trimit); nu poate fi null
+    "home": TeamEvolution | null,  // obligatorii ambele când `teams` există; null = echipă fără fișă
+    "away": TeamEvolution | null
+  }
+}
+
+TeamEvolution = {                  // obiect; chei în plus permise; cele de mai jos obligatorii
+  "form_last10": string | null,    // "WWWLWWDWWL"
+  "season": object | null,         // key_facts: {season, matches, win_pct, goals_per_match}
+  "last10": null | {               // obiect liber (server: doar object | null)
+    "results": {"w":7,"d":1,"l":2,"matches":10} | null,
+    "goals_for_pm": {"all":2.5,"home":3.2,"away":1.8} | null,
+    "goals_against_pm": {"all":1.1,"home":0.4,"away":1.8} | null,
+    "btts": "5/10" | null,
+    "clean_sheets": "3/10" | null,
+    "over": {"2.5":"8/10"},
+    "scores": ["5-1"]              // max. 8, goluri echipă-adversar, cronologic
+  },
+  "fatigue": {                     // obiect, niciodată null
+    "rest_days": number(>=0) | null,
+    "matches_last_14d": integer(>=0) | null,   // numărate în ultimele 10
+    "last_match": null | {"date":"2026-12-10","match":"A – B","competition":"europa-league"}
+  },
+  "trends": [string]               // max. 8, fără propoziții de piață
+}
+```
+
+Toate competițiile intră (statisticile echipei au `competition_scope: all_competitions`).
+
+1. `teams` e opțional. Prezent, forma greșită → 422 `SCHEMA_INVALID`; `teams` are doar `home` și `away`.
+2. `dossier?role=council` îl include (dovezi: `/detail/teams/…`); `role=validator` îl vede ca restul payload-ului.
+3. `dossier?role=voter` nu îl conține, nici la citire, nici la verificarea dovezilor. Voturile deja date nu se invalidează.

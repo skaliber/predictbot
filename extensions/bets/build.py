@@ -101,7 +101,7 @@ ANALYSIS = {
  "news": "Pentru fiecare absență: titular sau rezervă, rol, sursa. Rotație = meciuri în 3–4 zile + schimbări anunțate.",
  "odds": "Fiecare cotă are sursă și oră. Compară casele; o diferență ≥5pp se notează.",
  "matrix": "Pe fiecare piață: sursele, `prob_eval` = minimul, EV, verdictul și motivul. O piață fără cotă rămâne `fara_cota`, nu dispare.",
- "council-r1": "Ordinea de judecată: 1) formă și formă pe teren; 2) `own` vs ensemble / Monte Carlo; 3) H2H; 4) granular (linie calibrată, n, interval); 5) oboseală și rotație; 6) absențe. Abia apoi alegi piața.",
+ "council-r1": "Ordinea de judecată: 1) formă și formă pe teren; 2) `own` vs ensemble / Monte Carlo; 3) H2H; 4) granular (linie calibrată, n, interval); 5) oboseală și rotație (`/detail/teams/home|away/fatigue`: zile de pauză, meciuri în 14 zile, ultimul meci și competiția; `null` = necunoscut, nu odihnit); 6) absențe. Abia apoi alegi piața.",
  "council-r2": "Răspunde fiecărui argument contrar din runda 1 cu o cifră din dosar; altfel schimbă sau renunță. Dezacord rămas după runda 2: poți face runda 3 (maxim 5): `dossier --role=council --round=3 …` și `post council --round=3 …`. O rundă numără doar dacă **toți 3** membrii trimit pe **toate** meciurile cu date (nu doar cel disputat); o rundă parțială e ignorată. Lista scurtă folosește ultima rundă completă.",
  "shortlist": "Citește `excluded[]`: fiecare candidat scos are motiv. Prezinți și motivele.",
  "validate": "Câmp cu câmp: compari `ours` cu sursa deschisă de tine (scor, dată, absențe, cote, XI). Diferența care schimbă o probabilitate e `blocking`.",
