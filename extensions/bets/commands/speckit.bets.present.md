@@ -18,7 +18,7 @@ Dacă `takeovers` nu e gol, spune-o prima, cu loc și motiv. Citește `node scri
 
 ## Analiza
 
-Pe fiecare piață aleasă: cifrele pro și contra, voturile pe versiuni și rundele, din `history`.
+Pe fiecare piață aleasă: cifrele pro și contra, voturile pe versiuni și rundele, din `history --slug=<meci>`.
 
 ## Trimite
 

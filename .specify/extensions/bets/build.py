@@ -71,35 +71,35 @@ SLICES = [
 ]
 
 BODY = {
- "council-r1": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…","evidence":[{"path":"detail.sheet.own.home","value":1.62},{"path":"…","value":0},{"path":"…","value":"…"}]}]}\n// fără pick: "picks":[], "no_pick_reason":"…". O cerere pe membru și pe meci.',
- "council-r2": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep","evidence":[{"path":"detail.sheet.own.home","value":1.62},{"path":"…","value":0},{"path":"…","value":"…"}]}],"dropped":[{"selection":"1X","reason":"…"}]}',
+ "council-r1": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"1X","prob":0.82,"argument":"…","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5/…","value":0},{"path":"/…","value":"…"}]}]}\n// fără pick: "picks":[], "no_pick_reason":"…". O cerere pe membru și pe meci.',
+ "council-r2": '{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5/…","value":0},{"path":"/…","value":"…"}]}],"dropped":[{"selection":"1X","reason":"…"}]}',
  "validate": '{"validator":"v1","sources_checked":["predictcamp_match","predictcamp_models","predictcamp_context","predictcamp_granular","predictcamp_corner_card_trends","predictcamp_team_stats","scores24","fotmob","news"],"data_checks":[{"field":"absences_home","ours":"…","found":"…","source":"fotmob","source_url":"https://…","severity":"blocking"}]}\n// `ours` = din dosarul de validator. Rezolvare: post resolution --slug=S, cu {"field":"…","found":"…","resolved_value":"…","source_url":"https://…"}',
- "vote": '{"voter":"a1","dossier_sha256":"<din dosar>","probs":{"1":0.62,"Under 3.5":0.81},"picks":["Under 3.5"],"reasons":[{"selection":"Under 3.5","argument":"…","evidence":[{"path":"detail.sheet.own.home","value":1.62},{"path":"…","value":0},{"path":"…","value":"…"}]}],"evidence":[{"path":"detail.sheet.own.home","value":1.62},{"path":"…","value":0},{"path":"…","value":"…"}],"rationale":"…"}\n// probs = fracții, câte una pe fiecare cheie din grid',
+ "vote": '{"voter":"a1","dossier_sha256":"<din dosar>","probs":{"1":0.62,"Under 3.5":0.81},"picks":["Under 3.5"],"reasons":[{"selection":"Under 3.5","argument":"…","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5/…","value":0},{"path":"/…","value":"…"}]}],"evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5/…","value":0},{"path":"/…","value":"…"}],"rationale":"…"}\n// probs = fracții, câte una pe fiecare cheie din grid',
  "alerts": '// placed.json\n{"stake":50,"currency":"RON","legs":[{"leg_no":1,"placed_odds":1.3}]}\n// alert.json (slip_id, leg_no din `report`; lineup = ieșirea `bets.js lineup --external=… --slug=…`)\n{"slip_id":12,"leg_no":1,"baseline":{"lineup":null,"odds":{"1":1.4},"status":"TIMED"}}',
  "recheck": '{"agent_id":"recheck","verdict":"still_valid","rationale":"…","observed":{"lineup":{"lineup_type":"confirmed","home":{"formation":"4-3-3","starters":["…"]},"away":{"formation":null,"starters":["…"]}},"odds":{"1":1.42},"status":"TIMED","sources":[{"url":"https://…","at":"2026-12-13T17:05:00Z"}]}}\n// verdict: still_valid | warning | invalid | unpublished_lineup',
  "settle": '{"result":"won","official":{"score":"2-1"}}\n// won | lost | void | unresolved',
 }
 ALSO = {"validate": ["resolution"], "alerts": ["placed"], "settle": ["close"]}
 
-PROOF = """- **Dovezi, nu afirmații.** `dossier … --paths` listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
+PROOF = """- **Dovezi, nu afirmații.** `dossier … --paths --slug=<meci>` (mereu pe un singur meci, altfel ieșirea se taie) listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact: căi diferite, minimum 2 cu valoare numerică; slug-ul, sursa, URL-ul și datele nu contează ca dovadă. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
 - Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
 """
 ANALYSIS = {
  "engine": "Citește `flags[]` pe fiecare meci: `exclude` scoate pick-ul motorului, `downgrade` îl coboară. Nu corecta raportul de mână.",
- "detail": "Pe fiecare meci: sursa granularului, forma pe teren, `own` (λ gazdă/oaspete) vs ensemble și piață (≥15pp = spune-o), cornere / cartonașe cu `eligible`.",
+ "detail": "Pe fiecare meci: sursa granularului, forma pe teren, `own` (probabilitățile noastre, în %; λ sunt în `splits`) vs ensemble și piață (≥15pp = spune-o), cornere / cartonașe cu `eligible`.",
  "scores24": "Data din antet și ambele echipe se potrivesc. Extrage absențe, rotație, cota la zi; pick-urile lor nu se copiază.",
  "fotmob": "Verifică `lineup_type`, numărul de titulari (11+11) și indisponibilii. XI-ul ăsta e baza reverificării.",
  "news": "Pentru fiecare absență: titular sau rezervă, rol, sursa. Rotație = meciuri în 3–4 zile + schimbări anunțate.",
  "odds": "Fiecare cotă are sursă și oră. Compară casele; o diferență ≥5pp se notează.",
  "matrix": "Pe fiecare piață: sursele, `prob_eval` = minimul, EV, verdictul și motivul. O piață fără cotă rămâne `fara_cota`, nu dispare.",
  "council-r1": "Ordinea de judecată: 1) formă și formă pe teren; 2) `own` vs ensemble / Monte Carlo; 3) H2H; 4) granular (linie calibrată, n, interval); 5) oboseală și rotație; 6) absențe. Abia apoi alegi piața.",
- "council-r2": "Răspunde fiecărui argument contrar din runda 1 cu o cifră din dosar; altfel schimbă sau renunță. Dezacord rămas după runda 2: poți cere runda 3 (maxim 5), toți 3 membrii.",
+ "council-r2": "Răspunde fiecărui argument contrar din runda 1 cu o cifră din dosar; altfel schimbă sau renunță. Dezacord rămas după runda 2: poți face runda 3 (maxim 5): `dossier --role=council --round=3 …` și `post council --round=3 …`. O rundă numără doar dacă **toți 3** membrii trimit pe **toate** meciurile cu date (nu doar cel disputat); o rundă parțială e ignorată. Lista scurtă folosește ultima rundă completă.",
  "shortlist": "Citește `excluded[]`: fiecare candidat scos are motiv. Prezinți și motivele.",
  "validate": "Câmp cu câmp: compari `ours` cu sursa deschisă de tine (scor, dată, absențe, cote, XI). Diferența care schimbă o probabilitate e `blocking`.",
  "vote": "Judeci fiecare cheie din grid din date, independent: probabilitate, apoi motivele pe ce alegi. Nu rotunji spre ce pare «sigur».",
  "decide": "Citește verdictele și `panel_suggestions`; nu le schimba.",
  "slips": "Verifică pe fiecare leg că motivele sunt cifre din date și că `cautions` spune ce e împotrivă, inclusiv expunerea dublă.",
- "present": "Pe fiecare piață aleasă: cifrele pro și contra, voturile pe versiuni și rundele, din `history`.",
+ "present": "Pe fiecare piață aleasă: cifrele pro și contra, voturile pe versiuni și rundele, din `history --slug=<meci>`.",
  "alerts": "Baseline = exact ce s-a citit la analiză (XI, cote, status).",
  "recheck": "Compari XI-ul oficial cu baseline-ul, cota și statusul; verdictul se sprijină pe `shifts`, cu sursele deschise.",
  "settle": "Numai statistica oficială; diferența față de alte surse se raportează.",

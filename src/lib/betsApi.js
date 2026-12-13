@@ -46,7 +46,7 @@ export function createBetsClient({ fetchImpl = fetch, base = BASE(), apiKey = re
     next: (id, limit = 50) => call('GET', `${run(id)}/next?limit=${limit}`),
     dossier: (id, q, agent) => call('GET', `${run(id)}/dossier?${new URLSearchParams(q)}`, undefined, agent),
     seat: (id, b, agent) => call('POST', `${run(id)}/seats`, b, agent),
-    councilPositions: (id) => call('GET', `${run(id)}/council?round=2`),
+    councilPositions: (id) => call('GET', `${run(id)}/council`),
     report: (id) => call('GET', `${run(id)}/report`),
     history: (id, slug) => call('GET', `${run(id)}/history?match=${encodeURIComponent(slug)}`),
     abandon: (id, reason) => call('POST', `${run(id)}/abandon`, { reason }),

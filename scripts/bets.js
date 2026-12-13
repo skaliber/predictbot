@@ -92,7 +92,7 @@ const commands = {
     const d = await api.dossier(runId(), Object.fromEntries(['role', 'round', 'member', 'slug'].filter((k) => args[k]).map((k) => [k, args[k]])), agent);
     if (!args.paths) return out(d);
     // Liniile citabile drept dovezi: calea (relativă la `steps`) și valoarea exactă.
-    for (const m of d.matches ?? [d]) {
+    for (const m of (d.matches ?? [d]).filter((x) => !args.slug || x.slug === args.slug)) {
       process.stdout.write(`# ${m.slug}\n`);
       for (const { path: p, value } of flatten(m.steps ?? {})) process.stdout.write(`${p}\t${JSON.stringify(value)}\n`);
     }

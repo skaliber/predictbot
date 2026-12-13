@@ -334,6 +334,9 @@ export function createFakeServer(fixtures) {
         proven(d.steps, [body.evidence, ...body.reasons.map((x) => x.evidence)]);
         const unexplained = body.picks.filter((p) => !body.reasons.some((x) => x.selection === p));
         if (unexplained.length) no(422, 'SCHEMA_INVALID', `fără motiv: ${unexplained.join(', ')}`);
+        const unsealed = votesOf(r, m.slug).length >= 3;
+        const mine = r.votes.filter((x) => x.slug === m.slug && x.voter === body.voter).at(-1);
+        if (unsealed && (!mine || (mine.dossier_sha256 === body.dossier_sha256 && mine.shortlist === r.shortlist.attempt))) no(409, 'SEALED', 'voturile meciului au fost deja vizibile');
         const v = version(r.votes, (x) => x.slug === m.slug && x.voter === body.voter);
         for (const x of r.votes) if (x.slug === m.slug && x.voter === body.voter) x.superseded = true;
         r.votes.push({ ...body, slug: m.slug, shortlist: r.shortlist.attempt, seatId: seat.id, name: seat.name, version: v, created_at: new Date().toISOString() });

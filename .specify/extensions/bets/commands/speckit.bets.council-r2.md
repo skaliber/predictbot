@@ -20,14 +20,14 @@ Același membru, același secret. Dosarul rundei 2 (`--round=2`) conține poziț
 
 ## Analiza
 
-Răspunde fiecărui argument contrar din runda 1 cu o cifră din dosar; altfel schimbă sau renunță. Dezacord rămas după runda 2: poți cere runda 3 (maxim 5), toți 3 membrii.
-- **Dovezi, nu afirmații.** `dossier … --paths` listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
+Răspunde fiecărui argument contrar din runda 1 cu o cifră din dosar; altfel schimbă sau renunță. Dezacord rămas după runda 2: poți face runda 3 (maxim 5): `dossier --role=council --round=3 …` și `post council --round=3 …`. O rundă numără doar dacă **toți 3** membrii trimit pe **toate** meciurile cu date (nu doar cel disputat); o rundă parțială e ignorată. Lista scurtă folosește ultima rundă completă.
+- **Dovezi, nu afirmații.** `dossier … --paths --slug=<meci>` (mereu pe un singur meci, altfel ieșirea se taie) listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact: căi diferite, minimum 2 cu valoare numerică; slug-ul, sursa, URL-ul și datele nu contează ca dovadă. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
 - Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
 
 ## Forma cererii
 
 ```jsonc
-{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep","evidence":[{"path":"detail.sheet.own.home","value":1.62},{"path":"…","value":0},{"path":"…","value":"…"}]}],"dropped":[{"selection":"1X","reason":"…"}]}
+{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5/…","value":0},{"path":"/…","value":"…"}]}],"dropped":[{"selection":"1X","reason":"…"}]}
 ```
 
 ## Trimite

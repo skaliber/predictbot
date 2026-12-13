@@ -24,7 +24,7 @@ Pentru fiecare slug din `granular_needs_fallback`: extrage forma de pe scores24 
 
 ## Analiza
 
-Pe fiecare meci: sursa granularului, forma pe teren, `own` (λ gazdă/oaspete) vs ensemble și piață (≥15pp = spune-o), cornere / cartonașe cu `eligible`.
+Pe fiecare meci: sursa granularului, forma pe teren, `own` (probabilitățile noastre, în %; λ sunt în `splits`) vs ensemble și piață (≥15pp = spune-o), cornere / cartonașe cu `eligible`.
 
 ## Trimite
 

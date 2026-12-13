@@ -143,10 +143,15 @@ test('locul agentului: secretul merge în header, nu în corp', async () => {
   assert.equal(seen[2].o.headers['X-Bets-Agent'], undefined);
 });
 
-test('dovezile: doar valori care chiar sunt în dosar', async () => {
+test('dovezile: pointeri reali, distincte, cu cifre; liniile „2.5” merg', async () => {
   const { flatten, wrongEvidence } = await import('../src/lib/evidence.js');
-  const steps = { detail: { sheet: { own: { home: 1.62 }, form: { home: ['W'] }, x: null } } };
-  assert.deepEqual(flatten(steps).map((e) => e.path), ['detail.sheet.own.home', 'detail.sheet.form.home.0']);
-  assert.deepEqual(wrongEvidence(steps, flatten(steps)), []);
-  assert.deepEqual(wrongEvidence(steps, [{ path: 'detail.sheet.own.home', value: 2 }, { path: 'detail.__proto__', value: 'x' }, { path: 'detail.sheet.form.home.0', value: 'L' }]).length, 3);
+  const steps = { detail: { slug: 's', granular_source: 'x', sheet: { own: { home: 45.2 }, lines: { 2.5: { over: 61 } }, form: { home: ['W'] }, x: null } } };
+  const all = flatten(steps);
+  assert.deepEqual(all.map((e) => e.path), ['/detail/sheet/own/home', '/detail/sheet/lines/2.5/over', '/detail/sheet/form/home/0']);
+  assert.deepEqual(wrongEvidence(steps, all), []);
+  const [a, b, c] = all;
+  assert.deepEqual(wrongEvidence(steps, [a, b, { path: c.path, value: 'L' }]), [c.path]);
+  assert.deepEqual(wrongEvidence(steps, [a, b, { ...a, value: 45.2005 }]), [a.path]);
+  assert.deepEqual(wrongEvidence(steps, [a, b, { path: '/detail/slug', value: 's' }]), ['/detail/slug']);
+  assert.deepEqual(wrongEvidence(steps, [a, c, { path: '/detail/__proto__', value: 'x' }]), ['/detail/__proto__', '(sub 2 dovezi numerice)']);
 });
