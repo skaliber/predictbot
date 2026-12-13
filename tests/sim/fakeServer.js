@@ -303,7 +303,7 @@ export function createFakeServer(fixtures) {
       const unchecked = [...r.matches.map((m) => m.slug).filter((s) => !body.checked.matches.includes(s)), ...RULE_IDS.filter((i) => !body.checked.rules.includes(i))];
       if (body.verdict === 'CLEAN' && (body.findings.length || unchecked.length)) no(422, 'SCHEMA_INVALID', `CLEAN cere findings gol și tot verificat; neverificat: ${unchecked.join(', ')}`);
       if (body.verdict === 'NOT_CLEAN' && !body.findings.length) no(422, 'SCHEMA_INVALID', 'NOT_CLEAN fără findings');
-      if (body.verdict === 'CLEAN' && d.reviews.some((x) => x.verdict === 'NOT_CLEAN')) no(409, 'STEP_OUT_OF_ORDER', 'versiunea a fost respinsă: trimite una nouă');
+      if (body.verdict === 'CLEAN' && r.docs.some((v) => v.sha256 === d.sha256 && v.reviews.some((x) => x.verdict === 'NOT_CLEAN'))) no(409, 'STEP_OUT_OF_ORDER', 'versiunea a fost respinsă: trimite una nouă');
       d.reviews.push({ ...body, name: seat.name });
       return { version: r.docs.length, verdict: body.verdict };
     }
