@@ -76,7 +76,10 @@ export function composeSlips({ report, details, externals }) {
   const slip = (kind, ls) => ({ kind, total_odds: round(ls.reduce((o, l) => o * l.odds, 1), 2), prob: round(ls.reduce((p, l) => p * l.prob, 1), 4), stake: null, legs: ls.map(leg) });
   const value = legs.filter((l) => l.verdict === 'confirmed' && !l.odds_estimated && !l.unvalidated && l.prob * l.odds - 1 > 0).map((l) => slip('value', [l]));
   const safe = legs.filter((l) => ['confirmed', 'half_stake', 'dropped'].includes(l.verdict) && l.prob >= 0.8 && l.majority);
-  const builders = buildSafeBuilders(safe, { targetOdds: [1.5, 1.7] }).builders
+  // Cerința din 13 dec 2026: min. 3 leguri pe piețe diferite, cota totală ~1.5–1.6.
+  const opts = { targetOdds: [1.5, 1.6], minLegsPerBuilder: 3, legsPerBuilder: 3, maxBuilders: 2 };
+  const strict = buildSafeBuilders(safe, { ...opts, distinctMarkets: true });
+  const builders = (strict.builders.length ? strict : buildSafeBuilders(safe, opts)).builders
     // Ca în reviewPanel: același leg poate fi și la valoare, dar expunerea dublă se spune pe bilet.
     .map((b) => slip('builder', b.legs.map((x) => {
       const found = safe.find((y) => y.slug === x.slug && y.selection === x.selection);

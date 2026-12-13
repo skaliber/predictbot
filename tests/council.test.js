@@ -215,7 +215,22 @@ test('composeSlips: leg fără cotă reală poartă cota estimată; nu intră la
   const details = { a: { granular_source: 'predictcamp' }, b: { granular_source: 'predictcamp' } };
   const { slips } = composeSlips({ report, details, externals: {} });
   assert.ok(!slips.some((s) => s.kind === 'value'));
-  assert.ok(slips.length >= 1 && slips.every((s) => s.legs.every((l) => l.odds > 1)));
+  assert.ok(slips.every((s) => s.legs.every((l) => l.odds > 1)));
   const body = shortlistBody({ shortlist: [{ slug: 'a', selection: 'Under 4.5', prob: 0.8, council_prob: 0.8, odds: 1.25, odds_source: 'estimată', odds_estimated: true }], reserves: [] });
   assert.equal(body.rows[0].odds, 0); assert.equal(body.rows[0].odds_source, null);
+});
+
+test('composeSlips: builder cu 3 leguri pe piețe diferite, cota ~1.5–1.6 (13 dec 2026)', async () => {
+  const { composeSlips } = await import('../src/bot/betsCompose.js');
+  const sels = [['a', '1X'], ['b', 'Over 1.5'], ['c', 'BTTS Yes'], ['d', 'Under 4.5'], ['e', 'Under 3.5']];
+  const mk = ([slug, selection]) => ({ slug, selection, verdict: 'confirmed', final_prob: 0.87, ballots: [{ prob: 0.87 }, { prob: 0.87 }, { prob: 0.87 }] });
+  const report = { shortlist: sels.map(([slug, selection]) => ({ slug, selection, odds: 0 })), decisions: sels.map(mk) };
+  const details = Object.fromEntries(sels.map(([s]) => [s, { granular_source: 'predictcamp' }]));
+  const { slips } = composeSlips({ report, details, externals: {} });
+  const b = slips.find((s) => s.kind === 'builder');
+  assert.ok(b, 'există builder');
+  assert.equal(b.legs.length, 3);
+  assert.ok(b.total_odds >= 1.5 && b.total_odds <= 1.6, String(b.total_odds));
+  const fams = b.legs.map((l) => l.selection.split(' ')[0]);
+  assert.equal(new Set(fams).size, 3);
 });

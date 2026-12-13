@@ -120,9 +120,8 @@ test('lista scurtă: cota din matrice, filtrele serverului; biletele din decizie
   const ballots = [1, 2, 3].map((i) => ({ voter: `a${i}`, prob: 0.85, supports: true }));
   const report = { shortlist: sl.shortlist.map((p) => ({ ...p, odds: 1.27 })), decisions: ['a', 'b'].map((slug) => ({ slug, selection: '1', verdict: 'confirmed', final_prob: 0.85, ballots })) };
   const { slips } = composeSlips({ report, details: {}, externals });
-  assert.deepEqual(slips.map((s) => s.kind), ['value', 'value', 'builder']);
-  assert.equal(slips[2].total_odds, 1.61);
-  assert.match(slips[2].legs[0].cautions.at(-1), /expunerea/);
+  // Builderul cere min. 3 leguri pe piețe diferite (13 dec 2026): cu 2 leguri nu iese.
+  assert.deepEqual(slips.map((s) => s.kind), ['value', 'value']);
   assert.deepEqual(validate(schema('slips'), { slips }), []);
 });
 
