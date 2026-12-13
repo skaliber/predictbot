@@ -205,3 +205,11 @@ GET /runs/{id}/report
 GET /alerts/due
 { "alerts":[{id,run_id,slip_id,leg_no,slug,selection,due_at,status,baseline,match:{home,away,league,kickoff_at}}] }
 ```
+
+## Anexă 1.0.2: reguli adăugate la sign-off (au prioritate)
+
+1. **Poarta granular pe goluri** se aplică oricărui leg pe goluri (Peste/Sub, BTTS, totaluri pe echipă), la **valoare și la buildere**: pasul `detail` cu `granular_source` `predictcamp` sau `scores24`. Refuz: `SLIP_INVALID`.
+2. **Rotația:** dacă pasul `news` are pe o echipă `level: "heavy"` sau `changes ≥ 5`, orice selecție pe partea ei (`1`, `1X`, `DNB 1`, `AH 1 …` = gazde; `2`, `X2`, `DNB 2`, `AH 2 …` = oaspeți) e refuzată la shortlist (`SCHEMA_INVALID`) și pe bilet (`SLIP_INVALID`).
+3. **Motorul:** dacă pasul `engine` are `excluded: true`, selecția egală cu `pick.selection` nu intră pe shortlist.
+4. **Cotele nu se inventează:** un rând de shortlist cu `odds > 0` trebuie să aibă aceeași cotă (±0.01) ca rândul acelei selecții din ultima evaluare `markets` a meciului.
+5. **D12:** al doilea `unpublished_lineup` închide alerta ca `missed` (nu `done`) și trimite emailul, cu motivul „echipele n-au fost publicate". Ownerul trebuie să afle că reverificarea nu s-a făcut.
