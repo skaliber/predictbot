@@ -60,7 +60,7 @@ SLICES = [
  ("decide", "Decizia", "decide", "Pasul 3d, etapa 3", "serverul",
   "Nu calcula și nu corecta nimic: decizia e a serverului.", f"{B} decide", "`report` arată un verdict pe fiecare rând."),
  ("slips", "Bilete", "slips", "Aceeași măsură de valoare, Miză și bankroll", "agentul, din decizie",
-  f"Biletele le compune comanda din decizia serverului (valoare, apoi buildere cu ținta 1.5–1.7, motive din date). Nu adăuga legs și nu schimba cifre:\n`{B} compose-slips --detail={T}/detail.json --external=data/external/scores24-<data>.json --out={T}/slips.json`\nZero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-bets-present`, înainte să te oprești.",
+  f"Biletele le compune comanda din decizia serverului (valoare, apoi buildere cu ținta 1.5–1.6, min. 3 leguri pe piețe diferite, motive din date). Nu adăuga legs și nu schimba cifre:\n`{B} compose-slips --detail={T}/detail.json --external=data/external/scores24-<data>.json --out={T}/slips.json`\nZero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-bets-present`, înainte să te oprești.",
   f"{B} post slips --file={T}/slips.json", "Serverul publică biletele."),
  ("present", "Prezentare", None, "Pasul 4", "orchestratorul",
   f"Dacă `takeovers` nu e gol, spune-o prima, cu loc și motiv. Citește `{B} report` și prezintă **doar** ce e acolo: tabelele `Ora (RO) | Liga | Meci`, motivele, respingerile cu motiv.",

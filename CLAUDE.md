@@ -330,8 +330,8 @@ pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și +2pp la sortare pentru ligi
 cu date complete. Plus 2 rezerve. Aceeași linie (ex. „Under 4.5") cel mult o
 dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista, explicit.
 
-**Builderele țintesc cota 1.5–1.7, cu motive din date** (cerința din 12 dec
-2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.7] })` alege combinația de
+**Builderele țintesc cota 1.5–1.6, min. 3 leguri pe piețe diferite, cu motive din date** (cerința din 12 dec
+2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.6], minLegsPerBuilder: 3, distinctMarkets: true })` alege combinația de
 2–3 leguri pe meciuri diferite, cu cota în țintă și cea mai mare șansă (−3pp
 pe leg neconfirmat la comparație; pool-ul pe meciuri, max. 3 linii pe meci). Aceeași
 linie apare cel mult o dată pe builder. `reviewPanel` folosește ținta implicit
