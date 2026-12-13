@@ -13,7 +13,7 @@ $ARGUMENTS
 
 Tu ești orchestratorul. Ordinea o dă serverul, nu tu.
 
-1. Fără rulare activă (`.bets/active-run.json`): `/speckit-bets-matchlist`. Cu o rulare veche (altă fereastră, biletele publicate, nimic pus): `node scripts/withSecrets.js node scripts/bets.js close`, apoi deschide alta.
+1. Fără rulare activă (`.bets/active-run.json`): `/speckit-bets-matchlist`. O rulare veche publicată rămâne deschisă (`--run=N`): deschizi direct alta.
 2. Buclă: `node scripts/withSecrets.js node scripts/bets.js next` → deschide slice-ul pasului (tabelul de jos) → execută-l integral → repetă.
 3. După `slips` rulezi `/speckit-bets-present`. Te oprești doar când `next` e gol sau singurele sarcini au `waits_owner: true`. Alertele nescadente se programează.
 4. Renunțarea se face doar la cererea utilizatorului: `node scripts/withSecrets.js node scripts/bets.js abandon --reason="…"`.

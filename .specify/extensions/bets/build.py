@@ -152,7 +152,7 @@ $ARGUMENTS
 
 Tu ești orchestratorul. Ordinea o dă serverul, nu tu.
 
-1. Fără rulare activă (`.bets/active-run.json`): `/speckit-bets-matchlist`. Cu o rulare veche (altă fereastră, biletele publicate, nimic pus): `{B} close`, apoi deschide alta.
+1. Fără rulare activă (`.bets/active-run.json`): `/speckit-bets-matchlist`. O rulare veche publicată rămâne deschisă (`--run=N`): deschizi direct alta.
 2. Buclă: `{B} next` → deschide slice-ul pasului (tabelul de jos) → execută-l integral → repetă.
 3. După `slips` rulezi `/speckit-bets-present`. Te oprești doar când `next` e gol sau singurele sarcini au `waits_owner: true`. Alertele nescadente se programează.
 4. Renunțarea se face doar la cererea utilizatorului: `{B} abandon --reason="…"`.

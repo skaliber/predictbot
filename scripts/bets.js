@@ -34,6 +34,8 @@ const ACTIVE = '.bets/active-run.json';
 const req = (k) => { if (typeof args[k] !== 'string' || !args[k]) throw new Error(`lipsește --${k}=`); return args[k]; };
 const json = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const runId = () => args.run ?? (existsSync(ACTIVE) ? json(ACTIVE).run_id : (() => { throw new Error('nicio rulare activă: bets.js open sau --run=N'); })());
+// Închiderea unei rulări vechi nu atinge starea celei active (garda se sprijină pe ea).
+const forget = () => { if (existsSync(ACTIVE) && String(json(ACTIVE).run_id) === String(runId())) rmSync(ACTIVE); };
 const out = (v) => process.stdout.write(`${JSON.stringify(v, null, 2)}\n`);
 const api = createBetsClient();
 mkdirSync('.bets/tmp', { recursive: true });
@@ -158,8 +160,8 @@ const commands = {
   decide: async () => out(await api.decide(runId())),
   'alerts-due': async () => out(await api.alertsDue()),
   'alert-claim': async () => out(await api.alertClaim(req('alert'))),
-  async close() { out(await api.close(runId())); rmSync(ACTIVE, { force: true }); },
-  async abandon() { out(await api.abandon(runId(), req('reason'))); rmSync(ACTIVE, { force: true }); },
+  async close() { out(await api.close(runId())); forget(); },
+  async abandon() { out(await api.abandon(runId(), req('reason'))); forget(); },
 };
 
 async function pushExternal(name, build) {
