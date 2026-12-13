@@ -66,7 +66,7 @@ TeamEvolution = {                  // obiect; chei în plus permise; cele de mai
   "fatigue": {                     // obiect, niciodată null
     "rest_days": number(>=0) | null,
     "matches_last_14d": integer(>=0) | null,   // numărate în ultimele 10
-    "last_match": null | {"date":"2026-12-10","match":"A – B","competition":"europa-league"}
+    "last_match": null | {"date":"2026-12-10","match":"A – B","competition":"Europa League"}
   },
   "trends": [string]               // max. 8, fără propoziții de piață
 }

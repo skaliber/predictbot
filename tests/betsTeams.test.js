@@ -6,11 +6,11 @@ import { detailStep } from '../src/bot/betsPayloads.js';
 import { teamsOf } from '../src/bot/teamData.js';
 
 const KO = '2026-12-14T19:45:00.000Z';
-const played = (date, slug) => ({ slug, status: 'FINISHED', match_date: date, home_name: 'A', away_name: 'B' });
+const played = (date, league_name) => ({ league_name, status: 'FINISHED', match_date: date, home_name: 'A', away_name: 'B' });
 const stats = { matches: [
-  played('2026-11-29T19:45:00Z', 'serie-a-a-vs-b-2026-11-29'),       // 15 zile: în afara ferestrei
-  played('2026-12-10T19:45:00Z', 'europa-league-a-vs-b-2026-12-10'), // 4 zile: ultimul
-  played('2026-12-06T19:45:00Z', 'serie-a-b-vs-a-2026-12-06'),       // 8 zile
+  played('2026-11-29T19:45:00Z', 'Serie A'),       // 15 zile: în afara ferestrei
+  played('2026-12-10T19:45:00Z', 'UEFA Champions League'), // 4 zile: ultimul
+  played('2026-12-06T19:45:00Z', 'Serie A'),       // 8 zile
 ] };
 const http = (status) => Object.assign(new Error(`HTTP ${status}`), { status });
 const api = (over = {}) => ({ getTeam: async () => ({ form: { last10: 'WWL' }, key_facts: { matches: 21 } }),
@@ -25,7 +25,7 @@ test('zile de pauză și meciuri din 14 zile, față de startul din rulare', asy
   assert.deepEqual(asked, ['juventus-fc', 'ac-monza']);
   assert.equal(t.home.fatigue.rest_days, 4);
   assert.equal(t.home.fatigue.matches_last_14d, 2);
-  assert.equal(t.home.fatigue.last_match.competition, 'europa-league');
+  assert.equal(t.home.fatigue.last_match.competition, 'UEFA Champions League');
   const p = detail(t);
   assert.deepEqual(validate(schema('step-detail'), p), []);
   assert.doesNotMatch(JSON.stringify(p.teams), /favourites/);
