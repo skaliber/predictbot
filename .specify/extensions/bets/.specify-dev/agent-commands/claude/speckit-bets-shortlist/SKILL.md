@@ -19,7 +19,7 @@ $ARGUMENTS
 
 ## Ce faci
 
-Lista o compune comanda din pozițiile rundei 2, cu cotele din matrice și filtrele serverului (rotație, motor, scores24/FotMob). Nu o edita de mână și nu rula `council.js`.
+Lista o compune comanda din pozițiile rundei 2, cu cotele din matrice (informative, nu filtrează; fără cotă reală se arată una estimată 1/prob) și filtrele serverului (rotație, motor, scores24/FotMob). Nu o edita de mână și nu rula `council.js`.
 
 ## Analiza
 
@@ -35,7 +35,7 @@ node scripts/withSecrets.js node scripts/bets.js push-shortlist --report=.bets/t
 
 ## Gata când
 
-Serverul acceptă lista (verifică 3/3, praguri, plafoane, cote). Verifică pe server cu `node scripts/withSecrets.js node scripts/bets.js status` sau `next`, nu din memorie.
+Serverul acceptă lista (verifică 3/3, praguri de șansă, plafoane; cota nu blochează). Verifică pe server cu `node scripts/withSecrets.js node scripts/bets.js status` sau `next`, nu din memorie.
 
 ## Reguli care nu se negociază
 

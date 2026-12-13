@@ -1105,7 +1105,7 @@ mari în primul rând), inclusiv 1 / X / 2 / 1X / X2. Cod: `src/bot/council.js`,
 Cerința utilizatorului (12 dec 2026): „de obicei ieșeau maxim 6, ca să fie bine
 gândite și exploatate". `council --merge --write` scrie și
 `shortlist-<data>.json` (`shortlistCouncil` în `src/bot/council.js`, testat):
-acord 3/3, șansă ≥ 78%, cotă reală ≥ 1.15, un pick pe meci (rezultatul întâi),
+acord 3/3, șansă ≥ 78%, un pick pe meci (rezultatul întâi),
 plafon pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele), plus 2 rezerve.
 Aceeași linie (ex. „Under 4.5") intră **o singură dată** pe listă și rezerve
 (`sameSelection: 1`; rezultatele pe echipe diferite nu se numără). Cerința din

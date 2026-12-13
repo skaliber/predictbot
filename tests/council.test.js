@@ -125,7 +125,6 @@ test('shortlistCouncil: cel mult 6, un pick pe meci, rezultatul întâi, plafon 
     mk('liga-x-r1', 'Under 4.5', 0.9, 1.2), mk('liga-x-r1', '1X', 0.8, 1.2), // același meci: rezultatul câștigă
     mk('liga-x-r2', '1X', 0.81, 1.18), mk('liga-x-r3', 'X2', 0.79, 1.25), mk('liga-x-r4', '1X', 0.79, 1.22),
     mk('liga-x-o1', 'Over 1.5', 0.82, 1.18),
-    mk('liga-x-low', '1X', 0.9, 1.03),          // cotă prea mică
     mk('liga-x-split', '1X', 0.9, 1.3, 2),      // fără unanimitate
     mk('liga-x-weak', '1X', 0.76, 1.3),         // sub prag
   ];
@@ -141,7 +140,7 @@ test('shortlistCouncil: cel mult 6, un pick pe meci, rezultatul întâi, plafon 
   assert.equal(count('result'), 3);
   assert.equal(count('over'), 1);
   assert.equal(r.shortlist.find((p) => p.slug === 'liga-x-r1').selection, '1X');
-  for (const s of ['liga-x-low', 'liga-x-split', 'liga-x-weak']) assert.ok(r.excluded.some((e) => e.slug === s), s);
+  for (const s of ['liga-x-split', 'liga-x-weak']) assert.ok(r.excluded.some((e) => e.slug === s), s);
   assert.ok(r.reserves.length <= 2);
 });
 
@@ -186,4 +185,20 @@ test('shortlistCouncil: dacă linia meciului e deja pe listă, se ia următorul 
   assert.deepEqual(r.shortlist.map((p) => `${p.slug} ${p.selection}`), ['a Under 4.5', 'b Over 0.5']);
   assert.ok(r.excluded.some((e) => e.slug === 'b' && e.selection === 'Under 4.5'));
   assert.ok(r.shortlist.every((p) => !('alts' in p)));
+});
+
+test('shortlistCouncil: cota e informativă — mică sau lipsă nu exclude, se estimează 1/prob (13 dec 2026)', async () => {
+  const { shortlistCouncil, withOdds, ESTIMATED } = await import('../src/bot/council.js');
+  const r = shortlistCouncil([
+    { slug: 'a', selection: '1X', prob: 0.9, odds: 1.03, council_support: 3 },
+    { slug: 'b', selection: 'Under 4.5', prob: 0.8, odds: 0, council_support: 3 },
+  ]);
+  assert.equal(r.shortlist.length, 2);
+  const a = r.shortlist.find((p) => p.slug === 'a');
+  const b = r.shortlist.find((p) => p.slug === 'b');
+  assert.equal(a.odds, 1.03); assert.equal(a.odds_estimated, false);
+  assert.equal(b.odds, 1.25); assert.equal(b.odds_source, ESTIMATED); assert.equal(b.odds_estimated, true);
+  assert.deepEqual(withOdds({ prob: 0 }), { odds: 0, odds_source: null, odds_estimated: false });
+  // prob și acordul rămân singurele filtre
+  assert.equal(shortlistCouncil([{ slug: 'c', selection: '1X', prob: 0.7, odds: 2, council_support: 3 }]).shortlist.length, 0);
 });

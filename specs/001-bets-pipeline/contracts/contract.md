@@ -82,7 +82,7 @@ la orice adâncime); la runda 2 include pozițiile r1.
 
 Cere r2 de la 3 membri pe toate meciurile cu date. Serverul verifică fiecare rând (referință: `shortlistCouncil`):
 3/3 membri au selecția în r2; `council_prob` = mediana r2; `prob` ≤ min(council_prob, model_probs); `prob` ≥ 0.78;
-`odds` ≥ 1.15; max. 1 rând pe meci în total (principale + rezerve); max. 6 principale și 2 rezerve;
+`odds` informativă (anexa 1.0.8: nu filtrează; `0` = fără cotă reală, clientul arată cota estimată 1/prob); max. 1 rând pe meci în total (principale + rezerve); max. 6 principale și 2 rezerve;
 plafon pe clasă (`pickClass`) pe principale 3 result / 2 under / 2 over / 1 other, +1 pe rezerve;
 aceeași selecție non-result max. o dată; meciul nu e `ruled_out`; scores24 **sau** fotmob e `ok` pe meci.
 Lista poate fi goală. Un nou shortlist (attempt+1) suprascrie logic pe cel vechi și invalidează voturile (`superseded_at`).
@@ -320,3 +320,9 @@ Toate competițiile intră (statisticile echipei au `competition_scope: all_comp
 1. `teams` e opțional. Prezent, forma greșită → 422 `SCHEMA_INVALID`; `teams` are doar `home` și `away`.
 2. `dossier?role=council` îl include (dovezi: `/detail/teams/…`); `role=validator` îl vede ca restul payload-ului.
 3. `dossier?role=voter` nu îl conține, nici la citire, nici la verificarea dovezilor. Voturile deja date nu se invalidează.
+
+## Anexa 1.0.8 — cota e informativă (13 dec 2026)
+
+`POST /runs/{id}/shortlist` nu mai respinge rânduri pentru `odds` mică sau `0`. Probabilitatea (≥ 0.78, acord 3/3) decide;
+cota reală se trimite când există, altfel `odds: 0`, iar clientul afișează cota estimată `1/prob` marcată „estimată".
+Biletele de tip `builder` pot purta cote estimate; `value` cere în continuare cotă reală și EV > 0.
