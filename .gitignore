@@ -8,3 +8,6 @@ data/cache/
 data/cache/
 data/external/
 data/pipeline/
+
+# rularea activă /speckit-bets-run
+.bets/

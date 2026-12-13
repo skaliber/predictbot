@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/betsGuard.js\"", "timeout": 60 }] }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*Gmail__(send_message|create_draft|reply|forward)",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/betsGuard.js\" --email", "timeout": 60 }]
+      }
+    ]
+  }
+}

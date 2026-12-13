@@ -1,0 +1,105 @@
+/**
+ * Din fișierele scripturilor /bets în corpurile cererilor API. Agentul nu scrie
+ * payload-uri de mână: ce lipsește din sursă oprește cu eroare, nu se completează.
+ */
+import { asFraction } from './reviewPanel.js';
+
+export const SCHEMA_VERSION = '1.0.2';
+const step = (agentId, status, extra) => ({ agent_id: agentId, status, schema_version: SCHEMA_VERSION, ...extra });
+const URL_RE = /^https?:\/\//;
+const need = (v, what) => { if (v === undefined || v === null || v === '') throw new Error(`lipsește ${what}`); return v; };
+
+export function engineStep(c, agentId = 'engine') {
+  const pick = c.pick?.selection
+    ? { selection: c.pick.selection, prob: asFraction((c.pick.prob_pct ?? NaN) / 100), odds: c.pick.odds > 1 ? c.pick.odds : null }
+    : null;
+  return step(agentId, 'ok', { payload: { ...c, tier: c.tier ?? null, excluded: Boolean(c.excluded),
+    flags: (c.flags ?? []).map((f) => ({ ...f, code: f.code, severity: f.severity })), pick } });
+}
+
+export function detailStep(d, agentId = 'detail') {
+  if (!d || d.error) return step(agentId, 'failed', { reason: d?.error ?? 'meciul lipsește din matchDetail' });
+  const src = ['predictcamp', 'scores24'].includes(d.granular_source) ? d.granular_source : 'missing';
+  return step(agentId, 'ok', { payload: { granular_source: src, sheet: d } });
+}
+
+const attemptsOf = (tried, at) => (tried ?? []).filter((u) => URL_RE.test(u)).map((url) => ({ url, at }));
+const unavailable = (agentId, reason, tried, at) => {
+  const attempts = attemptsOf(tried, at);
+  if (!attempts.length) throw new Error(`„unavailable" cere paginile deschise (tried[]): ${reason}`);
+  return step(agentId, 'unavailable', { reason: need(reason, 'motivul'), attempts });
+};
+
+export function scores24Step(e, { at, agentId = 'scores24' }) {
+  need(e, 'intrarea scores24 a meciului');
+  if (e.found === false) return unavailable(agentId, e.reason ?? 'pagina nu există pe scores24', e.tried, at);
+  const { fotmob, ...raw } = e;
+  return step(agentId, 'ok', { payload: { url: need(e.url, 'url'), match_date: need(e.match_date, 'match_date'),
+    odds_1x2: e.odds_1x2 ?? null, picks: e.picks ?? [], editor_pick: e.editor_pick ?? null,
+    news: e.news ?? (e.news_summary ? [e.news_summary] : []), raw } });
+}
+
+const names = (side) => (side?.starters ?? []).map((p) => (typeof p === 'string' ? p : p?.name)).filter(Boolean);
+
+export function lineupOf(fm) {
+  return { lineup_type: fm.lineup_type ?? 'unknown',
+    home: { formation: fm.home?.formation ?? null, starters: names(fm.home) },
+    away: { formation: fm.away?.formation ?? null, starters: names(fm.away) } };
+}
+
+export function fotmobStep(e, { at, agentId = 'fotmob' }) {
+  const fm = need(e?.fotmob, 'blocul fotmob');
+  if (!fm.ok) return unavailable(agentId, fm.reason, fm.tried ?? [fm.url], at);
+  // Extractorul se salvează întreg: fără `starters` nu există bază pentru rotație.
+  need(fm.home?.starters, 'fotmob.home.starters (salvează ieșirea extractorului întreagă)');
+  need(fm.away?.starters, 'fotmob.away.starters (salvează ieșirea extractorului întreagă)');
+  return step(agentId, 'ok', { payload: { url: need(fm.url, 'fotmob.url'), kickoff_utc: need(fm.kickoff_utc, 'fotmob.kickoff_utc'),
+    home_name: need(fm.home.name, 'fotmob.home.name'), away_name: need(fm.away.name, 'fotmob.away.name'),
+    lineup: lineupOf(fm), unavailable: [...(fm.home.unavailable ?? []), ...(fm.away.unavailable ?? [])], raw: fm } });
+}
+
+export function newsStep(e, { agentId = 'news' } = {}) {
+  need(e, 'intrarea de presă a meciului');
+  const page = URL_RE.test(e.url ?? '') ? e.url : e.fotmob?.url;
+  const src = (x) => need([x.source_url, x.source, page].find((u) => URL_RE.test(u ?? '')), 'source_url');
+  return step(agentId, 'ok', { payload: {
+    summary: need(e.news_summary ?? e.news_reason ?? e.reason, 'news_summary sau news_reason'),
+    absences: (e.absences ?? []).map((a) => ({ team: a.team, player: a.player, status: a.status, key: Boolean(a.key), source_url: src(a) })),
+    rotation: (e.rotation ?? []).map((r) => ({ team: r.team, level: r.level, ...(Number.isInteger(r.changes) ? { changes: r.changes } : {}), source_url: src(r) })),
+  } });
+}
+
+/** Cotele din toate sursele reale, fiecare cu ora citirii. */
+export function oddsStep({ candidate, external = null, manual = null, bet365 = null, playerElo = null, at, agentId = 'odds' }) {
+  const offers = [];
+  const three = (arr, bookmaker, url) => {
+    if (Array.isArray(arr) && arr.length === 3 && arr.every((x) => x > 1)) ['1', 'X', '2'].forEach((selection, i) => offers.push({ bookmaker, selection, odds: arr[i], url, at }));
+  };
+  three(candidate?.market_odds, 'predictcamp', null);
+  three(external?.odds_1x2, 'scores24', URL_RE.test(external?.url ?? '') ? external.url : null);
+  for (const [selection, odds] of Object.entries(manual?.odds ?? {})) if (odds > 1) offers.push({ bookmaker: manual.source ?? 'manual', selection, odds, url: null, at });
+  const has = (re) => offers.some((o) => re.test(o.selection));
+  if (has(/^[1X2]$/) && has(/^(Over|Under) |^BTTS /)) return step(agentId, 'ok', { payload: { offers, bet365, playerelo: playerElo } });
+  const attempts = attemptsOf(manual?.tried ?? external?.tried, at);
+  if (!manual?.unavailable || !attempts.length) throw new Error('lipsesc cote 1X2 sau pe goluri: scrie-le în odds-<data>.json, ori { "unavailable": "<motiv>", "tried": [url] }');
+  return step(agentId, 'unavailable', { reason: manual.unavailable, attempts, payload: { offers, bet365, playerelo: playerElo } });
+}
+
+export function marketsBody(record, agentId = 'matrix') {
+  return { agent_id: agentId, rows: record.markets.map((m) => ({
+    selection: m.selection,
+    prob_by_source: Object.fromEntries(Object.entries(m.probs ?? {}).filter(([, v]) => Number.isFinite(v))),
+    prob_eval: m.prob_eval, odds: m.odds > 1 ? m.odds : 0, odds_source: m.odds_source ?? null,
+    ev: m.ev_pct === null || m.ev_pct === undefined ? null : Math.round(m.ev_pct * 10) / 1000,
+    verdict: m.verdict, reason: (m.reasons ?? []).join('; '),
+  })) };
+}
+
+/** Din council-<data>.json (după --merge) în corpul shortlist-ului. */
+export function shortlistBody(c) {
+  const row = (p, i, reserve) => ({ slug: p.slug, selection: p.selection, rank: i + 1, is_reserve: reserve, prob: p.prob,
+    council_prob: need(p.council_prob, 'council_prob'), model_probs: p.model_probs ?? [], odds: p.odds > 1 ? p.odds : 0,
+    odds_source: p.odds_source ?? null, unvalidated: Boolean(p.unvalidated) });
+  return { rows: [...c.shortlist.map((p, i) => row(p, i, false)), ...c.reserves.map((p, i) => row(p, c.shortlist.length + i, true))],
+    excluded: (c.excluded ?? []).map((x) => ({ slug: x.slug, selection: x.selection, reason: x.reason })) };
+}

@@ -1,0 +1,75 @@
+schema_version: "1.0"
+
+extension:
+  id: bets
+  name: "Bets pipeline"
+  version: "1.0.0"
+  description: "Fluxul /bets ca slice-uri Spec Kit, cu fiecare pas salvat și impus de API-ul PredictCamp"
+  author: predictbot
+  license: MIT
+
+requires:
+  speckit_version: ">=0.2.0"
+
+provides:
+  commands:
+    - name: speckit.bets.matchlist
+      file: commands/speckit.bets.matchlist.md
+      description: "/bets pasul 00: Lista de meciuri"
+    - name: speckit.bets.engine
+      file: commands/speckit.bets.engine.md
+      description: "/bets pasul 01: Motorul"
+    - name: speckit.bets.detail
+      file: commands/speckit.bets.detail.md
+      description: "/bets pasul 02: Fișa completă și granular"
+    - name: speckit.bets.scores24
+      file: commands/speckit.bets.scores24.md
+      description: "/bets pasul 03: scores24"
+    - name: speckit.bets.fotmob
+      file: commands/speckit.bets.fotmob.md
+      description: "/bets pasul 04: FotMob"
+    - name: speckit.bets.news
+      file: commands/speckit.bets.news.md
+      description: "/bets pasul 05: Presă și lot"
+    - name: speckit.bets.odds
+      file: commands/speckit.bets.odds.md
+      description: "/bets pasul 06: Cote"
+    - name: speckit.bets.matrix
+      file: commands/speckit.bets.matrix.md
+      description: "/bets pasul 07: Matricea de piețe"
+    - name: speckit.bets.council-r1
+      file: commands/speckit.bets.council-r1.md
+      description: "/bets pasul 08: Consiliu, runda 1"
+    - name: speckit.bets.council-r2
+      file: commands/speckit.bets.council-r2.md
+      description: "/bets pasul 09: Consiliu, runda 2"
+    - name: speckit.bets.shortlist
+      file: commands/speckit.bets.shortlist.md
+      description: "/bets pasul 10: Lista scurtă"
+    - name: speckit.bets.validate
+      file: commands/speckit.bets.validate.md
+      description: "/bets pasul 11: Validarea datelor"
+    - name: speckit.bets.vote
+      file: commands/speckit.bets.vote.md
+      description: "/bets pasul 12: Vot orb"
+    - name: speckit.bets.decide
+      file: commands/speckit.bets.decide.md
+      description: "/bets pasul 13: Decizia"
+    - name: speckit.bets.slips
+      file: commands/speckit.bets.slips.md
+      description: "/bets pasul 14: Bilete"
+    - name: speckit.bets.present
+      file: commands/speckit.bets.present.md
+      description: "/bets pasul 15: Prezentare"
+    - name: speckit.bets.alerts
+      file: commands/speckit.bets.alerts.md
+      description: "/bets pasul 16: Bilet pus și alerte"
+    - name: speckit.bets.recheck
+      file: commands/speckit.bets.recheck.md
+      description: "/bets pasul 17: Reverificare"
+    - name: speckit.bets.settle
+      file: commands/speckit.bets.settle.md
+      description: "/bets pasul 18: Reglare"
+    - name: speckit.bets.run
+      file: commands/speckit.bets.run.md
+      description: "Rulează tot fluxul /bets"

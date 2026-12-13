@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "extensions": {
+    "bets": {
+      "version": "1.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:55d4f533c6ef693ff1ed085f7220e41a15a2032b8c353f701dfbc809367406db",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.bets.matchlist",
+          "speckit.bets.engine",
+          "speckit.bets.detail",
+          "speckit.bets.scores24",
+          "speckit.bets.fotmob",
+          "speckit.bets.news",
+          "speckit.bets.odds",
+          "speckit.bets.matrix",
+          "speckit.bets.council-r1",
+          "speckit.bets.council-r2",
+          "speckit.bets.shortlist",
+          "speckit.bets.validate",
+          "speckit.bets.vote",
+          "speckit.bets.decide",
+          "speckit.bets.slips",
+          "speckit.bets.present",
+          "speckit.bets.alerts",
+          "speckit.bets.recheck",
+          "speckit.bets.settle",
+          "speckit.bets.run"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-13T06:34:32.650253+00:00"
+    }
+  }
+}
