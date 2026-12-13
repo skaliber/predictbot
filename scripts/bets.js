@@ -44,6 +44,8 @@ const runId = () => args.run ?? (existsSync(ACTIVE) ? json(ACTIVE).run_id : (() 
 const forget = () => { if (existsSync(ACTIVE) && String(json(ACTIVE).run_id) === String(runId())) rmSync(ACTIVE); };
 const out = (v) => process.stdout.write(`${JSON.stringify(v, null, 2)}\n`);
 const api = createBetsClient();
+// `bets.js report | head`: cititorul închide țeava; nu e o eroare a comenzii.
+process.stdout.on('error', (e) => { if (e.code !== 'EPIPE') throw e; process.exit(process.exitCode ?? 0); });
 mkdirSync('.bets/tmp', { recursive: true });
 const records = () => { const dir = req('pipeline'); return Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json').map((f) => { const r = json(path.join(dir, f)); return [r.slug, r]; })); };
 const candidatesOf = (r) => [...(r.candidates ?? []), ...(r.excluded ?? [])];
@@ -122,6 +124,8 @@ const commands = {
     out(n);
   },
   report: async () => out(await api.report(runId())),
+  // Meciurile rulării, pentru --slugs= la sursele de cote.
+  slugs: async () => process.stdout.write(`${activeSlugs(await api.status(runId())).join(',')}\n`),
   history: async () => out(await api.history(runId(), req('slug'))),
   dossier: async () => {
     const agent = req('agent'); req('role'); req('member');

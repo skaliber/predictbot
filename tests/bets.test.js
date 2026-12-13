@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { validate } from '../src/lib/schema.js';
 import { createBetsClient, check, schema } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
+import { shortlist } from '../src/bot/fiveDollarCheck.js';
 
 const AT = '2026-12-13T08:00:00Z';
 const fm = { ok: true, url: 'https://www.fotmob.com/match/1', kickoff_utc: AT, lineup_type: 'last_xi',
@@ -167,4 +168,42 @@ test('spec, plan, taskuri: acoperă fiecare meci; lipsurile se văd', async () =
   assert.deepEqual(readSpec(d.spec), { request: 'bilete sigure', notes: ['fără Under 4.5'] });
   assert.deepEqual(checkDocs({ run_id: 7, matches: [...run.matches, m('c', 'z')] }, d).slice(0, 2), ['plan fără c', 'fără task engine pe c']);
   assert.match(renderTasks([{ id: 'T001', title: 'x', done: true }, { id: 'T002', title: 'y', done: false }]), /- \[x\] ~~T001 x~~\n- \[ \] T002 y/);
+});
+
+test('textul de piață nu ajunge în payload: dosarul consiliului e fără cote', () => {
+  const e = { url: 'https://scores24.live/x', match_date: '2026-12-13', odds_1x2: [1.28, 6, 10],
+    picks: ['Lautaro to score (odds 1.96)'],
+    editor_pick: { raw: 'BTTS', summary: 'The bookmakers see Inter as clear favourites. Torino still score often.' },
+    news: [{ team: 'Inter', text: 'Bastoni is out. Our bet is priced at 1.78.\nThuram is back.' }] };
+  const { payload } = P.scores24Step(e, { at: '2026-12-13T09:00:00Z' });
+  const text = JSON.stringify({ ...payload, odds_1x2: null, raw: { ...payload.raw, odds_1x2: null } });
+  assert.doesNotMatch(text, /bookmaker|favourite|\bbet\b|priced|\(odds/i);
+  assert.equal(payload.editor_pick.summary, 'Torino still score often.');
+  assert.equal(payload.news[0].text, 'Bastoni is out. Thuram is back.');
+  assert.equal(payload.url, e.url);
+  assert.deepEqual(payload.odds_1x2, [1.28, 6, 10]); // cheile de cote rămân: le scoate serverul
+});
+
+test('shortlist cu slugs: doar meciurile rulării, și cele fără pick în sită', () => {
+  const m = (home) => ({ home, away: 'B', kickoff: '2026-12-13T14:00:00Z', league: 'L' });
+  const report = { sieve: { play: [{ slug: 'alt', match: m('X'), pick: '1' }] },
+    candidates: [{ slug: 'a', match: m('A') }, { slug: 'alt', match: m('X') }], excluded: [{ slug: 'b', match: m('C') }] };
+  assert.deepEqual(shortlist(report, { slugs: ['a', 'b'] }).map((x) => x.slug), ['a', 'b']);
+  assert.deepEqual(shortlist(report).map((x) => x.slug), ['alt']);
+});
+
+test('motorul: proza și sursa de piață nu intră în payload, codurile de flag rămân', () => {
+  const { payload } = P.engineStep({ slug: 's', tier: 'SAFE', excluded: false,
+    flags: [{ code: 'MODEL_ONLY_EDGE', severity: 'note', message: 'Fără cote disponibile. Forma e slabă.' }],
+    sieve: { source: 'piață', probs: [0.3, 0.28, 0.42] }, selector_input: { a: 1 },
+    support: { sources: [{ source: 'piață', prob: 0.8 }, { source: 'motor', prob: 0.7, notes: ['cu 72% vs piață 80%'] }] } });
+  assert.equal(payload.sieve, undefined);
+  assert.equal(payload.selector_input, undefined);
+  assert.equal(P.engineStep({ slug: "s", reasoning: { summary: "Aleg Sub 2.5" }, no_bet_reason: "x" }).payload.reasoning, undefined);
+  assert.equal(P.scrubMarketText("The striker of Cote d'Ivoire is out."), "The striker of Cote d'Ivoire is out.");
+  assert.equal(P.scrubMarketText('Price is fit.'), 'Price is fit.');
+  assert.equal(P.scrubMarketText('Casele de pariuri dau 1.45. We make City 1.20 to win.'), '');
+  assert.equal(payload.flags[0].code, 'MODEL_ONLY_EDGE');
+  assert.equal(payload.flags[0].message, 'Forma e slabă.');
+  assert.deepEqual(payload.support.sources, [{ source: 'motor', prob: 0.7, notes: [] }]);
 });

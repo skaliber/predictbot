@@ -14,8 +14,13 @@ export function engineStep(c, agentId = 'engine') {
   const pick = c.pick?.selection
     ? { selection: c.pick.selection, prob: asFraction((c.pick.prob_pct ?? NaN) / 100), odds: c.pick.odds > 1 ? c.pick.odds : null }
     : null;
-  return step(agentId, 'ok', { payload: { ...c, tier: c.tier ?? null, excluded: Boolean(c.excluded),
-    flags: (c.flags ?? []).map((f) => ({ ...f, code: f.code, severity: f.severity })), pick } });
+  // Motorul intră și în dosarul consiliului: proza și sursele de piață nu trec.
+  // sita și selectorul țin pick-ul nostru și probabilități de piață (`sieve.probs`): serverul nu le
+  // citește, deci nu pleacă deloc.
+  const { sieve: _s, sieve_inputs: _i, selector_input: _m, market_selection: _k, market_odds: _o,
+    reasoning: _r, no_bet_reason: _n, ...rest } = c;
+  return step(agentId, 'ok', { payload: { ...scrubMarketText(rest), tier: c.tier ?? null, excluded: Boolean(c.excluded),
+    flags: scrubMarketText(c.flags ?? []), pick } });
 }
 
 export function detailStep(d, agentId = 'detail') {
@@ -24,6 +29,18 @@ export function detailStep(d, agentId = 'detail') {
   // Fișa ajunge în dosarul consiliului și al votanților orbi: fără pick-ul nostru și verdictul pe el.
   const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, ...sheet } = d;
   return step(agentId, 'ok', { payload: { granular_source: src, sheet } });
+}
+
+// Serverul scoate din dosarul consiliului doar cheile de cote; proza („odds of 1.96”, „bookmakers
+// see Inter as favourites”) trecea. Se taie propozițiile de piață înainte de trimitere.
+// Delimitare pe litere, nu \b: „cotă” și „piață” se termină în diacritice, iar codurile (MODEL_ONLY_EDGE) rămân.
+const MARKET_PROSE = /(?<![\p{L}_])(odds|bookmakers?|bookies?|bet(s|ting)?|favou?rites?|priced|prices? (of|at)|edge|pari(u|ul|uri|urile)|cot(a|ă|e(?!\s+d['’])|ei|ele)|piaț(a|ă|ei|ele))(?![\p{L}_])|\d\.\d\d to win/iu;
+const fromMarket = (x) => x?.source === 'piață';
+export function scrubMarketText(v) {
+  if (Array.isArray(v)) return v.filter((x) => !fromMarket(x)).map(scrubMarketText).filter((x) => x !== '');
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrubMarketText(x)]));
+  if (typeof v !== 'string' || /^https?:\/\/\S+$/.test(v) || !MARKET_PROSE.test(v)) return v;
+  return v.split(/(?<=[.!?])\s+|\n+/).filter((s) => !MARKET_PROSE.test(s)).join(' ').trim();
 }
 
 const attemptsOf = (tried, at) => (tried ?? []).filter((u) => URL_RE.test(u)).map((url) => ({ url, at }));
@@ -36,10 +53,11 @@ const unavailable = (agentId, reason, tried, at) => {
 export function scores24Step(e, { at, agentId = 'scores24' }) {
   need(e, 'intrarea scores24 a meciului');
   if (e.found === false) return unavailable(agentId, e.reason ?? 'pagina nu există pe scores24', e.tried, at);
-  const { fotmob, ...raw } = e;
+  const { fotmob, ...rest } = e;
+  const raw = scrubMarketText(rest);
   return step(agentId, 'ok', { payload: { url: need(e.url, 'url'), match_date: need(e.match_date, 'match_date'),
-    odds_1x2: e.odds_1x2 ?? null, picks: e.picks ?? [], editor_pick: e.editor_pick ?? null,
-    news: e.news ?? (e.news_summary ? [e.news_summary] : []), raw } });
+    odds_1x2: e.odds_1x2 ?? null, picks: raw.picks ?? [], editor_pick: raw.editor_pick ?? null,
+    news: raw.news ?? (raw.news_summary ? [raw.news_summary] : []), raw } });
 }
 
 const names = (side) => (side?.starters ?? []).map((p) => (typeof p === 'string' ? p : p?.name)).filter(Boolean);
@@ -61,7 +79,7 @@ export function fotmobStep(e, { at, agentId = 'fotmob' }) {
   need(fm.away?.starters, 'fotmob.away.starters (salvează ieșirea extractorului întreagă)');
   return step(agentId, 'ok', { payload: { url: need(fm.url, 'fotmob.url'), kickoff_utc: need(fm.kickoff_utc, 'fotmob.kickoff_utc'),
     home_name: need(fm.home.name, 'fotmob.home.name'), away_name: need(fm.away.name, 'fotmob.away.name'),
-    lineup: lineupOf(fm), unavailable: [...(fm.home.unavailable ?? []), ...(fm.away.unavailable ?? [])], raw: fm } });
+    lineup: lineupOf(fm), unavailable: [...(fm.home.unavailable ?? []), ...(fm.away.unavailable ?? [])], raw: scrubMarketText(fm) } });
 }
 
 export function newsStep(e, { agentId = 'news' } = {}) {
@@ -76,7 +94,7 @@ export function newsStep(e, { agentId = 'news' } = {}) {
     summary = `${e.news_reason} (căutat: ${searched.join(', ')})`;
   }
   return step(agentId, 'ok', { payload: {
-    summary,
+    summary: scrubMarketText(summary) || 'fără informații de lot în sursele deschise',
     absences: (e.absences ?? []).map((a) => ({ team: a.team, player: a.player, status: a.status, key: Boolean(a.key), source_url: src(a) })),
     rotation: (e.rotation ?? []).map((r) => ({ team: r.team, level: r.level, ...(Number.isInteger(r.changes) ? { changes: r.changes } : {}), source_url: src(r) })),
   } });

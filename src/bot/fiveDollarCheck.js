@@ -24,8 +24,11 @@ export const MODEL_GAP_PP = 10;
 const pct = (x) => `${Math.round(x * 100)}%`;
 const ok = (...xs) => xs.every((x) => Number.isFinite(x) && x > 1);
 
-/** Lista scurtă: sita (cu rezervele), apoi legurile biletelor; fiecare meci o dată. */
-export function shortlist(report, { max = 8 } = {}) {
+/**
+ * Lista scurtă: sita (cu rezervele), apoi legurile biletelor; fiecare meci o dată.
+ * Cu `slugs` (meciurile rulării), lista e exact acele meciuri, și cele fără pick în sită.
+ */
+export function shortlist(report, { max, slugs = null } = {}) {
   const bySlug = new Map();
   const add = (slug, match, selection, modelProb) => {
     if (!slug || !match) return;
@@ -37,7 +40,9 @@ export function shortlist(report, { max = 8 } = {}) {
   for (const s of report.slips ?? []) for (const l of s.legs ?? []) {
     add(l.slug, l.match, l.pick?.selection, Number.isFinite(l.pick?.prob_pct) ? l.pick.prob_pct / 100 : null);
   }
-  return [...bySlug.values()].filter((e) => e.kickoff).slice(0, max);
+  if (slugs) for (const c of [...(report.candidates ?? []), ...(report.excluded ?? [])]) if (slugs.includes(c.slug)) add(c.slug, c.match, null, null);
+  const all = [...bySlug.values()].filter((e) => e.kickoff && (!slugs || slugs.includes(e.slug)));
+  return all.slice(0, max ?? (slugs ? slugs.length : 8));
 }
 
 /**

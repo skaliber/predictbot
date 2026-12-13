@@ -19,7 +19,7 @@ $ARGUMENTS
 
 ## Ce faci
 
-`node scripts/withSecrets.js node scripts/fiveDollarOdds.js --report=.bets/tmp/report.json --out=data/external/5dollar-<data>.json` și `node scripts/withSecrets.js node scripts/playerElo.js --report=.bets/tmp/report.json --out=data/external/playerelo-<data>.json` (codul 3 = fără cheie: omiți flag-ul). Cotele citite la casă în `data/external/odds-<data>.json`: `{"<slug>": {"source": "…", "odds": {"Under 3.5": 1.45}}}`; negăsite: `{"unavailable": "motiv", "tried": [url]}`.
+`node scripts/withSecrets.js node scripts/fiveDollarOdds.js --report=.bets/tmp/report.json --slugs=<meciurile> --out=data/external/5dollar-<data>.json` și `node scripts/withSecrets.js node scripts/playerElo.js --report=.bets/tmp/report.json --slugs=<meciurile> --out=data/external/playerelo-<data>.json` (codul 3 = fără cheie: omiți flag-ul). `<meciurile>` = ieșirea lui `node scripts/withSecrets.js node scripts/bets.js slugs`: fără `--slugs`, candidații se aleg din tot raportul ferestrei, nu din rulare. Cotele citite la casă în `data/external/odds-<data>.json`: `{"<slug>": {"source": "…", "odds": {"Under 3.5": 1.45}}}`; negăsite: `{"unavailable": "motiv", "tried": [url]}`.
 
 ## Analiza
 

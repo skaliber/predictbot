@@ -19,7 +19,7 @@ import { shortlist, collectFiveDollar } from '../src/bot/fiveDollarCheck.js';
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const [k, v] = s.slice(2).split('='); return [k, v ?? true]; }));
 if (!args.report || !args.out) {
-  process.stderr.write('Folosire: node scripts/fiveDollarOdds.js --report=<betslips.json> --out=<fișier.json> [--max=8] [--max-calls=20] [--reserve=10]\n');
+  process.stderr.write('Folosire: node scripts/fiveDollarOdds.js --report=<betslips.json> --out=<fișier.json> [--slugs=a,b] [--max=8] [--max-calls=20] [--reserve=10]\n');
   process.exit(2);
 }
 const key = apiKey();
@@ -29,7 +29,7 @@ if (!key) {
 }
 
 const report = JSON.parse(readFileSync(args.report, 'utf8'));
-const items = shortlist(report, { max: Number(args.max ?? 8) });
+const items = shortlist(report, { max: args.max ? Number(args.max) : undefined, slugs: typeof args.slugs === 'string' ? args.slugs.split(',').filter(Boolean) : null });
 // FIVE_DOLLAR_BASE_URL: doar pentru teste cu server local
 const client = createClient({ key, baseUrl: process.env.FIVE_DOLLAR_BASE_URL || undefined, maxCalls: Number(args['max-calls'] ?? 20), reserve: Number(args.reserve ?? 10) });
 // Bugetul oprit la a doua fereastră nu mai șterge perechile din prima (vezi collectFiveDollar).
