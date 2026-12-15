@@ -64,8 +64,8 @@ const names = (side) => (side?.starters ?? []).map((p) => (typeof p === 'string'
 
 export function lineupOf(fm) {
   return { lineup_type: fm.lineup_type ?? 'unknown',
-    home: { formation: fm.home?.formation ?? null, starters: names(fm.home) },
-    away: { formation: fm.away?.formation ?? null, starters: names(fm.away) } };
+    home: { formation: fm.home?.formation || null, starters: names(fm.home) },
+    away: { formation: fm.away?.formation || null, starters: names(fm.away) } };
 }
 
 export function fotmobStep(e, { at, agentId = 'fotmob' }) {

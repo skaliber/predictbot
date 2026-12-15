@@ -37,6 +37,8 @@ test('pașii construiți din fișiere respectă schemele', () => {
 test('nu se completează ce lipsește', () => {
   assert.throws(() => P.scores24Step({ found: false, reason: 'x' }, { at: AT }), /tried/);
   assert.throws(() => P.fotmobStep({ fotmob: { ...fm, home: { name: 'A' } } }, { at: AT }), /starters/);
+  // FotMob fără lineup întoarce formation: "" — serverul o cere null
+  assert.equal(P.lineupOf({ home: { formation: '' }, away: { formation: '' } }).home.formation, null);
   assert.throws(() => P.newsStep({ news_summary: 'x', absences: [{ team: 'home', player: 'z', status: 'out' }] }), /source_url/);
   assert.throws(() => P.oddsStep({ candidate: { market_odds: [1.5, 4, 6] }, at: AT }), /cote/);
   const u = P.scores24Step({ found: false, reason: 'x', tried: ['https://scores24.live/a'] }, { at: AT });

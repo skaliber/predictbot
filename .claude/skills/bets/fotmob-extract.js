@@ -54,7 +54,7 @@
       }
       return {
         name: t.name,
-        formation: t.formation ?? null,
+        formation: t.formation || null,
         coach: t.coach?.name ?? null,
         avg_rating: avg(starters.map((p) => p.rating)),
         by_line: byLine,
