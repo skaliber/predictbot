@@ -92,6 +92,14 @@ BODY = {
 ALSO = {"validate": ["resolution"], "alerts": ["placed"], "settle": ["close"]}
 
 SUBQ = {
+ "docs": "Rulare cu SubQ (`--with-subq`): spec (`## Rulare cu SubQ`), plan și titlurile taskurilor `markets` și `council1` trebuie să aibă pasul `subq` (între matrice și consiliu) și regula că opinia e informativă. Nu are task propriu: serverul respinge etape noi. `bets.js docs` îl adaugă singur din starea rulării; dacă lipsește, documentele sunt incomplete.",
+ "preflight": "Rulare cu SubQ: verifici că spec-ul, planul **și** titlurile taskurilor `markets` și `council1` pe fiecare meci au pasul `subq` (între matrice și consiliu, pas de client; nu are task propriu, serverul respinge etape noi) și că spec-ul îl descrie ca informativ. Lipsa lui din oricare e finding `blocking`, nu observație.",
+ "detail": "Rulare cu SubQ: fișa de aici e baza pe care o primesc SubQ Snap și Savant, fără cote și fără pick-uri. Se retrimite cu `--subq` abia la pasul `subq`, nu acum.",
+ "odds": "Rulare cu SubQ: SubQ nu primește cotele; ele rămân doar în matrice și în bilete.",
+ "matrix": "Rulare cu SubQ: după matrice `next` cere `subq`, înainte de runda 1 a consiliului.",
+ "shortlist": "Rulare cu SubQ: opinia SubQ nu intră în lista scurtă.",
+ "decide": "Rulare cu SubQ: decizia nu folosește SubQ.",
+ "slips": "Rulare cu SubQ: `compose-slips` adaugă la `cautions` un leg unde SubQ diferă ≥15pp de șansa noastră. Le citești și le prezinți; nu le ștergi și nu schimbi șansa.",
  "council-r1": "Unele meciuri au `/detail/sheet/subq` (SubQ Snap și Savant). Formează-ți **întâi** părerea din date, apoi compară; spune în `argument` unde diferi. E informativ: nu e dovadă (citirea de sub calea aceea e refuzată). `key_facts` trimit la căi reale: poți cita calea originală.",
  "council-r2": "Unde SubQ diferă de tine cu ≥15pp, răspunde cu o cifră din dosar sau schimbă pick-ul.",
  "validate": "Fiecare `data_issues` din `subq.savant` al meciului se verifică în sursa primară și intră în `data_checks` doar dacă se confirmă. `slate_notes` de tip `identity` / `anomaly` la fel.",

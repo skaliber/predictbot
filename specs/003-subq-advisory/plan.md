@@ -26,18 +26,19 @@ Numele cheilor evită filtrul `stripOdds` (`odds|market|price|…`), altfel disp
 | Etapă | Ce se leagă | Unde |
 |---|---|---|
 | matchlist | `--with-subq` se scrie în `.bets/active-run.json`, ca toate slice-urile și reluările să-l vadă | `bets.js open`, `build.py` |
-| docs | notă în spec: rulare cu SubQ, informativ | `bets.js docs` |
-| docs_review | verificare cheie și `/v1/models`; reviewerul vede nota | `scripts/subq.js --check` |
-| engine, detail, scores24, fotmob, news, odds | neschimbate, doar adună date | |
-| markets | neschimbat | |
+| docs | spec (`## Rulare cu SubQ`), plan **și** taskuri au pasul `subq`; serverul respinge etape noi, deci în taskuri e în titlurile `markets` și `council1` (etape valide, bifate de server); `checkDocs` refuză documente fără el | `src/bot/runDocs.js`, `bets.js docs` |
+| docs_review | verificare cheie și `/v1/models`; preflight-ul cere pasul `subq` în spec, plan și taskuri (lipsa = `blocking`) | `scripts/subq.js --check` |
+| engine, scores24, fotmob, news | neschimbate, doar adună date | |
+| detail, odds | `detail` e baza pentru SubQ (retrimis cu `--subq` abia la pasul `subq`); SubQ nu primește cotele | slice-urile `detail`, `odds` |
+| markets | după matrice `next` cere `subq` | slice `matrix` |
 | **subq (nou, client)** | pe fiecare meci: construiește intrarea fără cote → Snap → Savant → `data/subq/<run>/<slug>.json` → retrimite `detail` | `scripts/subq.js`, `src/lib/subq.js`, `src/bot/subqInput.js` |
 | council1 | promptul anunță `subq`: formează-ți întâi părerea din date, apoi compară; spune în `argument` unde diferi | slice `council-r1` |
 | council2 | răspunde dezacordului SubQ cu o cifră din dosar sau schimbă pick-ul | slice `council-r2` |
-| shortlist | neschimbat (determinist) | |
+| shortlist | neschimbat (determinist), SubQ nu intră | slice `shortlist` |
 | validation | validatorii verifică în sursă fiecare `data_issues` de la Savant și îl trec în `data_checks` | slice `validate` |
 | vote | promptul spune că există `subq`, informativ; același text la toți 3 | slice `vote` |
-| decide | neschimbat (server) | |
-| slips | dezacord ≥ 15pp pe un leg → rând în `cautions` | `betsCompose.js` |
+| decide | neschimbat (server), SubQ nu intră | slice `decide` |
+| slips | dezacord ≥ 15pp pe un leg → rând în `cautions`; slice-ul spune să nu le ștergi | `betsCompose.js`, slice `slips` |
 | present | tabel `Ora (RO) \| Liga \| Meci \| Pick \| Final \| Snap \| Savant`, plus câte meciuri au fost `unavailable` | slice `present` |
 | alerts, recheck | neschimbate | |
 | settle | `scripts/subqReport.js`: Brier și acuratețe cumulate pe rulări | |

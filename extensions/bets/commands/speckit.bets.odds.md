@@ -20,6 +20,10 @@ $ARGUMENTS
 
 Fiecare cotă are sursă și oră. Compară casele; o diferență ≥5pp se notează.
 
+## Rulări cu SubQ
+
+Rulare cu SubQ: SubQ nu primește cotele; ele rămân doar în matrice și în bilete.
+
 ## Trimite
 
 ```bash

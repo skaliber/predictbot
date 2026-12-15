@@ -21,6 +21,10 @@ Codul 3 = etape lipsă (lista e în `data/pipeline/<data>/index.json`): complete
 
 Pe fiecare piață: sursele, `prob_eval` = minimul, EV, verdictul și motivul. O piață fără cotă rămâne `fara_cota`, nu dispare.
 
+## Rulări cu SubQ
+
+Rulare cu SubQ: după matrice `next` cere `subq`, înainte de runda 1 a consiliului.
+
 ## Trimite
 
 ```bash

@@ -27,6 +27,10 @@ Zero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-
 
 Verifică pe fiecare leg că motivele sunt cifre din date și că `cautions` spune ce e împotrivă, inclusiv expunerea dublă.
 
+## Rulări cu SubQ
+
+Rulare cu SubQ: `compose-slips` adaugă la `cautions` un leg unde SubQ diferă ≥15pp de șansa noastră. Le citești și le prezinți; nu le ștergi și nu schimbi șansa.
+
 ## Trimite
 
 ```bash

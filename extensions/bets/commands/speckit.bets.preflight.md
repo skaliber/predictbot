@@ -20,6 +20,10 @@ $ARGUMENTS
 
 Caută ce lipsește sau contrazice cererea, nu confirma din oficiu. Fiecare finding spune fișierul și ce trebuie schimbat.
 
+## Rulări cu SubQ
+
+Rulare cu SubQ: verifici că spec-ul, planul **și** titlurile taskurilor `markets` și `council1` pe fiecare meci au pasul `subq` (între matrice și consiliu, pas de client; nu are task propriu, serverul respinge etape noi) și că spec-ul îl descrie ca informativ. Lipsa lui din oricare e finding `blocking`, nu observație.
+
 ## Forma cererii
 
 ```jsonc

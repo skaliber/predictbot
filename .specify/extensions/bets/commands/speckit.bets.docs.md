@@ -20,6 +20,10 @@ Comanda le generează din rularea de pe server în `.bets/runs/<id>/` (`spec.md`
 
 Citește spec-ul și planul generate: fereastra, numărul de meciuri și ligile corespund cererii? Dacă nu, spune înainte de review.
 
+## Rulări cu SubQ
+
+Rulare cu SubQ (`--with-subq`): spec (`## Rulare cu SubQ`), plan și titlurile taskurilor `markets` și `council1` trebuie să aibă pasul `subq` (între matrice și consiliu) și regula că opinia e informativă. Nu are task propriu: serverul respinge etape noi. `bets.js docs` îl adaugă singur din starea rulării; dacă lipsește, documentele sunt incomplete.
+
 ## Trimite
 
 ```bash

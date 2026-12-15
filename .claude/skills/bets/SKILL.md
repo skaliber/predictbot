@@ -1622,3 +1622,7 @@ pentru platformă". E la fel de valoroasă ca biletul.
 - Acord 100% cu `single_source` contra pieței, la meciuri de națională. Cauza e diferența Elo, nu un bug.
 - Peste 2.5 / GG aproape identice pe toate meciurile de națională. Lipsește baza de ligă (`international_no_league_baseline`), iar valorile variază doar din Elo.
 - Asimetria regulii de pauză lungă pe cluburi (×0.97 doar pe gazdă). E cunoscută și urmează să fie măsurată pe istoric.
+
+## A doua opinie SubQ (`--with-subq`)
+
+Doar în `/speckit-bets-run --with-subq` (specs/003-subq-advisory). Pasul `subq` vine între matrice și consiliu: SubQ Snap și Savant primesc fișa fără cote și fără pick-uri, iar rezultatul ajunge în `detail.sheet.subq` pe jumătate din meciuri (restul: control). E informativ: nu intră în probabilitate, listă scurtă sau decizie și nu e dovadă. Agentul care judecă formează întâi părerea din date, apoi compară și spune unde diferă. Regulile sunt în `src/bot/subq.js`, nu aici.

@@ -25,6 +25,10 @@ Lista o compune comanda din pozițiile rundei 2, cu cotele din matrice și filtr
 
 Citește `excluded[]`: fiecare candidat scos are motiv. Prezinți și motivele.
 
+## Rulări cu SubQ
+
+Rulare cu SubQ: opinia SubQ nu intră în lista scurtă.
+
 ## Trimite
 
 ```bash

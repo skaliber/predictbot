@@ -326,3 +326,7 @@ Toate competițiile intră (statisticile echipei au `competition_scope: all_comp
 `POST /runs/{id}/shortlist` nu mai respinge rânduri pentru `odds` mică sau `0`. Probabilitatea (≥ 0.78, acord 3/3) decide;
 cota reală se trimite când există, altfel `odds: 0`, iar clientul afișează cota estimată `1/prob` marcată „estimată".
 Biletele de tip `builder` pot purta cote estimate; `value` cere în continuare cotă reală și EV > 0.
+
+## Extensie de client: pasul `subq` (nu face parte din contractul de server)
+
+La rulările deschise cu `--with-subq`, `bets.js` inserează local pasul `subq` între `markets` și `council1` și trimite rezultatul prin `push-detail --subq`, ca `detail.sheet.subq`. Serverul nu cunoaște pasul. `POST /docs` respinge orice `stage` în afara listei lui (`unknown stage`), deci pasul **nu are task propriu**: apare în spec (`## Rulare cu SubQ`), în plan și în titlurile taskurilor `markets` și `council1` de pe fiecare meci, care rămân etape valide și se bifează normal (specs/003-subq-advisory).

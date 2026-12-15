@@ -26,6 +26,10 @@ Pentru fiecare slug din `granular_needs_fallback`: extrage forma de pe scores24 
 
 Pe fiecare meci: sursa granularului, forma pe teren, `own` (probabilitățile noastre, în %; λ sunt în `splits`) vs ensemble și piață (≥15pp = spune-o), cornere / cartonașe cu `eligible`.
 
+## Rulări cu SubQ
+
+Rulare cu SubQ: fișa de aici e baza pe care o primesc SubQ Snap și Savant, fără cote și fără pick-uri. Se retrimite cu `--subq` abia la pasul `subq`, nu acum.
+
 ## Trimite
 
 ```bash

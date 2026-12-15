@@ -25,6 +25,10 @@ Nu calcula și nu corecta nimic: decizia e a serverului.
 
 Citește verdictele și `panel_suggestions`; nu le schimba.
 
+## Rulări cu SubQ
+
+Rulare cu SubQ: decizia nu folosește SubQ.
+
 ## Trimite
 
 ```bash

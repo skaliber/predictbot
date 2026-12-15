@@ -92,8 +92,10 @@ const commands = {
       // --reset-notes: o cerință greșită se scoate; altfel se adună.
       const notes = [...(args['reset-notes'] ? [] : prev.notes), ...(typeof args.note === 'string' ? [args.note] : [])];
       const run = await api.status(runId());
-      const docs = buildDocs(run, { window: [run.window_from, run.window_to], request, notes });
-      const gaps = checkDocs(run, docs);
+      // și când spec-ul curent are deja secțiunea (reluare cu --run=N sau după forget)
+      const withSubq = Boolean(subqRun()) || (current?.spec ?? '').includes('## Rulare cu SubQ');
+      const docs = buildDocs(run, { window: [run.window_from, run.window_to], request, notes, withSubq });
+      const gaps = checkDocs(run, docs, { withSubq });
       if (gaps.length) throw new Error(`documente incomplete: ${gaps.slice(0, 5).join('; ')}`);
       await api.pushDocs(runId(), docs);
     }

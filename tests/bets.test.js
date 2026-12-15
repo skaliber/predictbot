@@ -175,6 +175,28 @@ test('spec, plan, taskuri: acoperă fiecare meci; lipsurile se văd', async () =
   assert.match(renderTasks([{ id: 'T001', title: 'x', done: true }, { id: 'T002', title: 'y', done: false }]), /- \[x\] ~~T001 x~~\n- \[ \] T002 y/);
 });
 
+test('rulare cu SubQ: pasul e în spec, plan și titlurile taskurilor (etape valide pe server)', async () => {
+  const { buildDocs, checkDocs } = await import('../src/bot/runDocs.js');
+  const run = { run_id: 8, matches: [{ slug: 'a', kickoff_at: '2026-12-13T10:00:00Z', league: 'L', home: 'a', away: 'x' }] };
+  const d = buildDocs(run, { window: ['f', 't'], request: 'r', withSubq: true });
+  assert.deepEqual(checkDocs(run, d, { withSubq: true }), []);
+  // serverul respinge etapele necunoscute: aceleași etape ca fără SubQ, același număr de taskuri
+  const plain = buildDocs(run, { window: ['f', 't'], request: 'r' });
+  assert.deepEqual(d.tasks.map((t) => [t.id, t.stage, t.slug]), plain.tasks.map((t) => [t.id, t.stage, t.slug]));
+  assert.ok(!d.tasks.some((t) => t.stage === 'subq'));
+  assert.match(d.tasks.find((t) => t.stage === 'council1').title, /SubQ/);
+  assert.match(d.plan, /subq\.js ask/);
+  assert.match(d.spec, /## Rulare cu SubQ/);
+  // fără flag: nimic din SubQ
+  assert.ok(!/SubQ/.test(plain.spec + plain.plan + plain.tasks.map((t) => t.title).join()));
+  assert.equal(checkDocs(run, plain, { withSubq: true }).length, 4);
+  // o etapă nouă ar fi respinsă de server: o prindem și local
+  assert.deepEqual(checkDocs(run, { ...d, tasks: [...d.tasks, { id: 'T999', stage: 'subq', slug: null, title: 'x' }] }, { withSubq: true }), ['etapă necunoscută pe server: subq']);
+  // „SubQ” în cererea utilizatorului nu ține loc de secțiune
+  const sneaky = buildDocs(run, { window: ['f', 't'], request: 'cu SubQ te rog' });
+  assert.ok(checkDocs(run, sneaky, { withSubq: true }).includes('spec fără secțiunea „Rulare cu SubQ”'));
+});
+
 test('textul de piață nu ajunge în payload: dosarul consiliului e fără cote', () => {
   const e = { url: 'https://scores24.live/x', match_date: '2026-12-13', odds_1x2: [1.28, 6, 10],
     picks: ['Lautaro to score (odds 1.96)'],
