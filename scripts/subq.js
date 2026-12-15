@@ -59,7 +59,8 @@ const commands = {
       } catch (err) {
         failed.push({ slug: m.slug, error: err.message });
         const gone = { status: 'unavailable', reason: err.message };
-        save(m.slug, { ...head(m.slug), snap: gone, savant: gone });
+        // O eroare trecătoare la reluare nu șterge răspunsurile deja primite.
+        if (!previous[m.slug]?.input_sha256) save(m.slug, { ...head(m.slug), snap: gone, savant: gone });
       }
     }
     await pool(items, 4, async (i) => {
@@ -115,7 +116,7 @@ const commands = {
       }
     }
     // `scores`: fiecare sursă pe selecțiile ei; `paired`: doar selecțiile comune, comparabile între surse.
-    out({ matches: rows.length, pending, scores: S.scoreSources(rows), paired: S.scoreSources(S.paired(rows)) });
+    out({ matches: rows.length, pending, scores: S.scoreSources(rows), paired: Object.fromEntries(S.PAIRS.map((p) => [p.join('-'), S.scoreSources(S.paired(rows, p))])) });
   },
 };
 

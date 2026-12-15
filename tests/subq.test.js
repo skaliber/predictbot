@@ -112,9 +112,16 @@ test('granularul păstrează numele liniei; piața cu cote tot nu trece', () => 
   assert.equal(input.detail.sheet.own.market, undefined);
 });
 
-test('comparația pereche ține doar selecțiile prezente la toate sursele', () => {
+test('comparația pereche ține selecțiile comune celor două surse, celelalte nu contează', () => {
   const row = (selection) => ({ selection, prob: 0.5 });
-  const [m] = S.paired([{ cohort: 'with', score: { home: 0, away: 0 }, sources: { snap: [row('1'), row('X')], consiliu: [row('X'), row('X'), row('2')] } }]);
+  const [m] = S.paired([{ cohort: 'with', score: { home: 0, away: 0 }, sources: { snap: [row('1'), row('X')], consiliu: [row('X'), row('X'), row('2')], votanti: [] } }], ['consiliu', 'snap']);
   assert.deepEqual(m.sources.snap.map((r) => r.selection), ['X']);
   assert.deepEqual(m.sources.consiliu.map((r) => r.selection), ['X', 'X']);
+});
+
+test('se retrimit doar meciurile care pot trece: grupul with, cu intrare și detail ok', () => {
+  const rec = (cohort, hash = 'h') => ({ cohort, input_sha256: hash });
+  const match = (slug, detail = 'ok', data_status = 'collecting') => ({ slug, data_status, steps: { detail } });
+  const records = { ok: rec('with'), control: rec('control'), picat: rec('with', null), blocat: rec('with'), scos: rec('with') };
+  assert.deepEqual(S.pushable(records, [match('ok'), match('control'), match('picat'), match('blocat', 'missing'), match('scos', 'ok', 'ruled_out'), match('fara')]), ['ok']);
 });

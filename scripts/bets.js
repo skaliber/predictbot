@@ -34,7 +34,7 @@ import { getTeam, getTeamStats, getTeamTrends } from '../src/dataFetcher.js';
 import { flatten } from '../src/lib/evidence.js';
 import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
-import { dossierBlock, subqEvidence } from '../src/bot/subq.js';
+import { dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
 import { activeState, readRecords, runDir, pushedFile } from '../src/lib/subqStore.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -172,7 +172,7 @@ const commands = {
     // Opinia SubQ rămâne atașată la orice retrimitere a fișei, dar doar pe grupul `with`.
     const subq = Object.fromEntries(Object.entries(readRecords(runId())).filter(([, r]) => r.cohort === 'with'));
     if (args.subq && !existsSync(runDir(runId()))) throw new Error('nicio opinie SubQ salvată: rulează întâi scripts/subq.js ask');
-    const slugs = args.subq ? activeSlugs(await api.status(runId())).filter((s) => subq[s]) : await missing('detail');
+    const slugs = args.subq ? pushable(subq, (await api.status(runId())).matches) : await missing('detail');
     await each(slugs, async (s) => {
       if (!matches.has(s)) throw new Error('meciul nu e în rulare');
       const teams = d[s] && !d[s].error ? await teamsOf(matches.get(s), { getTeam, getTeamTrends, getTeamStats }, cache) : undefined;

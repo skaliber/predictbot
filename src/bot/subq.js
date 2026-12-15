@@ -148,6 +148,14 @@ export async function askSlate(client, items) {
   }
 }
 
+/**
+ * Meciurile a căror fișă se retrimite cu opinia: grupul `with`, cu intrare construită
+ * și cu `detail` acceptat de server. Altfel un meci blocat ar ține pe loc toată rularea.
+ */
+export const pushable = (records, matches) => matches
+  .filter((m) => m.data_status !== 'ruled_out' && m.steps?.detail === 'ok' && records[m.slug]?.cohort === 'with' && records[m.slug].input_sha256)
+  .map((m) => m.slug);
+
 /** Blocul care ajunge în `detail.sheet.subq`. */
 export function dossierBlock(record) {
   return { notice: NOTICE, asked_at: record.asked_at, input_sha256: record.input_sha256, snap: record.snap, savant: record.savant,
@@ -173,14 +181,16 @@ export function subqCautions(record, selection, ourProb) {
   });
 }
 
-/** Rândurile de pe aceleași (meci, selecție) la toate sursele: singura comparație între surse. */
-export function paired(matches) {
+/** Rândurile de pe aceleași (meci, selecție) la două surse: singura comparație corectă între ele. */
+export function paired(matches, [a, b]) {
   return matches.map((m) => {
-    const keys = Object.values(m.sources).map((rows) => new Set(rows.map((r) => r.selection)));
-    return { ...m, sources: Object.fromEntries(Object.entries(m.sources)
-      .map(([k, rows]) => [k, rows.filter((r) => keys.every((set) => set.has(r.selection)))])) };
+    const keys = [a, b].map((s) => new Set((m.sources[s] ?? []).map((r) => r.selection)));
+    const both = (s) => (m.sources[s] ?? []).filter((r) => keys.every((set) => set.has(r.selection)));
+    return { ...m, sources: { [a]: both(a), [b]: both(b) } };
   });
 }
+
+export const PAIRS = [['snap', 'savant'], ['consiliu', 'snap'], ['consiliu', 'savant'], ['votanti', 'snap'], ['votanti', 'savant'], ['consiliu', 'votanti']];
 
 /**
  * Brier și acuratețe pe sursă și pe grup.
