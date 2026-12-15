@@ -14,7 +14,7 @@ Fără precondiții de server.
 
 ## Ce faci
 
-Deschide rularea pe fereastra cerută de utilizator (ISO, cu fus). Dacă n-a cerut un interval: rulezi `open` fără `--from`/`--to` (următoarele 48 de ore) și îi spui asta. Lista o face serverul. `--slugs` doar dacă utilizatorul a dat el meciurile.
+Cu `--with-subq` (sau `--with-withsubq`) în cerere: adaugi `--with-subq` la `open`, rulezi `node scripts/withSecrets.js node scripts/subq.js check` și treci în docs `--note="Rulare cu a doua opinie SubQ (informativă)"`. Deschide rularea pe fereastra cerută de utilizator (ISO, cu fus). Dacă n-a cerut un interval: rulezi `open` fără `--from`/`--to` (următoarele 48 de ore) și îi spui asta. Lista o face serverul. `--slugs` doar dacă utilizatorul a dat el meciurile.
 
 ## Trimite
 

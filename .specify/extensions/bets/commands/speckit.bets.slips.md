@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 16: Bilete. Folosește când rularea /speckit-bets-run cere pasul `slips`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 17: Bilete. Folosește când rularea /speckit-bets-run cere pasul `slips`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 16: Bilete
+# Pasul 17: Bilete
 
 $ARGUMENTS
 
@@ -14,7 +14,7 @@ $ARGUMENTS
 
 ## Ce faci
 
-Biletele le compune comanda din decizia serverului (valoare, apoi buildere cu ținta 1.5–1.7, motive din date). Nu adăuga legs și nu schimba cifre:
+Biletele le compune comanda din decizia serverului (valoare, apoi buildere cu ținta 1.5–1.6, min. 3 leguri pe piețe diferite, motive din date). Nu adăuga legs și nu schimba cifre:
 `node scripts/withSecrets.js node scripts/bets.js compose-slips --detail=.bets/tmp/detail.json --external=data/external/scores24-<data>.json --out=.bets/tmp/slips.json`
 Zero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-bets-present`, înainte să te oprești.
 

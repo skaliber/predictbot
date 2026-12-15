@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-validate
-description: '/bets pasul 13: Validarea datelor. Folosește când rularea /speckit-bets-run cere pasul `validation`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 14: Validarea datelor. Folosește când rularea /speckit-bets-run cere pasul `validation`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.validate.md
 ---
 
-# Pasul 13: Validarea datelor
+# Pasul 14: Validarea datelor
 
 $ARGUMENTS
 
@@ -28,6 +28,10 @@ Fiecare validator primește doar dosarul lui (`node scripts/withSecrets.js node 
 ## Analiza
 
 Câmp cu câmp: compari `ours` cu sursa deschisă de tine (scor, dată, absențe, cote, XI). Diferența care schimbă o probabilitate e `blocking`.
+
+## Rulări cu SubQ
+
+Fiecare `data_issues` din `subq.savant` al meciului se verifică în sursa primară și intră în `data_checks` doar dacă se confirmă. `slate_notes` de tip `identity` / `anomaly` la fel.
 
 ## Forma cererii
 

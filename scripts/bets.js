@@ -3,13 +3,13 @@
  * CLI-ul slice-urilor /speckit-bets-*. Cheia vine din mediu: rulează prin
  * `node scripts/withSecrets.js node scripts/bets.js …`.
  *
- *   open [--from=<ISO> --to=<ISO>] [--slugs=a,b]   deschide rularea; implicit următoarele 48 h
+ *   open [--from=<ISO> --to=<ISO>] [--slugs=a,b] [--with-subq] [--subq-all]   deschide rularea; implicit următoarele 48 h
  *   status | next | report | history --slug=S      citiri (rularea activă sau --run=N)
  *   seat --role=council|validator|voter --seat=c1|v1|a1 --name="…" [--takeover-reason="…"]
  *        agentul își generează secretul și ocupă locul; îl dă apoi în --agent=
  *   dossier --role=council|validator|voter --member=c1|v1|a1 --agent=SECRET [--round=1] [--slug=S] [--paths]
  *   push-engine --report=r.json
- *   push-detail --detail=d.json
+ *   push-detail --detail=d.json [--subq]     --subq: retrimite meciurile care primesc opinia SubQ
  *   push-scores24|push-fotmob|push-news --external=scores24-<data>.json
  *   push-odds --report=r.json --external=s.json [--manual=odds.json] [--bet365=5dollar.json] [--playerelo=p.json]
  *   push-markets --pipeline=data/pipeline/<data>
@@ -34,6 +34,8 @@ import { getTeam, getTeamStats, getTeamTrends } from '../src/dataFetcher.js';
 import { flatten } from '../src/lib/evidence.js';
 import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
+import { dossierBlock, subqEvidence } from '../src/bot/subq.js';
+import { activeState, readRecords, runDir, pushedFile } from '../src/lib/subqStore.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
 const args = Object.fromEntries(rest.filter((s) => s.startsWith('--')).map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
@@ -50,6 +52,9 @@ const api = createBetsClient();
 process.stdout.on('error', (e) => { if (e.code !== 'EPIPE') throw e; process.exit(process.exitCode ?? 0); });
 mkdirSync('.bets/tmp', { recursive: true });
 const records = () => { const dir = req('pipeline'); return Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json').map((f) => { const r = json(path.join(dir, f)); return [r.slug, r]; })); };
+// Rularea activă cu SubQ (--with-subq); null pentru orice altă rulare.
+const subqRun = () => { const a = activeState(ACTIVE); return a?.with_subq && String(a.run_id) === String(runId()) ? a : null; };
+const subqDone = () => existsSync(pushedFile(runId()));
 const candidatesOf = (r) => [...(r.candidates ?? []), ...(r.excluded ?? [])];
 
 /** Trimite pe fiecare meci și raportează toate eșecurile; cod de ieșire 1 dacă e vreunul. */
@@ -116,13 +121,21 @@ const commands = {
         flow_version: P.SCHEMA_VERSION, code_sha: sha, ...(slugs ? { scope_slugs: slugs } : {}) });
       if (!['abandoned', 'closed'].includes(r.status)) break;
     }
-    writeFileSync(ACTIVE, JSON.stringify({ run_id: r.run_id, window: `${from}|${to}`, opened_at: new Date().toISOString() }));
-    out(r);
+    // Reluarea cu `open` nu pierde flagul rulării.
+    const prev = activeState(ACTIVE);
+    const same = prev && String(prev.run_id) === String(r.run_id) ? prev : null;
+    const subqAll = Boolean(args['subq-all'] || same?.subq_all);
+    const withSubq = Boolean(args['with-subq'] || args['with-withsubq'] || same?.with_subq || subqAll);
+    writeFileSync(ACTIVE, JSON.stringify({ run_id: r.run_id, window: `${from}|${to}`, opened_at: new Date().toISOString(),
+      ...(withSubq ? { with_subq: true } : {}), ...(subqAll ? { subq_all: true } : {}) }));
+    out({ ...r, with_subq: withSubq });
   },
   status: async () => out(await api.status(runId())),
   next: async () => {
     const n = await api.next(runId());
     saveDocs((await api.docs(runId())).current);
+    // Pasul SubQ e al clientului: serverul nu-l știe.
+    if (subqRun() && !subqDone() && n.tasks?.[0]?.step === 'council1') n.tasks.unshift({ step: 'subq', slug: null, agent_id: null });
     out(n);
   },
   report: async () => out(await api.report(runId())),
@@ -156,11 +169,18 @@ const commands = {
     const d = json(req('detail')).matches ?? {};
     const matches = new Map((await api.status(runId())).matches.map((m) => [m.slug, m]));
     const cache = new Map();
-    await each(await missing('detail'), async (s) => {
+    // Opinia SubQ rămâne atașată la orice retrimitere a fișei, dar doar pe grupul `with`.
+    const subq = Object.fromEntries(Object.entries(readRecords(runId())).filter(([, r]) => r.cohort === 'with'));
+    if (args.subq && !existsSync(runDir(runId()))) throw new Error('nicio opinie SubQ salvată: rulează întâi scripts/subq.js ask');
+    const slugs = args.subq ? activeSlugs(await api.status(runId())).filter((s) => subq[s]) : await missing('detail');
+    await each(slugs, async (s) => {
       if (!matches.has(s)) throw new Error('meciul nu e în rulare');
       const teams = d[s] && !d[s].error ? await teamsOf(matches.get(s), { getTeam, getTeamTrends, getTeamStats }, cache) : undefined;
-      return api.step(runId(), s, 'detail', P.detailStep(d[s], 'detail', teams));
+      const body = P.detailStep(d[s], 'detail', teams);
+      if (subq[s] && body.payload) body.payload.sheet.subq = dossierBlock(subq[s]);
+      return api.step(runId(), s, 'detail', body);
     });
+    if (args.subq && !process.exitCode) writeFileSync(pushedFile(runId()), JSON.stringify({ at: new Date().toISOString(), slugs }));
   },
   'push-scores24': () => pushExternal('scores24', P.scores24Step),
   'push-fotmob': () => pushExternal('fotmob', P.fotmobStep),
@@ -187,7 +207,7 @@ const commands = {
     out({ ...(await api.shortlist(runId(), P.shortlistBody(list))), ...list });
   },
   async 'compose-slips'() {
-    const body = composeSlips({ report: await api.report(runId()), details: json(req('detail')).matches ?? {}, externals: json(req('external')).matches ?? {} });
+    const body = composeSlips({ report: await api.report(runId()), details: json(req('detail')).matches ?? {}, externals: json(req('external')).matches ?? {}, subq: readRecords(runId()) });
     writeFileSync(req('out'), JSON.stringify(body, null, 2));
     out(body);
   },
@@ -216,6 +236,11 @@ const commands = {
       result: () => api.result(req('slip'), req('leg'), body),
     };
     if (!posts[sub]) throw new Error(`post necunoscut: ${sub}`);
+    if (sub === 'council' || sub === 'vote') {
+      const bad = subqEvidence(body);
+      if (bad.length) throw new Error(`opinia SubQ nu e dovadă: ${bad.join(', ')}; citează calea originală din dosar`);
+      if (sub === 'council' && String(args.round) === '1' && subqRun() && !subqDone()) throw new Error('rulare cu SubQ: întâi pasul `subq` (/speckit-bets-subq)');
+    }
     out(await posts[sub]());
   },
   decide: async () => out(await api.decide(runId())),

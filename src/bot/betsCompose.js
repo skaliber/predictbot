@@ -8,6 +8,7 @@ import { sideOfSelection } from './marketSelector.js';
 import { rotationOf } from './externalCheck.js';
 import { marketStatus, marketOf, loadAllowlist } from './marketValidation.js';
 import { pickReasons } from './pickReasons.js';
+import { subqCautions } from './subq.js';
 
 export const isGoals = (s) => /^(Home |Away )?(Over|Under) |^BTTS /.test(String(s));
 // Contract 1.0.3 §1: piețele care nu sunt validate orice ar spune clientul.
@@ -55,7 +56,7 @@ export function composeShortlist({ rounds, candidates, rows, externals, steps, a
 const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
 /** Biletele din decizia serverului: valoare (1 leg), apoi buildere cu ținta de cotă. */
-export function composeSlips({ report, details, externals }) {
+export function composeSlips({ report, details, externals, subq = {} }) {
   const short = new Map(report.shortlist.map((r) => [`${r.slug}|${r.selection}`, r]));
   const legs = [];
   for (const d of report.decisions) {
@@ -67,7 +68,9 @@ export function composeSlips({ report, details, externals }) {
     const panel = { votes: d.ballots, final_prob: d.final_prob, verdict: d.verdict };
     // Cota e informativă: fără cotă reală, una estimată 1/prob din șansa finală, marcată pe leg.
     const o = withOdds(s.odds_estimated ? { prob: d.final_prob } : { ...s, prob: d.final_prob });
-    const { reasons, cautions } = pickReasons({ selection: d.selection, detail, pick: s, panel, external: ext });
+    const why = pickReasons({ selection: d.selection, detail, pick: s, panel, external: ext });
+    const { reasons } = why;
+    const cautions = [...why.cautions, ...subqCautions(subq[d.slug], d.selection, d.final_prob)];
     legs.push({ slug: d.slug, selection: d.selection, odds: o.odds, odds_estimated: o.odds_estimated, prob: d.final_prob, verdict: d.verdict,
       unvalidated: s.unvalidated, majority: d.ballots.filter((b) => b.prob >= 0.8).length >= 2,
       reasons: reasons.length ? reasons : [`decizia panelului: ${d.verdict}, ${Math.round(d.final_prob * 100)}%`], cautions: o.odds_estimated ? [...cautions, `cotă estimată ${o.odds} (1/șansă), informativă`] : cautions });

@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 15: Decizia. Folosește când rularea /speckit-bets-run cere pasul `decide`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 16: Decizia. Folosește când rularea /speckit-bets-run cere pasul `decide`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 15: Decizia
+# Pasul 16: Decizia
 
 $ARGUMENTS
 

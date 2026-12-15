@@ -17,6 +17,7 @@ Tu ești orchestratorul. Ordinea o dă serverul, nu tu.
 2. Buclă: `node scripts/withSecrets.js node scripts/bets.js next` → deschide slice-ul pasului (tabelul de jos) → execută-l integral → repetă.
 3. După `slips` rulezi `/speckit-bets-present`. Te oprești doar când `next` e gol sau singurele sarcini au `waits_owner: true`. Alertele nescadente se programează.
 4. Renunțarea se face doar la cererea utilizatorului: `node scripts/withSecrets.js node scripts/bets.js abandon --reason="…"`.
+5. `--with-subq` (alias `--with-withsubq`): a doua opinie SubQ (specs/003-subq-advisory). Fără flag, nimic din SubQ nu rulează.
 
 Subagenții pornesc unul câte unul și niciunul cât rulează o suită de teste.
 
@@ -32,6 +33,7 @@ Subagenții pornesc unul câte unul și niciunul cât rulează o suită de teste
 | `news` | `/speckit-bets-news` |
 | `odds` | `/speckit-bets-odds` |
 | `markets` | `/speckit-bets-matrix` |
+| `subq` | `/speckit-bets-subq` |
 | `council1` | `/speckit-bets-council-r1` |
 | `council2` | `/speckit-bets-council-r2` |
 | `shortlist` | `/speckit-bets-shortlist` |

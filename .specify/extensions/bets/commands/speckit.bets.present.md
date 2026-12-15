@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 17: Prezentare. Folosește când rularea /speckit-bets-run ajunge la el; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 18: Prezentare. Folosește când rularea /speckit-bets-run ajunge la el; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 17: Prezentare
+# Pasul 18: Prezentare
 
 $ARGUMENTS
 
@@ -19,6 +19,10 @@ Dacă `takeovers` nu e gol, spune-o prima, cu loc și motiv. Citește `node scri
 ## Analiza
 
 Pe fiecare piață aleasă: cifrele pro și contra, voturile pe versiuni și rundele, din `history --slug=<meci>`.
+
+## Rulări cu SubQ
+
+Rulare cu SubQ: adaugi ieșirea `node scripts/withSecrets.js node scripts/subq.js table` și câte meciuri au fost `unavailable`.
 
 ## Trimite
 

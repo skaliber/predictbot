@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 19: Reverificare. Folosește când rularea /speckit-bets-run cere pasul `alert_check`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 20: Reverificare. Folosește când rularea /speckit-bets-run cere pasul `alert_check`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 19: Reverificare
+# Pasul 20: Reverificare
 
 $ARGUMENTS
 

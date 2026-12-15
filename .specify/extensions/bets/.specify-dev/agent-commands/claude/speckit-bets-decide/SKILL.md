@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-decide
-description: '/bets pasul 15: Decizia. Folosește când rularea /speckit-bets-run cere pasul `decide`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 16: Decizia. Folosește când rularea /speckit-bets-run cere pasul `decide`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.decide.md
 ---
 
-# Pasul 15: Decizia
+# Pasul 16: Decizia
 
 $ARGUMENTS
 

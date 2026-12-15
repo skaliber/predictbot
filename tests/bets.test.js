@@ -98,7 +98,7 @@ test('slice-urile instalate trimit doar la fișiere și comenzi care există', a
   const root = new URL('../', import.meta.url);
   const cli = readFileSync(new URL('scripts/bets.js', root), 'utf8');
   const skills = readdirSync(new URL('.claude/skills/', root)).filter((d) => d.startsWith('speckit-bets-'));
-  assert.equal(skills.length, 22);
+  assert.equal(skills.length, 23);
   for (const d of skills) {
     const md = readFileSync(new URL(`.claude/skills/${d}/SKILL.md`, root), 'utf8');
     for (const [p] of md.matchAll(/(?:\.specify\/[\w./-]*)?scripts\/[\w./-]+\.js/g)) assert.ok(existsSync(new URL(p, root)), `${d}: ${p}`);

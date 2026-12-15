@@ -407,6 +407,15 @@ Fluxul: `betslips --markets=all` → `matchDetail` → scores24 / 5Dollar →
 `marketSelector --write` scrie `picks-<data>.json` → panelul. Grila de vot o
 dă `reviewPanel --grid`.
 
+## A doua opinie SubQ (`--with-subq`)
+
+`/speckit-bets-run --with-subq` adaugă pasul `subq` între `markets` și `council1`
+(`scripts/subq.js`, `src/bot/subq.js`, specs/003-subq-advisory). SubQ Snap și
+Savant primesc datele fără cote și fără pick-uri; rezultatul ajunge în
+`detail.sheet.subq` pe jumătate din meciuri (restul: control; `--subq-all` pe
+toate). E informativ: nu intră în probabilitate, listă sau decizie și nu e
+dovadă. Cheia: `SUBQ_API_KEY`, local din secret-manager `dosarjust/prd`.
+
 ## Comenzi
 
 ```bash

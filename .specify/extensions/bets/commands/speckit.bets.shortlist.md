@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 12: Lista scurtă. Folosește când rularea /speckit-bets-run cere pasul `shortlist`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 13: Lista scurtă. Folosește când rularea /speckit-bets-run cere pasul `shortlist`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 12: Lista scurtă
+# Pasul 13: Lista scurtă
 
 $ARGUMENTS
 

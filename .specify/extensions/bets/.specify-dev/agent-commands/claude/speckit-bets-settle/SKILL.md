@@ -1,13 +1,13 @@
 ---
 name: speckit-bets-settle
-description: '/bets pasul 20: Reglare. Folosește când rularea /speckit-bets-run cere pasul `result`; nu pentru întrebări despre un singur meci.'
+description: '/bets pasul 21: Reglare. Folosește când rularea /speckit-bets-run cere pasul `result`; nu pentru întrebări despre un singur meci.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: predictbot
   source: bets:commands/speckit.bets.settle.md
 ---
 
-# Pasul 20: Reglare
+# Pasul 21: Reglare
 
 $ARGUMENTS
 
@@ -24,6 +24,10 @@ Rezultat doar din statistica oficială PredictCamp (`settleCount`). Meci ne-FINI
 ## Analiza
 
 Numai statistica oficială; diferența față de alte surse se raportează.
+
+## Rulări cu SubQ
+
+Rulare cu SubQ: după rezultate rulezi `node scripts/withSecrets.js node scripts/subq.js report` și îl prezinți, cu mărimea eșantionului.
 
 ## Forma cererii
 

@@ -48,3 +48,23 @@ export function loadSecrets(env = process.env, { run = execFileSync, exists = ex
   if (still.length) throw new Error(`lipsesc din secret-manager predictbot/prd: ${still.join(', ')}`);
   return { env: out, source: 'server', loaded };
 }
+
+const SUBQ_TOKEN = '/etc/dosarjust/secret-manager/dosarjust-prd.token';
+// Filtrul rulează pe server: din proiectul dosarjust nu pleacă decât această cheie.
+const SUBQ_REMOTE = `node ${DIR}/sm-client.js get --token-file ${SUBQ_TOKEN} | node -e 'process.stdout.write(JSON.stringify({SUBQ_API_KEY:JSON.parse(require("fs").readFileSync(0)).SUBQ_API_KEY}))'`;
+
+/** Cheia SubQ: din mediu (cloud), altfel din secret-manager `dosarjust/prd`. */
+export function loadSubqKey(env = process.env, { run = execFileSync, exists = existsSync } = {}) {
+  if (env.SUBQ_API_KEY?.trim()) return env.SUBQ_API_KEY.trim();
+  const [cmd, args] = exists(SUBQ_TOKEN)
+    ? ['sh', ['-c', SUBQ_REMOTE]]
+    : ['ssh', ['-i', path.join(os.homedir(), '.ssh', 'new_contabo'), '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', SERVER, SUBQ_REMOTE]];
+  let key;
+  try {
+    key = JSON.parse(run(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 })).SUBQ_API_KEY;
+  } catch (err) {
+    throw new Error(`nu pot citi SUBQ_API_KEY de pe server (cod ${err.status ?? 'necunoscut'}): setează-o în mediu sau verifică SSH`);
+  }
+  if (!key) throw new Error('SUBQ_API_KEY lipsește din secret-manager dosarjust/prd');
+  return key;
+}

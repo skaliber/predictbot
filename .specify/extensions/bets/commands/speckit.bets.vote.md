@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 14: Vot orb. Folosește când rularea /speckit-bets-run cere pasul `vote`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 15: Vot orb. Folosește când rularea /speckit-bets-run cere pasul `vote`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 14: Vot orb
+# Pasul 15: Vot orb
 
 $ARGUMENTS
 
@@ -25,6 +25,10 @@ Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossie
 Judeci fiecare cheie din grid din date, independent: probabilitate, apoi motivele pe ce alegi. Nu rotunji spre ce pare «sigur».
 - **Dovezi, nu afirmații.** `dossier … --paths --slug=<meci>` (mereu pe un singur meci, altfel ieșirea se taie) listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact: căi diferite, minimum 2 cu valoare numerică; slug-ul, sursa, URL-ul și datele nu contează ca dovadă. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
 - Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
+
+## Rulări cu SubQ
+
+Unele dosare au `subq`: o a doua opinie, informativă. Votezi din date; nu e dovadă. Orchestratorul le dă tuturor votanților același text.
 
 ## Forma cererii
 

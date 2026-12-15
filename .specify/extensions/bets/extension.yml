@@ -43,39 +43,42 @@ provides:
     - name: speckit.bets.matrix
       file: commands/speckit.bets.matrix.md
       description: "/bets pasul 09: Matricea de piețe. Folosește când rularea /speckit-bets-run cere pasul markets; nu pentru întrebări despre un singur meci."
+    - name: speckit.bets.subq
+      file: commands/speckit.bets.subq.md
+      description: "/bets pasul 10: A doua opinie SubQ. Folosește când rularea /speckit-bets-run cere pasul subq; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.council-r1
       file: commands/speckit.bets.council-r1.md
-      description: "/bets pasul 10: Consiliu, runda 1. Folosește când rularea /speckit-bets-run cere pasul council1; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 11: Consiliu, runda 1. Folosește când rularea /speckit-bets-run cere pasul council1; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.council-r2
       file: commands/speckit.bets.council-r2.md
-      description: "/bets pasul 11: Consiliu, runda 2. Folosește când rularea /speckit-bets-run cere pasul council2; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 12: Consiliu, runda 2. Folosește când rularea /speckit-bets-run cere pasul council2; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.shortlist
       file: commands/speckit.bets.shortlist.md
-      description: "/bets pasul 12: Lista scurtă. Folosește când rularea /speckit-bets-run cere pasul shortlist; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 13: Lista scurtă. Folosește când rularea /speckit-bets-run cere pasul shortlist; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.validate
       file: commands/speckit.bets.validate.md
-      description: "/bets pasul 13: Validarea datelor. Folosește când rularea /speckit-bets-run cere pasul validation; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 14: Validarea datelor. Folosește când rularea /speckit-bets-run cere pasul validation; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.vote
       file: commands/speckit.bets.vote.md
-      description: "/bets pasul 14: Vot orb. Folosește când rularea /speckit-bets-run cere pasul vote; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 15: Vot orb. Folosește când rularea /speckit-bets-run cere pasul vote; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.decide
       file: commands/speckit.bets.decide.md
-      description: "/bets pasul 15: Decizia. Folosește când rularea /speckit-bets-run cere pasul decide; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 16: Decizia. Folosește când rularea /speckit-bets-run cere pasul decide; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.slips
       file: commands/speckit.bets.slips.md
-      description: "/bets pasul 16: Bilete. Folosește când rularea /speckit-bets-run cere pasul slips; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 17: Bilete. Folosește când rularea /speckit-bets-run cere pasul slips; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.present
       file: commands/speckit.bets.present.md
-      description: "/bets pasul 17: Prezentare. Folosește când rularea /speckit-bets-run ajunge la el; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 18: Prezentare. Folosește când rularea /speckit-bets-run ajunge la el; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.alerts
       file: commands/speckit.bets.alerts.md
-      description: "/bets pasul 18: Bilet pus și alerte. Folosește când rularea /speckit-bets-run cere pasul alert; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 19: Bilet pus și alerte. Folosește când rularea /speckit-bets-run cere pasul alert; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.recheck
       file: commands/speckit.bets.recheck.md
-      description: "/bets pasul 19: Reverificare. Folosește când rularea /speckit-bets-run cere pasul alert_check; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 20: Reverificare. Folosește când rularea /speckit-bets-run cere pasul alert_check; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.settle
       file: commands/speckit.bets.settle.md
-      description: "/bets pasul 20: Reglare. Folosește când rularea /speckit-bets-run cere pasul result; nu pentru întrebări despre un singur meci."
+      description: "/bets pasul 21: Reglare. Folosește când rularea /speckit-bets-run cere pasul result; nu pentru întrebări despre un singur meci."
     - name: speckit.bets.run
       file: commands/speckit.bets.run.md
       description: "Rulează tot fluxul /bets"

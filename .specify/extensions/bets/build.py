@@ -13,7 +13,7 @@ T = ".bets/tmp"
 # name, titlu, pasul din API (next), secțiunea SKILL, cine, instrucțiuni, comanda de trimitere, gata când
 SLICES = [
  ("matchlist", "Lista de meciuri", None, "Pasul 1 (fereastra și slate-ul complet)", "orchestratorul",
-  "Deschide rularea pe fereastra cerută de utilizator (ISO, cu fus). Dacă n-a cerut un interval: rulezi `open` fără `--from`/`--to` (următoarele 48 de ore) și îi spui asta. Lista o face serverul. `--slugs` doar dacă utilizatorul a dat el meciurile.",
+  "Cu `--with-subq` (sau `--with-withsubq`) în cerere: adaugi `--with-subq` la `open`, rulezi `node scripts/withSecrets.js node scripts/subq.js check` și treci în docs `--note=\"Rulare cu a doua opinie SubQ (informativă)\"`. Deschide rularea pe fereastra cerută de utilizator (ISO, cu fus). Dacă n-a cerut un interval: rulezi `open` fără `--from`/`--to` (următoarele 48 de ore) și îi spui asta. Lista o face serverul. `--slugs` doar dacă utilizatorul a dat el meciurile.",
   f"{B} open [--from=<ISO> --to=<ISO>]", "`status` arată rularea și toate meciurile din fereastră."),
  ("docs", "Spec, plan, taskuri", "docs", "Pasul 1 (fereastra și slate-ul complet)", "orchestratorul",
   f"Comanda le generează din rularea de pe server în `.bets/runs/<id>/` (`spec.md`: ce căutăm și regulile; `plan.md`: meciurile cu ID și cum se face fiecare; `tasks.md`: un task pe meci și etapă). **Nu le edita de mână** și nu bifa nimic: bifele vin din ce e salvat pe server. Prima dată dai `--request`; fără nicio cerință de la utilizator, textul e „fără alte cerințe: următoarele 48 de ore”. O cerință nouă a utilizatorului (cele greșite se scot cu `--reset-notes`): `{B} docs --note=\"…\"` (versiune nouă, cere review din nou). Apoi arată utilizatorului spec-ul și lista de meciuri.",
@@ -42,6 +42,9 @@ SLICES = [
  ("matrix", "Matricea de piețe", "markets", "Pasul 3c+ și 3c-bis", "scriptul",
   f"`{W} scripts/matchPipeline.js --report={T}/report.json --detail={T}/detail.json --date=<data>`\nCodul 3 = etape lipsă (lista e în `data/pipeline/<data>/index.json`): completează-le și rulează din nou. Selectorul (`marketSelector.js`) nu se rulează în fluxul ăsta. Dacă matricea se reface (dispută rezolvată, `stale_pick`), trimiți cu `--slug=S`.",
   f"{B} push-markets --pipeline=data/pipeline/<data>", "`missing.markets` e gol."),
+ ("subq", "A doua opinie SubQ", "subq", "Pasul 3c-ter", "scriptul (doar la rulările cu `--with-subq`)",
+  f"`{W} scripts/subq.js ask --detail={T}/detail.json --external=data/external/scores24-<data>.json --pipeline=data/pipeline/<data>`\nTrimite datele fără cote și fără pick-uri la SubQ Snap și Savant (specs/003-subq-advisory). Un model care nu răspunde rămâne `unavailable`, cu motivul: nu completezi nimic și spui utilizatorului. Jumătate din meciuri primesc opinia în dosar, restul sunt control. **Nu** deschizi și nu pui în prompturi fișierele din `data/subq/`. Se face **o singură dată, înainte de runda 1**.",
+  f"{B} push-detail --detail={T}/detail.json --subq", "`next` nu mai cere `subq`."),
  ("council-r1", "Consiliu, runda 1", "council1", "Pasul 3c-ter", "3 subagenți (c1, c2, c3), independenți",
   f"**Locul tău, primul lucru:** `{B} seat --role=council --seat=cN --name=\"<numele tău>\"`. Secretul primit e doar al tău: îl dai în `--agent=` și **nu** îl scrii în fișiere, în răspuns sau în prompturi. Orchestratorul nu rulează `seat`. Agent căzut: cel nou preia cu `--takeover-reason=\"…\"`, iar tot ce trimisese locul nu mai numără și se reface.\n\nFiecare membru primește doar dosarul lui (`{B} dossier --role=council --round=1 --member=cN --agent=<secret>`, apoi același cu `--paths`), fără cote. Cel mult 2 pick-uri pe meci (rezultat + goluri), șansă ≥ 75%, argument din cifre. Fără pick: `no_pick_reason`. Pornește-i **unul câte unul**. Orchestratorul nu scrie în locul lor.",
   f"{B} post council --round=1 --agent=<secret> --file=- <<'EOF'\n<JSON-ul din „Forma cererii”>\nEOF", "3 poziții pe fiecare meci."),
@@ -60,7 +63,7 @@ SLICES = [
  ("decide", "Decizia", "decide", "Pasul 3d, etapa 3", "serverul",
   "Nu calcula și nu corecta nimic: decizia e a serverului.", f"{B} decide", "`report` arată un verdict pe fiecare rând."),
  ("slips", "Bilete", "slips", "Aceeași măsură de valoare, Miză și bankroll", "agentul, din decizie",
-  f"Biletele le compune comanda din decizia serverului (valoare, apoi buildere cu ținta 1.5–1.7, motive din date). Nu adăuga legs și nu schimba cifre:\n`{B} compose-slips --detail={T}/detail.json --external=data/external/scores24-<data>.json --out={T}/slips.json`\nZero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-bets-present`, înainte să te oprești.",
+  f"Biletele le compune comanda din decizia serverului (valoare, apoi buildere cu ținta 1.5–1.6, min. 3 leguri pe piețe diferite, motive din date). Nu adăuga legs și nu schimba cifre:\n`{B} compose-slips --detail={T}/detail.json --external=data/external/scores24-<data>.json --out={T}/slips.json`\nZero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-bets-present`, înainte să te oprești.",
   f"{B} post slips --file={T}/slips.json", "Serverul publică biletele."),
  ("present", "Prezentare", None, "Pasul 4", "orchestratorul",
   f"Dacă `takeovers` nu e gol, spune-o prima, cu loc și motiv. Citește `{B} report` și prezintă **doar** ce e acolo: tabelele `Ora (RO) | Liga | Meci`, motivele, respingerile cu motiv.",
@@ -87,6 +90,15 @@ BODY = {
  "settle": '{"result":"won","official":{"score":"2-1"}}\n// won | lost | void | unresolved',
 }
 ALSO = {"validate": ["resolution"], "alerts": ["placed"], "settle": ["close"]}
+
+SUBQ = {
+ "council-r1": "Unele meciuri au `/detail/sheet/subq` (SubQ Snap și Savant). Formează-ți **întâi** părerea din date, apoi compară; spune în `argument` unde diferi. E informativ: nu e dovadă (cititul `value` de acolo e refuzat). `key_facts` trimit la căi reale: poți cita calea originală.",
+ "council-r2": "Unde SubQ diferă de tine cu ≥15pp, răspunde cu o cifră din dosar sau schimbă pick-ul.",
+ "validate": "Fiecare `data_issues` din `subq.savant` al meciului se verifică în sursa primară și intră în `data_checks` doar dacă se confirmă. `slate_notes` de tip `identity` / `anomaly` la fel.",
+ "vote": "Unele dosare au `subq`: o a doua opinie, informativă. Votezi din date; nu e dovadă. Orchestratorul le dă tuturor votanților același text.",
+ "present": "Rulare cu SubQ: adaugi ieșirea `node scripts/withSecrets.js node scripts/subq.js table` și câte meciuri au fost `unavailable`.",
+ "settle": "Rulare cu SubQ: după rezultate rulezi `node scripts/withSecrets.js node scripts/subq.js report` și îl prezinți, cu mărimea eșantionului.",
+}
 
 PROOF = """- **Dovezi, nu afirmații.** `dossier … --paths --slug=<meci>` (mereu pe un singur meci, altfel ieșirea se taie) listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact: căi diferite, minimum 2 cu valoare numerică; slug-ul, sursa, URL-ul și datele nu contează ca dovadă. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
 - Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
@@ -138,6 +150,8 @@ def command(i, s):
     before = f"`{B} next` arată pasul {' sau '.join(f'`{x}`' for x in steps)}. Dacă arată altceva, fă întâi pasul acela." if steps else "Fără precondiții de server."
     analysis = f"\n## Analiza\n\n{ANALYSIS[name]}\n" + (PROOF if name in ("council-r1", "council-r2", "vote") else "") if name in ANALYSIS else ""
     keep = '\n- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface ce trimisese locul (la vot: doar meciurile nedezvăluite).\n' if name in ("council-r1", "council-r2", "validate", "vote") else ""
+    if name in SUBQ:
+        analysis += f"\n## Rulări cu SubQ\n\n{SUBQ[name]}\n"
     body = f"\n## Forma cererii\n\n```jsonc\n{BODY[name]}\n```\n" if name in BODY else ""
     return f"""---
 description: "{desc(i, title, step)}"
@@ -191,6 +205,7 @@ Tu ești orchestratorul. Ordinea o dă serverul, nu tu.
 2. Buclă: `{B} next` → deschide slice-ul pasului (tabelul de jos) → execută-l integral → repetă.
 3. După `slips` rulezi `/speckit-bets-present`. Te oprești doar când `next` e gol sau singurele sarcini au `waits_owner: true`. Alertele nescadente se programează.
 4. Renunțarea se face doar la cererea utilizatorului: `{B} abandon --reason="…"`.
+5. `--with-subq` (alias `--with-withsubq`): a doua opinie SubQ (specs/003-subq-advisory). Fără flag, nimic din SubQ nu rulează.
 
 Subagenții pornesc unul câte unul și niciunul cât rulează o suită de teste.
 

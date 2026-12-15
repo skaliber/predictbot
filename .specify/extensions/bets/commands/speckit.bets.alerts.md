@@ -1,8 +1,8 @@
 ---
-description: "/bets pasul 18: Bilet pus și alerte. Folosește când rularea /speckit-bets-run cere pasul `alert`; nu pentru întrebări despre un singur meci."
+description: "/bets pasul 19: Bilet pus și alerte. Folosește când rularea /speckit-bets-run cere pasul `alert`; nu pentru întrebări despre un singur meci."
 ---
 
-# Pasul 18: Bilet pus și alerte
+# Pasul 19: Bilet pus și alerte
 
 $ARGUMENTS
 
