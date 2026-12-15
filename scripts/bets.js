@@ -207,7 +207,7 @@ const commands = {
     out({ ...(await api.shortlist(runId(), P.shortlistBody(list))), ...list });
   },
   async 'compose-slips'() {
-    const body = composeSlips({ report: await api.report(runId()), details: json(req('detail')).matches ?? {}, externals: json(req('external')).matches ?? {}, subq: readRecords(runId()) });
+    const body = composeSlips({ report: await api.report(runId()), details: json(req('detail')).matches ?? {}, externals: json(req('external')).matches ?? {}, subq: Object.fromEntries(Object.entries(readRecords(runId())).filter(([, r]) => r.cohort === 'with')) });
     writeFileSync(req('out'), JSON.stringify(body, null, 2));
     out(body);
   },

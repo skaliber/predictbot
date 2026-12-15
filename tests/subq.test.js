@@ -31,9 +31,9 @@ test('Snap: 1X și X2 ies din aceleași probabilități 1X2', () => {
   const p = S.parseSnap({ result: { probabilities: { 1: 0.5, X: 0.3, 2: 0.2 } }, 'Over 2.5': { noul: 0.55 }, rău: { noul: 7 } });
   assert.deepEqual(p, { 1: 0.5, X: 0.3, 2: 0.2, '1X': 0.8, X2: 0.5, 'Over 2.5': 0.55 });
   assert.throws(() => S.parseSnap({}), /nicio probabilitate/);
-  const q = S.snapQuestions(S.selectionsOf(['AH 2 +1.5', 'Over 2.5']));
+  const q = S.snapQuestions();
   assert.equal(q.result.type, 'choice');
-  assert.equal(q['AH 2 +1.5'].type, 'noul');
+  assert.equal(q['Over 2.5'].type, 'noul');
   assert.equal(q['1X'], undefined);
 });
 
@@ -42,7 +42,7 @@ test('Savant: cifra care nu e la calea citată se aruncă', () => {
   const fact = (path, value) => ({ path, value, why: 'w', side: 'pro', selection: 'Over 2.5' });
   const r = S.parseSavant({ data_issues: [], key_facts: [fact('/detail/sheet/n', '8'), fact('/detail/sheet/form', 'WWL'), fact('/detail/sheet/n', '9'),
     fact('/detail/sheet/x', '8'), fact('/detail/sheet/obj', '1')], opinion: [{ selection: 'Over 2.5', prob: 0.6 }, { selection: 'Over 9', prob: 0.6 }, { selection: '1', prob: 60 }] },
-  input, ['1', 'Over 2.5']);
+  input);
   assert.deepEqual(r.key_facts.map((f) => f.value), [8, 'WWL']);
   assert.equal(r.dropped_facts, 3);
   assert.deepEqual(r.opinion.map((o) => o.selection), ['Over 2.5']);
@@ -50,7 +50,7 @@ test('Savant: cifra care nu e la calea citată se aruncă', () => {
 
 test('un model care cade devine unavailable, celălalt rămâne', async () => {
   const client = { decide: async () => { throw new Error('SubQ /systemone: 503'); }, generate: async () => ({ data_issues: [], key_facts: [], opinion: [] }) };
-  const r = await S.askMatch(client, { match: MATCH, input: {}, selections: ['1'] });
+  const r = await S.askMatch(client, { match: MATCH, input: {} });
   assert.equal(r.snap.status, 'unavailable');
   assert.match(r.snap.reason, /503/);
   assert.equal(r.savant.status, 'ok');
@@ -100,4 +100,21 @@ test('cheia SubQ: din mediu, altfel doar ea de pe server', () => {
   assert.match(call[1], /dosarjust-prd\.token \| node -e .*SUBQ_API_KEY/);
   assert.throws(() => loadSubqKey({}, { exists: () => true, run: () => '{}' }), /lipsește/);
   assert.throws(() => loadSubqKey({}, { exists: () => true, run: () => { throw Object.assign(new Error('sk-x'), { status: 1 }); } }), (e) => !e.message.includes('sk-x'));
+});
+
+test('granularul păstrează numele liniei; piața cu cote tot nu trece', () => {
+  const input = S.buildInput({ detail: { ...DETAIL, granular: [{ market: 'Over 2.5', freq_pct: 50.8 }],
+    granular_sheet: { markets: { 'BTTS Yes': { freq_pct: 40, odds: 1.9 } }, market_odds: { 1: 2 } }, own: { home: 50, market: { home: 61 } } } });
+  assert.equal(input.detail.sheet.granular[0].market, 'Over 2.5');
+  assert.equal(input.detail.sheet.granular_sheet.markets['BTTS Yes'].freq_pct, 40);
+  assert.deepEqual(Object.keys(input.detail.sheet.granular_sheet.markets['BTTS Yes']), ['freq_pct']);
+  assert.equal(input.detail.sheet.granular_sheet.market_odds, undefined);
+  assert.equal(input.detail.sheet.own.market, undefined);
+});
+
+test('comparația pereche ține doar selecțiile prezente la toate sursele', () => {
+  const row = (selection) => ({ selection, prob: 0.5 });
+  const [m] = S.paired([{ cohort: 'with', score: { home: 0, away: 0 }, sources: { snap: [row('1'), row('X')], consiliu: [row('X'), row('X'), row('2')] } }]);
+  assert.deepEqual(m.sources.snap.map((r) => r.selection), ['X']);
+  assert.deepEqual(m.sources.consiliu.map((r) => r.selection), ['X', 'X']);
 });

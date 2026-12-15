@@ -2,7 +2,7 @@
 /**
  * A doua opinie SubQ pentru rularea activă (specs/003-subq-advisory).
  *   node scripts/withSecrets.js node scripts/subq.js check
- *   … subq.js ask --detail=detail.json --external=scores24.json [--pipeline=data/pipeline/<data>] [--refresh]
+ *   … subq.js ask --detail=detail.json --external=scores24.json [--refresh]
  *   … subq.js table [--run=N]      comparația pe deciziile rulării
  *   … subq.js report               Brier / acuratețe pe toate rulările cu rezultate
  */
@@ -46,34 +46,36 @@ const commands = {
     mkdirSync(dir, { recursive: true });
     const api = client();
     const cache = new Map();
+    const previous = readRecords(id);
     const items = [];
     const failed = [];
+    // Fiecare meci se salvează imediat: o întrerupere nu pierde ce s-a primit.
+    const save = (slug, record) => { previous[slug] = record; writeFileSync(path.join(dir, `${slug}.json`), JSON.stringify(record, null, 2)); };
+    const head = (slug) => ({ slug, run_id: id, cohort: S.cohortOf(id, slug, { all: state?.subq_all }), asked_at: new Date().toISOString() });
     for (const m of matches) {
       try {
         const teams = await teamsOf(m, { getTeam, getTeamTrends, getTeamStats }, cache);
         items.push({ slug: m.slug, match: m, input: S.buildInput({ detail: detail[m.slug], teams, external: external[m.slug] }) });
-      } catch (err) { failed.push({ slug: m.slug, error: err.message }); }
+      } catch (err) {
+        failed.push({ slug: m.slug, error: err.message });
+        const gone = { status: 'unavailable', reason: err.message };
+        save(m.slug, { ...head(m.slug), snap: gone, savant: gone });
+      }
     }
-    const previous = readRecords(id);
     await pool(items, 4, async (i) => {
       const hash = S.inputHash(i.input);
       const old = previous[i.slug];
       if (!args.refresh && old?.input_sha256 === hash && old.snap?.status === 'ok' && old.savant?.status === 'ok') return;
-      const pipe = args.pipeline && path.join(args.pipeline, `${i.slug}.json`);
-      const candidates = pipe && existsSync(pipe) ? (json(pipe).markets ?? []).filter((r) => /^candidat/.test(r.verdict)).map((r) => r.selection) : [];
-      const answers = await S.askMatch(api, { match: i.match, input: i.input, selections: S.selectionsOf(candidates) });
-      previous[i.slug] = { slug: i.slug, run_id: id, cohort: S.cohortOf(id, i.slug, { all: state?.subq_all }),
-        asked_at: new Date().toISOString(), input_sha256: hash, ...answers };
+      save(i.slug, { ...head(i.slug), input_sha256: hash, ...(await S.askMatch(api, { match: i.match, input: i.input })) });
+      process.stderr.write(`subq ${i.slug}: snap ${previous[i.slug].snap.status}, savant ${previous[i.slug].savant.status}\n`);
     });
-    const slate = items.length ? await S.askSlate(api, items) : { status: 'unavailable', reason: 'niciun meci', notes: [] };
-    for (const i of items) {
-      const record = { ...previous[i.slug], slate_notes: slate.notes.filter((n) => n.slug === i.slug) };
-      writeFileSync(path.join(dir, `${i.slug}.json`), JSON.stringify(record, null, 2));
-    }
+    // Doar grupul `with`: o notă între meciuri nu trebuie să vorbească despre unul de control.
+    const treated = items.filter((i) => previous[i.slug].cohort === 'with');
+    const slate = treated.length ? await S.askSlate(api, treated) : { status: 'unavailable', reason: 'niciun meci în grupul with', notes: [] };
+    for (const i of treated) save(i.slug, { ...previous[i.slug], slate_notes: slate.notes.filter((n) => n.slug === i.slug) });
     const count = (k) => items.filter((i) => previous[i.slug][k].status === 'ok').length;
     out({ run_id: id, matches: matches.length, asked: items.length, snap_ok: count('snap'), savant_ok: count('savant'), slate: slate.status,
-      with: items.filter((i) => previous[i.slug].cohort === 'with').length, failed });
-    if (failed.length) process.exitCode = 1;
+      with: treated.length, unavailable: failed });
   },
   async table() {
     const id = runId();
@@ -103,16 +105,17 @@ const commands = {
         if (m?.status !== 'FINISHED' || !Number.isFinite(m.score_home)) { pending += 1; continue; }
         const h = await api.history(id, slug);
         const last = h.rounds?.at(-1)?.positions?.filter((p) => !p.superseded) ?? [];
-        const ballots = h.votes?.at(-1)?.ballots?.filter((b) => !b.superseded) ?? [];
-        const asked = S.rowsOf(r, 'snap').map((x) => x.selection);
+        // `votes[]` e grupat pe versiunea fiecărui votant, nu pe rundă: se adună toate cele valabile.
+        const ballots = (h.votes ?? []).flatMap((v) => v.ballots).filter((b) => !b.superseded);
         rows.push({ cohort: r.cohort, score: { home: m.score_home, away: m.score_away }, sources: {
           snap: S.rowsOf(r, 'snap'), savant: S.rowsOf(r, 'savant'),
           consiliu: last.flatMap((p) => p.picks ?? []).map(({ selection, prob }) => ({ selection, prob })),
-          votanti: ballots.flatMap((b) => Object.entries(b.probs ?? {}).filter(([s]) => asked.includes(s)).map(([selection, prob]) => ({ selection, prob }))),
+          votanti: ballots.flatMap((b) => Object.entries(b.probs ?? {}).map(([selection, prob]) => ({ selection, prob }))),
         } });
       }
     }
-    out({ matches: rows.length, pending, scores: S.scoreSources(rows) });
+    // `scores`: fiecare sursă pe selecțiile ei; `paired`: doar selecțiile comune, comparabile între surse.
+    out({ matches: rows.length, pending, scores: S.scoreSources(rows), paired: S.scoreSources(S.paired(rows)) });
   },
 };
 

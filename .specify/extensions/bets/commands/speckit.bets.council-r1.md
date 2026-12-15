@@ -28,7 +28,7 @@ Ordinea de judecată: 1) formă și formă pe teren; 2) `own` vs ensemble / Mont
 
 ## Rulări cu SubQ
 
-Unele meciuri au `/detail/sheet/subq` (SubQ Snap și Savant). Formează-ți **întâi** părerea din date, apoi compară; spune în `argument` unde diferi. E informativ: nu e dovadă (cititul `value` de acolo e refuzat). `key_facts` trimit la căi reale: poți cita calea originală.
+Unele meciuri au `/detail/sheet/subq` (SubQ Snap și Savant). Formează-ți **întâi** părerea din date, apoi compară; spune în `argument` unde diferi. E informativ: nu e dovadă (citirea de sub calea aceea e refuzată). `key_facts` trimit la căi reale: poți cita calea originală.
 
 ## Forma cererii
 

@@ -57,7 +57,7 @@ Snap primește intrarea tăiată la un meci (fereastra lui e de 384K tokeni, Sav
 
 ## Ce se întreabă
 
-- **Snap:** o cerere pe meci, `choice` pentru 1X2 și `noul` pentru 1X, X2, Peste 1.5 / 2.5, Sub 3.5 / 4.5, BTTS și candidații din matrice.
+- **Snap:** o cerere pe meci, `choice` pentru 1X2 și `noul` pentru 1X, X2, Peste 1.5 / 2.5, Sub 3.5 / 4.5, BTTS: aceeași listă la fiecare meci.
 - **Savant:** o cerere pe meci cu structured output. Primește datele, **nu** primește răspunsul lui Snap (două opinii independente), și întoarce `data_issues` și `opinion`.
 
 ## Cheia
