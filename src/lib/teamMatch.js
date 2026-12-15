@@ -17,14 +17,25 @@ const NOISE = new Set([
   '1909', '1907', '1910', '1913', '1899', '04', '05', '09', '96', '1846', '1860', '1904', '1906',
 ]);
 
+/**
+ * Aceeași echipă, nume diferite între surse. „sporting" e cuvânt-zgomot, deci fără alias
+ * „Sporting Lisbon" ajunge `lisbon`, iar „Sporting Clube de Portugal" `portugal`: similaritate 0.
+ * Aliasuri înguste, doar pentru cluburi cu nume ambigue după eliminarea zgomotului.
+ */
+const CLUB_ALIASES = [
+  [/^sporting (lisbon|lisboa|cp)\b/, 'sporting clube de portugal'],
+];
+
 /** Normalizare: fără diacritice, litere mici, fără punctuație. */
 export function normalizeName(name) {
-  return String(name ?? '')
+  const n = String(name ?? '')
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/['’`.]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+  for (const [re, to] of CLUB_ALIASES) if (re.test(n)) return n.replace(re, to);
+  return n;
 }
 
 /** Tokenii semnificativi ai unui nume. */
