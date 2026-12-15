@@ -10,7 +10,7 @@ export const RULES = [
   ['R4', 'Voturile sunt oarbe: fără pick-urile noastre și fără voturile altora; nu se rescriu după dezvăluire.'],
   ['R5', 'Fiecare agent are loc, nume și secret propriu; preluarea se raportează.'],
   ['R6', 'Rotația masivă scoate piețele de rezultat pe echipa respectivă; golurile cer granular utilizabil.'],
-  ['R7', 'Probabilitatea decide, cota informează: nicio cotă nu blochează un pick (lipsa ei se înlocuiește cu cota estimată 1/prob); valoarea (EV) cere cotă reală; builderele sigure au legs ≥80%, cota 1.5–1.7 e țintă de prezentare.'],
+  ['R7', 'Probabilitatea decide, cota informează: nicio cotă nu blochează un pick (lipsa ei se înlocuiește cu cota estimată 1/prob); valoarea (EV) cere cotă reală; builderele sigure au legs ≥80%, builderele au min. 3 legs pe piețe diferite, cota totală 1.5–1.6 e țintă de prezentare.'],
   ['R8', 'Zero bilete e un rezultat valid; miza și cotele puse le confirmă doar utilizatorul.'],
 ];
 const PER_MATCH = [
@@ -42,7 +42,7 @@ export function buildDocs(run, { window: [from, to] = [], request, notes = [] } 
     `# Spec — rularea ${run.run_id}`, '',
     `Fereastră: ${from ?? '?'} → ${to ?? '?'}. Meciuri: ${matches.length}.`, '',
     REQUEST, request, '',
-    '## Ce căutăm', '- Valoare: piețe confirmate de panel, cu cotă reală și EV > 0.', '- Buildere sigure: 2–3 legs pe meciuri diferite, șansă cât mai mare; cota (reală sau estimată) e doar informativă.', '',
+    '## Ce căutăm', '- Valoare: piețe confirmate de panel, cu cotă reală și EV > 0.', '- Buildere sigure: min. 3 legs pe meciuri și piețe diferite, motive din date, șansă cât mai mare, cota totală țintă 1.5–1.6; cota (reală sau estimată) e doar informativă.', '',
     '## Ce trebuie obținut', '- Date complete pe fiecare meci (sau motivul pentru care lipsesc).', '- Decizie pe fiecare rând de pe lista scurtă și bilete (sau zero, cu motiv).', '',
     '## Reguli', ...RULES.map(([id, t]) => `- ${id}: ${t}`),
     ...(notes.length ? ['', NOTES, ...notes.map((n) => `- ${n}`)] : []),
