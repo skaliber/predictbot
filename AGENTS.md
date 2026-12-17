@@ -20,6 +20,11 @@ proiectului sunt aceleași; diferă doar unde stau comenzile și skill-urile.
   să fie `published`.
 - **`SendMessage`** din comenzile scrise pentru Claude = aici `subagent` cu
   `sessionID`-ul copilului (reluarea aceluiași subagent).
+- **Browser**: OpenCode nu are un tool de browser, dar pașii scores24 / FotMob se
+  fac cu Playwright peste Chrome-ul local: `npm install --no-save playwright-core`,
+  apoi `chromium.launch({ channel: 'chrome', headless: false })` (headless dă
+  Cloudflare). Extractorii din `.opencode/skills/bets/` se rulează cu
+  `page.evaluate(src)`, pe URL-ul `…-prediction` la scores24.
 - Oglinda din `.opencode/` se regenerează cu
   `python3 extensions/bets/build.py --install`.
 
