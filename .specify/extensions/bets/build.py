@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generează comenzile extensiei `bets` dintr-un singur tabel, ca toate să aibă același șablon.
 După modificări: python3 extensions/bets/build.py --install"""
-import pathlib, subprocess, sys
+import pathlib, shutil, subprocess, sys
 
 ROOT = pathlib.Path(__file__).parent
 B = "node scripts/withSecrets.js node scripts/bets.js"
@@ -244,9 +244,40 @@ provides:
 ''')
 print(len(names))
 
+def sync_opencode(repo):
+    """Oglindește în .opencode ce s-a instalat pentru Claude.
+
+    OpenCode citește `.claude/skills` doar ca fallback de compatibilitate; aici
+    skill-urile stau nativ în `.opencode/skills`, iar slice-urile /bets devin
+    comenzi cu numele cerut de flux: `/speckit-bets-run` etc.
+    """
+    oc = repo / ".opencode"
+    skills_dst = oc / "skills"
+    skills_dst.mkdir(parents=True, exist_ok=True)
+    for src in sorted((repo / ".claude" / "skills").iterdir()):
+        if not src.is_dir() or not (src / "SKILL.md").exists():
+            continue
+        dst = skills_dst / src.name
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst)
+        for f in dst.rglob("*.md"):
+            text = f.read_text()
+            fixed = text.replace(".claude/skills/", ".opencode/skills/")
+            if fixed != text:
+                f.write_text(fixed)
+
+    cmds_dst = oc / "commands"
+    cmds_dst.mkdir(parents=True, exist_ok=True)
+    for f in sorted((repo / ".specify" / "extensions" / "bets" / "commands").glob("speckit.bets.*.md")):
+        name = f.stem.removeprefix("speckit.bets.")
+        text = f.read_text().replace(".claude/skills/", ".opencode/skills/")
+        (cmds_dst / f"speckit-bets-{name}.md").write_text(text)
+
 if "--install" in sys.argv:
     repo = ROOT.parent.parent
     subprocess.run(["specify", "extension", "add", str(ROOT), "--dev", "--force"], cwd=repo, check=True)
     # Instalarea rescrie `scripts/` în `.specify/extensions/bets/scripts/`, care nu există: punem căile la loc.
     for f in [*repo.glob(".claude/skills/speckit-bets-*/SKILL.md"), *repo.glob(".specify/extensions/bets/commands/*.md")]:
         f.write_text(f.read_text().replace(".specify/extensions/bets/scripts/", "scripts/"))
+    sync_opencode(repo)

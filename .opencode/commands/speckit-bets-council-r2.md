@@ -1,0 +1,62 @@
+---
+description: "/bets pasul 12: Consiliu, runda 2. Folosește când rularea /speckit-bets-run cere pasul `council2`; nu pentru întrebări despre un singur meci."
+---
+
+# Pasul 12: Consiliu, runda 2
+
+$ARGUMENTS
+
+**Cine:** aceiași 3 subagenți. **Regulile de judecată:** `.opencode/skills/bets/SKILL.md`, Pasul 3c-ter (discuția). **Contractul:** `specs/001-bets-pipeline/contracts/contract.md`; forma cererii în `specs/001-bets-pipeline/contracts/schemas/`.
+
+## Precondiție
+
+`node scripts/withSecrets.js node scripts/bets.js next` arată pasul `council2`. Dacă arată altceva, fă întâi pasul acela.
+
+## Ce faci
+
+Același membru, același secret. Dosarul rundei 2 (`--round=2`) conține pozițiile rundei 1. Fiecare păstrează, schimbă sau renunță (`action`, `dropped[]` cu motiv), răspunzând argumentelor.
+
+- Un singur subagent pe loc, pentru toate meciurile; îl reiei cu `SendMessage` (runda 2, revalidare, vot nou). Un agent nou înseamnă preluare și reface ce trimisese locul (la vot: doar meciurile nedezvăluite).
+
+## Analiza
+
+Răspunde fiecărui argument contrar din runda 1 cu o cifră din dosar; altfel schimbă sau renunță. Dezacord rămas după runda 2: poți face runda 3 (maxim 5): `dossier --role=council --round=3 …` și `post council --round=3 …`. O rundă numără doar dacă **toți 3** membrii trimit pe **toate** meciurile cu date (nu doar cel disputat); o rundă parțială e ignorată. Lista scurtă folosește ultima rundă completă.
+- **Dovezi, nu afirmații.** `dossier … --paths --slug=<meci>` (mereu pe un singur meci, altfel ieșirea se taie) listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact: căi diferite, minimum 2 cu valoare numerică; slug-ul, sursa, URL-ul și datele nu contează ca dovadă. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
+- Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
+
+## Rulări cu SubQ
+
+Unde SubQ diferă de tine cu ≥15pp, răspunde cu o cifră din dosar sau schimbă pick-ul.
+
+## Forma cererii
+
+```jsonc
+{"member":"c1","slug":"…","rationale":"…","picks":[{"selection":"Under 3.5","prob":0.8,"argument":"…","action":"keep","evidence":[{"path":"/detail/sheet/own/home","value":45.2},{"path":"/detail/sheet/totals_goals/lines/2.5","value":0},{"path":"/…","value":"…"}]}],"dropped":[{"selection":"1X","reason":"…"}]}
+```
+
+## Trimite
+
+```bash
+node scripts/withSecrets.js node scripts/bets.js post council --round=2 --agent=<secret> --file=- <<'EOF'
+<JSON-ul din „Forma cererii”>
+EOF
+```
+
+(`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)
+
+## Gata când
+
+3 poziții finale pe fiecare meci cu date. Verifică pe server cu `node scripts/withSecrets.js node scripts/bets.js status` sau `next`, nu din memorie.
+
+## Reguli care nu se negociază
+
+- Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
+- Subagenții pornesc unul câte unul, chiar dacă SKILL.md spune „în paralel”.
+- Retrimiți un pas deja acceptat (date corectate, sursă revenită) cu `push-… --slug=S`.
+- Sursa nu răspunde sau n-are buget: `bets.js step --slug=S --step=<pas> --status=failed|blocked_budget --reason="…"` (doar pașii pe meci).
+
+- Fiecare meci din rulare trece prin pas. Nu există „sar peste”, „exclud” sau „destul”.
+- Pagina nu există: `unavailable`, din fișier, cu paginile deschise.
+- Serverul refuză (`SCHEMA_INVALID`, `STEP_OUT_OF_ORDER`, …): repari cauza. Nu schimbi datele ca să treacă.
+- Nu completezi din memorie și nu scrii în locul altui agent.
+- API-ul nu răspunde: te oprești și spui. Nu există variantă locală.

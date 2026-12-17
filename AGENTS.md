@@ -1,0 +1,497 @@
+# PredictBot — instrucțiuni pentru agenții din OpenCode
+
+Perechea OpenCode a lui `CLAUDE.md` (care rămâne pentru Claude Code). Regulile
+proiectului sunt aceleași; diferă doar unde stau comenzile și skill-urile.
+
+## Cum stă proiectul în OpenCode
+
+| Ce | Unde | Cum se folosește |
+|---|---|---|
+| Skill-uri | `.opencode/skills/<id>/SKILL.md` | instrumentul `skill` cu id-ul exact; există și în `.claude/skills` ca fallback de compatibilitate |
+| Comenzi Spec Kit | `.opencode/commands/speckit-*.md` | `/speckit-plan`, `/speckit-specify`, … |
+| Fluxul /bets | `.opencode/commands/speckit-bets-*.md` | `/speckit-bets-run`; pasul curent îl dă serverul, nu tu |
+| Subagenți | instrumentul `subagent` (`general`, `explore`) | unul câte unul, fiecare primește doar dosarul lui |
+| Secrete | `node scripts/withSecrets.js <comandă>` | la fel ca în Claude |
+
+- **Garda**: hook-ul `Stop` din `.claude/settings.json` (`scripts/hooks/betsGuard.js`)
+  nu există în OpenCode. O ții tu: cât timp
+  `node scripts/withSecrets.js node scripts/bets.js next` mai are sarcini fără
+  `waits_owner`, nu închei turul. Emailul cu bilete nu pleacă înainte ca rularea
+  să fie `published`.
+- **`SendMessage`** din comenzile scrise pentru Claude = aici `subagent` cu
+  `sessionID`-ul copilului (reluarea aceluiași subagent).
+- Oglinda din `.opencode/` se regenerează cu
+  `python3 extensions/bets/build.py --install`.
+
+---
+
+# PredictBot — instrucțiuni pentru agent
+
+Bot de predicții fotbal peste **PredictCamp API**, cu modele statistice proprii
+(Dixon-Coles, Monte Carlo, Elo, Poisson), matematică de pariuri (de-vig, edge,
+Kelly) și 7 personalități care decid diferit pe același meci.
+
+## Flux obligatoriu
+**cod → test → commit → push**. Niciun commit fără `npm test` verde.
+
+```bash
+npm test          # node --test
+npm run lint      # node --check pe toate .js (scripts/lint.js)
+```
+
+## Arhitectură
+
+```
+Agent OpenCode (orchestrator)
+  └── .opencode/skills/          football-data · betting · markets  (commit-uite în repo)
+  └── src/dataFetcher.js       PredictCamp public API v1
+  └── src/models/              poisson · dixonColes · elo · monteCarlo · ensemble
+  └── src/betting/             odds (devig Shin/proporțional) · kelly (edge, EV, arbitraj)
+  └── src/bot/                 personalities · botLogic · reasoning
+  └── src/server.js            HTTP API   /api/bots/:botId/predict
+  └── src/cron/                botPredictCrawler.js (zilnic 06:00)
+```
+
+## PredictCamp API — ce trebuie știut
+
+Base: `https://predictcamp.ro/api/public/v1` · autentificare: header **`X-Api-Key`** ·
+locale: `X-Locale: ro` · rate limit: 120 req/min pe endpoint-urile de date.
+
+| Endpoint | Ce întoarce | Capcane |
+|---|---|---|
+| `GET /matches` | listă + `consensus`, `ensemble_prediction`, `bot_agreement_pct` | **`limit` max 50** (peste → 400); `from`/`to` doar `YYYY-MM-DD`. `listMatches` paginează doar cu `limit` > 50 (implicit întoarce o pagină, 50 de rânduri) |
+| `GET /matches/{slug}/models` | `poisson`, `elitul.dixon_coles`, `elitul.monte_carlo`, `elo`, `glicko2`, `ensemble`, `models_consensus` | **doar înainte de start**; după meci → `422 MODELS_NOT_AVAILABLE` |
+| `GET /matches/{slug}/context` | H2H (ultimele 10), formă (ultimele 5/echipă), statistici sezon | cache 1h; `form_order: newest_first` |
+| `GET /matches/{slug}/bots` | predicțiile boților PredictCamp | **nu** `/bot-predictions` — calea aia nu există (500) |
+| `GET /matches/{slug}/ml-1x2` | probabilități ML calibrate | doar PL/LaLiga/Bundesliga/Serie A/Ligue 1; 404 în rest sau când modelul e oprit |
+| `GET /matches/{slug}/corner-card-trends` | medii colțuri/cartonașe/șuturi, linii, încredere | `eligible: false` pe ligile fără acoperire |
+| `GET /matches/{slug}/granular-stats` | Over/Under, BTTS, forme, goluri pe minut, poziție | fiecare secțiune e nullable independent |
+| `GET /bots` | catalogul de boți PredictCamp | — |
+
+### Cotele vin din API, dar numai pe chei cu scope admin
+
+`GET /matches` și `GET /matches/{slug}` întorc `market_odds` (1X2 de la
+livescore) **doar** dacă `user_api_keys.scope = 'admin'`. Pe o cheie publică
+câmpul lipsește complet — de aceea nu apare în specul OpenAPI public.
+
+```json
+"market_odds": { "odds_1": 1.25, "odds_x": 5, "odds_2": 11,
+                 "source": "livescore", "updated_at": "..." }
+```
+
+Ordinea de precedență a cotelor în bot:
+1. cote explicite (`--odds` la CLI, `odds` în body-ul POST) → `odds_source: "furnizate"`
+2. `market_odds` din bundle → `odds_source: "predictcamp_market_odds"`
+3. niciuna → `edge_pct`/`kelly_stake` rămân `null`, selecția merge pe încredere
+
+Nu orice meci are cote — sunt disponibile în principal pe ligile mari, și
+lipsesc pentru fixture-uri îndepărtate. `value-hunter` **refuză** să parieze
+fără cote, by design.
+
+**Rolul ≠ scope-ul.** `users.role = 'admin'` ridică limitele (rate limit, cotă
+zilnică, plafon de pagină); `user_api_keys.scope = 'admin'` dă acces la
+`market_odds`. Sunt privilegii independente.
+
+### Rate limit: 120/min public, 6000/min pe conturi admin
+
+Un bundle costă până la 5 cereri. Refetch-ul per personalitate înmulțea costul
+cu 7 și epuiza fereastra după ~3 meciuri. **Fetch-ul se face o singură dată per
+meci** (`predictMatchForBots`) și se refolosește la toate personalitățile.
+`src/lib/rateLimiter.js` ține un token bucket (`API_MAX_RPM`, implicit 100), iar
+un 429 blochează tot procesul până expiră `ratelimit-reset`. Pe cheie admin
+poate urca la 1000+ — plafonul serverului e 6000/min.
+
+Atenție: limitarea per cheie a fost reparată în spec 087. Înainte, limiterul
+rula *înaintea* autentificării, deci „120/min/cheie" era de fapt 120/min/IP.
+
+`limit` la `/matches` e plafonat la **50** pe chei normale și **500** pe conturi
+admin. `listMatches` / `listMatchesWithMeta` paginează singure când primesc
+`limit` > 50; fără `limit` întorc doar prima pagină (50).
+
+**Probabilitățile din API sunt procente (0–100).** Intern lucrăm cu fracții (0–1);
+conversia se face o singură dată, în `buildModelSources`.
+
+`ensemble.prediction` e predicția autoritară a PredictCamp; `models_consensus`
+raportează doar semnal de acord, nu o predicție.
+
+**`single_source` — acord care nu e consens.** Pe meciurile fără bază de ligă
+(naționale: Liga Națiunilor, preliminarii) toate modelele PredictCamp derivă din
+același rating Elo (eloratings.net). API-ul semnalează asta prin
+`models_consensus.reason = 'single_source'` și/sau `ensemble.single_source = true`.
+Atunci „100% acord" e un singur vot repetat: `screening.isSingleSource()` îl
+detectează, `CONSENSUS_VS_MARKET` devine `SINGLE_SOURCE_VS_MARKET` (`downgrade`),
+iar `safetyScore` nu mai dă bonus de acord. **Nu** raporta aceste cazuri
+platformei drept bug de calibrare — e comportament documentat.
+
+Fix PredictCamp (25 sep 2026, verificat în producție pe 30 de meciuri NL):
+λ gazdă și λ oaspete ies acum exact din formulă (înainte gazda primea ×0.970 pe
+toate), avantajul terenului e din nou +50 Elo întreg în Poisson/MC/DC/boți,
+iar Peste 2.5 pe meciurile echilibrate a urcat cu ~1 pp. Când modelul dă
+oaspetele favorit contra pieței (Italia–Belgia, Ungaria–Ucraina), cauza e
+diferența Elo (Belgia +78, Ucraina +70), nu un bug. Regula de pauză lungă
+(×0.97 doar pe gazdă) rămâne asimetrică pe cluburi până se măsoară pe istoric.
+
+Fără cheie toate endpoint-urile de date întorc `401 INVALID_API_KEY`. Cheia se citește din
+`PREDICT_KEY` (numele din mediul proiectului), apoi din `PREDICTCAMP_API_KEY` (`.env` vechi,
+VPS) — `resolveApiKey` în `src/config.js`. În sandbox, Node trece prin proxy doar cu
+`NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`.
+Testele **nu** ating rețeaua — rulează pe `tests/fixtures/match-bundle.json`.
+
+## Skill-uri instalate (`.opencode/skills/`, commit-uite pentru sandbox)
+
+Instalate din `machina-sports/sports-skills`. Sunt **documentație + CLI Python**
+(`sports-skills <skill> <comandă>`); botul nu depinde de ele la runtime, dar
+agentul le poate folosi pentru explorare.
+
+- **`football-data`** — 21 de comenzi, 13 ligi (PL, La Liga, Bundesliga, Serie A,
+  Ligue 1, CL, EL…): fixtures, clasamente, H2H, marcatori.
+- **`betting`** — matematică pură, fără apeluri de rețea: `convert_odds`, `devig`,
+  `find_edge`, `evaluate_bet`, `find_arbitrage`, `parlay_analysis`, `line_movement`.
+- **`markets`** — prețuri Kalshi / Polymarket.
+
+Reimplementate nativ în JS (`src/betting/`) ca să ruleze headless pe VPS fără Python.
+Semantica e identică — dacă schimbi un skill, sincronizează și modulul JS + testele.
+
+Reinstalare / actualizare:
+```bash
+npx -y skills add machina-sports/sports-skills --skill betting --agent opencode   # sau --agent claude-code pentru copia Claude
+```
+
+## Modele — decizii de design
+
+- **Dixon-Coles**: `fitDixonColes` folosește **scaling iterativ multiplicativ**
+  (IPF / EM pentru Poisson log-liniar), nu gradient descent. Gradientul numeric
+  pe likelihood-ul complet derivă pe eșantioane mici (λ ajunge la clamp).
+  ρ se estimează separat, prin grilă 1-D pe termenul τ, cu forțele fixate.
+- **Identificabilitate**: media geometrică a atacurilor = 1, compensată în apărări.
+  Fără asta, `attack + c` / `defence − c` lasă λ neschimbat și parametrii derivă.
+- **Time decay**: `φ(t) = exp(-ξ·zile)`, ξ = 0.0065/zi (half-life ~107 zile).
+- **Monte Carlo** eșantionează din **matricea Dixon-Coles**, nu din două Poisson
+  independente — altfel se pierde corecția τ. PRNG determinist (mulberry32) cu seed.
+- **De-vig**: implicit **Shin** (corectează favourite-longshot bias), rezolvat prin
+  **bisecție** pe z. Proporțional e disponibil ca `method: 'proportional'`.
+  Edge-ul se calculează întotdeauna vs probabilitatea de-vigată, niciodată vs cota brută.
+- **Ensemble**: ponderi per personalitate, re-normalizate după excluderea surselor lipsă.
+
+## Personalități (`src/bot/personalities.js`)
+
+| id | stil | ponderi dominante | politică |
+|---|---|---|---|
+| `ai-analyst` | analitic, compară tot | DC 40 / Elo 30 / Poisson 20 / PC 10 | edge ≥ 3%, încredere ≥ 52% |
+| `statisticianul` | conservator, medii | Poisson 45 / DC 30 | edge ≥ 4%, încredere ≥ 58%, fără egal |
+| `forma-zilei` | momentum ultimele 5 | Elo 40 / DC 30 | edge ≥ 2%, încredere ≥ 50% |
+| `istoricul` | H2H obsesiv | DC 35 / Poisson 25 | pondere H2H ≤ 25%, crește cu eșantionul |
+| `matematicianul` | Dixon-Coles pur | DC 85 / Poisson 15 | include correct score |
+| `value-hunter` | doar preț greșit | DC 35 / Elo 25 | **cere cote**, edge ≥ 5%, rank pe edge |
+| `underdog-lover` | contrarian | DC 40 / Poisson 30 | exclude favoritul pe 1X2, cozi Monte Carlo |
+
+Fiecare personalitate schimbă **trei** lucruri: ponderile de blending, ajustarea de
+context (`adjust`), și politica de selecție + vocea. Diferențierea e verificată de test:
+două personalități nu au voie să copieze aceeași selecție pe același meci.
+
+## Reasoning
+`src/bot/reasoning.js` **nu cheamă niciun LLM** — construiește textul din puncte de
+date verificabile, ca să fie reproductibil și auditabil. Dacă adaugi o sursă de date,
+adaugă și bullet-ul corespunzător.
+
+## Skill-ul `/bets`
+
+`.opencode/skills/bets/SKILL.md` + `scripts/betslips.js` + `src/bot/screening.js`.
+
+Împărțirea e intenționată: **scriptul face calculul determinist** (filtrare,
+reguli de excludere, scoring, compunerea biletelor), **skill-ul spune agentului
+cum să interpreteze** flag-urile și cum să prezinte. Regulile de screening sunt
+testate (`tests/screening.test.js`) — nu le muta în prompt.
+
+**Nimic pe dinafară** (`src/bot/decisions.js`, `src/bot/ownEstimate.js`,
+`scripts/matchDetail.js`). Raportul are `decisions[]`, un rând cu motivul pe
+fiecare meci, și `verify_list`, meciurile cu favorit ≥ 60% sau pick pe goluri
+≥ 65%. Lista se verifică integral (fișă, calcul propriu, presă), iar
+`crossCheck` listează ce a rămas neverificat. `--limit` e implicit 500, nu 60.
+
+Flag-uri cu `severity: exclude` scot pick-ul; `downgrade` îl coboară din SAFE;
+`note` doar se raportează. Dacă adaugi o regulă nouă, adaug-o în
+`src/bot/screening.js` cu test, nu în SKILL.md.
+
+**Valoare și reverificare** (`src/bot/slipValue.js`, `src/bot/lineupCheck.js`).
+Toate biletele primesc aceeași măsură: `slipValue` (cotă × șansă − 1), iar
+pragul de cotă `minOdds` se aplică la fel și 1X2-urilor, și golurilor. După ce
+utilizatorul pune biletul, agentul programează reverificări la start − 55 min:
+`rotationCheck` (ultimul XI vs echipa oficială, ≥5 schimbări = fără 1X2) și
+`goalsShapeSignal` pe Sub/Peste. Anunță la fiecare verificare. Forebet e scos
+din flux: din sandbox dă doar challenge Cloudflare.
+
+**A doua opinie (scores24.live).** Agentul navighează cu browserul (Cloudflare
+dă 403 la `curl`), extrage pagina meciului cu
+`.opencode/skills/bets/scores24-extract.js` și scrie
+`data/external/scores24-<data>.json`; `scripts/crossCheck.js` +
+`src/bot/externalCheck.js` cântăresc determinist. Regula de bază: **pick-urile
+rămân ale noastre** — scores24 doar coboară în sită / înjumătățește miza când
+contrazice, are absențe pe partea noastră sau cota s-a mutat ≥5pp. Acordul lor
+nu promovează nimic până nu e măsurat pe istoric.
+
+Singura excepție de la „doar prudență" e **rotația**: un pick 1X2 pe o echipă
+care joacă cu rezervele (`rotation[]` în JSON, `level: heavy` sau ≥5 schimbări)
+primește `EXTERNAL_ROTATION` cu `severity: exclude`. Pick-ul iese din sită, iar
+biletul cu el primește `do_not_play`. Piețele de goluri nu sunt atinse.
+
+**Tabelele prezentate** (`src/lib/matchInfo.js`): orice tabel cu meciuri începe cu
+`Ora (RO) | Liga | Meci`, cronologic, liga cu țara în față (`leagueLabel`). Niciodată
+slug-uri. `reviewPanel --markdown` le ia din `--detail`.
+
+**Panelul de review** (`src/bot/reviewPanel.js`, `scripts/reviewPanel.js`,
+Pasul 3d în SKILL.md). Are trei etape, cu agenți separați:
+
+1. Trei validatori reiau datele din **toate** sursele (`REQUIRED_SOURCES`).
+   Un meci trece mai departe doar `validated`: acoperire completă la toți și
+   nicio dispută blocantă nerezolvată.
+2. Trei votanți primesc dosarul validat și votează orb, fără pick-urile
+   noastre și fără voturile celorlalți.
+3. `reconcile` ia decizia: mediana dintre noi și ei, majoritate față de pragul
+   cotei.
+
+Două secțiuni în decizie: **valoarea** (confirmate, EV > 0) are prioritate,
+apoi **builderele sigure** (`buildSafeBuilders`: leguri confirmate ≥ 80%, câte
+2–3 pe builder). Sigurele nu se exclud pentru marjă sau cotă mică; EV-ul se
+arată ca notă. Un vot dat înainte de ultima validare/rezolvare nu se numără. Rezultatele pe cifre se reglează doar
+din `/matches/{slug}/stats` (`settleCount`).
+
+**Fișa granular completă** (`src/bot/granularSheet.js`,
+`src/bot/granularFallback.js`, `.opencode/skills/bets/scores24-form-extract.js`,
+Pasul 1b). `matchDetail` citește tot `/granular-stats`: liniile de goluri,
+reprizele, totalurile pe echipă, colțurile, cartonașele, terenul și forma.
+Doar golurile pe meci și BTTS sunt calibrate; restul e frecvență brută și nu
+confirmă singur. Când PredictCamp n-are granular sau e unilateral (o echipă
+fără istoric, tipic în cupe), rezerva vine de pe scores24: ultimele 10 meciuri
+ale fiecărei echipe, în forma răspunsului PredictCamp. Extragerea se
+folosește doar dacă echipele și data se potrivesc cu meciul nostru.
+`GRANULAR_NEUTRAL` înseamnă că frecvența e la media ligii, nu că lipsesc
+datele. Un pick pe goluri **fără granular utilizabil** (lipsă, unilateral,
+eroare, nici în rezumat, nici în fișa completă) sau cu linia calibrată sub 50%
+(n ≥ 10) e `exclude` în motor. În builderele
+sigure și la valoare, `reviewPanel --detail=<matchDetail.json>` lasă un leg pe
+goluri doar cu `granular_source` predictcamp sau scores24; fără `--detail` nu
+intră niciunul. `verify_list` include și
+favoriții ≥60% excluși de motor.
+
+**Pipeline-ul pe meci** (`src/bot/marketMatrix.js`, `src/bot/matchPipeline.js`,
+`scripts/matchPipeline.js`, Pasul 3c+). Fiecare meci din raport trece prin
+aceleași etape (motor, fișă, granular, scores24, FotMob, presă, cote 1X2 și pe
+goluri), iar fiecare piață primește un rând în matrice: probabilitatea din
+fiecare sursă, `prob_eval` = minimul lor, cea mai bună cotă reală, EV și un
+verdict cu motiv. Rezultatul e `data/pipeline/<data>/<slug>.json` plus
+`index.json`. Pick-urile le scrie selectorul multi-piață; `reviewPanel
+--pipeline=<dir>` refuză să pornească fără gate complet și cere, pentru fiecare
+candidat al matricei lipsă din pick-uri, motivul selectorului din
+`selector-<data>.json` (`explainUnpicked`). `--no-pipeline` doar explicit.
+Cotele pe goluri citite la casă intră prin `data/external/odds-<data>.json`.
+
+**Bet365 din 5DollarFootballAPI** (`src/lib/fiveDollar.js`,
+`src/bot/fiveDollarCheck.js`, `scripts/fiveDollarOdds.js`). Cheia e
+`FIVE_DOLLAR_APIKEY` (cu doi de L, așa e setată în env; vechiul `FIVE_DOLAR_APIKEY` e
+acceptat ca rezervă). Planul Free are **60
+de cereri/oră pe tot contul** și acoperă doar top-5 ligi. De aceea scriptul
+rulează doar pe lista scurtă de după motor (sita + legurile, max. 8 meciuri):
+~10 cereri, cache pe disc și oprire singură la `--max-calls`, la rezervă sau la
+429. Aduce piața pe Over/Under și BTTS plus mișcarea cotei de la deschidere.
+Efectul e la fel de prudent ca la scores24 (`BET365_DRIFT`,
+`BET365_NOT_FAVOURED`).
+
+**PlayerElo** (`src/lib/playerElo.js`, `src/bot/playerEloCheck.js`,
+`scripts/playerElo.js`). Cheia e `PLAYERELO_API_KEY`. Cota e **500 de cereri pe
+LUNĂ**. `/v1/usage` e gratuit, iar bugetul zilei e (rămase − 20) / zile rămase,
+max. 8. Rulează tot doar pe lista scurtă. Predicția per meci se cere doar cu
+echipele anunțate sau pentru legurile pe goluri. E un model, nu o piață: estimarea
+provizorie dă doar note; doar lineup-based sub 40% dă `PLAYERELO_LINEUP_AGAINST`
+(downgrade). OpenAPI-ul nu publică schemele, deci normalizatorii acceptă mai
+multe nume de câmpuri și semnalează `format_warning` când nu recunosc nimic.
+
+**ProphitBet Lab, experimental** (`src/bot/labCheck.js`, fetcherele `getLab*` /
+`getMatchLab` din `src/dataFetcher.js`, Pasul 1c). Sunt modele ML de
+laborator pe 1X2, separate de Pick / ansamblu / boți. Au mereu
+`experimental: true` și un `notice`, care se afișează. `matchDetail` citește
+`/lab/models` și cere `/matches/{slug}/lab` doar pe ligile cu modele active.
+Meciul n-are `league_id`, așa că legătura e prin `LAB_LEAGUE_NAMES`
+(id → `league_name`; nu e lista de acoperire). Fiecare model se arată separat,
+fără medie. Lab e informație, nu sursă de pick: fără EV, miză sau ROI din el.
+„Mai bun decât piața" se spune doar cu tot intervalul Δ log loss sub 0, din
+`/evaluation`. Cache: 1 h, expiră la start, iar `frozen` rămâne. Cazurile
+`available: false`, `models: []` și 404 nu sunt erori.
+
+| `GET` | Ce întoarce |
+|---|---|
+| `/lab/models` | modelele publicate: `id`, `league_id`, `algorithm`, `status`, `calibrated` |
+| `/lab/models/{id}` | hiperparametri, split-uri, raportul de antrenare (Δ log loss cu CI) |
+| `/lab/models/{id}/evaluation` | `n`, log loss, Brier, RPS, ECE, `references.market/ml1x2/ensemble` |
+| `/lab/calibration/{id}` | re-măsurări săptămânale ale calibratorului |
+| `/lab/backtests`, `/lab/backtests/{leagueId}/result` | backtest walk-forward pe ligă |
+| `/matches/{slug}/lab` | `models[]`: `model_id`, `probabilities {1,X,2}`, `double_chance`, `issued_at`, `frozen` |
+
+## Consiliul de agenți (`src/bot/council.js`, Pasul 3c-ter)
+
+Pick-urile pornesc din **date**, iar cotele se atașează la final. În
+`/speckit-bets-run`, dosarul consiliului îl dă serverul (`bets.js dossier`), din
+pașii salvați, fără cote. Evoluția fiecărei echipe (`teamEvolution`: forma pe 10,
+scorurile, tendințele, zilele de pauză și meciurile din 14 zile) intră prin
+`push-detail`: `src/bot/teamData.js` citește `/teams/{slug}`, `/trends` și
+`/stats?period=last10`, iar rezultatul pleacă în `payload.teams` (contract
+1.0.7, `/detail/teams/home|away/…`). Echipa fără fișă (404) = `null` explicit;
+altă eroare oprește pasul meciului. Votantul orb nu vede `teams` (regulă de
+server). Boții PredictCamp și `ml-1x2` apar doar în dosarul vechi
+(`council.js --dossier`). Trei agenți propun independent (runda 1), apoi discută
+(runda 2). `mergeCouncil` păstrează ce susțin ≥ 2 din 3, iar `councilPicks` caută
+cota abia acum. `mergePicks` le pune în `picks-<data>.json` lângă selector, apoi
+trec prin panel (validatori, vot orb, buildere).
+
+**Probabilitatea decide, cota informează** (cerința din 13 dec 2026, constituția
+v1.0.0, principiul I). Consiliul, lista scurtă, panelul și builderele aleg pe
+șansă și pe acord; nicio cotă (lipsă sau mică) nu exclude un pick. Fără cotă
+reală, `withOdds` (`src/bot/council.js`) derivă una estimată `1/prob`, marcată
+`odds_source: "estimată"` / `odds_estimated: true` și notată pe leg. Valoarea (EV)
+rămâne doar pe cote reale. Serverul trebuie să accepte `odds: 0` în shortlist.
+
+**Lista scurtă (max. 6).** Consiliul propune zeci de candidați; la panel și în
+buildere merg doar cei din `shortlist-<data>.json` (`shortlistCouncil`): acord
+3/3, șansă ≥ 78%, un pick pe meci (rezultatul întâi), plafon
+pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și +2pp la sortare pentru ligile
+cu date complete. Plus 2 rezerve. Aceeași linie (ex. „Under 4.5") cel mult o
+dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista, explicit.
+
+**Builderele țintesc cota 1.5–1.6, min. 3 leguri pe piețe diferite, cu motive din date** (cerința din 12 dec
+2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.6], minLegsPerBuilder: 3, distinctMarkets: true })` alege combinația de
+2–3 leguri pe meciuri diferite, cu cota în țintă și cea mai mare șansă (−3pp
+pe leg neconfirmat la comparație; pool-ul pe meciuri, max. 3 linii pe meci). Aceeași
+linie apare cel mult o dată pe builder. `reviewPanel` folosește ținta implicit
+(`--target=off` o oprește). Fiecare leg primește `reasons[]` (max. 10) și
+`cautions[]` din `src/bot/pickReasons.js`, fără LLM, doar cifre din fișă,
+consiliu, panel și presă. Ce e împotrivă merge la `cautions`. `sieve[]` explică
+de ce fiecare pick a ajuns la vot. `--markdown` scoate ambele tabele, care se
+prezintă în chat.
+
+**Același meci și identitatea echipei** (secțiunile 3–4 din instrucțiunile
+proiectului). `selectMarkets` dă `same_match[]`: rezultat + goluri pe același
+meci (`src/bot/sameMatch.js`). Șansa vine din matrice, ca minim motor / propriu,
+cu cota minimă; nu intră în picks. `classifyFallback(…, { marketFair })` dă
+`FALLBACK_SUSPECT_IDENTITY` (notă) când echipa e pe fallback DC, deși piața îi
+dă ≥ 55%: posibil `team_id` duplicat.
+
+**Ce s-a schimbat după 12 dec 2026** (ambele buildere pierdute; analiza pe
+188 de pick-uri: sigurele 87–89% față de ~82% estimat, valoarea 5/15, ROI −32%):
+- șansa consiliului e plafonată la modele (`modelProbs`: motor + propriu);
+- `--merge` recitește statusul (`src/bot/matchStatus.js`): CANCELLED / POSTPONED
+  ies. La reglare, un meci ne-FINISHED e „nerezolvat", nu „void" (`settleBlock`).
+  Corvinul – Botoșani era CANCELLED în PredictCamp, deși s-a jucat 2–1;
+- în buildere, un leg ne-`confirmed` costă 3pp la comparația combinațiilor (`buildSafeBuilders`);
+- valoarea cere piața de-vigată în surse și șansă ≥ 40% (`MODEL_ONLY_EDGE`,
+  `VALUE_LOW_PROB`, doar pe valoare; sigurul nu e atins).
+
+## Selector multi-piață (`--markets=all`)
+
+`src/bot/marketSelector.js` + `src/models/corners.js` + `src/models/handicap.js`
++ `src/bot/marketValidation.js` + `scripts/marketSelector.js`.
+
+Pe fiecare meci evaluează 1X2, dubla șansă, DNB, handicapul asiatic (liniile
+±1.5 / ±2.5), golurile 0.5–4.5, totalurile pe echipă, BTTS și cornerele
+7.5–12.5. Scoate **sigurul** (cea mai strânsă linie ≥ 80% pe familie) și
+**valoarea** (cotă reală, EV > 0, cota ≥ `minOdds`).
+
+- **Probabilitatea e minimul surselor:** motorul (matricea DC), calculul
+  propriu (Poisson din mediile acasă/deplasare), granularul calibrat, piața
+  de-vigată și modelul de cornere. Granularul brut doar coboară. E a doua
+  sursă doar lângă una care confirmă. Un candidat cere **≥ 2 surse**.
+  Dezacordul ≥ 15pp e `downgrade` (Benfica −1.5: 78% vs 41%).
+- **În cupe** (ligi diferite) calculul propriu nu intră pe piețele de
+  rezultat, ci doar pe totaluri.
+- **Excluderi ca în motor:** goluri fără granular utilizabil, linia
+  calibrată sub 50%, fallback DC dublu și rotația masivă. Rotația scoate orice
+  piață de rezultat pe echipa aceea, inclusiv AH și DNB.
+- **Cotele vin doar din surse reale:** `market_odds` 1X2, dutching din 1X2
+  pentru 1X / X2 / 12 / DNB (prețul se poate replica împărțind miza), Bet365
+  pe Peste/Sub și BTTS (`over_under_odds` / `btts_odds`) și cotele citate de
+  scores24. Fără cotă, `odds: 0`, iar pick-ul nu intră la valoare.
+- **Handicap:** linia e a părții alese (`AH 2 +1.5`). `prob_eq` = A / B din
+  EV = o·A − B, deci pe liniile .5 e chiar P(câștig). Cota corectă e B / A.
+- **Cornere:** binomial negativ pe echipă (dispersia 1.25), shrinkage cu k = 8
+  spre media 5.3 / 4.6. Parametrii **nu sunt calibrați**.
+
+**Ce e validat (gating la valoare).** O piață nouă intră la „valoare" doar cu
+walk-forward pe cote de închidere: n ≥ 200, CLV > 0 și ROI > 0. Intrarea
+corespunzătoare se pune în `config/market-allowlist.json`, iar `isPromoted`
+o verifică. Până atunci piața e `UNVALIDATED_MARKET` (`downgrade`):
+
+| Piață | Stare | Dovadă |
+|---|---|---|
+| 1X2, dublă șansă, Peste/Sub, BTTS | existente (cum erau în motor) | niciuna nu are PASS walk-forward (O/U 2.5: 0/66); DC −1.4% ROI |
+| handicap asiatic | **nevalidat** | 0 PASS din 19 slice-uri |
+| DNB, totaluri pe echipă, cornere | **nevalidat** | nemăsurate (cornerele nu sunt în replay) |
+
+O piață nevalidată poate fi **leg sigur** (trece prin panel), dar valoarea ei
+rămâne în `value_unvalidated` (umbră). Se arată și se măsoară, nu se joacă
+ca valoare. `reviewPanel` o mută singur acolo, după `unvalidated: true` din
+`picks-<data>.json`.
+
+Fluxul: `betslips --markets=all` → `matchDetail` → scores24 / 5Dollar →
+`marketSelector --write` scrie `picks-<data>.json` → panelul. Grila de vot o
+dă `reviewPanel --grid`.
+
+## A doua opinie SubQ (`--with-subq`)
+
+`/speckit-bets-run --with-subq` adaugă pasul `subq` între `markets` și `council1`
+(`scripts/subq.js`, `src/bot/subq.js`, specs/003-subq-advisory). SubQ Snap și
+Savant primesc datele fără cote și fără pick-uri; rezultatul ajunge în
+`detail.sheet.subq` pe jumătate din meciuri (restul: control; `--subq-all` pe
+toate). E informativ: nu intră în probabilitate, listă sau decizie și nu e
+dovadă. Cheia: `SUBQ_API_KEY`, local din secret-manager `dosarjust/prd`.
+
+## Comenzi
+
+```bash
+npm run upcoming                                   # meciuri în fereastra 2–48h
+node src/cli.js predict <slug> --odds=2.10,3.40,3.60
+node src/cli.js compare <slug> --odds=1.30,5.5,9.0 # toate personalitățile
+node src/cli.js bots
+npm run crawler                                    # generează + salvează predicții
+npm run settle                                     # atașează rezultatele reale
+npm run report                                     # leaderboard acuratețe/ROI
+npm run bets -- --hours=48 --markdown              # bilete (motorul pentru /bets)
+node scripts/betslips.js --hours=12 --hours-min=0 --markets=all > r.json   # + selectorul multi-piață
+node scripts/marketSelector.js --report=r.json --detail=d.json --external=s24.json --date=YYYY-MM-DD --write
+npm run backtest -- --refit --limit=200            # walk-forward Dixon-Coles
+npm run serve                                      # HTTP API pe PORT (3081)
+./scripts/deploy.sh                                # deploy pe 62.171.157.32
+```
+
+## Capcane de operare
+
+- **Rulează scripturile direct, nu prin `npm run`**, când parsezi ieșirea: npm
+  scrie bannerul (`> predictbot@0.1.0 settle`) pe stdout și strică JSON-ul.
+  `node scripts/settle.js | jq` ✅ — `npm run settle | jq` ❌.
+- **Log-urile merg pe stderr**, la toate nivelurile. stdout e doar pentru
+  rezultatul programului.
+- `npm test` folosește `node --test tests/*.test.js` — globul intern al `--test`
+  există doar din Node 22, iar serverul are Node 20.
+
+## Reguli
+
+1. **Teste pentru orice modificare.** Matematica se testează cu valori analitice
+   cunoscute, nu cu snapshot-uri.
+2. **Nu chema rețeaua din teste.** Folosește fixture-ul.
+3. **Probabilitățile trebuie să însumeze 1.** Există teste pentru asta în fiecare model.
+4. **Serverul e partajat.** PredictBot trăiește în `/var/www/predictbot`, pe portul
+   **3081**, cu procese PM2 proprii (`predictbot-api`, `predictbot-crawler`).
+   Nu atinge DosarJust, SEAP, pretbox sau PredictCamp. Detalii de conectare,
+   harta porturilor și pașii de deploy: **[.opencode/server.md](.opencode/server.md)**.
+5. **Secretele nu se commit-ează.** Pe local cheile se iau de pe server: `node scripts/withSecrets.js <comandă>` (secret-manager `predictbot/prd`, vezi `.opencode/server.md`). Cheia PredictCamp (`PREDICT_KEY` / `PREDICTCAMP_API_KEY`) trăiește doar în
+   `/var/www/predictbot/.env` (chmod 600) și în `.env`-ul local.
+6. Commit: `tip(modul): descriere` — ex. `feat(models): adaugă Glicko-2`.
+
+## `/speckit-bets-run` — fluxul /bets impus de server
+
+Același flux, în 20 de slice-uri Spec Kit (`extensions/bets/`, generate de
+`build.py --install`, care repară și căile rescrise de instalare).
+Fiecare pas se salvează prin `scripts/bets.js` în API-ul PredictCamp
+`/api/public/v1/bets` (contract: `specs/001-bets-pipeline/contracts/`). Serverul
+ține ordinea, voturile sigilate, decizia și biletele; `scripts/hooks/betsGuard.js`
+(e hook-ul `Stop` din `.claude/settings.json`; în OpenCode rolul lui îl ține agentul, vezi „Garda" la început)
+`/bets` rămâne până după o zi rulată în paralel; atunci se scot `--no-pipeline`,
+`--no-status-check`, `--no-lab`, `--all`, `--target=off` și SKILL-ul vechi.
