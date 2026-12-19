@@ -18,11 +18,11 @@ Dacă `takeovers` nu e gol, spune-o prima, cu loc și motiv. Citește `node scri
 
 ## Analiza
 
-Pe fiecare piață aleasă: cifrele pro și contra, voturile pe versiuni și rundele, din `history --slug=<meci>`.
+Pe fiecare piață aleasă: cifrele pro și contra, voturile pe versiuni și rundele, din `history --slug=<meci>`. Pe goluri arăți și tabelul `goalsContext.js --markdown` (context pe pick, cea mai strânsă linie susținută) și, dacă `bias.biased`, avertismentul că lista e aleasă de pragul de șansă, nu de context.
 
 ## Rulări cu SubQ
 
-Rulare cu SubQ: adaugi ieșirea `node scripts/withSecrets.js node scripts/subq.js table` și câte meciuri au fost `unavailable`. Pe goluri arăți și tabelul `goalsContext.js --markdown` (context pe pick, cea mai strânsă linie susținută) și, dacă `bias.biased`, avertismentul că lista e aleasă de pragul de șansă, nu de context.
+Rulare cu SubQ: adaugi ieșirea `node scripts/withSecrets.js node scripts/subq.js table` și câte meciuri au fost `unavailable`.
 
 ## Trimite
 

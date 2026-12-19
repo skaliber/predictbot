@@ -22,13 +22,13 @@ Fiecare membru primește doar dosarul lui (`node scripts/withSecrets.js node scr
 
 ## Analiza
 
-Ordinea de judecată: 1) formă și formă pe teren; 2) `own` vs ensemble / Monte Carlo; 3) H2H; 4) granular (linie calibrată, n, interval); 5) oboseală și rotație (`/detail/teams/home|away/fatigue`: zile de pauză, meciuri în 14 zile, ultimul meci și competiția; `null` = necunoscut, nu odihnit); 6) absențe. Abia apoi alegi piața.
+Ordinea de judecată: 1) formă și formă pe teren; 2) `own` vs ensemble / Monte Carlo; 3) H2H; 4) granular (linie calibrată, n, interval); 5) oboseală și rotație (`/detail/teams/home|away/fatigue`: zile de pauză, meciuri în 14 zile, ultimul meci și competiția; `null` = necunoscut, nu odihnit); 6) absențe. Abia apoi alegi piața. Pe goluri: o linie extremă (Sub 4.5, Peste 0.5) trece aproape oricând și nu e dovadă. Ceri contextul cu `node scripts/goalsContext.js --detail=<detail.json> --pick="slug|Under 4.5"`: forma pe teren, frecvența liniei la echipe și în ligă, H2H și media ligii, cu cifre. Propui linia pe care o susține contextul (`Cea mai strânsă linie susținută`), nu cea care doar trece pragul de șansă.
 - **Dovezi, nu afirmații.** `dossier … --paths --slug=<meci>` (mereu pe un singur meci, altfel ieșirea se taie) listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact: căi diferite, minimum 2 cu valoare numerică; slug-ul, sursa, URL-ul și datele nu contează ca dovadă. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
 - Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
 
 ## Rulări cu SubQ
 
-Unele meciuri au `/detail/sheet/subq` (SubQ Snap și Savant). Formează-ți **întâi** părerea din date, apoi compară; spune în `argument` unde diferi. E informativ: nu e dovadă (citirea de sub calea aceea e refuzată). `key_facts` trimit la căi reale: poți cita calea originală. Pe goluri: o linie extremă (Sub 4.5, Peste 0.5) trece aproape oricând și nu e dovadă. Ceri contextul cu `node scripts/goalsContext.js --detail=<detail.json> --pick="slug|Under 4.5"`: forma pe teren, frecvența liniei la echipe și în ligă, H2H și media ligii, cu cifre. Propui linia pe care o susține contextul (`Cea mai strânsă linie susținută`), nu cea care doar trece pragul de șansă.
+Unele meciuri au `/detail/sheet/subq` (SubQ Snap și Savant). Formează-ți **întâi** părerea din date, apoi compară; spune în `argument` unde diferi. E informativ: nu e dovadă (citirea de sub calea aceea e refuzată). `key_facts` trimit la căi reale: poți cita calea originală.
 
 ## Forma cererii
 

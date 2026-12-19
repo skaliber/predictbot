@@ -18,11 +18,11 @@ Lista o compune comanda din pozițiile rundei 2, cu cotele din matrice și filtr
 
 ## Analiza
 
-Citește `excluded[]`: fiecare candidat scos are motiv. Prezinți și motivele.
+Citește `excluded[]`: fiecare candidat scos are motiv. Prezinți și motivele. Dacă lista e aplecată spre linii extreme sau Sub (`node scripts/goalsContext.js --detail=… --shortlist=… --markdown`, `bias.biased`), o spui, cu contextul fiecărui pick pe goluri.
 
 ## Rulări cu SubQ
 
-Rulare cu SubQ: opinia SubQ nu intră în lista scurtă. Dacă lista e aplecată spre linii extreme sau Sub (`node scripts/goalsContext.js --detail=… --shortlist=… --markdown`, `bias.biased`), o spui, cu contextul fiecărui pick pe goluri.
+Rulare cu SubQ: opinia SubQ nu intră în lista scurtă.
 
 ## Trimite
 
