@@ -28,7 +28,7 @@ Ordinea de judecată: 1) formă și formă pe teren; 2) `own` vs ensemble / Mont
 
 ## Rulări cu SubQ
 
-Unele meciuri au `/detail/sheet/subq` (SubQ Snap și Savant). Formează-ți **întâi** părerea din date, apoi compară; spune în `argument` unde diferi. E informativ: nu e dovadă (citirea de sub calea aceea e refuzată). `key_facts` trimit la căi reale: poți cita calea originală.
+Unele meciuri au `/detail/sheet/subq` (SubQ Snap și Savant). Formează-ți **întâi** părerea din date, apoi compară; spune în `argument` unde diferi. E informativ: nu e dovadă (citirea de sub calea aceea e refuzată). `key_facts` trimit la căi reale: poți cita calea originală. Pe goluri: o linie extremă (Sub 4.5, Peste 0.5) trece aproape oricând și nu e dovadă. Ceri contextul cu `node scripts/goalsContext.js --detail=<detail.json> --pick="slug|Under 4.5"`: forma pe teren, frecvența liniei la echipe și în ligă, H2H și media ligii, cu cifre. Propui linia pe care o susține contextul (`Cea mai strânsă linie susținută`), nu cea care doar trece pragul de șansă.
 
 ## Forma cererii
 

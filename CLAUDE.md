@@ -212,6 +212,13 @@ care joacă cu rezervele (`rotation[]` în JSON, `level: heavy` sau ≥5 schimb�
 primește `EXTERNAL_ROTATION` cu `severity: exclude`. Pick-ul iese din sită, iar
 biletul cu el primește `do_not_play`. Piețele de goluri nu sunt atinse.
 
+**Contextul pe goluri** (`src/bot/goalsContext.js`, `scripts/goalsContext.js`). Un pick pe
+goluri se judecă pe forma pe teren, frecvența liniei (echipe și ligă), H2H și media ligii, nu doar pe
+pragul de șansă: pe 18–19 dec 2026 toate candidatele erau linii extreme (Sub 4.5, Peste 0.5).
+`goalsContext` dă `supports` / `mixed` / `contradicts` / `thin`, `tightestLines` cea mai strânsă
+linie susținută, `lineBias` semnalează liste aplecate spre Sub / linii extreme; `compose-slips`
+le pune pe leg ca motive și cautions. Informativ: nu schimbă pragul de 78% al serverului.
+
 **Tabelele prezentate** (`src/lib/matchInfo.js`): orice tabel cu meciuri începe cu
 `Ora (RO) | Liga | Meci`, cronologic, liga cu țara în față (`leagueLabel`). Niciodată
 slug-uri. `reviewPanel --markdown` le ia din `--detail`.

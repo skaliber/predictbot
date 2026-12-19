@@ -22,7 +22,7 @@ Citește `excluded[]`: fiecare candidat scos are motiv. Prezinți și motivele.
 
 ## Rulări cu SubQ
 
-Rulare cu SubQ: opinia SubQ nu intră în lista scurtă.
+Rulare cu SubQ: opinia SubQ nu intră în lista scurtă. Dacă lista e aplecată spre linii extreme sau Sub (`node scripts/goalsContext.js --detail=… --shortlist=… --markdown`, `bias.biased`), o spui, cu contextul fiecărui pick pe goluri.
 
 ## Trimite
 

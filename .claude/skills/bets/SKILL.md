@@ -1052,6 +1052,33 @@ node scripts/marketSelector.js --report="$TMP/report.json" --date=<data> \
   CLAUDE.md, „Selector multi-piață"). Ca leg sigur trec prin panel. Ca
   valoare intră în `unvalidated: true` și ies la „Umbră”, nu la „Valoare”.
 
+## Contextul pe goluri: istoric, formă actuală și ligă (cerința din 19 dec 2026)
+
+Pe 18–19 dec aproape toate pick-urile pe goluri erau **Sub 4.5** (sau Peste 0.5): linii extreme, cote
+~1.1, alese fiindcă trec pragul de șansă, nu fiindcă meciul le cere. Pe cele 63 de candidate pe goluri
+din rularea 22, 100% erau linii extreme, iar pe 42 din 63 de meciuri Sub 4.5 era *singura* linie de Sub
+pe care contextul o susținea (pe 4 meciuri Sub 3.5, pe 17 niciuna). Petrolul – Voluntari Sub 4.5 a
+pierdut 4–1 chiar cu tot contextul în favoare: la o linie extremă, coada de 5+ goluri rămâne
+(≈ 10%), iar câștigul e de ~12%. Un pick pe goluri nu se justifică prin „trece 78%".
+
+`src/bot/goalsContext.js` + `scripts/goalsContext.js` (fără LLM, doar cifre din fișă) judecă linia pe
+patru surse: **forma pe teren** (gazde acasă + oaspeți în deplasare → goluri așteptate, Poisson),
+**frecvența liniei** la gazde, la oaspeți și în ligă (ultimele 10), **H2H** (scoruri reale, minim 3
+întâlniri) și **media ligii**. O sursă susține la ≥ 75% și contrazice sub 60% (la Poisson: ≥ 70% / < 55%).
+Verdict: `supports`, `mixed`, `contradicts` (≥ 2 surse contra, sau una fără majoritate pro) sau `thin`
+(< 3 surse). `tightestLines` dă cea mai strânsă linie susținută de context, pe Sub și pe Peste.
+
+Reguli de folosire:
+- Consiliul și votanții cer contextul **înainte** să propună o linie extremă și propun linia pe care
+  o susține contextul, nu cea mai sigură pe hârtie. O linie extremă primește mereu mențiunea „trece
+  aproape oricând".
+- Context `contradicts` sau `mixed` = se apără cu o cifră din dosar sau se schimbă linia.
+- `lineBias`: o listă cu ≥ 50% Sub sau ≥ 50% linii extreme se spune în prezentare (`biased`).
+- `compose-slips` pune pe leg `context goluri: …` (pro) și, în `cautions`, `context goluri
+  contradicts`, `linie extremă …` cu linia strânsă susținută.
+- Contextul nu promovează nimic: nu intră în probabilitatea panelului și nu schimbă pragul de 78%,
+  doar spune ce arată istoricul, forma și liga. Pragul de șansă și cota rămân ale serverului.
+
 ## Pasul 3c-ter — consiliul de agenți: pick-urile pornesc din date, cotele la final
 
 Cerința utilizatorului (12 dec 2026): „ai date, ele trebuie să decidă; cotele

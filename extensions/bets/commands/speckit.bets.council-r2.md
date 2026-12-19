@@ -26,7 +26,7 @@ Răspunde fiecărui argument contrar din runda 1 cu o cifră din dosar; altfel s
 
 ## Rulări cu SubQ
 
-Unde SubQ diferă de tine cu ≥15pp, răspunde cu o cifră din dosar sau schimbă pick-ul.
+Unde SubQ diferă de tine cu ≥15pp, răspunde cu o cifră din dosar sau schimbă pick-ul. Un pick pe goluri cu context `contradicts` sau `mixed` se apără cu o cifră din dosar sau se schimbă pe linia susținută de context.
 
 ## Forma cererii
 
