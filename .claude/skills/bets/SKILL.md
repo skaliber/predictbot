@@ -1052,6 +1052,29 @@ node scripts/marketSelector.js --report="$TMP/report.json" --date=<data> \
   CLAUDE.md, „Selector multi-piață"). Ca leg sigur trec prin panel. Ca
   valoare intră în `unvalidated: true` și ies la „Umbră”, nu la „Valoare”.
 
+## Contextul obligatoriu pe meci: lot, formă, program, miză (cerința din 19 dec 2026)
+
+Pe 19 dec Barcelona – Real Sociedad n-a intrat în nicio listă: consiliul nu a avut 3/3 pe nicio linie,
+iar matricea a respins „1" (57% din modele, 88% la piață) și Peste 2.5 (57%, deși Barcelona marca
+3.6 / meci acasă și meciurile ei au în medie 4.7 goluri) pe motiv de „surse în dezacord". Minimul
+surselor + pragul de 78% + 3/3 scot sistematic echipele mari. Contra-măsura nu e un prag mai jos, ci
+întrebări la care se răspunde **pe fiecare meci**, din date:
+
+1. **Cât valorează lotul** față de adversar (valoarea XI-ului din FotMob, raport, vârstă medie).
+2. **Ce formație joacă** și cu ce formă pe teren (ultimele 10, goluri / meci).
+3. **Ce meci a avut înainte**: adversar, competiție, zile de pauză, meciuri în 14 zile.
+4. **Ce meci urmează**: adversar, competiție, peste câte zile.
+5. **Ce miză are în competiția asta**: poziția în clasament și zona (titlu, europa, mijloc, retrogradare).
+6. **Ce miză are la următorul eveniment**: cupă / competiție europeană în ≤ 4 zile = rotație probabilă.
+
+`src/bot/matchContext.js` + `scripts/matchContext.js` le răspund fără LLM; programul vine din `push-detail`
+(`next_match`, `next_stake` în `/detail/teams/…`). Ce lipsește se scrie „necunoscut" (nu „odihnit", nu „fără miză").
+`dominance` numește echipa dominantă când ≥ 2 din 3 semnale (lot ≥ 2×, ≥ 8 poziții în clasament, ≥ 1 gol / meci
+diferență) o susțin. O echipă dominantă **nu iese** din listă, din vot sau din builder doar fiindcă sursele
+nu se aliniază ori pragul e la limită: ieșirea cere un motiv din context (rotație pe meciul următor, absențe
+la titulari, miză zero, formă care a căzut), cu cifră. Dezacordul dintre surse se explică (de ce modelul dă 57%
+când forma dă 90%?), nu se tratează ca motiv de panică. Consiliul și votanții scriu răspunsurile în `argument`.
+
 ## Contextul pe goluri: istoric, formă actuală și ligă (cerința din 19 dec 2026)
 
 Pe 18–19 dec aproape toate pick-urile pe goluri erau **Sub 4.5** (sau Peste 0.5): linii extreme, cote

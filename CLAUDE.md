@@ -219,6 +219,13 @@ pragul de șansă: pe 18–19 dec 2026 toate candidatele erau linii extreme (Sub
 linie susținută, `lineBias` semnalează liste aplecate spre Sub / linii extreme; `compose-slips`
 le pune pe leg ca motive și cautions. Informativ: nu schimbă pragul de 78% al serverului.
 
+**Contextul obligatoriu pe meci** (`src/bot/matchContext.js`, `scripts/matchContext.js`, cerința din 19 dec
+2026). Șase întrebări pe fiecare meci, din date: valoarea lotului față de adversar, formația și forma, meciul
+dinainte, meciul următor, miza în competiție, miza la următorul eveniment (rotație). `push-detail` aduce
+`next_match` / `next_stake` în `payload.teams`; FotMob dă lotul și formația; clasamentul vine din fișa granular.
+`dominance` numește echipa dominantă (≥ 2 din 3 semnale): ea nu iese din listă doar pe dezacord între surse, ci
+pe un motiv din context. Necunoscutul se spune, nu se presupune. Declanșator: Barcelona – Sociedad, 19 dec.
+
 **Tabelele prezentate** (`src/lib/matchInfo.js`): orice tabel cu meciuri începe cu
 `Ora (RO) | Liga | Meci`, cronologic, liga cu țara în față (`leagueLabel`). Niciodată
 slug-uri. `reviewPanel --markdown` le ia din `--detail`.

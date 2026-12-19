@@ -30,7 +30,7 @@ import path from 'node:path';
 import { createBetsClient, BetsError } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
 import { teamsOf } from '../src/bot/teamData.js';
-import { getTeam, getTeamStats, getTeamTrends } from '../src/dataFetcher.js';
+import { getTeam, getTeamStats, getTeamTrends, listMatches } from '../src/dataFetcher.js';
 import { flatten } from '../src/lib/evidence.js';
 import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
@@ -168,6 +168,16 @@ const commands = {
       : { agent_id: 'engine', status: 'failed', schema_version: P.SCHEMA_VERSION, reason: 'meciul nu e în raportul motorului' }));
   },
   async 'push-detail'() {
+    // Programul următoarelor 10 zile, o singură dată: de aici vine „ce meci urmează" (src/bot/matchContext.js).
+    let fx;
+    const fixturesOnce = async (ms) => {
+      if (fx !== undefined) return fx;
+      const ko = [...ms.values()].map((m) => Date.parse(m.kickoff_at)).filter(Number.isFinite);
+      if (!ko.length) return (fx = null);
+      const iso = (t) => new Date(t).toISOString().slice(0, 10);
+      try { fx = await listMatches({ from: iso(Math.min(...ko)), to: iso(Math.max(...ko) + 10 * 86400000), limit: 500 }); } catch (e) { console.error(`program indisponibil (${e.message}): „meciul următor" rămâne necunoscut`); fx = null; }
+      return fx;
+    };
     const d = json(req('detail')).matches ?? {};
     const matches = new Map((await api.status(runId())).matches.map((m) => [m.slug, m]));
     const cache = new Map();
@@ -177,7 +187,7 @@ const commands = {
     const slugs = args.subq ? pushable(subq, (await api.status(runId())).matches) : await missing('detail');
     await each(slugs, async (s) => {
       if (!matches.has(s)) throw new Error('meciul nu e în rulare');
-      const teams = d[s] && !d[s].error ? await teamsOf(matches.get(s), { getTeam, getTeamTrends, getTeamStats }, cache) : undefined;
+      const teams = d[s] && !d[s].error ? await teamsOf(matches.get(s), { getTeam, getTeamTrends, getTeamStats }, cache, await fixturesOnce(matches)) : undefined;
       const body = P.detailStep(d[s], 'detail', teams);
       if (subq[s] && body.payload) body.payload.sheet.subq = dossierBlock(subq[s]);
       return api.step(runId(), s, 'detail', body);
