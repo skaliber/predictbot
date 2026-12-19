@@ -1052,6 +1052,56 @@ node scripts/marketSelector.js --report="$TMP/report.json" --date=<data> \
   CLAUDE.md, „Selector multi-piață"). Ca leg sigur trec prin panel. Ca
   valoare intră în `unvalidated: true` și ies la „Umbră”, nu la „Valoare”.
 
+## Contextul obligatoriu pe meci: lot, formă, program, miză (cerința din 19 dec 2026)
+
+Pe 19 dec Barcelona – Real Sociedad n-a intrat în nicio listă: consiliul nu a avut 3/3 pe nicio linie,
+iar matricea a respins „1" (57% din modele, 88% la piață) și Peste 2.5 (57%, deși Barcelona marca
+3.6 / meci acasă și meciurile ei au în medie 4.7 goluri) pe motiv de „surse în dezacord". Minimul
+surselor + pragul de 78% + 3/3 scot sistematic echipele mari. Contra-măsura nu e un prag mai jos, ci
+întrebări la care se răspunde **pe fiecare meci**, din date:
+
+1. **Cât valorează lotul** față de adversar (valoarea XI-ului din FotMob, raport, vârstă medie).
+2. **Ce formație joacă** și cu ce formă pe teren (ultimele 10, goluri / meci).
+3. **Ce meci a avut înainte**: adversar, competiție, zile de pauză, meciuri în 14 zile.
+4. **Ce meci urmează**: adversar, competiție, peste câte zile.
+5. **Ce miză are în competiția asta**: poziția în clasament și zona (titlu, europa, mijloc, retrogradare).
+6. **Ce miză are la următorul eveniment**: cupă / competiție europeană în ≤ 4 zile = rotație probabilă.
+
+`src/bot/matchContext.js` + `scripts/matchContext.js` le răspund fără LLM; programul vine din `push-detail`
+(`next_match`, `next_stake` în `/detail/teams/…`). Ce lipsește se scrie „necunoscut" (nu „odihnit", nu „fără miză").
+`dominance` numește echipa dominantă când ≥ 2 din 3 semnale (lot ≥ 2×, ≥ 8 poziții în clasament, ≥ 1 gol / meci
+diferență) o susțin. O echipă dominantă **nu iese** din listă, din vot sau din builder doar fiindcă sursele
+nu se aliniază ori pragul e la limită: ieșirea cere un motiv din context (rotație pe meciul următor, absențe
+la titulari, miză zero, formă care a căzut), cu cifră. Dezacordul dintre surse se explică (de ce modelul dă 57%
+când forma dă 90%?), nu se tratează ca motiv de panică. Consiliul și votanții scriu răspunsurile în `argument`.
+
+## Contextul pe goluri: istoric, formă actuală și ligă (cerința din 19 dec 2026)
+
+Pe 18–19 dec aproape toate pick-urile pe goluri erau **Sub 4.5** (sau Peste 0.5): linii extreme, cote
+~1.1, alese fiindcă trec pragul de șansă, nu fiindcă meciul le cere. Pe cele 63 de candidate pe goluri
+din rularea 22, 100% erau linii extreme, iar pe 42 din 63 de meciuri Sub 4.5 era *singura* linie de Sub
+pe care contextul o susținea (pe 4 meciuri Sub 3.5, pe 17 niciuna). Petrolul – Voluntari Sub 4.5 a
+pierdut 4–1 chiar cu tot contextul în favoare: la o linie extremă, coada de 5+ goluri rămâne
+(≈ 10%), iar câștigul e de ~12%. Un pick pe goluri nu se justifică prin „trece 78%".
+
+`src/bot/goalsContext.js` + `scripts/goalsContext.js` (fără LLM, doar cifre din fișă) judecă linia pe
+patru surse: **forma pe teren** (gazde acasă + oaspeți în deplasare → goluri așteptate, Poisson),
+**frecvența liniei** la gazde, la oaspeți și în ligă (ultimele 10), **H2H** (scoruri reale, minim 3
+întâlniri) și **media ligii**. O sursă susține la ≥ 75% și contrazice sub 60% (la Poisson: ≥ 70% / < 55%).
+Verdict: `supports`, `mixed`, `contradicts` (≥ 2 surse contra, sau una fără majoritate pro) sau `thin`
+(< 3 surse). `tightestLines` dă cea mai strânsă linie susținută de context, pe Sub și pe Peste.
+
+Reguli de folosire:
+- Consiliul și votanții cer contextul **înainte** să propună o linie extremă și propun linia pe care
+  o susține contextul, nu cea mai sigură pe hârtie. O linie extremă primește mereu mențiunea „trece
+  aproape oricând".
+- Context `contradicts` sau `mixed` = se apără cu o cifră din dosar sau se schimbă linia.
+- `lineBias`: o listă cu ≥ 50% Sub sau ≥ 50% linii extreme se spune în prezentare (`biased`).
+- `compose-slips` pune pe leg `context goluri: …` (pro) și, în `cautions`, `context goluri
+  contradicts`, `linie extremă …` cu linia strânsă susținută.
+- Contextul nu promovează nimic: nu intră în probabilitatea panelului și nu schimbă pragul de 78%,
+  doar spune ce arată istoricul, forma și liga. Pragul de șansă și cota rămân ale serverului.
+
 ## Pasul 3c-ter — consiliul de agenți: pick-urile pornesc din date, cotele la final
 
 Cerința utilizatorului (12 dec 2026): „ai date, ele trebuie să decidă; cotele
@@ -1485,6 +1535,16 @@ reverificările și anunță-l la fiecare**, ca să nu trebuiască să-și amint
    - PlayerElo din nou, cu `--fresh` (vezi 2c), ca să primești predicția cu
      echipele reale, nu pe cea provizorie din cache; `heavy` (≥ 5 schimbări)
      pe o echipă cu 1X2 înseamnă că legul nu mai e valabil (regula de rotație);
+   - **riscul de echipă pe ORICE piață**, nu doar 1X2 (cerința din 19 dec 2026, după
+     Petrolul – Voluntari Sub 4.5, 4–1, unde Voluntari schimbase 5 jucători):
+     `node scripts/lineupRisk.js --selection="…" --baseline=<alert> --observed=<check>`
+     (`lineupRisk` din `src/bot/lineupCheck.js`). Compară ultimul XI și formația lui
+     cu echipa oficială: o echipă care a jucat defensiv și vine cu rotație masivă nu
+     se mai joacă la fel, deci mediile de goluri din analiză nu mai descriu echipa de
+     azi. Rotația ≥5 la oricare echipă = risc `high` și pe Sub/Peste/BTTS; pe rezultat
+     rămâne `invalid` doar pe echipa aleasă. Emailul spune pe primul rând „RISC
+     RIDICAT", cu cifrele (cine, câte schimbări, formația de atunci și de acum), nu
+     „avertisment" fără motiv;
    - pe piețele de goluri: `goalsShapeSignal(side, formațieGazdă, formațieOaspete)`;
    - cota: media pieței (PredictCamp `market_odds`, scores24 `odds_1x2`) față de
      dimineață. ≥ 5pp spre adversar e semnal de alarmă; doar o casă mai generoasă,
@@ -1507,9 +1567,15 @@ reverificările și anunță-l la fiecare**, ca să nu trebuiască să-și amint
      s-a jucat 2–1, la Arad. Nu-l treci „void”: rămâne „nerezolvat”, iar
      diferența merge la „Observații pentru platformă”. Pe 9 dec am anunțat
      greșit Betis–Como cornere ca pierdut, din textul FotMob.
-3. **Cash out doar cu motiv concret**: rotație `heavy`, jucător-cheie scos din
+3. **Cash out doar cu motiv concret, și verificat**: rotație `heavy`, jucător-cheie scos din
    echipă, cotă mutată ≥ 5pp. Altfel, păstrează: cash out-ul include și el marja
-   casei.
+   casei. `lineupRisk` pune `cashout.suggest` doar la risc `high` cu semnal contrar
+   piesei (stil mutat spre opusul ei sau rotație pe ambele echipe), mereu cu
+   `verified: false`. Înainte să-l recomanzi, verifici: șansa recalculată cu XI-ul
+   oficial și oferta casei față de valoarea corectă (`cashoutVerdict`: miză × cotă
+   pusă × șansa de acum). Oferta sub valoarea corectă = păstrezi. Fără oferta casei
+   sau fără șansă recalculată spui riscul, nu cashout. Nu sugera cashout din ce nu
+   ai verificat.
 4. **Anunță fiecare verificare pe email, nu în chat** (cerința utilizatorului,
    10 dec 2026). Trimite cu Gmail (`send_message`) la adresa utilizatorului,
    cu subiect `[PredictBot] Reverificare HH:MM RO — <verdict scurt>` și un tabel

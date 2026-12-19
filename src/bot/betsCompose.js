@@ -8,6 +8,7 @@ import { sideOfSelection } from './marketSelector.js';
 import { rotationOf } from './externalCheck.js';
 import { marketStatus, marketOf, loadAllowlist } from './marketValidation.js';
 import { pickReasons } from './pickReasons.js';
+import { goalsContext, tightestLines } from './goalsContext.js';
 import { subqCautions } from './subq.js';
 
 export const isGoals = (s) => /^(Home |Away )?(Over|Under) |^BTTS /.test(String(s));
@@ -56,6 +57,19 @@ export function composeShortlist({ rounds, candidates, rows, externals, steps, a
 const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
 /** Biletele din decizia serverului: valoare (1 leg), apoi buildere cu ținta de cotă. */
+/** Cautions din contextul pe goluri: ce contrazice linia, și când linia e extremă, cea mai strânsă linie susținută. */
+function goalsCautions(gc, detail) {
+  if (!gc) return [];
+  const out = [];
+  if (gc.verdict === 'contradicts' || gc.verdict === 'mixed') out.push(`context goluri ${gc.verdict}: ${gc.against.slice(0, 3).join('; ')}`);
+  if (gc.verdict === 'thin') out.push('context goluri: sub 3 surse (formă pe teren, frecvența liniei, H2H, ligă), neverificat');
+  if (gc.extreme) {
+    const t = tightestLines(detail)[gc.over ? 'over' : 'under'];
+    out.push(`linie extremă (${gc.over ? 'Peste' : 'Sub'} ${gc.line}): trece aproape oricând, cota e mică; cea mai strânsă linie susținută de context: ${t ? `${t.selection} (min ${t.min_pct}% pe ${t.sources} surse)` : 'niciuna'}`);
+  }
+  return out;
+}
+
 export function composeSlips({ report, details, externals, subq = {} }) {
   const short = new Map(report.shortlist.map((r) => [`${r.slug}|${r.selection}`, r]));
   const legs = [];
@@ -69,8 +83,9 @@ export function composeSlips({ report, details, externals, subq = {} }) {
     // Cota e informativă: fără cotă reală, una estimată 1/prob din șansa finală, marcată pe leg.
     const o = withOdds(s.odds_estimated ? { prob: d.final_prob } : { ...s, prob: d.final_prob });
     const why = pickReasons({ selection: d.selection, detail, pick: s, panel, external: ext });
-    const { reasons } = why;
-    const cautions = [...why.cautions, ...subqCautions(subq[d.slug], d.selection, d.final_prob)];
+    const gc = isGoals(d.selection) ? goalsContext(d.selection, detail) : null;
+    const reasons = [...why.reasons, ...(gc?.verdict === 'supports' ? [`context goluri: ${gc.sources.length} surse susțin ${d.selection} (${gc.sources.map((x) => `${x.name} ${x.pct}%`).join(', ')})`] : [])];
+    const cautions = [...why.cautions, ...subqCautions(subq[d.slug], d.selection, d.final_prob), ...goalsCautions(gc, detail)];
     legs.push({ slug: d.slug, selection: d.selection, odds: o.odds, odds_estimated: o.odds_estimated, prob: d.final_prob, verdict: d.verdict,
       unvalidated: s.unvalidated, majority: d.ballots.filter((b) => b.prob >= 0.8).length >= 2,
       reasons: reasons.length ? reasons : [`decizia panelului: ${d.verdict}, ${Math.round(d.final_prob * 100)}%`], cautions: o.odds_estimated ? [...cautions, `cotă estimată ${o.odds} (1/șansă), informativă`] : cautions });

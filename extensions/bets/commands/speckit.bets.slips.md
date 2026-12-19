@@ -20,7 +20,7 @@ Zero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-
 
 ## Analiza
 
-Verifică pe fiecare leg că motivele sunt cifre din date și că `cautions` spune ce e împotrivă, inclusiv expunerea dublă.
+Verifică pe fiecare leg că motivele sunt cifre din date și că `cautions` spune ce e împotrivă, inclusiv expunerea dublă. Pe un leg de goluri verifică `context goluri` (pro) și cautions `linie extremă` / `context goluri contradicts`: dacă linia e extremă, spui care e linia strânsă susținută de context.
 
 ## Rulări cu SubQ
 

@@ -191,7 +191,11 @@ Toate biletele primesc aceeași măsură: `slipValue` (cotă × șansă − 1), 
 pragul de cotă `minOdds` se aplică la fel și 1X2-urilor, și golurilor. După ce
 utilizatorul pune biletul, agentul programează reverificări la start − 55 min:
 `rotationCheck` (ultimul XI vs echipa oficială, ≥5 schimbări = fără 1X2) și
-`goalsShapeSignal` pe Sub/Peste. Anunță la fiecare verificare. Forebet e scos
+`goalsShapeSignal` pe Sub/Peste. De la 19 dec 2026 riscul de echipă se judecă pe
+**orice piață** (`lineupRisk`, `scripts/lineupRisk.js`): rotația ≥5 la oricare
+echipă e risc `high` și pe goluri (ultimul XI defensiv + rotație masivă = nu se
+mai joacă la fel), iar cashout-ul se sugerează doar cu semnal contrar piesei și
+verificat (`cashoutVerdict`). Anunță la fiecare verificare. Forebet e scos
 din flux: din sandbox dă doar challenge Cloudflare.
 
 **A doua opinie (scores24.live).** Agentul navighează cu browserul (Cloudflare
@@ -207,6 +211,20 @@ Singura excepție de la „doar prudență" e **rotația**: un pick 1X2 pe o ech
 care joacă cu rezervele (`rotation[]` în JSON, `level: heavy` sau ≥5 schimbări)
 primește `EXTERNAL_ROTATION` cu `severity: exclude`. Pick-ul iese din sită, iar
 biletul cu el primește `do_not_play`. Piețele de goluri nu sunt atinse.
+
+**Contextul pe goluri** (`src/bot/goalsContext.js`, `scripts/goalsContext.js`). Un pick pe
+goluri se judecă pe forma pe teren, frecvența liniei (echipe și ligă), H2H și media ligii, nu doar pe
+pragul de șansă: pe 18–19 dec 2026 toate candidatele erau linii extreme (Sub 4.5, Peste 0.5).
+`goalsContext` dă `supports` / `mixed` / `contradicts` / `thin`, `tightestLines` cea mai strânsă
+linie susținută, `lineBias` semnalează liste aplecate spre Sub / linii extreme; `compose-slips`
+le pune pe leg ca motive și cautions. Informativ: nu schimbă pragul de 78% al serverului.
+
+**Contextul obligatoriu pe meci** (`src/bot/matchContext.js`, `scripts/matchContext.js`, cerința din 19 dec
+2026). Șase întrebări pe fiecare meci, din date: valoarea lotului față de adversar, formația și forma, meciul
+dinainte, meciul următor, miza în competiție, miza la următorul eveniment (rotație). `push-detail` aduce
+`next_match` / `next_stake` în `payload.teams`; FotMob dă lotul și formația; clasamentul vine din fișa granular.
+`dominance` numește echipa dominantă (≥ 2 din 3 semnale): ea nu iese din listă doar pe dezacord între surse, ci
+pe un motiv din context. Necunoscutul se spune, nu se presupune. Declanșator: Barcelona – Sociedad, 19 dec.
 
 **Tabelele prezentate** (`src/lib/matchInfo.js`): orice tabel cu meciuri începe cu
 `Ora (RO) | Liga | Meci`, cronologic, liga cu țara în față (`leagueLabel`). Niciodată
