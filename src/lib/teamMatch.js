@@ -14,6 +14,7 @@ const NOISE = new Set([
   'fc', 'cf', 'afc', 'sc', 'ac', 'as', 'ssc', 'fk', 'sk', 'if', 'bk', 'cd', 'ud', 'sd', 'rc', 'rcd',
   'club', 'de', 'la', 'le', 'el', 'the', 'sport', 'sporting', 'clube', 'calcio', 'futbol', 'football',
   'e', 'y', 'and', 'city', 'town', 'united', 'utd', 'cfc', 'csm', 'cs', 'acs', 'sv', 'vfb', 'vfl', 'tsg',
+  '91', // Fleury 91 = Fleury Mérogis (departamentul în numele clubului)
   '1909', '1907', '1910', '1913', '1899', '04', '05', '09', '96', '1846', '1860', '1904', '1906',
 ]);
 
@@ -29,7 +30,7 @@ export function normalizeName(name) {
 
 /** Tokenii semnificativi ai unui nume. */
 export function tokens(name) {
-  return normalizeName(name).split(' ').filter((t) => t && !NOISE.has(t));
+  return normalizeName(name).split(' ').map((t) => (t === 'saint' ? 'st' : t === 'sainte' ? 'ste' : t)).filter((t) => t && !NOISE.has(t));
 }
 
 /**

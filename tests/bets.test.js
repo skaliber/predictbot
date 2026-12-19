@@ -39,6 +39,11 @@ test('nu se completează ce lipsește', () => {
   assert.throws(() => P.fotmobStep({ fotmob: { ...fm, home: { name: 'A' } } }, { at: AT }), /starters/);
   // FotMob fără lineup întoarce formation: "" — serverul o cere null
   assert.equal(P.lineupOf({ home: { formation: '' }, away: { formation: '' } }).home.formation, null);
+  const l = P.lineupOf({ home: { formation: '4-3-3', starters: ['A'], starters_market_value: 697546915, average_age: 26.2 }, away: { starters_market_value: null } });
+  assert.equal(l.home.squad_value_eur, 697546915);
+  assert.equal(l.home.average_age, 26.2);
+  assert.equal(l.away.squad_value_eur, null);
+  assert.ok(!JSON.stringify(l).includes('market'));
   assert.throws(() => P.newsStep({ news_summary: 'x', absences: [{ team: 'home', player: 'z', status: 'out' }] }), /source_url/);
   assert.throws(() => P.oddsStep({ candidate: { market_odds: [1.5, 4, 6] }, at: AT }), /cote/);
   const u = P.scores24Step({ found: false, reason: 'x', tried: ['https://scores24.live/a'] }, { at: AT });
