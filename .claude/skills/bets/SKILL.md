@@ -1485,6 +1485,16 @@ reverificările și anunță-l la fiecare**, ca să nu trebuiască să-și amint
    - PlayerElo din nou, cu `--fresh` (vezi 2c), ca să primești predicția cu
      echipele reale, nu pe cea provizorie din cache; `heavy` (≥ 5 schimbări)
      pe o echipă cu 1X2 înseamnă că legul nu mai e valabil (regula de rotație);
+   - **riscul de echipă pe ORICE piață**, nu doar 1X2 (cerința din 19 dec 2026, după
+     Petrolul – Voluntari Sub 4.5, 4–1, unde Voluntari schimbase 5 jucători):
+     `node scripts/lineupRisk.js --selection="…" --baseline=<alert> --observed=<check>`
+     (`lineupRisk` din `src/bot/lineupCheck.js`). Compară ultimul XI și formația lui
+     cu echipa oficială: o echipă care a jucat defensiv și vine cu rotație masivă nu
+     se mai joacă la fel, deci mediile de goluri din analiză nu mai descriu echipa de
+     azi. Rotația ≥5 la oricare echipă = risc `high` și pe Sub/Peste/BTTS; pe rezultat
+     rămâne `invalid` doar pe echipa aleasă. Emailul spune pe primul rând „RISC
+     RIDICAT", cu cifrele (cine, câte schimbări, formația de atunci și de acum), nu
+     „avertisment" fără motiv;
    - pe piețele de goluri: `goalsShapeSignal(side, formațieGazdă, formațieOaspete)`;
    - cota: media pieței (PredictCamp `market_odds`, scores24 `odds_1x2`) față de
      dimineață. ≥ 5pp spre adversar e semnal de alarmă; doar o casă mai generoasă,
@@ -1507,9 +1517,15 @@ reverificările și anunță-l la fiecare**, ca să nu trebuiască să-și amint
      s-a jucat 2–1, la Arad. Nu-l treci „void”: rămâne „nerezolvat”, iar
      diferența merge la „Observații pentru platformă”. Pe 9 dec am anunțat
      greșit Betis–Como cornere ca pierdut, din textul FotMob.
-3. **Cash out doar cu motiv concret**: rotație `heavy`, jucător-cheie scos din
+3. **Cash out doar cu motiv concret, și verificat**: rotație `heavy`, jucător-cheie scos din
    echipă, cotă mutată ≥ 5pp. Altfel, păstrează: cash out-ul include și el marja
-   casei.
+   casei. `lineupRisk` pune `cashout.suggest` doar la risc `high` cu semnal contrar
+   piesei (stil mutat spre opusul ei sau rotație pe ambele echipe), mereu cu
+   `verified: false`. Înainte să-l recomanzi, verifici: șansa recalculată cu XI-ul
+   oficial și oferta casei față de valoarea corectă (`cashoutVerdict`: miză × cotă
+   pusă × șansa de acum). Oferta sub valoarea corectă = păstrezi. Fără oferta casei
+   sau fără șansă recalculată spui riscul, nu cashout. Nu sugera cashout din ce nu
+   ai verificat.
 4. **Anunță fiecare verificare pe email, nu în chat** (cerința utilizatorului,
    10 dec 2026). Trimite cu Gmail (`send_message`) la adresa utilizatorului,
    cu subiect `[PredictBot] Reverificare HH:MM RO — <verdict scurt>` și un tabel

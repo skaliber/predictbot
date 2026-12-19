@@ -23,7 +23,7 @@ $ARGUMENTS
 
 ## Analiza
 
-Compari XI-ul oficial cu baseline-ul, cota și statusul; verdictul se sprijină pe `shifts`, cu sursele deschise.
+Compari XI-ul oficial cu baseline-ul, cota și statusul; verdictul se sprijină pe `shifts`, cu sursele deschise. Riscul de echipă se judecă pe orice piață, nu doar 1X2: rulezi `node scripts/lineupRisk.js --selection="…" --baseline=<alert.json> --observed=<check.json>`. Rotație ≥5 la oricare echipă = risc ridicat și pe goluri; spui primul rând „RISC RIDICAT”, cu cine, câte schimbări și formația de atunci și de acum. Cashout doar dacă `cashout.suggest` și verificat cu `cashoutVerdict` (oferta casei ≥ valoarea corectă); altfel spui riscul, fără cashout.
 
 ## Forma cererii
 

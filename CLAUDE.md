@@ -191,7 +191,11 @@ Toate biletele primesc aceeași măsură: `slipValue` (cotă × șansă − 1), 
 pragul de cotă `minOdds` se aplică la fel și 1X2-urilor, și golurilor. După ce
 utilizatorul pune biletul, agentul programează reverificări la start − 55 min:
 `rotationCheck` (ultimul XI vs echipa oficială, ≥5 schimbări = fără 1X2) și
-`goalsShapeSignal` pe Sub/Peste. Anunță la fiecare verificare. Forebet e scos
+`goalsShapeSignal` pe Sub/Peste. De la 19 dec 2026 riscul de echipă se judecă pe
+**orice piață** (`lineupRisk`, `scripts/lineupRisk.js`): rotația ≥5 la oricare
+echipă e risc `high` și pe goluri (ultimul XI defensiv + rotație masivă = nu se
+mai joacă la fel), iar cashout-ul se sugerează doar cu semnal contrar piesei și
+verificat (`cashoutVerdict`). Anunță la fiecare verificare. Forebet e scos
 din flux: din sandbox dă doar challenge Cloudflare.
 
 **A doua opinie (scores24.live).** Agentul navighează cu browserul (Cloudflare

@@ -130,7 +130,7 @@ ANALYSIS = {
  "slips": "Verifică pe fiecare leg că motivele sunt cifre din date și că `cautions` spune ce e împotrivă, inclusiv expunerea dublă.",
  "present": "Pe fiecare piață aleasă: cifrele pro și contra, voturile pe versiuni și rundele, din `history --slug=<meci>`.",
  "alerts": "Baseline = exact ce s-a citit la analiză (XI, cote, status).",
- "recheck": "Compari XI-ul oficial cu baseline-ul, cota și statusul; verdictul se sprijină pe `shifts`, cu sursele deschise.",
+ "recheck": "Compari XI-ul oficial cu baseline-ul, cota și statusul; verdictul se sprijină pe `shifts`, cu sursele deschise. Riscul de echipă se judecă pe orice piață, nu doar 1X2: rulezi `node scripts/lineupRisk.js --selection=\"…\" --baseline=<alert.json> --observed=<check.json>`. Rotație ≥5 la oricare echipă = risc ridicat și pe goluri; spui primul rând „RISC RIDICAT”, cu cine, câte schimbări și formația de atunci și de acum. Cashout doar dacă `cashout.suggest` și verificat cu `cashoutVerdict` (oferta casei ≥ valoarea corectă); altfel spui riscul, fără cashout.",
  "settle": "Numai statistica oficială; diferența față de alte surse se raportează.",
 }
 
