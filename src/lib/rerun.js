@@ -40,8 +40,12 @@ export async function executeRerun({ api, args, activeState, fsx, sha, flowVersi
   const date = args.date;
   if (!DATE.test(date ?? '')) throw new Error('lipsește --date=YYYY-MM-DD');
   if (typeof args.reason !== 'string' || !args.reason.trim()) throw new Error('lipsește --reason="…" (rerularea se face doar la cererea utilizatorului)');
+  if (args.run === true || (args.run !== undefined && !/^\d+$/.test(String(args.run)))) throw new Error('--run=N cere un număr');
   const oldId = args.run ?? activeState?.run_id;
   if (oldId === undefined || oldId === null) throw new Error('nicio rulare activă: dă --run=N (rularea veche a zilei; nu există endpoint de listare)');
+  if (activeState?.run_id !== undefined && String(activeState.run_id) !== String(oldId) && !args['replace-active']) {
+    throw new Error(`rularea activă e ${activeState.run_id}, nu ${oldId}: rerularea ar înlocui starea ei activă (și steagurile SubQ); adaugă --replace-active dacă asta vrei`);
+  }
   const old = await api.status(oldId);
   if (!windowDays(old.window_from, old.window_to).has(date)) throw new Error(`rularea ${oldId} (${old.window_from} → ${old.window_to}) nu acoperă ${date}`);
   const slugs = typeof args.slugs === 'string' ? args.slugs.split(',').filter(Boolean) : null;
@@ -68,21 +72,25 @@ export async function executeRerun({ api, args, activeState, fsx, sha, flowVersi
   for (let gen = 2; gen <= MAX_GEN + 1; gen += 1) {
     if (gen > MAX_GEN) throw new Error(`peste ${MAX_GEN} generații pe fereastra asta: deschide o rulare cu o fereastră nouă`);
     const r = await open(gen).catch((e) => {
-      if (/overlap|active|conflict/i.test(`${e.code ?? ''} ${e.message}`) || e.status === 409) throw new Error(`serverul refuză a doua rulare pe fereastră (${e.message}); rerulează cu --abandon-first`);
+      if (/\b(overlap|active|conflict)\b/i.test(`${e.code ?? ''} ${e.message}`) || e.status === 409) throw new Error(`serverul refuză a doua rulare pe fereastră (${e.message}); rerulează cu --abandon-first`);
       throw e;
     });
     if (String(r.run_id) === String(oldId) || FINISHED.has(r.status)) continue;
+    // O cheie care întoarce o rulare deja pornită (alta decât cea veche) nu se adoptă: ar arhiva fișierele unui flux în mers.
+    // Singura excepție: o rulare încă fără pași (`collecting`), ca la reluarea după un abandon eșuat.
+    if (r.status !== undefined && r.status !== 'collecting') throw new Error(`cheia generației ${gen} întoarce rularea ${r.run_id} în starea „${r.status}": nu o adopt; verifică-o cu \`bets.js status\``);
     created = r;
     break;
   }
 
-  // 4. starea activă nouă, cu flagurile SubQ ale celei vechi
+  // 4. abandon pe cea veche (dacă nu e deja terminată) ÎNAINTE de starea activă: dacă eșuează, la reluare
+  // starea activă arată tot rularea veche, iar cheia generației întoarce rularea nouă, încă goală.
+  if (!FINISHED.has(old.status) && !args['abandon-first']) await api.abandon(oldId, `rerun ${date}: ${args.reason}`);
+
+  // 5. starea activă nouă, cu flagurile SubQ ale celei vechi
   const carried = activeState && String(activeState.run_id) === String(oldId) ? activeState : {};
   fsx.writeActive({ run_id: created.run_id, window: `${from}|${to}`, opened_at: now(),
     ...(carried.with_subq ? { with_subq: true } : {}), ...(carried.subq_all ? { subq_all: true } : {}), rerun_of: oldId });
-
-  // 5. abandon pe cea veche (dacă nu e deja terminată)
-  if (!FINISHED.has(old.status) && !args['abandon-first']) await api.abandon(oldId, `rerun ${date}: ${args.reason}`);
 
   // 6. ce s-a arhivat iese din loc, ca rularea nouă să-l refacă
   for (const rel of summary.archive) fsx.remove(rel);

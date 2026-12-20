@@ -76,22 +76,36 @@ export function footystatsReasons(selection, fs, baseProb = null) {
   if (!fs || fs.available === false) return { reasons, cautions };
   const x = fs.prematch?.xg;
   const probs = fsProbs(selection, fs);
+  const flags = footystatsFlags(selection, baseProb, fs);
+  // O cifră e motiv „pro" doar dacă nu e sub ce spun celelalte surse; sub ele merge la avertismente (flag-urile).
+  const supports = (v) => (baseProb !== null && baseProb !== undefined ? v >= baseProb - 0.05 : v >= 0.5);
   if (x?.verified) {
     const line = `xG pre-meci ${x.home} – ${x.away} (FootyStats, ${x.at?.slice(0, 10) ?? 'snapshot'})`;
-    if (probs.footystats_xg !== undefined) reasons.push(`footystats: ${line}: din xG, „${selection}" are ${r1(probs.footystats_xg * 100)}%`);
-    else reasons.push(`footystats: ${line}`);
+    if (probs.footystats_xg === undefined) reasons.push(`footystats: ${line}`);
+    else if (supports(probs.footystats_xg)) reasons.push(`footystats: ${line}: din xG, „${selection}" are ${r1(probs.footystats_xg * 100)}%`);
   }
-  const p = fs.prematch?.ppg;
+  // Forma și PPG: pro doar pe partea pe care o susțin (selecția de rezultat pe gazdă / oaspete).
+  const sel = String(selection).trim();
+  const homeSide = /^(1|1X)$/.test(sel), awaySide = /^(2|X2)$/.test(sel);
   const w = (side) => (fs.form?.[side] ?? []).find((r) => r.window === 5) ?? (fs.form?.[side] ?? [])[0];
   const fh = w('home'), fa = w('away');
-  if (fh && fa && Number.isFinite(fh.venue?.ppg) && Number.isFinite(fa.venue?.ppg)) reasons.push(`footystats: formă ultimele ${fh.window}: PPG ${fh.venue.ppg} acasă (gazda) vs ${fa.venue.ppg} în deplasare (oaspetele)`);
+  if ((homeSide || awaySide) && fh && fa && Number.isFinite(fh.venue?.ppg) && Number.isFinite(fa.venue?.ppg)
+    && (homeSide ? fh.venue.ppg > fa.venue.ppg : fa.venue.ppg > fh.venue.ppg)) {
+    reasons.push(`footystats: formă ultimele ${fh.window}: PPG ${fh.venue.ppg} acasă (gazda) vs ${fa.venue.ppg} în deplasare (oaspetele)`);
+  }
+  const p = fs.prematch?.ppg;
+  if ((homeSide || awaySide) && fs.prematch?.ppg_verified && p && Number.isFinite(p.home) && Number.isFinite(p.away)
+    && (homeSide ? p.home > p.away : p.away > p.home)) {
+    reasons.push(`footystats: PPG pre-meci ${p.home} (gazdă) – ${p.away} (oaspete)`);
+  }
+  if (probs.footystats_potentials !== undefined && supports(probs.footystats_potentials)) reasons.push(`footystats: potențial „${selection}" ${r1(probs.footystats_potentials * 100)}%`);
+  // Lotul estimat nu e echipa oficială: mereu avertisment, nu argument.
+  const flagged = new Set(flags.filter((f) => f.code === 'FOOTYSTATS_LINEUP_ESTIMATE').map((f) => f.meta?.side));
   for (const s of ['home', 'away']) {
     const l = fs.estimated_lineup?.[s];
-    if (l?.starters?.length) reasons.push(`footystats: lot estimat ${s === 'home' ? 'gazdă' : 'oaspete'} (ultimul meci, ${l.from_match?.date?.slice(0, 10) ?? '?'}): ${l.starters.length} titulari${l.rest_days != null ? `, pauză ${l.rest_days} zile` : ''}`);
+    if (l?.starters?.length && !flagged.has(s)) cautions.push(`footystats: lot estimat ${s === 'home' ? 'gazdă' : 'oaspete'} (XI-ul din ${l.from_match?.date?.slice(0, 10) ?? 'ultimul meci'}${l.rest_days != null ? `, pauză ${l.rest_days} zile` : ''}) — nu e echipa oficială.`);
   }
-  if (p && Number.isFinite(p.home) && Number.isFinite(p.away)) reasons.push(`footystats: PPG pre-meci ${p.home} (gazdă) – ${p.away} (oaspete)`);
-  if (probs.footystats_potentials !== undefined) reasons.push(`footystats: potențial „${selection}" ${r1(probs.footystats_potentials * 100)}%`);
-  for (const f of footystatsFlags(selection, baseProb, fs)) cautions.push(`footystats: ${f.message}`);
+  for (const f of flags) cautions.push(`footystats: ${f.message}`);
   return { reasons, cautions };
 }
 

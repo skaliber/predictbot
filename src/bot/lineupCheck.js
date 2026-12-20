@@ -131,7 +131,9 @@ export function lineupRisk({ selection, pickedSide = null, baseline, observed } 
   // Baza estimată (XI-ul din meciul precedent, FootyStats): bună ca bază de comparație, dar rotația excludă
   // doar față de o echipă OFICIALĂ observată; altfel cel mult `watch` (constituția V: se verifică echipa de start).
   const estimated = Boolean(baseline?.estimated || baseline?.basis === 'footystats_previous_match');
-  const officialObserved = observed?.lineup_type === undefined || observed.lineup_type === 'confirmed';
+  // Pentru o bază estimată, „oficial" înseamnă explicit `confirmed`: tipul lipsă nu contează ca oficial.
+  const officialObserved = observed?.lineup_type === 'confirmed';
+  const capped = estimated && !officialObserved;
   const basis = estimated ? 'estimated' : 'observed';
   const teams = {};
   for (const side of ['home', 'away']) {
@@ -170,9 +172,9 @@ export function lineupRisk({ selection, pickedSide = null, baseline, observed } 
     }
   } else {
     for (const s of heavy) {
-      level = 'high';
+      level = capped ? 'watch' : 'high';
       const t = teams[s];
-      reasons.push(`${s === 'home' ? 'gazdele' : 'oaspeții'}: ${t.rotation.changes} schimbări față de ultimul XI (${t.formation_from ?? '?'} → ${t.formation_to ?? '?'}): cifrele din analiză descriu alt XI`);
+      reasons.push(`${s === 'home' ? 'gazdele' : 'oaspeții'}: ${t.rotation.changes} schimbări față de ${capped ? 'lotul ESTIMAT (echipa observată nu e oficială: se verifică la start − 55 min)' : 'ultimul XI'} (${t.formation_from ?? '?'} → ${t.formation_to ?? '?'}): cifrele din analiză descriu alt XI`);
     }
     for (const s of against) {
       const t = teams[s];
@@ -188,7 +190,7 @@ export function lineupRisk({ selection, pickedSide = null, baseline, observed } 
     }
   }
   const evidenceAgainst = against.length > 0 || heavy.length === 2;
-  const suggest = level === 'high' && !invalid && evidenceAgainst;
+  const suggest = level === 'high' && !invalid && evidenceAgainst && !capped;
   const cashout = {
     suggest,
     verified: false,

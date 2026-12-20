@@ -293,7 +293,7 @@ if (args.markdown) {
       '| Ora (RO) | Liga | Meci | xG pre-meci | PPG G / O | Formă 5 (PPG venue G / O) | Lot estimat (ultimul meci) |', '|---|---|---|---|---|---|---|');
     for (const [slug, d] of fsRows) {
       const f = d.footystats;
-      if (f.available === false) { L.push(`| ${when(d)} | ${nameOf(slug, d)} | ${mdCell(`indisponibil: ${f.reason}`)} | | | | |`); continue; }
+      if (f.available === false) { L.push(`| ${when(d)} | ${nameOf(slug, d)} | ${mdCell(`indisponibil: ${f.reason}`)} | | | |`); continue; }
       const x = f.prematch?.xg;
       const p = f.prematch?.ppg;
       const w5 = (s) => (f.form?.[s] ?? []).find((r) => r.window === 5);

@@ -110,10 +110,15 @@ test('6. cote: ofertele reale intră în collectOdds, oddsStep (cu `at` pe ofert
 
 test('7. motive / avertismente pentru bilete și sită (pickReasons, sieveReason)', () => {
   const r = pickReasons({ selection: 'Over 2.5', detail: D, pick: { prob: 0.9, council_support: 3 } });
-  assert.ok(r.reasons.some((x) => /^footystats: xG pre-meci 2\.16 – 1\.5/.test(x)));
-  assert.ok(r.reasons.some((x) => /^footystats: lot estimat gazdă/.test(x)));
+  // Over 2.5 la 90% față de 70.8% din xG: cifra FootyStats e avertisment, nu argument pro.
+  assert.ok(!r.reasons.some((x) => /din xG/.test(x)));
+  assert.ok(r.cautions.some((x) => /^footystats: xG pre-meci dă „Over 2.5" 70\.8%/.test(x)));
   assert.ok(r.cautions.some((x) => /^footystats: .*lot estimat/.test(x)), 'lotul din altă competiție e avertisment');
-  assert.match(sieveReason({ selection: 'Over 2.5', detail: D, pick: { prob: 0.9, council_support: 3 } }), /footystats:/);
+  assert.ok(!r.reasons.some((x) => /lot estimat/.test(x)));
+  // Un pick aliniat cu xG (prob apropiată) are xG ca motiv pro.
+  const ok = pickReasons({ selection: 'Over 2.5', detail: D, pick: { prob: 0.72, council_support: 3 } });
+  assert.ok(ok.reasons.some((x) => /^footystats: xG pre-meci 2\.16 – 1\.5/.test(x)));
+  assert.match(sieveReason({ selection: 'Over 2.5', detail: D, pick: { prob: 0.72, council_support: 3 } }), /footystats:/);
 });
 
 test('8. lotul estimat: alerta (schema), lineupRisk (doar bază), matchContext', () => {

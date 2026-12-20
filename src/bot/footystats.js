@@ -87,6 +87,9 @@ export function prematchBlock(data) {
     ...(xg || ppg || potentials ? {} : { reason: 'fără xG, PPG sau potențiale dinaintea startului' }),
     xg, ppg, potentials: potentials && Object.keys(potentials).length ? potentials : null,
     snapshot_at: snap?.fetched_at ?? null,
+    // PPG și potențialele fără snapshot nu au oră: se arată, dar nu intră în probabilități (pot fi recalculate după meci).
+    potentials_verified: Boolean(snap && potentials),
+    ppg_verified: Boolean(snap && ppg),
     referee: data.referee?.name ? { fs_referee_id: data.referee.fs_referee_id ?? null, name: data.referee.name } : null,
     schedule: data.schedule ? { game_week: data.schedule.game_week ?? null, season_label: data.schedule.season_label ?? null } : null,
   };
@@ -163,7 +166,7 @@ export function oddsOffers(odds, { kickoff = odds?.kickoff_utc, now = null, maxA
     if (!sel) continue;
     if (BEST_BOOKS.includes(r.bookmaker)) add(`footystats:${r.bookmaker}`, sel, r.price, r.fetched_at);
     const cur = byBook.get(sel);
-    if (!cur || r.price > cur.price) byBook.set(sel, { book: r.bookmaker, price: r.price, at: r.fetched_at });
+    if (!cur || num(r.price) > cur.price) byBook.set(sel, { book: r.bookmaker, price: num(r.price), at: r.fetched_at });
   }
   for (const [sel, b] of byBook) if (!BEST_BOOKS.includes(b.book)) add(`footystats:${b.book}`, sel, b.price, b.at);
   return withReference ? { offers: out, reference } : out;
@@ -187,6 +190,7 @@ export function estimatedLineup(prev, teamId, { kickoff, leagueId = null } = {})
   const reds = (prev.events ?? []).filter((e) => e.kind === 'card' && e.side === side && /red/i.test(e.detail ?? '') && e.player_name).map((e) => e.player_name);
   const prevMs = ts(prev.kickoff_utc);
   const koMs = ts(kickoff);
+  if (prevMs !== null && koMs !== null && prevMs >= koMs) return null;
   const rest = prevMs !== null && koMs !== null ? r2((koMs - prevMs) / 86400000) : null;
   const caveats = [];
   const sameLeague = leagueId === null || prev.league?.public_id === leagueId;
@@ -242,6 +246,7 @@ export function xgProbFor(fs, selection) {
 
 /** Procentul FootyStats (potențial) pentru o selecție, ca fracție, sau `null`. */
 export function potentialProbFor(fs, selection) {
+  if (!fs?.prematch?.potentials_verified) return null;
   const v = fs?.prematch?.potentials?.[selection];
   return Number.isFinite(v) ? v / 100 : null;
 }

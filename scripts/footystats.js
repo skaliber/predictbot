@@ -21,7 +21,7 @@ import { collectFootystats } from '../src/bot/footystatsCollect.js';
 import { adminScopeMissing } from '../src/bot/footystats.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--')).map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
-const usage = 'Folosire: node scripts/footystats.js (--slugs=a,b | --report=<betslips.json>) --out=<fișier.json> [--fresh] [--max-calls=250] [--dry-run]\n';
+const usage = 'Folosire: node scripts/footystats.js (--slugs=a,b | --report=<betslips.json>) --out=<fișier.json> [--fresh] [--max-calls=250] [--dry-run]\n(~6 cereri pe meci: la peste ~40 de meciuri ridică --max-calls; meciurile rămase iau motivul „max-calls", exit 1)\n';
 let slugs = typeof args.slugs === 'string' ? args.slugs.split(',').filter(Boolean) : null;
 if (!slugs && typeof args.report === 'string') {
   const r = JSON.parse(readFileSync(args.report, 'utf8'));

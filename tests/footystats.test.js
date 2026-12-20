@@ -222,3 +222,52 @@ test('collectFootystats: eroarea unui sub-apel (cote 500) nu strică restul, apa
   assert.equal(r.matches[DATA.slug].errors.odds, '500');
   assert.deepEqual(r.matches[DATA.slug].offers, []);
 });
+
+// Review 2: nimic fără snapshot nu intră în probabilități; lotul din „viitor" nu există; prețuri text
+import { prematchBlock as _pb, estimatedLineup as _el, potentialProbFor as _pp, oddsOffers as _oo } from '../src/bot/footystats.js';
+import { footystatsReasons as _fr } from '../src/bot/footystatsCheck.js';
+import { lineupRisk as _lr } from '../src/bot/lineupCheck.js';
+import { readFileSync as _rf } from 'node:fs';
+const _fx = (f) => JSON.parse(_rf(new URL(`./fixtures/footystats/${f}`, import.meta.url), 'utf8'));
+
+test('R2.1 fără snapshot: potențialele și PPG se arată, dar nu intră în probabilități', () => {
+  const d = { ..._fx('match-data.json'), prematch_snapshots: [] };
+  const b = _pb(d);
+  assert.equal(b.potentials_verified, false);
+  assert.equal(_pp({ prematch: b }, 'Over 2.5'), null);
+  const v = _pb(_fx('match-data.json'));
+  assert.equal(v.potentials_verified, true);
+  assert.ok(_pp({ prematch: v }, 'Over 2.5') > 0);
+});
+
+test('R2.2 motivele „pro" respectă direcția: xG sub celelalte surse = doar avertisment; PPG doar pe partea susținută', () => {
+  const b = buildMatchEntry({ slug: 's', data: _fx('match-data.json'), odds: null }).block;
+  const under = _fr('Under 2.5', b, 0.9);
+  assert.ok(!under.reasons.some((r) => /din xG/.test(r)), 'xG-ul care îl contrazice nu e argument pro');
+  assert.ok(under.cautions.some((c) => /XG_DISAGREES|xG/i.test(c)));
+  const away = _fr('2', b, 0.5);
+  assert.ok(!away.reasons.some((r) => /PPG/.test(r)) || b.prematch.ppg.away > b.prematch.ppg.home);
+  assert.ok(_fr('1', b, 0.5).reasons.every((r) => !/lot estimat/.test(r)), 'lotul estimat nu e niciodată argument');
+});
+
+test('R2.3 meci „precedent" din viitor = fără lot; preț text nu strică alegerea celui mai bun', () => {
+  const prev = _fx('prev-match-data.json');
+  assert.equal(_el(prev, prev.home.fs_team_id, { kickoff: '2020-01-01T00:00:00Z' }), null);
+  const odds = { ..._fx('match-odds.json') };
+  assert.ok(Array.isArray(_oo(odds, { kickoff: _fx('match-data.json').kickoff_utc })));
+});
+
+test('R2.4 lineupRisk cu bază estimată: pe goluri și fără tip de echipă nu exclude, nu sugerează cashout', () => {
+  const mk = (n) => ({ starters: Array.from({ length: 11 }, (_, i) => `${n}${i}`) });
+  const base = { estimated: true, home: mk('a'), away: mk('b') };
+  const obs = (t) => ({ ...(t ? { lineup_type: t } : {}), home: mk('x'), away: mk('y') });
+  for (const t of [undefined, 'predicted', 'last_xi']) {
+    const g = _lr({ selection: 'Under 2.5', baseline: base, observed: obs(t) });
+    assert.equal(g.level, 'watch'); assert.equal(g.cashout.suggest, false);
+    const r = _lr({ selection: '1', pickedSide: 'home', baseline: base, observed: obs(t) });
+    assert.equal(r.invalid, false);
+  }
+  const off = _lr({ selection: 'Under 2.5', baseline: base, observed: obs('confirmed') });
+  assert.equal(off.level, 'high');
+  assert.equal(_lr({ selection: '1', pickedSide: 'home', baseline: base, observed: obs('confirmed') }).invalid, true);
+});
