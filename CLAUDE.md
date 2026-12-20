@@ -318,6 +318,16 @@ fără medie. Lab e informație, nu sursă de pick: fără EV, miză sau ROI din
 | `/lab/backtests`, `/lab/backtests/{leagueId}/result` | backtest walk-forward pe ligă |
 | `/matches/{slug}/lab` | `models[]`: `model_id`, `probabilities {1,X,2}`, `double_chance`, `issued_at`, `frozen` |
 
+## FootyStats din contractul 173 (`src/bot/footystats*.js`, `scripts/footystats.js`, spec 004)
+
+13 rute noi în `src/dataFetcher.js` (`FOOTYSTATS_ROUTES`, verificate de `tests/footystatsContract.test.js` față de `specs/004-footystats-routes/contracts/public-api.openapi.yaml`). Botul folosește `/matches/{slug}/data` (xG pre-meci, PPG, potențiale, formă pe 3 ferestre, loturi), `/matches/{slug}/odds` (prețuri pe case) și lotul din ultimul meci al echipei. Fără cheie cu scope admin, răspunsul are `provider_fields: "admin_scope_only"` și nu are xG/cote/formă: blocul spune `available: false` cu motivul.
+
+- **Scurgeri:** xG doar din snapshot dinainte de start (`verified`); cote doar `recorded_before_kickoff: true`, `fetched_at < start`, >1; media caselor = referință; formă respinsă dacă `last_match_at` lipsește sau ≥ start.
+- **Lot estimativ** = starterii ultimului meci terminat (`estimated: true`, `caveats`). În alertă: `lineup_type: "last_xi"` (enumul schemei e închis) + `estimated`. Rotația exclude doar față de echipa oficială (`lineupRisk`: `watch` pe una neoficială).
+- **Integrare fără server nou:** blocul stă în `detail.sheet.footystats` (`footystatsSheet`, max. 12 KB, fără chei `market*`), deci îl primesc consiliul, validatorii (nu e sursă obligatorie), votanții și SubQ. Cotele reale merg doar în `odds.offers` (`at` pe ofertă). Consumatori: `marketMatrix`, `marketSelector` (surse `lower_only`), `pickReasons`/`sieveReason`, `matchPipeline` (etapă opțională), `matchContext`, `council.js`. `tests/footystatsCoverage.test.js` urmărește un bundle prin toți; consumator nou = test nou acolo.
+- **Prudență, ca scores24:** doar coboară / notează, niciodată `exclude`, nemăsurat pe istoric.
+- **Rerulare zi:** `node scripts/withSecrets.js node scripts/bets.js rerun --date=YYYY-MM-DD --reason="…" --dry-run`, apoi fără `--dry-run` (`src/lib/rerun.js`; doar la cererea utilizatorului). Ordinea: validare → arhivare prin copiere în `data/archive/` → `open` pe generație nouă → stare activă (păstrează `with_subq`) → abandon vechea → ștergerea originalelor. Cu bilete publicate cere `--force`.
+
 ## Consiliul de agenți (`src/bot/council.js`, Pasul 3c-ter)
 
 Pick-urile pornesc din **date**, iar cotele se atașează la final. În

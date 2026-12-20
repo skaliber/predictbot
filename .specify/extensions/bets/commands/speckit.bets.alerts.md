@@ -20,6 +20,8 @@ $ARGUMENTS
 
 Baseline = exact ce s-a citit la analiză (XI, cote, status).
 
+Fără XI FotMob, baseline-ul vine din lotul estimativ: `bets.js lineup --external=… --slug=… --footystats=data/external/footystats-<data>.json` (`lineup_type: last_xi`, `estimated: true`).
+
 ## Forma cererii
 
 ```jsonc

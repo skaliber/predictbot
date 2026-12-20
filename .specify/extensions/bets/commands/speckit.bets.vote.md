@@ -22,7 +22,9 @@ Votantul primește doar `node scripts/withSecrets.js node scripts/bets.js dossie
 
 ## Analiza
 
-Judeci fiecare cheie din grid din date, independent: probabilitate, apoi motivele pe ce alegi. Nu rotunji spre ce pare «sigur».
+Judeci fiecare cheie din grid din date, independent: probabilitate, apoi motivele pe ce alegi. Nu rotunji spre ce pare «sigur». Context obligatoriu pe meci, înainte de orice pick (6 întrebări, `node scripts/matchContext.js --detail=<detail.json> --external=data/external/scores24-<data>.json`): 1) cât valorează XI-ul față de adversar (`/fotmob/home|away/starters_market_value`); 2) ce formație joacă și cu ce formă pe teren; 3) ce meci a avut înainte (`/detail/teams/…/fatigue`); 4) ce meci urmează (`/detail/teams/…/next_match`); 5) ce miză are în competiție (`/detail/sheet/granular_sheet/table`); 6) ce miză are la următorul eveniment (`next_stake`: cupă europeană în ≤4 zile = rotație probabilă). Răspunsul fiecărei întrebări apare în `argument`; lipsa datelor se scrie „necunoscut”, nu se presupune. Echipă mare (lot ≥2×, clasament ≥8 poziții, goluri/meci ≥1 diferență) nu iese din listă din prudență sau fiindcă sursele nu se aliniază: ieșirea cere un motiv din context (rotație, absențe, miză la următorul), cu cifră.
+
+Dosarul poate avea `/detail/sheet/footystats/…`: xG pre-meci, formă pe teren, lot estimativ. Sunt date, nu cote; citează căile ca pe restul dovezilor.
 - **Dovezi, nu afirmații.** `dossier … --paths --slug=<meci>` (mereu pe un singur meci, altfel ieșirea se taie) listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact: căi diferite, minimum 2 cu valoare numerică; slug-ul, sursa, URL-ul și datele nu contează ca dovadă. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
 - Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
 

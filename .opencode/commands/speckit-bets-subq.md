@@ -17,6 +17,10 @@ $ARGUMENTS
 `node scripts/withSecrets.js node scripts/subq.js ask --detail=.bets/tmp/detail.json --external=data/external/scores24-<data>.json`
 Rulează-l **în fundal** (`run_in_background`): la ferestre mari trece de 10 minute. Fiecare meci se salvează pe loc, deci o rulare întreruptă se reia cu aceeași comandă. Trimite datele fără cote și fără pick-uri la SubQ Snap și Savant (specs/003-subq-advisory). Un model care nu răspunde rămâne `unavailable`, cu motivul: nu completezi nimic și spui utilizatorului. Jumătate din meciuri primesc opinia în dosar, restul sunt control. **Nu** deschizi și nu pui în prompturi fișierele din `data/subq/`. Se face **o singură dată, înainte de runda 1**.
 
+## Analiza
+
+SubQ primește și `/detail/sheet/footystats/…` (fără cote), ca restul fișei.
+
 ## Trimite
 
 ```bash

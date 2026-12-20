@@ -20,6 +20,8 @@ $ARGUMENTS
 
 Fiecare cotă are sursă și oră. Compară casele; o diferență ≥5pp se notează.
 
+Cotele FootyStats sunt prețuri reale pe case (bet365, Pinnacle, cea mai bună), fiecare cu ora citirii ei; media caselor e doar referință și nu se trimite. Ajung doar aici și în matrice.
+
 ## Rulări cu SubQ
 
 Rulare cu SubQ: SubQ nu primește cotele; ele rămân doar în matrice și în bilete.
@@ -27,7 +29,7 @@ Rulare cu SubQ: SubQ nu primește cotele; ele rămân doar în matrice și în b
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js push-odds --report=.bets/tmp/report.json --external=data/external/scores24-<data>.json --manual=data/external/odds-<data>.json --bet365=data/external/5dollar-<data>.json --playerelo=data/external/playerelo-<data>.json
+node scripts/withSecrets.js node scripts/bets.js push-odds --report=.bets/tmp/report.json --external=data/external/scores24-<data>.json --manual=data/external/odds-<data>.json --bet365=data/external/5dollar-<data>.json --playerelo=data/external/playerelo-<data>.json --footystats=data/external/footystats-<data>.json
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

@@ -21,11 +21,11 @@ $ARGUMENTS
 
 Biletele le compune comanda din decizia serverului (valoare, apoi buildere cu ținta 1.5–1.6, min. 3 leguri pe piețe diferite, motive din date). Nu adăuga legs și nu schimba cifre:
 `node scripts/withSecrets.js node scripts/bets.js compose-slips --detail=.bets/tmp/detail.json --external=data/external/scores24-<data>.json --out=.bets/tmp/slips.json`
-Zero bilete e un rezultat valid. După trimitere execuți **imediat** `/speckit-bets-present`, înainte să te oprești.
+Zero bilete e un rezultat valid. Utilizatorul vrea **toate opțiunile de bilete**, nu doar lista scurtă (care dă cu 5 meciuri la vot un singur builder). După trimitere rulezi `node scripts/withSecrets.js node scripts/bets.js slip-options --report=.bets/tmp/report.json --external=data/external/scores24-<data>.json --pipeline=data/pipeline/<data> --markdown` și prezinți cele 5 tabele: 1 biletele publicate (votate), 2 toate pariurile care au trecut de consiliu, 3 buildere în ținta 1.5–1.6, 4 aproape de țintă, 5 duble. Aceeași linie (ex. Peste 1.5) și același meci pot reapărea în bilete diferite; într-un bilet meciurile sunt diferite. Doar Tabelul 1 a trecut prin validatori și vot orb; restul sunt alternative marcate „fără vot orb”, nu se trimit serverului. După trimitere execuți **imediat** `/speckit-bets-present`, înainte să te oprești.
 
 ## Analiza
 
-Verifică pe fiecare leg că motivele sunt cifre din date și că `cautions` spune ce e împotrivă, inclusiv expunerea dublă.
+Verifică pe fiecare leg că motivele sunt cifre din date și că `cautions` spune ce e împotrivă, inclusiv expunerea dublă. Pe un leg de goluri verifică `context goluri` (pro) și cautions `linie extremă` / `context goluri contradicts`: dacă linia e extremă, spui care e linia strânsă susținută de context.
 
 ## Rulări cu SubQ
 

@@ -13,6 +13,7 @@ Tu ești orchestratorul. Ordinea o dă serverul, nu tu.
 3. După `slips` rulezi `/speckit-bets-present`. Te oprești doar când `next` e gol sau singurele sarcini au `waits_owner: true`. Alertele nescadente se programează.
 4. Renunțarea se face doar la cererea utilizatorului: `node scripts/withSecrets.js node scripts/bets.js abandon --reason="…"`.
 5. `--with-subq` (alias `--with-withsubq`): a doua opinie SubQ (specs/003-subq-advisory). Fără flag, nimic din SubQ nu rulează.
+6. `--rerun=<YYYY-MM-DD>`: rerularea unei zile, **doar la cererea utilizatorului** (spec 004). Întâi `node scripts/withSecrets.js node scripts/bets.js rerun --date=<data> --reason="…" --dry-run` și arăți ce se arhivează; apoi fără `--dry-run`. Rularea veche rămâne arhivată în `data/archive/<data>-run<N>/` și e abandonată (cu bilete publicate cere `--force`; dacă serverul refuză a doua rulare pe aceeași fereastră, `--abandon-first`). Sursele de browser (scores24, FotMob, presă, cote la casă) se păstrează; `--fresh` le refă și pe ele și ignoră cache-ul FootyStats. Apoi pornești de la `docs` cu cererea veche (`.bets/runs/<N>/spec.md`).
 
 Subagenții pornesc unul câte unul și niciunul cât rulează o suită de teste.
 
