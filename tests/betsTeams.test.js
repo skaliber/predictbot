@@ -56,3 +56,19 @@ test('schema: client vechi trece; teams cu forma greșită e refuzat', () => {
     assert.notDeepEqual(validate(schema('step-detail'), { granular_source: 'missing', sheet: {}, teams }), [], JSON.stringify(teams));
   }
 });
+
+test('„&" din nume: 404 pe slug-ul cu „and", a doua încercare fără „and" (Brighton)', async () => {
+  const asked = [];
+  const m = { home: 'Brighton & Hove Albion FC', away: 'Ipswich Town FC', kickoff_at: KO };
+  const t = await teamsOf(m, api({ getTeam: async (s) => { asked.push(s); if (s === 'brighton-and-hove-albion-fc') throw http(404); return {}; } }));
+  assert.deepEqual(asked, ['brighton-and-hove-albion-fc', 'brighton-hove-albion-fc', 'ipswich-town-fc']);
+  assert.equal(t.home.fatigue.rest_days, 4);
+  assert.notEqual(t.away, null);
+});
+
+test('„and" în slug: dacă nici varianta fără „and" nu există, rămâne null explicit', async () => {
+  const m = { home: 'Brighton & Hove Albion FC', away: 'Ipswich Town FC', kickoff_at: KO };
+  const t = await teamsOf(m, api({ getTeam: async (s) => { if (/brighton/.test(s)) throw http(404); return {}; } }));
+  assert.equal(t.home, null);
+  assert.notEqual(t.away, null);
+});
