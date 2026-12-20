@@ -29,6 +29,8 @@ Fiecare validator primește doar dosarul lui (`node scripts/withSecrets.js node 
 
 Câmp cu câmp: compari `ours` cu sursa deschisă de tine (scor, dată, absențe, cote, XI). Diferența care schimbă o probabilitate e `blocking`.
 
+FootyStats nu e sursă obligatorie (`sources_checked` rămâne cu cele 9); dacă `footystats.estimated_lineup` contrazice echipa oficială găsită, spui în `data_checks`.
+
 ## Rulări cu SubQ
 
 Fiecare `data_issues` din `subq.savant` al meciului se verifică în sursa primară și intră în `data_checks` doar dacă se confirmă. `slate_notes` de tip `identity` / `anomaly` la fel.

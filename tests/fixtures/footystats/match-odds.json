@@ -1,0 +1,448 @@
+{
+ "slug": "serie-a-fiorentina-vs-bologna-2026-12-20",
+ "fs_match_id": 8545186,
+ "league": {
+  "public_id": "SA",
+  "fs_season_id": 17084,
+  "name": "Italy Serie A"
+ },
+ "home": {
+  "slug": "acf-fiorentina",
+  "fs_team_id": 471,
+  "name": "Fiorentina"
+ },
+ "away": {
+  "slug": "bologna-fc-1909",
+  "fs_team_id": 467,
+  "name": "Bologna"
+ },
+ "kickoff_utc": "2026-12-20T11:30:00Z",
+ "status": "incomplete",
+ "score": {
+  "home": 0,
+  "away": 0,
+  "ht_home": 0,
+  "ht_away": 0
+ },
+ "average": [
+  {
+   "market": "btts",
+   "selection": "no",
+   "price": 2.1,
+   "fetched_at": "2026-12-19T18:05:00.170Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "btts",
+   "selection": "yes",
+   "price": 1.69,
+   "fetched_at": "2026-12-20T00:10:00.270Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "corners_total_95",
+   "selection": "over",
+   "price": 1.82,
+   "fetched_at": "2026-12-18T07:06:07.833Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "corners_total_95",
+   "selection": "under",
+   "price": 1.88,
+   "fetched_at": "2026-12-18T07:06:07.833Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "doublechance",
+   "selection": "12",
+   "price": 1.33,
+   "fetched_at": "2026-12-19T13:35:00.095Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "doublechance",
+   "selection": "1x",
+   "price": 1.33,
+   "fetched_at": "2026-12-19T10:35:00.158Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "doublechance",
+   "selection": "x2",
+   "price": 1.73,
+   "fetched_at": "2026-12-20T00:10:00.270Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_result",
+   "selection": "1",
+   "price": 2.15,
+   "fetched_at": "2026-12-20T04:10:00.030Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_result",
+   "selection": "2",
+   "price": 3.4,
+   "fetched_at": "2026-12-20T04:10:00.030Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_result",
+   "selection": "x",
+   "price": 3.35,
+   "fetched_at": "2026-12-20T04:10:00.030Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_total_05",
+   "selection": "over",
+   "price": 1,
+   "fetched_at": "2026-12-19T10:35:00.158Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_total_05",
+   "selection": "under",
+   "price": 11,
+   "fetched_at": "2026-12-19T18:05:00.170Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_total_15",
+   "selection": "over",
+   "price": 1.28,
+   "fetched_at": "2026-12-20T00:10:00.270Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_total_15",
+   "selection": "under",
+   "price": 3.53,
+   "fetched_at": "2026-12-20T00:10:00.270Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_total_25",
+   "selection": "over",
+   "price": 1.9,
+   "fetched_at": "2026-12-20T04:10:00.030Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_total_25",
+   "selection": "under",
+   "price": 1.9,
+   "fetched_at": "2026-12-20T04:10:00.030Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_total_35",
+   "selection": "over",
+   "price": 3.06,
+   "fetched_at": "2026-12-20T00:10:00.270Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_total_35",
+   "selection": "under",
+   "price": 1.36,
+   "fetched_at": "2026-12-20T00:10:00.270Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_total_45",
+   "selection": "over",
+   "price": 7,
+   "fetched_at": "2026-12-20T00:10:00.270Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  },
+  {
+   "market": "ft_total_45",
+   "selection": "under",
+   "price": 1.08,
+   "fetched_at": "2026-12-20T00:10:00.270Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null
+  }
+ ],
+ "history": [],
+ "bookmakers": [
+  {
+   "market": "Both Teams To Score",
+   "selection": "No",
+   "price": 2,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "bet365"
+  },
+  {
+   "market": "Both Teams To Score",
+   "selection": "Yes",
+   "price": 1.75,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "bet365"
+  },
+  {
+   "market": "FT Result",
+   "selection": "Away",
+   "price": 3.33,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "Pinnacle"
+  },
+  {
+   "market": "FT Result",
+   "selection": "Away",
+   "price": 3.25,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "bet365"
+  },
+  {
+   "market": "FT Result",
+   "selection": "Draw",
+   "price": 3.4,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "Pinnacle"
+  },
+  {
+   "market": "FT Result",
+   "selection": "Draw",
+   "price": 3.3,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "bet365"
+  },
+  {
+   "market": "FT Result",
+   "selection": "Home",
+   "price": 2.29,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "Pinnacle"
+  },
+  {
+   "market": "FT Result",
+   "selection": "Home",
+   "price": 2.25,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "bet365"
+  },
+  {
+   "market": "Goals Over/Under",
+   "selection": "Over 1.5",
+   "price": 1.31,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "Pinnacle"
+  },
+  {
+   "market": "Goals Over/Under",
+   "selection": "Over 2.5",
+   "price": 1.98,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "Pinnacle"
+  },
+  {
+   "market": "Goals Over/Under",
+   "selection": "Over 2.5",
+   "price": 1.9,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "bet365"
+  },
+  {
+   "market": "Goals Over/Under",
+   "selection": "Over 3.5",
+   "price": 3.33,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "Pinnacle"
+  },
+  {
+   "market": "Goals Over/Under",
+   "selection": "Under 1.5",
+   "price": 3.62,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "Pinnacle"
+  },
+  {
+   "market": "Goals Over/Under",
+   "selection": "Under 2.5",
+   "price": 1.91,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "Pinnacle"
+  },
+  {
+   "market": "Goals Over/Under",
+   "selection": "Under 2.5",
+   "price": 1.9,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "bet365"
+  },
+  {
+   "market": "Goals Over/Under",
+   "selection": "Under 3.5",
+   "price": 1.35,
+   "fetched_at": "2026-12-19T11:30:04.873Z",
+   "recorded_before_kickoff": true,
+   "odds_class": null,
+   "bookmaker": "Pinnacle"
+  }
+ ],
+ "implied": {
+  "btts": {
+   "overround": 0.0679,
+   "selections": {
+    "yes": {
+     "price": 1.69,
+     "implied": 0.5917,
+     "fair": 0.5541
+    },
+    "no": {
+     "price": 2.1,
+     "implied": 0.4762,
+     "fair": 0.4459
+    }
+   }
+  },
+  "corners_total_95": {
+   "overround": 0.0814,
+   "selections": {
+    "over": {
+     "price": 1.82,
+     "implied": 0.5495,
+     "fair": 0.5081
+    },
+    "under": {
+     "price": 1.88,
+     "implied": 0.5319,
+     "fair": 0.4919
+    }
+   }
+  },
+  "ft_result": {
+   "overround": 0.0577,
+   "selections": {
+    "1": {
+     "price": 2.15,
+     "implied": 0.4651,
+     "fair": 0.4397
+    },
+    "2": {
+     "price": 3.4,
+     "implied": 0.2941,
+     "fair": 0.2781
+    },
+    "x": {
+     "price": 3.35,
+     "implied": 0.2985,
+     "fair": 0.2822
+    }
+   }
+  },
+  "ft_total_15": {
+   "overround": 0.0645,
+   "selections": {
+    "over": {
+     "price": 1.28,
+     "implied": 0.7813,
+     "fair": 0.7339
+    },
+    "under": {
+     "price": 3.53,
+     "implied": 0.2833,
+     "fair": 0.2661
+    }
+   }
+  },
+  "ft_total_25": {
+   "overround": 0.0526,
+   "selections": {
+    "over": {
+     "price": 1.9,
+     "implied": 0.5263,
+     "fair": 0.5
+    },
+    "under": {
+     "price": 1.9,
+     "implied": 0.5263,
+     "fair": 0.5
+    }
+   }
+  },
+  "ft_total_35": {
+   "overround": 0.0621,
+   "selections": {
+    "over": {
+     "price": 3.06,
+     "implied": 0.3268,
+     "fair": 0.3077
+    },
+    "under": {
+     "price": 1.36,
+     "implied": 0.7353,
+     "fair": 0.6923
+    }
+   }
+  },
+  "ft_total_45": {
+   "overround": 0.0688,
+   "selections": {
+    "over": {
+     "price": 7,
+     "implied": 0.1429,
+     "fair": 0.1337
+    },
+    "under": {
+     "price": 1.08,
+     "implied": 0.9259,
+     "fair": 0.8663
+    }
+   }
+  }
+ }
+}

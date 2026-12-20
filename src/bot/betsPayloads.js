@@ -27,8 +27,21 @@ export function detailStep(d, agentId = 'detail', teams) {
   if (!d || d.error) return step(agentId, 'failed', { reason: d?.error ?? 'meciul lipsește din matchDetail' });
   const src = ['predictcamp', 'scores24'].includes(d.granular_source) ? d.granular_source : 'missing';
   // Fișa ajunge în dosarul consiliului și al votanților orbi: fără pick-ul nostru și verdictul pe el.
-  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, ...sheet } = d;
+  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, footystats_check: _fc, footystats: fs, ...sheet } = d;
+  // FootyStats (spec 004): blocul fără cote, curățat de proză de piață și cu plafon de mărime. Doar în `sheet`:
+  // `payload.teams` are `additionalProperties: false`.
+  if (fs !== undefined) sheet.footystats = footystatsSheet(fs);
   return step(agentId, 'ok', { payload: { granular_source: src, sheet, ...(teams ? { teams: scrubMarketText(teams) } : {}) } });
+}
+
+export const FOOTYSTATS_MAX_BYTES = 12 * 1024;
+/** Blocul `footystats` al fișei: `{ available: false, reason }` când nu există, altfel blocul curățat; peste plafon = eroare, nu tăiere tăcută. */
+export function footystatsSheet(fs) {
+  if (!fs || fs.available === false || fs.ok === false) return { available: false, reason: fs?.reason ?? 'FootyStats indisponibil pentru meci' };
+  const clean = scrubMarketText(fs);
+  const bytes = Buffer.byteLength(JSON.stringify(clean));
+  if (bytes > FOOTYSTATS_MAX_BYTES) throw new Error(`blocul footystats are ${bytes} B (plafon ${FOOTYSTATS_MAX_BYTES}): scurtează-l în src/bot/footystats.js, nu aici`);
+  return { available: true, ...clean };
 }
 
 // Serverul scoate din dosarul consiliului doar cheile de cote; proza („odds of 1.96”, „bookmakers
@@ -71,6 +84,17 @@ export function lineupOf(fm) {
     away: { formation: fm.away?.formation || null, starters: names(fm.away), squad_value_eur: num(fm.away?.starters_market_value), average_age: num(fm.away?.average_age) } };
 }
 
+/**
+ * Lotul estimativ FootyStats în forma `lineup` a alertei. `lineup_type` e `last_xi` (enumul schemei de alertă e închis):
+ * e XI-ul din ultimul meci; `estimated` / `basis` îl arată ca estimare, iar `lineupRisk` nu exclude pe el.
+ */
+export function lineupFromEstimate(block) {
+  const e = block?.estimated_lineup;
+  if (!e || (!e.home?.starters?.length && !e.away?.starters?.length)) return null;
+  const side = (x) => ({ formation: null, starters: x?.starters ?? [], estimated: true });
+  return { lineup_type: 'last_xi', basis: 'footystats_previous_match', estimated: true, home: side(e.home), away: side(e.away) };
+}
+
 export function fotmobStep(e, { at, agentId = 'fotmob' }) {
   const fm = need(e?.fotmob, 'blocul fotmob');
   if (!fm.ok) return unavailable(agentId, fm.reason, fm.tried ?? [fm.url], at);
@@ -104,12 +128,12 @@ export function newsStep(e, { agentId = 'news' } = {}) {
 }
 
 /** Cotele din toate sursele reale, fiecare cu ora citirii. */
-export function oddsStep({ candidate, external = null, manual = null, bet365 = null, playerElo = null, at, agentId = 'odds' }) {
+export function oddsStep({ candidate, external = null, manual = null, bet365 = null, playerElo = null, footystats = null, at, agentId = 'odds' }) {
   const home = URL_RE.test(external?.url ?? '') ? external.url : null;
-  const offers = collectOdds({ candidate, external, fiveDollar: bet365, manualOdds: manual?.odds ? manual : null,
+  const offers = collectOdds({ candidate, external, fiveDollar: bet365, manualOdds: manual?.odds ? manual : null, footystats,
     names: { home: candidate?.match?.home, away: candidate?.match?.away } })
     .filter((o) => !o.estimated)
-    .map((o) => ({ bookmaker: String(o.source), selection: o.selection, odds: o.odds, url: /scores24/.test(o.source) ? home : null, at }));
+    .map((o) => ({ bookmaker: String(o.source), selection: o.selection, odds: o.odds, url: /scores24/.test(o.source) ? home : null, at: o.at ?? at }));
   const has = (re) => offers.some((o) => re.test(o.selection));
   if (has(/^[1X2]$/) && has(/^(Over|Under) |^BTTS /)) return step(agentId, 'ok', { payload: { offers, bet365, playerelo: playerElo } });
   const attempts = attemptsOf(manual?.tried ?? external?.tried, at);

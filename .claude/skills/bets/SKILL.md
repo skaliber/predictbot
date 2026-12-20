@@ -393,6 +393,18 @@ face prin `LAB_LEAGUE_NAMES` (id → `league_name`). Acoperirea vine mereu din
   singur.
 - Fără limbaj de pariu în blocul Lab: sunt probabilități, nu recomandări.
 
+## Pasul 1d — FootyStats: xG, formă pre-meci, cote reale și lot estimativ (spec 004, 20 dec 2026)
+
+`node scripts/footystats.js --slugs=<meciurile> --out=data/external/footystats-<data>.json` (cheie admin; `--dry-run` verifică doar scope-ul).
+Citește `/matches/{slug}/data` și `/odds` și, pe fiecare echipă, ultimul meci terminat (`/teams/{slug}/stats` → `/matches/{slug}/data`), în max. `--max-calls` (250). Apoi `matchDetail.js --footystats=…`, `push-odds --footystats=…`, `marketSelector.js --footystats=…`, `matchPipeline.js` (etapa `footystats`, opțională).
+
+- **xG** doar din snapshot-ul de dinainte de start (`verified: true`); `xg.home/away` de după meci nu se folosesc niciodată. xG ≤ 0 = nenregistrat.
+- **Cotele** sunt doar prețuri reale pe case, cu `recorded_before_kickoff` și ora citirii; media caselor e referință, nu cotă de jucat.
+- **Lot estimativ** = XI-ul din ultimul meci terminat (`estimated: true`, `caveats[]`: altă competiție, roșu, pauză < 3.5 zile). Bază de comparație, nu echipa oficială: nu devine `confirmed`, nu exclude pe rotație (doar față de echipa oficială).
+- Efect: ca scores24, doar prudență. `footystats_xg` / `footystats_potentials` coboară probabilitatea și nu numără la „≥ 2 surse”; `FOOTYSTATS_*` sunt `note` / `downgrade`, niciodată `exclude`. Nemăsurat pe istoric: nu promovează nimic.
+- Pe server nu există pas nou: blocul e în `detail.sheet.footystats` (fără cote, max. 12 KB) și ajunge la consiliu, validatori, votanți și SubQ.
+- Rerularea unei zile (doar la cererea utilizatorului): `bets.js rerun --date=YYYY-MM-DD --reason="…" [--run=N] [--fresh] [--force] [--abandon-first] [--dry-run]`. Arhivează în `data/archive/<data>-run<N>/`, deschide o generație nouă (`#2`…`#9`), abandonează rularea veche.
+
 ## Pasul 2 — citește flag-urile, nu doar scorurile
 
 Fiecare candidat are `flags[]` cu `severity`:

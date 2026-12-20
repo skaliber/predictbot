@@ -11,22 +11,23 @@
  *   push-engine --report=r.json
  *   push-detail --detail=d.json [--subq]     --subq: retrimite meciurile care primesc opinia SubQ
  *   push-scores24|push-fotmob|push-news --external=scores24-<data>.json
- *   push-odds --report=r.json --external=s.json [--manual=odds.json] [--bet365=5dollar.json] [--playerelo=p.json]
+ *   push-odds --report=r.json --external=s.json [--manual=odds.json] [--bet365=5dollar.json] [--playerelo=p.json] [--footystats=footystats.json]
  *   push-markets --pipeline=data/pipeline/<data>
  *   (orice push-* primește --slug=S sau --resend, ca să retrimită un pas deja acceptat)
  *   push-shortlist --report=r.json --external=s.json --pipeline=data/pipeline/<data>
  *   compose-slips --detail=d.json --external=s.json --out=slips.json
  *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--markdown] [--out=f.json]   toate opțiunile de bilete, în 5 tabele
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
- *   lineup --external=s.json --slug=S | alert-email --alert=N --check=N --message-id=ID
+ *   lineup --external=s.json --slug=S [--footystats=f.json] | alert-email --alert=N --check=N --message-id=ID
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result|docs-review> --file=f.json
  *   docs --request="…" [--note="cerință"] [--reset-notes] [--show]   spec, plan și taskuri ale rulării (.bets/runs/<id>/)
  *        [--slug=S] [--round=1] [--slip=N] [--leg=N] [--alert=N] [--agent=SECRET]; --file=- citește stdin
+ *   rerun --date=YYYY-MM-DD [--run=N] --reason="…" [--slugs=a,b] [--fresh] [--force] [--abandon-first] [--replace-active] [--dry-run]   rerulează o zi (doar la cererea utilizatorului)
  *   decide | alerts-due | alert-claim --alert=N | close | abandon --reason="…"
  */
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createBetsClient, BetsError } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
@@ -38,6 +39,7 @@ import { slipOptions, optionsMarkdown } from '../src/bot/slipOptions.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
 import { dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
 import { activeState, readRecords, runDir, pushedFile } from '../src/lib/subqStore.js';
+import { executeRerun } from '../src/lib/rerun.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
 const args = Object.fromEntries(rest.filter((s) => s.startsWith('--')).map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
@@ -84,6 +86,19 @@ function saveDocs(current) {
 }
 
 const commands = {
+  // Rerularea unei zile (spec 004, R17): doar la cererea utilizatorului, ca `abandon`.
+  async rerun() {
+    const fsx = {
+      list: (d) => (existsSync(d) ? readdirSync(d) : []),
+      exists: (p) => existsSync(p),
+      copy: (from, to) => { mkdirSync(path.dirname(to), { recursive: true }); cpSync(from, to, { recursive: statSync(from).isDirectory() }); },
+      remove: (p) => rmSync(p, { recursive: true, force: true }),
+      read: (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null),
+      writeActive: (state) => writeFileSync(ACTIVE, JSON.stringify(state)),
+    };
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    out(await executeRerun({ api, args, activeState: activeState(ACTIVE), fsx, sha, flowVersion: P.SCHEMA_VERSION }));
+  },
   async docs() {
     const { current } = await api.docs(runId());
     if (!args.show) {
@@ -205,9 +220,10 @@ const commands = {
     const ext = json(req('external')).matches ?? {};
     const manual = args.manual ? json(args.manual) : {};
     const bet365 = args.bet365 ? json(args.bet365).matches ?? {} : {};
+    const fsx = args.footystats ? json(args.footystats).matches ?? {} : {};
     const pe = args.playerelo ? json(args.playerelo).matches ?? {} : {};
     const at = new Date().toISOString();
-    await each(await missing('odds'), (s) => api.step(runId(), s, 'odds', P.oddsStep({ candidate: by.get(s), external: ext[s], manual: manual[s], bet365: bet365[s] ?? null, playerElo: pe[s] ?? null, at })));
+    await each(await missing('odds'), (s) => api.step(runId(), s, 'odds', P.oddsStep({ candidate: by.get(s), external: ext[s], manual: manual[s], bet365: bet365[s] ?? null, playerElo: pe[s] ?? null, footystats: fsx[s]?.offers ?? null, at })));
   },
   async 'push-markets'() {
     const by = records();
@@ -245,7 +261,10 @@ const commands = {
   },
   async lineup() {
     const fm = (json(req('external')).matches ?? {})[req('slug')]?.fotmob;
-    out(fm?.ok && fm.home?.starters ? P.lineupOf(fm) : null);
+    if (fm?.ok && fm.home?.starters) return out(P.lineupOf(fm));
+    // Fără XI FotMob: lotul estimat din meciul precedent (FootyStats), marcat ca estimare.
+    const fs = args.footystats ? (json(args.footystats).matches ?? {})[req('slug')] : null;
+    return out(fs?.ok ? P.lineupFromEstimate(fs.block) : null);
   },
   'alert-email': async () => out(await api.alertEmail(req('alert'), req('check'), req('message-id'))),
   async post() {

@@ -14,9 +14,9 @@
  */
 import { marketMatrix } from './marketMatrix.js';
 
-export const STAGES = ['engine', 'detail', 'granular', 'scores24', 'fotmob', 'news', 'odds_1x2', 'odds_goals', 'bet365', 'playerelo'];
+export const STAGES = ['engine', 'detail', 'granular', 'scores24', 'fotmob', 'news', 'odds_1x2', 'odds_goals', 'bet365', 'playerelo', 'footystats'];
 /** Etapele care pot lipsi fără să blocheze: bugete mici, rulează doar pe lista scurtă. */
-export const OPTIONAL_STAGES = new Set(['bet365', 'playerelo']);
+export const OPTIONAL_STAGES = new Set(['bet365', 'playerelo', 'footystats']);
 /** Etapele de browser: după start nu mai au rost. */
 const BROWSER_STAGES = new Set(['scores24', 'fotmob', 'news', 'odds_goals']);
 
@@ -27,7 +27,7 @@ const GOAL_LINE = /^(Over|Under) \d|^BTTS /;
  * Starea fiecărei etape pentru un meci.
  * @param {object} a  { candidate, detail, external, fiveDollar, playerElo, manualOdds, offers, now }
  */
-export function stageStatus({ candidate = null, detail = null, external = null, fiveDollar = null, playerElo = null, manualOdds = null, offers = [], now = null } = {}) {
+export function stageStatus({ candidate = null, detail = null, external = null, fiveDollar = null, playerElo = null, manualOdds = null, footystats = null, offers = [], now = null } = {}) {
   const s = {};
   s.engine = candidate ? st('ok') : st('missing', 'meciul nu e în raportul motorului');
 
@@ -77,6 +77,11 @@ export function stageStatus({ candidate = null, detail = null, external = null, 
   else if (playerElo) s.playerelo = st('unavailable', playerElo.reason ?? 'negăsit');
   else s.playerelo = st('skipped', 'nu e pe lista scurtă (buget 500/lună)');
 
+  // FootyStats (spec 004): sursă opțională; lipsa ei se spune, nu blochează.
+  if (footystats?.ok) s.footystats = st('ok', footystats.errors && Object.keys(footystats.errors).length ? `parțial: ${Object.entries(footystats.errors).map(([k, v]) => `${k} ${v}`).join(', ')}` : null);
+  else if (footystats) s.footystats = st('unavailable', footystats.reason ?? 'FootyStats n-are date pre-meci');
+  else s.footystats = st('skipped', 'scripts/footystats.js nu a rulat pe meciul ăsta');
+
   // După start, browserul nu mai aduce nimic util: lipsa devine „unavailable".
   const ko = candidate?.match?.kickoff ? Date.parse(candidate.match.kickoff) : NaN;
   if (now && Number.isFinite(ko) && ko <= now) {
@@ -96,12 +101,13 @@ const absencesOf = (ext) => (ext?.absences ?? []).filter((a) => a.status !== 're
 
 /** Înregistrarea completă a unui meci: etape, context, matrice, rezumat. */
 export function buildMatchRecord(input) {
-  const { slug, candidate = null, detail = null, external = null, fiveDollar = null, playerElo = null, manualOdds = null, decision = null, now = null } = input;
+  const { slug, candidate = null, detail = null, external = null, fiveDollar = null, playerElo = null, manualOdds = null, footystats = null, decision = null, now = null } = input;
   const names = candidate?.match ?? detail?.match ?? {};
-  const ctx = { candidate, detail, external, fiveDollar, playerElo, manualOdds, names, engineExcluded: engineExclusion(candidate) };
+  // `footystats` (intrarea din fișier): ofertele reale intră în `collectOdds`; blocul pre-meci vine prin `detail.footystats`.
+  const ctx = { candidate, detail, external, fiveDollar, playerElo, manualOdds, footystats: footystats?.offers ?? null, names, engineExcluded: engineExclusion(candidate) };
   const rows = candidate || detail ? marketMatrix(ctx) : [];
   const offers = rows.flatMap((r) => r.odds_offers.map((o) => ({ ...o, selection: r.selection })));
-  const stages = stageStatus({ candidate, detail, external, fiveDollar, playerElo, manualOdds, offers, now });
+  const stages = stageStatus({ candidate, detail, external, fiveDollar, playerElo, manualOdds, footystats, offers, now });
   const count = (v) => rows.filter((r) => r.verdict === v).length;
   const blocking = Object.entries(stages).filter(([k, v]) => v.status === 'missing' && !OPTIONAL_STAGES.has(k)).map(([k, v]) => ({ stage: k, reason: v.reason }));
   return {

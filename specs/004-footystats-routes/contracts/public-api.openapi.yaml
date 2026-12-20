@@ -1,0 +1,503 @@
+# OpenAPI 3.0.3 FRAGMENT — spec 173, FR-046 / contract §14.
+# Merged by the implementation into backend/openapi/public-api.openapi.json (34 paths → 47). Each operationId equals
+# its MCP tool name (mcp-server/src/tools/fromOpenApi.ts), so no TOOL_NAME_OVERRIDES entry is added.
+#
+# Scope rule (owner decision 2026-12-17): every property marked `x-predictcamp-scope: admin` is a provider field
+# (a `col:` row of footystats/fields/*.tsv as FootyStats sent it, or derived from odds). A public-scoped key gets the
+# object WITHOUT those properties plus `provider_fields: "admin_scope_only"`; an admin-scoped key
+# (utils/adminRequest.isAdminScopedRequest, user_api_keys.scope = 'admin') gets every property and `provider_raw`.
+# Responses are cached whole (getCachedOrLoad, key public:fs:v1:<endpoint>:<id>) and filtered AFTER the cache read.
+# Aggregate objects (stats.*, additional_info.*, detailed.*) are described with patternProperties generated from
+# footystats/tools/known_families.json; the CI test checks every `col:` row against a property or a pattern.
+openapi: 3.0.3
+info:
+  title: PredictCamp public API — FootyStats additions (spec 173)
+  version: 1.x-173
+servers:
+  - url: https://predictcamp.ro/api/public/v1
+security:
+  - ApiKeyAuth: []
+paths:
+  /matches/{slug}/data:
+    get:
+      operationId: get_match_data
+      summary: Every stored FootyStats field of a match (identity, score, stats, xG, lineups, events, h2h).
+      description: Provider fields need an admin-scoped key. Public keys receive identity and result facts and PredictCamp-computed fields only.
+      parameters: [{ $ref: '#/components/parameters/Slug' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MatchData' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /matches/{slug}/odds:
+    get:
+      operationId: get_match_odds
+      summary: Every odds market and selection — average prices with fetched_at / recorded_before_kickoff, the snapshot history, prices per bookmaker.
+      description: Provider fields need an admin-scoped key. Odds and odds-derived probabilities are provider fields.
+      parameters: [{ $ref: '#/components/parameters/Slug' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MatchOdds' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /teams/{slug}/data:
+    get:
+      operationId: get_team_data
+      summary: Every season aggregate key, form windows 5/6/10, every competition the team plays, founded, stadium, logo.
+      description: Provider fields need an admin-scoped key.
+      parameters: [{ $ref: '#/components/parameters/Slug' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TeamData' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /leagues/{id}:
+    get:
+      operationId: get_league
+      summary: A served league by its public league id (leagues.external_id, e.g. 61 for Liga I; PL/PD/SA/BL1/FL1/CL for the public-code rows) with its FootyStats seasons.
+      description: Provider fields need an admin-scoped key.
+      parameters: [{ $ref: '#/components/parameters/PublicLeagueId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/League' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /leagues/{id}/seasons/{fsSeasonId}:
+    get:
+      operationId: get_league_season
+      summary: Season meta, league-level figures, tables (overall/home/away, phases, groups), top lists and referees of one FootyStats season of a served league.
+      description: Provider fields need an admin-scoped key.
+      parameters: [{ $ref: '#/components/parameters/PublicLeagueId' }, { $ref: '#/components/parameters/FsSeasonId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Season' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /fs/matches/{fsMatchId}:
+    get:
+      operationId: get_fs_match
+      summary: A FootyStats match by its FootyStats id (history before 2021, unlinked matches, bundled World Cups).
+      description: Provider fields need an admin-scoped key.
+      parameters: [{ $ref: '#/components/parameters/FsMatchId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MatchData' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /fs/teams/{fsTeamId}:
+    get:
+      operationId: get_fs_team
+      summary: A FootyStats team by its FootyStats id.
+      description: Provider fields need an admin-scoped key.
+      parameters: [{ $ref: '#/components/parameters/FsTeamId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TeamData' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /fs/seasons/{fsSeasonId}:
+    get:
+      operationId: get_fs_season
+      summary: The full FootyStats season — league identity incl. comp_master_id and image, meta and stats, rounds, tables, top lists and the paged match list.
+      description: Provider fields need an admin-scoped key.
+      parameters:
+        - { $ref: '#/components/parameters/FsSeasonId' }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FsSeason' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /fs/leagues:
+    get:
+      operationId: list_fs_leagues
+      summary: The 50 FootyStats leagues (plus the bundled World Cups) with their fs_league columns and seasons.
+      description: Provider fields need an admin-scoped key. Admin keys also receive provider_raw.stats_lists (latest fs_stats_list answers).
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FsLeagueList' } } } }
+  /fs/countries:
+    get:
+      operationId: list_fs_countries
+      summary: The FootyStats country list.
+      description: Provider fields need an admin-scoped key.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FsCountryList' } } } }
+  /fs/players/{fsPlayerId}:
+    get:
+      operationId: get_fs_player
+      summary: Every season row of a FootyStats player with every stat (incl. detailed.*); position mapped to GK/DF/MF/FW.
+      description: Provider fields need an admin-scoped key.
+      parameters: [{ name: fsPlayerId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Person' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /fs/referees/{fsRefereeId}:
+    get:
+      operationId: get_fs_referee
+      summary: Every season row of a FootyStats referee.
+      description: Provider fields need an admin-scoped key.
+      parameters: [{ name: fsRefereeId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Person' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /fs/managers/{fsManagerId}:
+    get:
+      operationId: get_fs_manager
+      summary: Every season row of a FootyStats manager.
+      description: Provider fields need an admin-scoped key.
+      parameters: [{ name: fsManagerId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Person' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    ApiKeyAuth: { type: apiKey, in: header, name: X-Api-Key }
+  parameters:
+    Slug: { name: slug, in: path, required: true, schema: { type: string } }
+    PublicLeagueId: { name: id, in: path, required: true, description: 'Public league id = leagues.external_id (provider/public space, string). Never leagues.id.', schema: { type: string } }
+    FsSeasonId: { name: fsSeasonId, in: path, required: true, description: FootyStats season id (integer; a season label contains a slash), schema: { type: integer } }
+    FsMatchId: { name: fsMatchId, in: path, required: true, schema: { type: integer } }
+    FsTeamId: { name: fsTeamId, in: path, required: true, schema: { type: integer } }
+  responses:
+    NotFound: { description: Unknown entity, content: { application/json: { schema: { type: object, properties: { error: { type: string } } } } } }
+  schemas:
+    ScopeMarker:
+      type: object
+      properties:
+        provider_fields: { type: string, enum: [admin_scope_only], description: Present on public-key responses only. }
+        provider_raw: { type: object, additionalProperties: true, x-predictcamp-scope: admin, description: 'The stored raw jsonb (translations, links, sum checks, FootyStats AI text). Admin-scoped keys only.' }
+    MatchIdentity:
+      type: object
+      description: Identity and result facts — public for every key.
+      properties:
+        slug: { type: string, nullable: true, description: 'PredictCamp slug; null for a FootyStats-only match' }
+        fs_match_id: { type: integer }
+        league: { type: object, properties: { public_id: { type: string, nullable: true }, fs_season_id: { type: integer }, name: { type: string } } }
+        home: { type: object, properties: { slug: { type: string, nullable: true }, fs_team_id: { type: integer }, name: { type: string } } }
+        away: { type: object, properties: { slug: { type: string, nullable: true }, fs_team_id: { type: integer }, name: { type: string } } }
+        kickoff_utc: { type: string, format: date-time }
+        status: { type: string }
+        score: { type: object, description: 'Full time incl. extra time (no shoot-out — FootyStats has none) and half time.', properties: { home: { type: integer, nullable: true }, away: { type: integer, nullable: true }, ht_home: { type: integer, nullable: true }, ht_away: { type: integer, nullable: true } } }
+    Pair:
+      type: object
+      properties:
+        home: { type: integer, nullable: true }
+        away: { type: integer, nullable: true }
+    LineupPlayer:
+      type: object
+      properties:
+        fs_player_id: { type: integer, nullable: true }
+        name: { type: string, nullable: true }
+        shirt: { type: integer, nullable: true }
+        events: { type: object, nullable: true, additionalProperties: true, description: 'Player events of the match (substitution, card, goal minutes) as stored.' }
+        replaced_fs_player_id: { type: integer, nullable: true, description: 'Bench rows: the player this one replaced.' }
+    LineupSide:
+      type: object
+      properties:
+        starters: { type: array, items: { $ref: '#/components/schemas/LineupPlayer' } }
+        bench: { type: array, items: { $ref: '#/components/schemas/LineupPlayer' } }
+    PriceRow:
+      type: object
+      properties:
+        market: { type: string }
+        selection: { type: string }
+        price: { type: number, nullable: true }
+        fetched_at: { type: string, format: date-time }
+        recorded_before_kickoff: { type: boolean, nullable: true }
+        odds_class: { type: string, nullable: true }
+    MatchData:
+      allOf:
+        - $ref: '#/components/schemas/ScopeMarker'
+        - $ref: '#/components/schemas/MatchIdentity'
+        - type: object
+          properties:
+            score_detail:
+              type: object
+              x-predictcamp-scope: admin
+              description: 90-minute goals, 2H goals, goal minutes and timings
+              properties:
+                goals_90_home: { type: integer, nullable: true }
+                goals_90_away: { type: integer, nullable: true }
+                goals_2h_home: { type: integer, nullable: true }
+                goals_2h_away: { type: integer, nullable: true }
+                goal_minutes_home: { type: array, items: { type: string } }
+                goal_minutes_away: { type: array, items: { type: string } }
+                goal_timings: { type: object, nullable: true, additionalProperties: true }
+            stats:
+              type: object
+              x-predictcamp-scope: admin
+              description: 'Every stat pair as {home, away} (null = not recorded) with the recorded flags of the provider (recorded_flags) and the first-ten-minutes window (early_window).'
+              properties:
+                corners: { $ref: '#/components/schemas/Pair' }
+                corners_1h: { $ref: '#/components/schemas/Pair' }
+                corners_2h: { $ref: '#/components/schemas/Pair' }
+                offsides: { $ref: '#/components/schemas/Pair' }
+                yellow: { $ref: '#/components/schemas/Pair' }
+                red: { $ref: '#/components/schemas/Pair' }
+                cards: { $ref: '#/components/schemas/Pair' }
+                cards_1h: { $ref: '#/components/schemas/Pair' }
+                cards_2h: { $ref: '#/components/schemas/Pair' }
+                sot: { $ref: '#/components/schemas/Pair' }
+                shots_off: { $ref: '#/components/schemas/Pair' }
+                shots: { $ref: '#/components/schemas/Pair' }
+                fouls: { $ref: '#/components/schemas/Pair' }
+                possession: { $ref: '#/components/schemas/Pair' }
+                attacks: { $ref: '#/components/schemas/Pair' }
+                dangerous_attacks: { $ref: '#/components/schemas/Pair' }
+                pens_won: { $ref: '#/components/schemas/Pair' }
+                pens_scored: { $ref: '#/components/schemas/Pair' }
+                pens_missed: { $ref: '#/components/schemas/Pair' }
+                throwins: { $ref: '#/components/schemas/Pair' }
+                freekicks: { $ref: '#/components/schemas/Pair' }
+                goalkicks: { $ref: '#/components/schemas/Pair' }
+                recorded_flags: { type: object, additionalProperties: true }
+                early_window: { type: object, nullable: true, additionalProperties: true }
+            xg:
+              type: object
+              x-predictcamp-scope: admin
+              description: 'xG of the match (home, away) and the pre-match xG as read before kick-off (prematch_home, prematch_away); prematch_source says whether the figure comes from the point-in-time snapshot ("snapshot") or from the match row ("match").'
+              properties:
+                home: { type: number, nullable: true }
+                away: { type: number, nullable: true }
+                prematch_home: { type: number, nullable: true }
+                prematch_away: { type: number, nullable: true }
+                prematch_source: { type: string, enum: [snapshot, match] }
+            ppg: { type: object, x-predictcamp-scope: admin, additionalProperties: true, description: 'Pre-match points per game of both sides (pre_match_home_ppg, pre_match_away_ppg, ...), latest snapshot before kick-off.' }
+            potentials: { type: object, x-predictcamp-scope: admin, additionalProperties: true, description: 'FootyStats potentials (over/under, BTTS, corners, cards), latest snapshot before kick-off.' }
+            attendance: { type: integer, nullable: true, x-predictcamp-scope: admin }
+            schedule:
+              type: object
+              x-predictcamp-scope: admin
+              properties:
+                round_id: { type: integer, nullable: true }
+                game_week: { type: integer, nullable: true }
+                revised_game_week: { type: integer, nullable: true }
+                season_label: { type: string, nullable: true }
+                no_home_away: { type: integer, nullable: true }
+            images:
+              type: object
+              x-predictcamp-scope: admin
+              properties:
+                home: { type: string, nullable: true }
+                away: { type: string, nullable: true }
+            referee: { type: object, nullable: true, x-predictcamp-scope: admin, properties: { fs_referee_id: { type: integer }, name: { type: string, nullable: true } } }
+            coaches: { type: object, x-predictcamp-scope: admin, properties: { home: { type: integer, nullable: true }, away: { type: integer, nullable: true } } }
+            stadium: { type: object, x-predictcamp-scope: admin, properties: { name: { type: string, nullable: true }, location: { type: string, nullable: true } } }
+            lineups:
+              type: object
+              x-predictcamp-scope: admin
+              description: Starters and bench per side with player ids, names, shirts and player events.
+              properties:
+                home: { $ref: '#/components/schemas/LineupSide' }
+                away: { $ref: '#/components/schemas/LineupSide' }
+            events:
+              type: array
+              x-predictcamp-scope: admin
+              items:
+                type: object
+                properties:
+                  side: { type: string, enum: [home, away] }
+                  kind: { type: string, enum: [goal, card, corner] }
+                  minute: { type: integer, nullable: true }
+                  extra_minute: { type: integer, nullable: true }
+                  minute_text: { type: string, nullable: true }
+                  fs_player_id: { type: integer, nullable: true }
+                  player_name: { type: string, nullable: true }
+                  assist_fs_player_id: { type: integer, nullable: true }
+                  assist_name: { type: string, nullable: true }
+                  detail: { type: string, nullable: true }
+                  shot_type: { type: string, nullable: true }
+            h2h: { type: object, nullable: true, x-predictcamp-scope: admin, additionalProperties: true }
+            trends: { type: object, nullable: true, x-predictcamp-scope: admin, additionalProperties: true }
+            prematch_snapshots:
+              type: array
+              x-predictcamp-scope: admin
+              description: 'Every stored pre-match read (oldest first, at most 50): pre-match xG, PPG, potentials and referee as FootyStats gave them before kick-off.'
+              items:
+                type: object
+                properties:
+                  fetched_at: { type: string, format: date-time }
+                  xg_home: { type: number, nullable: true }
+                  xg_away: { type: number, nullable: true }
+                  ppg: { type: object, nullable: true, additionalProperties: true }
+                  potentials: { type: object, nullable: true, additionalProperties: true }
+                  fs_referee_id: { type: integer, nullable: true }
+            team_form:
+              type: object
+              x-predictcamp-scope: admin
+              description: 'Form windows 5/6/10 (overall, home, away) of both teams as stored now (as_of); not point-in-time.'
+              properties:
+                home: { type: array, items: { $ref: '#/components/schemas/FormWindowRow' } }
+                away: { type: array, items: { $ref: '#/components/schemas/FormWindowRow' } }
+    FormWindowRow:
+      type: object
+      properties:
+        window: { type: integer, enum: [5, 6, 10] }
+        home_away: { type: integer }
+        as_of: { type: string, format: date-time }
+        last_match_at: { type: string, format: date-time, nullable: true }
+        fs_season_id: { type: integer, nullable: true }
+        meta: { type: object, nullable: true, additionalProperties: true }
+        stats: { type: object, additionalProperties: true, description: 'patternProperties from known_families.json team_stats' }
+    MatchOdds:
+      allOf:
+        - $ref: '#/components/schemas/ScopeMarker'
+        - $ref: '#/components/schemas/MatchIdentity'
+        - type: object
+          properties:
+            average: { type: array, x-predictcamp-scope: admin, description: 'Latest average price per market and selection with fetched_at / recorded_before_kickoff.', items: { $ref: '#/components/schemas/PriceRow' } }
+            history: { type: array, x-predictcamp-scope: admin, description: 'Every stored price change (oldest first, at most 5000 rows).', items: { $ref: '#/components/schemas/PriceRow' } }
+            bookmakers:
+              type: array
+              x-predictcamp-scope: admin
+              description: Latest price per bookmaker (at most 5000 rows).
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/PriceRow'
+                  - type: object
+                    properties:
+                      bookmaker: { type: string }
+            implied: { type: object, x-predictcamp-scope: admin, description: 'Implied and de-vigged (fair) probability per exhaustive market, with the overround. Odds-derived: admin only, as market_odds.', additionalProperties: true }
+    TeamData:
+      allOf:
+        - $ref: '#/components/schemas/ScopeMarker'
+        - type: object
+          properties:
+            slug: { type: string, nullable: true }
+            fs_team_id: { type: integer }
+            name: { type: string }
+            logo: { type: string, nullable: true, description: 'Our stored file, served as today' }
+            country: { type: string, nullable: true, x-predictcamp-scope: admin }
+            names: { type: object, nullable: true, x-predictcamp-scope: admin, additionalProperties: true }
+            image_url: { type: string, nullable: true, x-predictcamp-scope: admin }
+            founded: { type: string, nullable: true, x-predictcamp-scope: admin }
+            stadium: { type: object, x-predictcamp-scope: admin, properties: { name: { type: string, nullable: true }, address: { type: string, nullable: true } } }
+            seasons:
+              type: array
+              x-predictcamp-scope: admin
+              description: Every season row of the team (newest first, at most 60).
+              items:
+                type: object
+                properties:
+                  fs_season_id: { type: integer }
+                  competition: { type: string, nullable: true }
+                  year: { type: string, nullable: true }
+                  as_of: { type: string, format: date-time }
+                  position: { type: integer, nullable: true }
+                  performance_rank: { type: integer, nullable: true }
+                  risk: { type: integer, nullable: true }
+                  meta: { type: object, nullable: true, additionalProperties: true }
+                  stats: { type: object, additionalProperties: true, description: 'patternProperties from known_families.json team_stats (about 320 patterns)' }
+            form: { type: array, x-predictcamp-scope: admin, items: { $ref: '#/components/schemas/FormWindowRow' } }
+            computed:
+              type: object
+              description: 'Form PredictCamp recomputes from the stored results (last 5 and last 10 finished matches) - public'
+              properties:
+                last_5: { $ref: '#/components/schemas/RecentForm' }
+                last_10: { $ref: '#/components/schemas/RecentForm' }
+    RecentForm:
+      type: object
+      properties:
+        matches: { type: integer }
+        wins: { type: integer }
+        draws: { type: integer }
+        losses: { type: integer }
+        goals_for: { type: integer }
+        goals_against: { type: integer }
+        points: { type: integer }
+        form: { type: string, description: 'Newest first, W / D / L' }
+    League:
+      allOf:
+        - $ref: '#/components/schemas/ScopeMarker'
+        - type: object
+          properties:
+            public_id: { type: string }
+            name: { type: string }
+            fs_league_key: { type: string, x-predictcamp-scope: admin }
+            comp_master_id: { type: integer, nullable: true, x-predictcamp-scope: admin }
+            country: { type: string, nullable: true, x-predictcamp-scope: admin }
+            image_url: { type: string, nullable: true, x-predictcamp-scope: admin }
+            seasons: { type: array, items: { type: object, properties: { fs_season_id: { type: integer }, year: { type: string }, is_current: { type: boolean } } } }
+    TopRow:
+      type: object
+      additionalProperties: true
+      properties:
+        rank: { type: integer, nullable: true }
+        fs_player_id: { type: integer }
+        fs_team_id: { type: integer, nullable: true }
+    Season:
+      allOf:
+        - $ref: '#/components/schemas/ScopeMarker'
+        - type: object
+          properties:
+            fs_season_id: { type: integer }
+            year: { type: string, nullable: true }
+            is_current: { type: boolean }
+            meta: { type: object, x-predictcamp-scope: admin, additionalProperties: true }
+            stats: { type: object, x-predictcamp-scope: admin, additionalProperties: true, description: 'patternProperties from known_families.json season_stats' }
+            rounds: { type: array, items: { type: object, properties: { fs_round_id: { type: integer }, name: { type: string, nullable: true }, kind: { type: string, enum: [phase, knockout] } } } }
+            tables:
+              type: array
+              x-predictcamp-scope: admin
+              items:
+                type: object
+                properties:
+                  kind: { type: string }
+                  round_id: { type: integer, nullable: true }
+                  as_of: { type: string, format: date-time }
+                  rows: { nullable: true, description: 'Table rows as FootyStats sent them (a list of team rows, or an object for a round table)' }
+            computed_table: { type: array, description: 'Standings PredictCamp computes from its own stored results (league phase) - public', items: { type: object, additionalProperties: true } }
+            top_lists:
+              type: object
+              x-predictcamp-scope: admin
+              properties:
+                scorers: { type: array, items: { $ref: '#/components/schemas/TopRow' } }
+                assists: { type: array, items: { $ref: '#/components/schemas/TopRow' } }
+                clean_sheets: { type: array, items: { $ref: '#/components/schemas/TopRow' } }
+            referees:
+              type: array
+              x-predictcamp-scope: admin
+              items:
+                type: object
+                properties:
+                  fs_referee_id: { type: integer }
+                  name: { type: string, nullable: true }
+                  stats: { type: object, additionalProperties: true }
+    FsSeason:
+      allOf:
+        - $ref: '#/components/schemas/Season'
+        - type: object
+          properties:
+            league:
+              type: object
+              properties:
+                fs_league_key: { type: string, x-predictcamp-scope: admin }
+                comp_master_id: { type: integer, nullable: true, x-predictcamp-scope: admin }
+                name: { type: string, nullable: true }
+                country: { type: string, nullable: true }
+                image: { type: string, nullable: true }
+            matches: { type: object, properties: { page: { type: integer }, max_page: { type: integer }, items: { type: array, items: { $ref: '#/components/schemas/MatchIdentity' } } } }
+    FsLeagueList:
+      allOf:
+        - $ref: '#/components/schemas/ScopeMarker'
+        - type: object
+          properties:
+            leagues: { type: array, items: { type: object, properties: { fs_league_key: { type: string, x-predictcamp-scope: admin }, name: { type: string }, country: { type: string }, public_id: { type: string, nullable: true }, enabled: { type: boolean }, seasons: { type: array, items: { type: object, properties: { fs_season_id: { type: integer }, year: { type: string } } } } } } }
+    FsCountryList:
+      allOf:
+        - $ref: '#/components/schemas/ScopeMarker'
+        - type: object
+          properties:
+            countries: { type: array, items: { type: object, properties: { fs_country_id: { type: integer }, iso: { type: string, nullable: true }, iso_number: { type: integer, nullable: true }, name: { type: string } } } }
+    Person:
+      allOf:
+        - $ref: '#/components/schemas/ScopeMarker'
+        - type: object
+          properties:
+            id: { type: integer }
+            name: { type: string, nullable: true }
+            position: { type: string, nullable: true, enum: [GK, DF, MF, FW] }
+            names: { type: object, nullable: true, x-predictcamp-scope: admin, additionalProperties: true }
+            bio: { type: object, x-predictcamp-scope: admin, additionalProperties: true }
+            seasons:
+              type: array
+              x-predictcamp-scope: admin
+              items:
+                type: object
+                properties:
+                  fs_season_id: { type: integer }
+                  fs_team_id: { type: integer, nullable: true, description: '0 = no club in that season' }
+                  meta: { type: object, nullable: true, additionalProperties: true }
+                  stats: { type: object, additionalProperties: true, description: 'patternProperties from known_families.json (player, referee and manager stats; detailed.* for players)' }
+# Cache (contract §14, Constitution XIX). New rows in publicApiCacheService.TTL, each in an existing policy class:
+#   fsMatch 600 (match class)      public:fs:v1:match:<slug>, public:fs:v1:odds:<slug>   — before FT; registered in matchCacheKeys()
+#   fsMatchFinished 21600 (stats)  the same keys once the match is FINISHED / CANCELLED; and public:fs:v1:fs-match:<fsMatchId>
+#   fsTeam 1800 (team class)       public:fs:v1:team:<slug|fsTeamId>  — cleared on results through the team keys of matchCacheKeys()
+#   fsSeason 21600 (stats class)   public:fs:v1:league:<publicId>[:<fsSeasonId>], public:fs:v1:season:<fsSeasonId>:<page>, public:fs:v1:person:<kind>:<id>, public:fs:v1:leagues, public:fs:v1:countries
+#   fsEmpty 120 (negative class)   unknown id / not yet ingested
+# The scope filter runs after the cache read, so one cached body serves both scopes and never leaks between them.

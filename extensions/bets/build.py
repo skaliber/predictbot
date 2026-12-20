@@ -25,7 +25,7 @@ SLICES = [
   f"Rulează motorul o singură dată, cu fereastra rulării:\n`{W} scripts/betslips.js --hours=<N> --hours-min=0 --markets=all > {T}/report.json`",
   f"{B} push-engine --report={T}/report.json", "`missing.engine` e gol."),
  ("detail", "Fișa completă și granular", "detail", "Pasul 1b și 1c", "scriptul + agentul pentru rezerva scores24",
-  f"`{W} scripts/matchDetail.js --report={T}/report.json --all --out={T}/detail.json`\nPentru fiecare slug din `granular_needs_fallback`: extrage forma de pe scores24 (Pasul 1b) și rulează din nou cu `--scores24-form=`. Lab rulează mereu (`--no-lab` e interzis).",
+  f"Întâi FootyStats (spec 004; xG, PPG, formă pre-meci, cote reale și lotul estimativ din ultimul meci al fiecărei echipe), pe meciurile rulării:\n`{W} scripts/footystats.js --slugs=$({B} slugs) --out=data/external/footystats-<data>.json`\nApoi fișa, cu el: `{W} scripts/matchDetail.js --report={T}/report.json --all --footystats=data/external/footystats-<data>.json --out={T}/detail.json`\nFootyStats lipsă pe un meci (`ok: false`, 404, fără scope admin) nu oprește pasul: fișa poartă `footystats.available: false` cu motivul; îl spui. `--fresh` ignoră cache-ul de 30 min (rerulare). Exit 1 = unele meciuri au rămas cu motivul `max-calls`: ridici `--max-calls` și rulezi din nou (cache-ul le sare pe cele făcute). Pentru fiecare slug din `granular_needs_fallback`: extrage forma de pe scores24 (Pasul 1b) și rulează din nou cu `--scores24-form=`. Lab rulează mereu (`--no-lab` e interzis).",
   f"{B} push-detail --detail={T}/detail.json", "`missing.detail` e gol."),
  ("scores24", "scores24", "scores24", "Pasul 3a–3c", "agentul, în browser real, meci cu meci",
   f"Fiecare meci din rulare se deschide în browser. Scrie `data/external/scores24-<data>.json` cu ieșirea extractorului, întreagă. Extractorul rulează în pagină cu `javascript_tool` (conținutul fișierului). Dacă browserul blochează ieșirea sau refuză acțiunea, nu o reformulezi ca să treacă și nu scoți datele pe altă cale (clipboard, server local, fetch din Node): pasul e `failed`, cu motivul, și spui utilizatorului. Dacă `data/external/` are deja fișiere din altă rulare a aceleiași zile, adaugi `-r<run_id>` la nume. Pagină negăsită: `{{\"found\": false, \"reason\": \"…\", \"tried\": [\"url deschis\"]}}`.",
@@ -38,7 +38,7 @@ SLICES = [
   f"{B} push-news --external=data/external/scores24-<data>.json", "`missing.news` e gol."),
  ("odds", "Cote", "odds", "Pasul 2b, 2c și „Cotele de goluri”", "scripturile + agentul",
   f"`{W} scripts/fiveDollarOdds.js --report={T}/report.json --slugs=<meciurile> --out=data/external/5dollar-<data>.json` și `{W} scripts/playerElo.js --report={T}/report.json --slugs=<meciurile> --out=data/external/playerelo-<data>.json` (codul 3 = fără cheie: omiți flag-ul). `<meciurile>` = ieșirea lui `{B} slugs`: fără `--slugs`, candidații se aleg din tot raportul ferestrei, nu din rulare. Cotele citite la casă în `data/external/odds-<data>.json`: `{{\"<slug>\": {{\"source\": \"…\", \"odds\": {{\"Under 3.5\": 1.45}}}}}}`; negăsite: `{{\"unavailable\": \"motiv\", \"tried\": [url]}}`.",
-  f"{B} push-odds --report={T}/report.json --external=data/external/scores24-<data>.json --manual=data/external/odds-<data>.json --bet365=data/external/5dollar-<data>.json --playerelo=data/external/playerelo-<data>.json", "`missing.odds` e gol."),
+  f"{B} push-odds --report={T}/report.json --external=data/external/scores24-<data>.json --manual=data/external/odds-<data>.json --bet365=data/external/5dollar-<data>.json --playerelo=data/external/playerelo-<data>.json --footystats=data/external/footystats-<data>.json", "`missing.odds` e gol."),
  ("matrix", "Matricea de piețe", "markets", "Pasul 3c+ și 3c-bis", "scriptul",
   f"`{W} scripts/matchPipeline.js --report={T}/report.json --detail={T}/detail.json --date=<data>`\nCodul 3 = etape lipsă (lista e în `data/pipeline/<data>/index.json`): completează-le și rulează din nou. Selectorul (`marketSelector.js`) nu se rulează în fluxul ăsta. Dacă matricea se reface (dispută rezolvată, `stale_pick`), trimiți cu `--slug=S`.",
   f"{B} push-markets --pipeline=data/pipeline/<data>", "`missing.markets` e gol."),
@@ -134,6 +134,22 @@ ANALYSIS = {
  "settle": "Numai statistica oficială; diferența față de alte surse se raportează.",
 }
 
+# FootyStats (spec 004): ce face fiecare pas cu datele, ca să nu scape nicăieri.
+FS = {
+ "detail": "`footystats` din fișă: xG pre-meci (doar `verified: true` intră în calcule), PPG, potențiale, formă 5/6/10 (venue = terenul echipei), lot estimativ. E informație pre-meci, **fără cote**; lotul estimativ e XI-ul din ultimul meci (`estimated: true`), nu echipa oficială.",
+ "odds": "Cotele FootyStats sunt prețuri reale pe case (bet365, Pinnacle, cea mai bună), fiecare cu ora citirii ei; media caselor e doar referință și nu se trimite. Ajung doar aici și în matrice.",
+ "matrix": "FootyStats (`footystats_xg`, `footystats_potentials`) doar coboară probabilitatea și nu numără la „≥ 2 surse\"; `FOOTYSTATS_*` din motive explică dezacordul. Etapa `footystats` e opțională, cu starea ei în `index.json`.",
+ "subq": "SubQ primește și `/detail/sheet/footystats/…` (fără cote), ca restul fișei.",
+ "council-r1": "`/detail/sheet/footystats/…`: `prematch.xg` (cu `verified`), `prematch.ppg`, `prematch.potentials`, `form.home|away[]` și `estimated_lineup.home|away` (cu `caveats[]`). Citează-le la fel ca pe restul căilor. xG-ul și potențialele sunt ale furnizorului, nu o piață; lotul estimat nu e echipa oficială.",
+ "council-r2": "Dacă un argument contrar vine din xG, PPG sau lotul estimat, răspunde cu cifra din `/detail/sheet/footystats/…`.",
+ "validate": "FootyStats nu e sursă obligatorie (`sources_checked` rămâne cu cele 9); dacă `footystats.estimated_lineup` contrazice echipa oficială găsită, spui în `data_checks`.",
+ "vote": "Dosarul poate avea `/detail/sheet/footystats/…`: xG pre-meci, formă pe teren, lot estimativ. Sunt date, nu cote; citează căile ca pe restul dovezilor.",
+ "alerts": "Fără XI FotMob, baseline-ul vine din lotul estimativ: `bets.js lineup --external=… --slug=… --footystats=data/external/footystats-<data>.json` (`lineup_type: last_xi`, `estimated: true`).",
+ "recheck": "Cu baseline estimat (`estimated: true`) rotația ≥5 exclude doar față de echipa **oficială** (`confirmed`); față de una `predicted` e `watch`.",
+}
+for _k, _v in FS.items():
+    ANALYSIS[_k] = (ANALYSIS.get(_k, "") + ("\n\n" if _k in ANALYSIS else "") + _v).strip()
+
 RULES = """## Reguli care nu se negociază
 
 - Forma API de aici are prioritate față de SKILL.md: agenții **nu** scriu fișierele `council-*`, `review-*`, `vote-*`, `picks-*` din `data/external`, iar `reviewPanel.js` și `council.js` nu se rulează. SKILL.md spune doar cum judeci.
@@ -214,6 +230,7 @@ Tu ești orchestratorul. Ordinea o dă serverul, nu tu.
 3. După `slips` rulezi `/speckit-bets-present`. Te oprești doar când `next` e gol sau singurele sarcini au `waits_owner: true`. Alertele nescadente se programează.
 4. Renunțarea se face doar la cererea utilizatorului: `{B} abandon --reason="…"`.
 5. `--with-subq` (alias `--with-withsubq`): a doua opinie SubQ (specs/003-subq-advisory). Fără flag, nimic din SubQ nu rulează.
+6. `--rerun=<YYYY-MM-DD>`: rerularea unei zile, **doar la cererea utilizatorului** (spec 004). Întâi `node scripts/withSecrets.js node scripts/bets.js rerun --date=<data> --reason=\"…\" --dry-run` și arăți ce se arhivează; apoi fără `--dry-run`. Rularea veche rămâne arhivată în `data/archive/<data>-run<N>/` și e abandonată (cu bilete publicate cere `--force`; dacă serverul refuză a doua rulare pe aceeași fereastră, `--abandon-first`; `--run=N` diferit de rularea activă cere `--replace-active`). Sursele de browser (scores24, FotMob, presă, cote la casă) se păstrează; `--fresh` le refă și pe ele și ignoră cache-ul FootyStats. Apoi pornești de la `docs` cu cererea veche (`.bets/runs/<N>/spec.md`).
 
 Subagenții pornesc unul câte unul și niciunul cât rulează o suită de teste.
 
