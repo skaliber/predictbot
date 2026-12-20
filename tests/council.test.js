@@ -234,3 +234,28 @@ test('composeSlips: builder cu 3 leguri pe piețe diferite, cota ~1.5–1.6 (13 
   const fams = b.legs.map((l) => l.selection.split(' ')[0]);
   assert.equal(new Set(fams).size, 3);
 });
+
+test('slipOptions: toate combinațiile, cu același leg în mai multe bilete și meciuri diferite în bilet', async () => {
+  const { slipOptions, optionsMarkdown } = await import('../src/bot/slipOptions.js');
+  const mk = (slug, selection, prob, odds = 0) => ({ slug, selection, prob, odds, odds_source: odds ? 'predictcamp' : null, council_support: 3, unvalidated: false });
+  const eligible = [
+    mk('a-vs-b', '1X', 0.88, 1.09), mk('c-vs-d', 'Over 1.5', 0.85), mk('e-vs-f', 'Over 1.5', 0.85, 1.18),
+    mk('g-vs-h', '1X', 0.84, 1.12), mk('i-vs-j', 'Over 1.5', 0.82), mk('k-vs-l', '1X', 0.82),
+    mk('a-vs-b', 'Over 1.5', 0.8), { ...mk('m-vs-n', 'AH 1 +1.5', 0.95), unvalidated: true },
+  ];
+  const o = slipOptions({ eligible, decisions: [{ slug: 'a-vs-b', selection: '1X', verdict: 'dropped' }] });
+  assert.ok(o.counts.triples > 0 && o.in_target.length + o.near.length > 0);
+  for (const t of [...o.in_target, ...o.near, ...o.doubles]) {
+    const slugs = t.legs.map((l) => l.slug);
+    assert.equal(new Set(slugs).size, slugs.length, 'meciuri diferite în bilet');
+    assert.ok(!slugs.includes('m-vs-n'), 'piața nevalidată nu intră');
+  }
+  // „Peste 1.5” se repetă în bilete diferite: asta e permis.
+  const over = [...o.in_target, ...o.near].filter((t) => t.legs.some((l) => l.selection === 'Over 1.5')).length;
+  assert.ok(over >= 2);
+  assert.equal(o.legs.find((l) => l.slug === 'a-vs-b' && l.selection === '1X').status, 'votat: dropped');
+  assert.equal(o.legs.find((l) => l.slug === 'c-vs-d').status, 'fără vot orb');
+  const md = optionsMarkdown({ ...o, published: [] }, new Map());
+  for (let n = 1; n <= 5; n += 1) assert.match(md, new RegExp(`### Tabel ${n} `));
+  assert.match(md, /\| Ora \(RO\) \| Liga \| Meci \|/);
+});

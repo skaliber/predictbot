@@ -348,6 +348,8 @@ pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și +2pp la sortare pentru ligi
 cu date complete. Plus 2 rezerve. Aceeași linie (ex. „Under 4.5") cel mult o
 dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista, explicit.
 
+**Toate opțiunile de bilete** (`src/bot/slipOptions.js`, `bets.js slip-options --markdown`, cerința din 20 dec 2026): lista scurtă (max. 6, plafoane pe tip) dă cu 5 meciuri la vot un singur builder, iar utilizatorul vrea toate variantele. După `slips`, prezentarea are cinci tabele: 1) biletele publicate pe server (validatori + vot orb), 2) toate pariurile care au trecut de consiliu (3/3, ≥78%), 3) buildere în ținta 1.5–1.6, 4) aproape de țintă (1.3–1.5 / 1.6–1.8), 5) duble. Aceeași linie (ex. „Peste 1.5”) și același meci pot apărea în bilete diferite; într-un bilet meciurile sunt diferite, iar un leg apare în cel mult 3 bilete pe tabel. Doar Tabelul 1 e votat; restul sunt marcate „fără vot orb”, nu se trimit serverului, cota estimată e notată „est.”.
+
 **Builderele țintesc cota 1.5–1.6, min. 3 leguri pe piețe diferite, cu motive din date** (cerința din 12 dec
 2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.6], minLegsPerBuilder: 3, distinctMarkets: true })` alege combinația de
 2–3 leguri pe meciuri diferite, cu cota în țintă și cea mai mare șansă (−3pp

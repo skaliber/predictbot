@@ -51,7 +51,7 @@ export function composeShortlist({ rounds, candidates, rows, externals, steps, a
     else picks.push({ ...p, prob: Math.min(p.prob, ...['model', 'own'].map((k) => row?.prob_by_source?.[k]).filter(Number.isFinite)), odds: row?.odds > 1 ? row.odds : 0, odds_source: row?.odds > 1 ? row.odds_source ?? null : null, unvalidated: isUnvalidated(p.selection, allowlist) });
   }
   const sl = shortlistCouncil(picks);
-  return { shortlist: sl.shortlist, reserves: sl.reserves, excluded: [...removed, ...sl.excluded] };
+  return { shortlist: sl.shortlist, reserves: sl.reserves, excluded: [...removed, ...sl.excluded], eligible: sl.eligible };
 }
 
 const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;

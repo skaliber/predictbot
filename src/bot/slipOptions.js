@@ -1,0 +1,142 @@
+/**
+ * Toate opțiunile de bilete, nu doar lista scurtă (cerința din 20 dec 2026).
+ *
+ * Lista scurtă (max. 6, plafoane pe tip) e pentru votul orb; din 5 meciuri la vot iese un singur
+ * builder. Aici se enumeră TOATE combinațiile din ce a trecut de consiliu (3/3, șansă ≥ 78%),
+ * fără să se mai excludă un meci sau o linie fiindcă a apărut deja într-un alt bilet: „Peste 1.5”
+ * poate fi în mai multe bilete, același meci în mai multe combinații. Regula rămâne una singură:
+ * într-un bilet, meciurile sunt diferite.
+ *
+ * Doar biletele publicate pe server au trecut prin validatori și vot orb. Restul sunt alternative:
+ * se arată în tabele separate, cu statusul fiecărui leg (votat / fără vot orb), și nu se trimit serverului.
+ */
+import { kickoffRo, leagueLabel, mdCell } from '../lib/matchInfo.js';
+
+const r = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+const pct = (x) => `${Math.round(x * 100)}%`;
+const TARGET = [1.5, 1.6];
+const NEAR = [[1.3, 1.5], [1.6, 1.8]];
+const DOUBLES = [1.3, 1.6];
+
+/** Legurile din pool: șansa consiliului, cota reală sau estimată 1/șansă, statusul din votul orb. */
+export function optionLegs(eligible, decisions = []) {
+  const voted = new Map(decisions.map((d) => [`${d.slug}|${d.selection}`, d]));
+  const seen = new Set();
+  const out = [];
+  for (const p of eligible ?? []) {
+    const key = `${p.slug}|${p.selection}`;
+    if (seen.has(key) || !(p.prob > 0)) continue;
+    seen.add(key);
+    const real = p.odds > 1;
+    const v = voted.get(key);
+    out.push({
+      slug: p.slug, selection: p.selection, prob: p.prob,
+      odds: real ? p.odds : r(1 / p.prob, 2), odds_estimated: !real, odds_source: real ? p.odds_source ?? null : 'estimată',
+      status: v ? (v.verdict === 'confirmed' ? 'votat: confirmat' : `votat: ${v.verdict}`) : 'fără vot orb',
+      unvalidated: Boolean(p.unvalidated),
+    });
+  }
+  return out;
+}
+
+function combos(legs, size) {
+  const res = [];
+  const rec = (start, picked) => {
+    if (picked.length === size) { res.push(picked.slice()); return; }
+    for (let i = start; i < legs.length; i += 1) {
+      if (picked.some((l) => l.slug === legs[i].slug)) continue;
+      picked.push(legs[i]); rec(i + 1, picked); picked.pop();
+    }
+  };
+  rec(0, []);
+  return res;
+}
+
+const ticket = (ls) => ({
+  odds: r(ls.reduce((o, l) => o * l.odds, 1), 2),
+  prob: r(ls.reduce((p, l) => p * l.prob, 1), 4),
+  estimated: ls.some((l) => l.odds_estimated),
+  legs: ls.map(({ slug, selection, prob, odds, odds_estimated, odds_source, status }) => ({ slug, selection, prob, odds, odds_estimated, odds_source, status })),
+});
+const between = (x, [lo, hi]) => x >= lo - 1e-9 && x <= hi + 1e-9;
+// Cele mai probabile, dar un leg apare în cel mult `maxUse` bilete din tabel, ca tabelul să arate combinații diferite,
+// nu aceleași două leguri cu un al treilea schimbat.
+const best = (list, n, maxUse = 3) => {
+  const used = new Map();
+  const out = [];
+  for (const t of list.sort((a, b) => b.prob - a.prob || b.odds - a.odds)) {
+    const keys = t.legs.map((l) => `${l.slug}|${l.selection}`);
+    if (keys.some((k) => (used.get(k) ?? 0) >= maxUse)) continue;
+    for (const k of keys) used.set(k, (used.get(k) ?? 0) + 1);
+    out.push(t);
+    if (out.length >= n) break;
+  }
+  return out;
+};
+
+/**
+ * @param eligible  `composeShortlist(...).eligible`
+ * @param decisions `report.decisions` (verdictul votului orb pe legurile votate)
+ * @param published `report.slips` (biletele de pe server)
+ */
+export function slipOptions({ eligible, decisions = [], published = [], max = 12 }) {
+  // Piețele nevalidate (AH, DNB, cornere…) pot fi leg sigur, dar nu intră în combinații de valoare; aici sunt informative.
+  const legs = optionLegs(eligible, decisions).filter((l) => !l.unvalidated);
+  const triples = combos(legs, 3).map(ticket);
+  const doubles = combos(legs, 2).map(ticket);
+  const inTarget = triples.filter((t) => between(t.odds, TARGET));
+  const near = triples.filter((t) => !between(t.odds, TARGET) && NEAR.some((x) => between(t.odds, x)));
+  const dbl = doubles.filter((t) => between(t.odds, DOUBLES));
+  return {
+    legs, published,
+    counts: { legs: legs.length, triples: triples.length, in_target: inTarget.length, near: near.length, doubles: dbl.length },
+    in_target: best(inTarget, max), near: best(near, max), doubles: best(dbl, max),
+  };
+}
+
+const head = '| Ora (RO) | Liga | Meci | Bilet | Pick | Șansă | Cotă | Prag (1/cotă) | Status |\n|---|---|---|---|---|---|---|---|---|';
+
+/** Un tabel de bilete: un rând pe leg, apoi un rând „Total”. `index`: slug → { home, away, league, kickoff }. */
+function ticketsTable(tickets, index, prefix) {
+  const rows = [];
+  tickets.forEach((t, i) => {
+    const id = `${prefix}${i + 1}`;
+    const when = (l) => Date.parse(index.get(l.slug)?.kickoff ?? '') || Infinity;
+    for (const l of t.legs.slice().sort((a, b) => when(a) - when(b))) {
+      const m = index.get(l.slug);
+      rows.push(`| ${kickoffRo(m?.kickoff)} | ${mdCell(leagueLabel(m?.league))} | ${mdCell(m?.home && m?.away ? `${m.home} – ${m.away}` : l.slug)} | ${id} | ${mdCell(l.selection)} | ${pct(l.prob)} | ${l.odds}${l.odds_estimated ? ' (est.)' : ''} | ${pct(1 / l.odds)} | ${l.status} |`);
+    }
+    rows.push(`| — | — | **Total ${id}** | ${id} | ${t.legs.length} leguri | **${pct(t.prob)}** | **${t.odds}**${t.estimated ? ' (est.)' : ''} | ${pct(1 / t.odds)} | ${t.legs.every((l) => l.status.startsWith('votat')) ? 'toate votate' : 'cu leguri fără vot orb'} |`);
+  });
+  return rows.length ? `${head}\n${rows.join('\n')}` : '_nicio combinație_';
+}
+
+/** Cele cinci tabele, în ordinea în care se prezintă. */
+export function optionsMarkdown(opts, index) {
+  const { legs, published, counts } = opts;
+  const pubTickets = published.map((s) => ({
+    odds: s.total_odds, prob: s.prob, estimated: (s.legs ?? []).some((l) => l.odds_estimated ?? legs.find((x) => x.slug === l.slug && x.selection === l.selection)?.odds_estimated),
+    // Legurile publicate nu poartă marcajul „estimată”: îl luăm din pool, după meci și selecție.
+    legs: (s.legs ?? []).map((l) => ({ ...l, odds_estimated: Boolean(l.odds_estimated ?? legs.find((x) => x.slug === l.slug && x.selection === l.selection)?.odds_estimated), status: 'votat' })),
+  }));
+  const byTime = legs.slice().sort((a, b) => (Date.parse(index.get(a.slug)?.kickoff ?? '') || Infinity) - (Date.parse(index.get(b.slug)?.kickoff ?? '') || Infinity) || b.prob - a.prob);
+  const allRows = byTime.map((l) => {
+    const m = index.get(l.slug);
+    return `| ${kickoffRo(m?.kickoff)} | ${mdCell(leagueLabel(m?.league))} | ${mdCell(m?.home && m?.away ? `${m.home} – ${m.away}` : l.slug)} | ${mdCell(l.selection)} | ${pct(l.prob)} | ${l.odds}${l.odds_estimated ? ' (est.)' : ''} (${l.odds_source ?? '—'}) | ${pct(1 / l.odds)} | ${l.status} |`;
+  });
+  return [
+    '### Tabel 1 — Biletele publicate pe server (au trecut de validatori și vot orb)',
+    pubTickets.length ? ticketsTable(pubTickets, index, 'P') : '_serverul n-a publicat niciun bilet_',
+    `### Tabel 2 — Toate pariurile care au trecut de consiliu (3/3, ≥ 78%): ${counts.legs}`,
+    `| Ora (RO) | Liga | Meci | Pick | Șansă | Cotă (sursă) | Prag (1/cotă) | Status |\n|---|---|---|---|---|---|---|---|\n${allRows.join('\n')}`,
+    `### Tabel 3 — Buildere în ținta 1.5–1.6, 3 leguri pe meciuri diferite (${counts.in_target} combinații, cele mai probabile)`,
+    ticketsTable(opts.in_target, index, 'B'),
+    `### Tabel 4 — Aproape de țintă, cota 1.3–1.5 sau 1.6–1.8 (${counts.near} combinații)`,
+    ticketsTable(opts.near, index, 'C'),
+    `### Tabel 5 — Duble, 2 leguri, cota 1.3–1.6 (${counts.doubles} combinații)`,
+    ticketsTable(opts.doubles, index, 'D'),
+    '_Șansa unui bilet = produsul șanselor legurilor (meciuri diferite). „est.” = cotă estimată 1/șansă, nu cotă de la casă. Doar biletele din Tabel 1 au trecut prin validatori și vot orb; restul sunt alternative de verificat._',
+  ].join('\n\n');
+}
+
+export default { optionLegs, slipOptions, optionsMarkdown };
