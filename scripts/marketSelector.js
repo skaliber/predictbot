@@ -25,7 +25,7 @@ import { marketSelectionMarkdown } from '../src/bot/marketReport.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
-const usage = 'Folosire: node scripts/marketSelector.js --report=<betslips.json> --date=YYYY-MM-DD [--detail=a.json[,b.json]] [--external=<scores24.json>] [--fivedollar=<5dollar.json>] [--odds=<odds.json>] [--rotated=slug:home] [--dir=data/external] [--write] [--markdown]\n';
+const usage = 'Folosire: node scripts/marketSelector.js --report=<betslips.json> --date=YYYY-MM-DD [--detail=a.json[,b.json]] [--external=<scores24.json>] [--fivedollar=<5dollar.json>] [--odds=<odds.json>] [--footystats=<footystats.json>] [--rotated=slug:home] [--dir=data/external] [--write] [--markdown]\n';
 if (typeof args.report !== 'string' || typeof args.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(args.date)) {
   process.stderr.write(usage);
   process.exit(2);
@@ -50,6 +50,11 @@ const oddsPath = typeof args.odds === 'string' ? args.odds
   : path.join(typeof args.dir === 'string' ? args.dir : 'data/external', `odds-${args.date}.json`);
 const bookAll = typeof args.odds === 'string' || existsSync(oddsPath) ? readJson(oddsPath, '--odds') : {};
 if (Object.keys(bookAll).length) process.stderr.write(`marketSelector: cote de casă din ${oddsPath} (${Object.keys(bookAll).length} meciuri)\n`);
+// FootyStats (spec 004): blocul pre-meci (fără cote) și ofertele reale, din fișierul scris de scripts/footystats.js.
+const fsPath = typeof args.footystats === 'string' ? args.footystats
+  : path.join(typeof args.dir === 'string' ? args.dir : 'data/external', `footystats-${args.date}.json`);
+const fsAll = typeof args.footystats === 'string' || existsSync(fsPath) ? readJson(fsPath, '--footystats').matches ?? {} : {};
+if (Object.keys(fsAll).length) process.stderr.write(`marketSelector: FootyStats din ${fsPath} (${Object.keys(fsAll).length} meciuri)\n`);
 const manualRot = new Map();
 for (const part of typeof args.rotated === 'string' ? args.rotated.split(',').filter(Boolean) : []) {
   const [slug, side] = part.split(':');
@@ -72,7 +77,11 @@ for (const c of all) {
     sheet: d.granular_sheet ? { source: d.granular_sheet.source, goals_usable: Boolean(d.goals_usable ?? ['predictcamp', 'scores24'].includes(d.granular_source)), markets: d.granular_sheet.markets } : base.sheet,
     cornersInput: d.corners_input ?? base.corners,
     market1x2: base.market1x2, form: base.form, singleSource: base.single_source, crossLeague: base.cross_league,
-  }) : base;
+  }) : { ...base };
+  // Blocul FootyStats: din fișă (matchDetail --footystats=) sau direct din fișierul FootyStats; cotele doar din fișier.
+  const fsEntry = fsAll[c.slug] ?? null;
+  const fsBlock = d?.footystats && d.footystats.available !== false ? d.footystats : (fsEntry?.ok ? fsEntry.block : null);
+  if (fsBlock) input.footystats = fsBlock;
   // Ca în crossCheck: o pagină scores24 negăsită sau de altă dată (tur/retur, amânat)
   // nu aduce nici cote, nici rotație.
   const raw = ext[c.slug] ?? null;
@@ -89,7 +98,7 @@ for (const c of all) {
   const rotated = [...new Set([...(manualRot.get(c.slug) ?? []), ...['home', 'away'].filter((t) => rotationOf(e, t)?.heavy)])];
   if (rotated.length) notes.push(`${c.slug}: rotație masivă pe ${rotated.join(', ')} — fără piețe de rezultat pe ea`);
   const fd = fdAll[c.slug]?.found ? fdAll[c.slug].market : (e?.fivedollar?.found ? e.fivedollar.market : null);
-  results.push(compactSelection(selectMarkets(input, { fd, scores24Picks: s24, rotated, allowlist, bookmakerOdds: bookAll[c.slug]?.odds ?? null })));
+  results.push(compactSelection(selectMarkets(input, { fd, scores24Picks: s24, rotated, allowlist, bookmakerOdds: bookAll[c.slug]?.odds ?? null, footystatsOffers: fsEntry?.offers ?? [] })));
 }
 
 const picks = picksFromSelection(results.filter((r) => r && (r.safe || r.safe_result || r.value || r.value_unvalidated)));

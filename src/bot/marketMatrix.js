@@ -18,6 +18,7 @@ import { playerEloProb } from './playerEloCheck.js';
 import { devig } from '../betting/odds.js';
 import { minOdds } from './slipValue.js';
 import { sheetKey } from './granularSheet.js';
+import { fsProbs, footystatsFlags } from './footystatsCheck.js';
 
 export const MATRIX = {
   goalLines: [0.5, 1.5, 2.5, 3.5, 4.5],
@@ -31,6 +32,9 @@ export const MATRIX = {
 
 /** Sursele care dau probabilitate. `playerelo` e model provizoriu: doar notă. */
 export const PROB_SOURCES = ['market', 'market_s24', 'bet365', 'model', 'pc_totals', 'pc_mc', 'granular', 'own'];
+
+/** FootyStats (spec 004): intră în minim (doar coboară), dar nu numără la `sources_n` și nu confirmă singure. */
+export const LOWER_ONLY_SOURCES = ['footystats_xg', 'footystats_potentials'];
 
 const r1 = (x) => Math.round(x * 10) / 10;
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -86,7 +90,7 @@ const ahKey = (side, line) => `AH ${side} ${line > 0 ? '+' : ''}${line}`;
  * (`market_odds`), 1X2 și pick-urile de pe scores24, 1X2 Bet365 (5Dollar).
  * Dubla șansă din 1X2 e calculată (1/(1/a+1/b)), deci `estimated: true`.
  */
-export function collectOdds({ candidate = null, external = null, fiveDollar = null, manualOdds = null, names = {} } = {}) {
+export function collectOdds({ candidate = null, external = null, fiveDollar = null, manualOdds = null, footystats = null, names = {} } = {}) {
   const offers = [];
   const add = (selection, odds, source, extra = {}) => {
     const o = typeof odds === 'string' ? Number(odds.replace(',', '.')) : odds;
@@ -127,6 +131,8 @@ export function collectOdds({ candidate = null, external = null, fiveDollar = nu
     const b = fiveDollar.market?.btts_odds;
     if (b) { add('BTTS Yes', b.yes, book); add('BTTS No', b.no, book); }
   }
+  // FootyStats (spec 004): prețuri reale pe case, deja filtrate înainte de start; fiecare cu ora citirii.
+  for (const o of Array.isArray(footystats) ? footystats : []) add(normalizeSelection(o.selection), o.odds, o.bookmaker ?? 'footystats', o.at ? { at: o.at } : {});
   // Cotele citite de agent la casă (odds-<data>.json): { source, odds: { "Under 3.5": 1.56 } }.
   if (manualOdds && typeof manualOdds.odds === 'object') {
     for (const [sel, o] of Object.entries(manualOdds.odds)) add(normalizeSelection(sel), o, manualOdds.source ?? 'manual');
@@ -219,6 +225,7 @@ export function sourceProbs(selection, { candidate = null, detail = null, extern
       ?? (Object.hasOwn(ahOwn, sel) ? ahOwn[sel] : null)
       ?? (team === null ? null : teamOwn[2] === 'Over' ? team : 1 - team);
   }
+  Object.assign(out, fsProbs(sel, detail?.footystats));
   for (const k of Object.keys(out)) {
     if (!Number.isFinite(out[k]) || out[k] < 0 || out[k] > 1) delete out[k];
     else out[k] = r3(out[k]);
@@ -259,6 +266,7 @@ export function evaluateRow(selection, ctx) {
   const probs = sourceProbs(selection, ctx);
   const pe = ctx.playerElo?.found !== false && ctx.playerElo ? playerEloProb(selection, ctx.playerElo) : null;
   const vals = PROB_SOURCES.map((k) => probs[k]).filter((v) => v !== undefined && v !== null);
+  const lower = LOWER_ONLY_SOURCES.map((k) => probs[k]).filter((v) => v !== undefined && v !== null);
   const offer = bestOffer(offers, selection);
   const g = detail?.granular_sheet?.markets?.[selection] ?? null;
   const row = {
@@ -268,7 +276,7 @@ export function evaluateRow(selection, ctx) {
     playerelo: Number.isFinite(pe) ? r3(pe) : null,
     granular: g ? { freq_pct: g.freq_pct, n: g.n ?? null, calibrated: Boolean(g.calibrated), one_sided: Boolean(g.one_sided), ci: g.raw_ci ?? g.ci ?? null } : null,
     sources_n: vals.length,
-    prob_eval: vals.length ? Math.min(...vals) : null,
+    prob_eval: vals.length ? Math.min(...vals, ...lower) : null,
     prob_max: vals.length ? Math.max(...vals) : null,
     spread_pp: vals.length > 1 ? r1((Math.max(...vals) - Math.min(...vals)) * 100) : null,
     odds: offer ? offer.odds : null,
@@ -281,6 +289,11 @@ export function evaluateRow(selection, ctx) {
     reasons: [],
   };
   const why = (m) => row.reasons.push(m);
+  // FootyStats doar coboară: motivul apare când ea e cea mai prudentă sau în dezacord.
+  if (vals.length && detail?.footystats) {
+    for (const f of footystatsFlags(selection, Math.min(...vals), detail.footystats).filter((x) => x.code !== 'FOOTYSTATS_LINEUP_ESTIMATE')) why(`${f.code}: ${f.message}`);
+    row.footystats_flags = footystatsFlags(selection, Math.min(...vals), detail.footystats).map((f) => ({ code: f.code, severity: f.severity }));
+  }
   if (row.prob_eval !== null) row.min_odds = minOdds(row.prob_eval);
   if (row.prob_eval !== null && row.odds) row.ev_pct = r1((row.odds * row.prob_eval - 1) * 100);
 

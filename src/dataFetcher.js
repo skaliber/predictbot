@@ -12,6 +12,7 @@
  * pe /matches și /matches/{slug} — de acolo vine edge-ul real al botului.
  *   GET /matches/{slug}/ml-1x2            — probabilități ML calibrate
  *   GET /bots                             — catalogul de boți
+ *   13 rute FootyStats (spec 004, contract 173): /matches/{slug}/data|odds, /teams/{slug}/data, /leagues/*, /fs/*
  *   GET /lab/models, /matches/{slug}/lab  — ProphitBet Lab, experimental (src/bot/labCheck.js)
  */
 import config from './config.js';
@@ -259,6 +260,46 @@ export async function getMatchLab(slug) {
   return request(`/matches/${encodeURIComponent(slug)}/lab`, { query: { locale: config.api.locale } });
 }
 
+/* ---------- FootyStats (spec 004, contract 173): 13 rute, una la una cu `operationId` ---------- */
+
+const enc = encodeURIComponent;
+/** 404 = entitatea nu e (încă) ingerată: `null` explicit; orice altă eroare rămâne eroare. */
+const orNull = (p) => p.catch((err) => { if (err instanceof ApiError && err.status === 404) return null; throw err; });
+
+/** Tot ce are un meci stocat: identitate, scor, statistici, xG pre-meci, loturi, evenimente, H2H, forma echipelor. */
+export const getMatchData = (slug) => orNull(request(`/matches/${enc(slug)}/data`));
+/** Toate piețele de cote: medii cu `fetched_at` / `recorded_before_kickoff`, istoric, preț pe casă, probabilități de-vigate. */
+export const getMatchOdds = (slug) => orNull(request(`/matches/${enc(slug)}/odds`));
+/** Agregatele de sezon și ferestrele de formă ale echipei (≈ 3 MB: nu se cheamă pe fiecare meci). */
+export const getTeamData = (slug) => orNull(request(`/teams/${enc(slug)}/data`));
+export const getLeague = (id) => orNull(request(`/leagues/${enc(id)}`));
+export const getLeagueSeason = (id, fsSeasonId) => orNull(request(`/leagues/${enc(id)}/seasons/${enc(fsSeasonId)}`));
+export const getFsMatch = (fsMatchId) => orNull(request(`/fs/matches/${enc(fsMatchId)}`));
+export const getFsTeam = (fsTeamId) => orNull(request(`/fs/teams/${enc(fsTeamId)}`));
+export const getFsSeason = (fsSeasonId, { page, perPage } = {}) => orNull(request(`/fs/seasons/${enc(fsSeasonId)}`, { query: { page, per_page: perPage } }));
+export const listFsLeagues = () => request('/fs/leagues');
+export const listFsCountries = () => request('/fs/countries');
+export const getFsPlayer = (fsPlayerId) => orNull(request(`/fs/players/${enc(fsPlayerId)}`));
+export const getFsReferee = (fsRefereeId) => orNull(request(`/fs/referees/${enc(fsRefereeId)}`));
+export const getFsManager = (fsManagerId) => orNull(request(`/fs/managers/${enc(fsManagerId)}`));
+
+/** `operationId` din contract → funcția clientului și calea; testul de contract le compară cu YAML-ul. */
+export const FOOTYSTATS_ROUTES = {
+  get_match_data: { fn: getMatchData, path: '/matches/{slug}/data' },
+  get_match_odds: { fn: getMatchOdds, path: '/matches/{slug}/odds' },
+  get_team_data: { fn: getTeamData, path: '/teams/{slug}/data' },
+  get_league: { fn: getLeague, path: '/leagues/{id}' },
+  get_league_season: { fn: getLeagueSeason, path: '/leagues/{id}/seasons/{fsSeasonId}' },
+  get_fs_match: { fn: getFsMatch, path: '/fs/matches/{fsMatchId}' },
+  get_fs_team: { fn: getFsTeam, path: '/fs/teams/{fsTeamId}' },
+  get_fs_season: { fn: getFsSeason, path: '/fs/seasons/{fsSeasonId}' },
+  list_fs_leagues: { fn: listFsLeagues, path: '/fs/leagues' },
+  list_fs_countries: { fn: listFsCountries, path: '/fs/countries' },
+  get_fs_player: { fn: getFsPlayer, path: '/fs/players/{fsPlayerId}' },
+  get_fs_referee: { fn: getFsReferee, path: '/fs/referees/{fsRefereeId}' },
+  get_fs_manager: { fn: getFsManager, path: '/fs/managers/{fsManagerId}' },
+};
+
 /** `from`/`to` din API acceptă doar YYYY-MM-DD, nu ISO 8601 complet. */
 export function toApiDate(value) {
   const d = value instanceof Date ? value : new Date(value);
@@ -365,5 +406,5 @@ export async function getFootballDataFixtures({ competition, dateFrom, dateTo } 
 export default {
   toApiDate, listMatches, listMatchesWithMeta, listMatchesPage, MAX_PAGE_LIMIT, getMatch,
   getGranularStats, getCornerCardTrends, getMatchStats, getMatchTotals, limiter, DEFAULT_INCLUDE, extractOdds, getMatchModels, getMatchContext, getBotPredictions,
-  getMl1x2, listBots, getLabModels, getLabModel, getLabModelEvaluation, getMatchLab, getUpcomingMatches, getUpcomingMatchesWithMeta, fetchMatchBundle, getFootballDataFixtures, ApiError,
+  getMl1x2, listBots, getMatchData, getMatchOdds, getTeamData, getLeague, getLeagueSeason, getFsMatch, getFsTeam, getFsSeason, listFsLeagues, listFsCountries, getFsPlayer, getFsReferee, getFsManager, FOOTYSTATS_ROUTES, getLabModels, getLabModel, getLabModelEvaluation, getMatchLab, getUpcomingMatches, getUpcomingMatchesWithMeta, fetchMatchBundle, getFootballDataFixtures, ApiError,
 };

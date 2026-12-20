@@ -69,6 +69,8 @@ export function councilDossier(d, e = null, extra = {}) {
     granular_source: d.granular_source ?? null,
     granular_lines: lines,
     teams: extra.teams ?? null,
+    // FootyStats (spec 004): xG pre-meci, formă, lot estimativ; blocul n-are cote (se taie și proza de piață).
+    footystats: d.footystats ?? null,
     predictcamp_bots: extra.bots ?? null,
     ml_1x2: extra.ml1x2 ?? null,
     corners: d.corners ?? null,

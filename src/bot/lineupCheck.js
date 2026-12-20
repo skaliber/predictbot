@@ -128,6 +128,11 @@ export function cashoutVerdict({ stake, placedOdds, probNow, offered } = {}) {
  */
 export function lineupRisk({ selection, pickedSide = null, baseline, observed } = {}) {
   const family = marketFamily(selection);
+  // Baza estimată (XI-ul din meciul precedent, FootyStats): bună ca bază de comparație, dar rotația excludă
+  // doar față de o echipă OFICIALĂ observată; altfel cel mult `watch` (constituția V: se verifică echipa de start).
+  const estimated = Boolean(baseline?.estimated || baseline?.basis === 'footystats_previous_match');
+  const officialObserved = observed?.lineup_type === undefined || observed.lineup_type === 'confirmed';
+  const basis = estimated ? 'estimated' : 'observed';
   const teams = {};
   for (const side of ['home', 'away']) {
     const b = baseline?.[side] ?? {}, o = observed?.[side] ?? {};
@@ -155,7 +160,10 @@ export function lineupRisk({ selection, pickedSide = null, baseline, observed } 
   if (family === 'result') {
     const picked = pickedSide ? [pickedSide] : ['home', 'away'];
     for (const s of picked) {
-      if (teams[s].rotation?.level === 'heavy') {
+      if (teams[s].rotation?.level === 'heavy' && estimated && !officialObserved) {
+        level = 'watch';
+        reasons.push(`${s === 'home' ? 'gazdele' : 'oaspeții'}: ${teams[s].rotation.changes} schimbări față de lotul ESTIMAT, dar echipa observată e „${observed.lineup_type}": se verifică echipa oficială la start − 55 min`);
+      } else if (teams[s].rotation?.level === 'heavy') {
         invalid = true; level = 'high';
         reasons.push(`${s === 'home' ? 'gazdele' : 'oaspeții'}: ${teams[s].rotation.changes} schimbări față de ultimul XI: fără pick de rezultat pe echipa asta`);
       }
@@ -191,7 +199,7 @@ export function lineupRisk({ selection, pickedSide = null, baseline, observed } 
         : 'fără risc nou',
     must_verify: ['șansa recalculată cu XI-ul oficial', 'oferta de cashout a casei față de valoarea corectă (cashoutVerdict)', 'scorul și minutul, dacă meciul a început'],
   };
-  return { family, level, invalid, reasons, teams, cashout };
+  return { family, level, invalid, basis, reasons, teams, cashout };
 }
 
 export default { HEAVY_ROTATION, rotationCheck, shape, styleOf, goalsShapeSignal, marketFamily, lineupRisk, cashoutFairValue, cashoutVerdict };

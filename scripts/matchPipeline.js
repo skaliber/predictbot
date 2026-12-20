@@ -6,7 +6,7 @@
  *   node scripts/matchPipeline.js --report=<betslips.json> --detail=<matchDetail.json> --date=YYYY-MM-DD \
  *     [--dir=data/external] [--out=data/pipeline] [--markdown] [--now=<ISO>]
  *
- * Citește din --dir, dacă există: scores24-<data>.json, 5dollar-<data>.json,
+ * Citește din --dir, dacă există: scores24-<data>.json, 5dollar-<data>.json, footystats-<data>.json,
  * playerelo-<data>.json și odds-<data>.json (cotele citite la casă:
  * { "<slug>": { "source": "betano", "odds": { "Under 3.5": 1.56 } } } sau
  * { "<slug>": { "unavailable": "<motiv>" } }).
@@ -41,6 +41,7 @@ const s24 = optional(`scores24-${date}.json`)?.matches ?? {};
 const fd = optional(`5dollar-${date}.json`)?.matches ?? {};
 const pe = optional(`playerelo-${date}.json`)?.matches ?? {};
 const manual = optional(`odds-${date}.json`) ?? {};
+const fsAll = optional(`footystats-${date}.json`)?.matches ?? {};
 const now = typeof args.now === 'string' ? Date.parse(args.now) : Date.now();
 
 const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
@@ -58,6 +59,7 @@ const records = slugs.map((slug) => {
     fiveDollar: fd[slug] ?? null,
     playerElo: pe[slug] ?? null,
     manualOdds: manual[slug] ?? null,
+    footystats: fsAll[slug] ?? null,
     decision: decisions.get(slug) ?? null,
     now,
   });

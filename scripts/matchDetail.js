@@ -7,6 +7,9 @@
  *
  *   node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--all | --slugs=a,b] [--markdown]
  *
+ * `--footystats=<fișier>` (scripts/footystats.js): adaugă `footystats` în fișă (xG, PPG, potențiale, formă pre-meci și lotul
+ * estimativ, FĂRĂ cote) și `footystats_check` (flag-uri pe pick-ul motorului, doar local).
+ *
  * `--all` = fiecare meci din raport (pipeline-ul /bets cere fișa pe toate, nu doar pe `verify_list`).
  *
  * Costă 5 cereri PredictCamp per meci (models, context, granular, trends, totals).
@@ -39,12 +42,13 @@ import { granularSheet, granularCheck, safeCandidates } from '../src/bot/granula
 import { fallbackGranular, formForMatch } from '../src/bot/granularFallback.js';
 import { cornerInput } from '../src/models/corners.js';
 import { kickoffRo, leagueLabel, mdCell, slugName } from '../src/lib/matchInfo.js';
+import { footystatsFlags } from '../src/bot/footystatsCheck.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
   .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
 if (!args.report) {
-  process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--all | --slugs=a,b] [--scores24-form=<fișier.json>] [--markdown]\n');
+  process.stderr.write('Folosire: node scripts/matchDetail.js --report=<betslips.json> [--out=<fișier.json>] [--all | --slugs=a,b] [--scores24-form=<fișier.json>] [--footystats=<footystats.json>] [--markdown]\n');
   process.exit(2);
 }
 // Un fișier lipsă sau stricat: o linie clară și cod 1, nu un stack trace.
@@ -57,6 +61,8 @@ const readJson = (f, what) => {
 const report = readJson(args.report, '--report');
 const all = [...(report.candidates ?? []), ...(report.excluded ?? [])];
 const s24form = args['scores24-form'] ? readJson(args['scores24-form'], '--scores24-form') : {};
+// FootyStats (spec 004): fișierul scris de scripts/footystats.js; blocul (fără cote) intră în fișă, deci la consiliu, validatori, votanți și SubQ.
+const fsFile = args.footystats ? readJson(args.footystats, '--footystats').matches ?? {} : null;
 const slugs = detailSlugs(report, { slugs: args.slugs || null, all: Boolean(args.all) });
 
 const safe = async (fn) => { try { return await fn(); } catch (e) { return { error: e.code ?? e.status ?? e.message }; } };
@@ -178,6 +184,12 @@ for (const [i, slug] of slugs.entries()) {
     safe(() => getCornerCardTrends(slug)), safe(() => getMatchTotals(slug)),
   ]);
   out.matches[slug] = digest(c, { models, context, granular, trends, totals, s24form: s24form[slug] ?? null });
+  if (fsFile) {
+    const e = fsFile[slug];
+    out.matches[slug].footystats = e?.ok ? e.block : { available: false, reason: e?.reason ?? 'meciul nu e în fișierul FootyStats' };
+    // Verdictul pe pick-ul motorului rămâne local (ca granular_check): fișa orbă nu vede pick-ul nostru.
+    out.matches[slug].footystats_check = e?.ok && c.pick ? footystatsFlags(c.pick.selection, c.pick.prob_pct / 100, e.block) : [];
+  }
   if (lab) {
     // Lab e opțional și experimental: clientul nu aruncă; o ligă fără model nu costă nicio cerere.
     const l = await lab.forMatch(slug, c.match);
@@ -274,6 +286,22 @@ if (args.markdown) {
     if (tried.length) L.push('', `**Negăsite pe scores24 (reîncearcă la start − 55 min):** ${names(tried)}`);
   }
   L.push('', '`*` = frecvență brută (necalibrată). Liniile frecvente NU sunt pick-uri: trec prin calculul propriu, cotă (`minOdds`) și panel.');
+  // FootyStats (spec 004): xG pre-meci, PPG, formă și lotul estimat, pe meci.
+  const fsRows = rows.filter(([, d]) => d.footystats);
+  if (fsRows.length) {
+    L.push('', '### FootyStats pre-meci', '',
+      '| Ora (RO) | Liga | Meci | xG pre-meci | PPG G / O | Formă 5 (PPG venue G / O) | Lot estimat (ultimul meci) |', '|---|---|---|---|---|---|---|');
+    for (const [slug, d] of fsRows) {
+      const f = d.footystats;
+      if (f.available === false) { L.push(`| ${when(d)} | ${nameOf(slug, d)} | ${mdCell(`indisponibil: ${f.reason}`)} | | | | |`); continue; }
+      const x = f.prematch?.xg;
+      const p = f.prematch?.ppg;
+      const w5 = (s) => (f.form?.[s] ?? []).find((r) => r.window === 5);
+      const lot = ['home', 'away'].map((s) => { const l = f.estimated_lineup?.[s]; return l ? `${l.starters.length} tit.${l.rest_days != null ? `, pauză ${l.rest_days} z` : ''}${l.caveats?.length ? ' ⚠️' : ''}` : '—'; }).join(' / ');
+      L.push(`| ${when(d)} | ${nameOf(slug, d)} | ${x ? `${x.home} – ${x.away}${x.verified ? '' : ' (neverificat)'}` : '—'} | ${p ? `${p.home ?? '?'} / ${p.away ?? '?'}` : '—'} | ${w5('home')?.venue?.ppg ?? '?'} / ${w5('away')?.venue?.ppg ?? '?'} | ${mdCell(lot)} |`);
+    }
+    L.push('', '_FootyStats e informație pre-meci, doar prudență (coboară, nu promovează). Lotul estimat = XI-ul din ultimul meci, nu echipa oficială._');
+  }
   // Lab (experimental): un bloc per meci din ligile acoperite, cronologic.
   const labRows = rows.filter(([, d]) => d.lab?.covered);
   if (labRows.length) {

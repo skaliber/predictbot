@@ -36,6 +36,7 @@ import { minOdds } from './slipValue.js';
 import { sheetKey, CHECK } from './granularSheet.js';
 import { marketStatus, valueAllowed } from './marketValidation.js';
 import { flag, THRESHOLDS } from './screening.js';
+import { fsProbs, footystatsFlags } from './footystatsCheck.js';
 
 export const SELECTOR = Object.freeze({
   minSafe: 0.80,      // același prag ca buildSafeBuilders
@@ -158,7 +159,7 @@ export function marketProbFor(sel, { fair1x2 = null, fd = null } = {}) {
  *  - Peste/Sub, BTTS: Bet365 (5DollarFootballAPI, `over_under_odds` / `btts_odds`);
  *  - orice selecție citată cu cotă de scores24 (`picks[].odds`).
  */
-export function oddsBook({ market1x2 = null, fd = null, scores24 = [], bookmaker = null } = {}) {
+export function oddsBook({ market1x2 = null, fd = null, scores24 = [], bookmaker = null, footystats = [] } = {}) {
   const book = {};
   const put = (sel, odds, source) => {
     if (!sel || !(Number.isFinite(odds) && odds > 1)) return;
@@ -181,6 +182,8 @@ export function oddsBook({ market1x2 = null, fd = null, scores24 = [], bookmaker
   }
   if (fd?.btts_odds) { put('BTTS Yes', fd.btts_odds.yes, 'bet365'); put('BTTS No', fd.btts_odds.no, 'bet365'); }
   for (const p of Array.isArray(scores24) ? scores24 : []) put(normalizeSelection(p?.selection), Number(p?.odds), 'scores24');
+  // FootyStats (spec 004): prețuri reale pe case, citite înainte de start; la mai multe surse rămâne cea mai mică (prudent).
+  for (const o of Array.isArray(footystats) ? footystats : []) put(normalizeSelection(o?.selection), Number(o?.odds), o?.bookmaker ?? 'footystats');
   // Cotele citite la casă (data/external/odds-<data>.json → `odds`): 1X2, dubla șansă,
   // Peste/Sub, BTTS. Fără ele, liniile ligilor mari rămâneau „fără cotă" și nu intrau în buildere.
   if (bookmaker && typeof bookmaker === 'object') {
@@ -222,9 +225,10 @@ export function formFlag(summary, side) {
  * @param {number[]} [a.market1x2]                     cotele 1X2
  * @param {{home, away}} [a.form]                      formSummary pe echipe
  */
-export function selectorInput({ slug, match = null, dc = null, own = null, sheet = null, cornersInput = null, market1x2 = null, form = null, singleSource = false, crossLeague = false } = {}) {
+export function selectorInput({ slug, match = null, dc = null, own = null, sheet = null, cornersInput = null, market1x2 = null, form = null, singleSource = false, crossLeague = false, footystats = null } = {}) {
   return {
     slug, match,
+    footystats: footystats && footystats.available !== false ? footystats : null,
     dc: dc && dc.lambda_home > 0 && dc.lambda_away > 0
       ? { lambda_home: dc.lambda_home, lambda_away: dc.lambda_away, rho: Number.isFinite(dc.rho) ? dc.rho : -0.03, fallback: { home: Boolean(dc.data_sufficiency?.homeIsFallback), away: Boolean(dc.data_sufficiency?.awayIsFallback) } }
       : null,
@@ -272,6 +276,12 @@ export function evaluateSelection(sel, ctx) {
   if (gUsable) add(g.calibrated ? 'granular' : 'granular_raw', g.freq_pct / 100, Boolean(g.calibrated), { n: g.n });
   if (g && !g.calibrated && gUsable) flags.push(flag('GRANULAR_RAW_ONLY', 'note', `granular „${sheetKey(sel)}" e frecvență brută (${g.freq_pct}%, n=${g.n}) — nu confirmă singură.`));
 
+  // FootyStats (spec 004): xG pre-meci verificat și potențialele lor. Intră în minim (doar coboară), dar nu confirmă
+  // și nu numără la „≥ 2 surse": sursa nu e măsurată pe istoric, ca scores24.
+  if (!isCorners(sel)) {
+    for (const [name, p] of Object.entries(fsProbs(sel, input.footystats))) add(name, p, false, { lower_only: true });
+  }
+
   // Regulile de excludere.
   if (isGoals(sel) && !input.sheet?.goals_usable) {
     flags.push(flag('GOALS_NO_GRANULAR', 'exclude', 'Piață de goluri fără granular utilizabil (lipsă, unilateral sau n < 10) — ca în motor.'));
@@ -313,7 +323,7 @@ export function evaluateSelection(sel, ctx) {
   // Granularul brut nu confirmă SINGUR: devine a doua sursă doar lângă una care
   // confirmă deja (la cornere: modelul + liniile brute pe meci).
   const strong = sources.filter((s) => s.confirms);
-  const raw = sources.filter((s) => !s.confirms);
+  const raw = sources.filter((s) => !s.confirms && !s.lower_only);
   const confirming = strong.length ? [...strong, ...raw] : [];
   const prob = sources.length ? Math.min(...sources.map((s) => s.prob)) : null;
   if (confirming.length < SELECTOR.minConfirming) {
@@ -328,6 +338,11 @@ export function evaluateSelection(sel, ctx) {
     if (spread >= SELECTOR.gapPp) {
       flags.push(flag('SOURCES_DISAGREE', 'downgrade', `Sursele diferă cu ${Math.round(spread)}pp (${confirming.map((s) => `${s.source} ${pct1(s.prob)}%`).join(', ')}).`));
     }
+  }
+  // Dezacordul FootyStats se judecă față de celelalte surse (nu față de ele însele): notă la 8 pp, downgrade la 15 pp.
+  if (input.footystats) {
+    const others = sources.filter((s) => !s.lower_only).map((s) => s.prob);
+    flags.push(...footystatsFlags(sel, others.length ? Math.min(...others) : null, input.footystats));
   }
   const status = marketStatus(sel, { allowlist, league: input.match?.league_code ?? null });
   if (!valueAllowed(status)) {
@@ -394,14 +409,14 @@ function whyNot(e, kind) {
  * @param {object} input   selectorInput(...)
  * @param {{ fd?, scores24Picks?, rotated?: ('home'|'away')[], allowlist? }} opts
  */
-export function selectMarkets(input, { fd = null, scores24Picks = [], rotated = [], allowlist = [], bookmakerOdds = null } = {}) {
+export function selectMarkets(input, { fd = null, scores24Picks = [], rotated = [], allowlist = [], bookmakerOdds = null, footystatsOffers = [] } = {}) {
   const mats = {
     motor: input.dc ? dixonColesMatrix(input.dc.lambda_home, input.dc.lambda_away, input.dc.rho, 10) : null,
     own: input.own ? scoreMatrix(input.own.home, input.own.away, 10) : null,
   };
   const corners = input.corners ? cornerMarkets(input.corners) : null;
   const fair1x2 = input.market1x2 ? devig(input.market1x2, { method: 'shin' }).fair_probabilities : null;
-  const book = oddsBook({ market1x2: input.market1x2, fd, scores24: scores24Picks, bookmaker: bookmakerOdds });
+  const book = oddsBook({ market1x2: input.market1x2, fd, scores24: scores24Picks, bookmaker: bookmakerOdds, footystats: footystatsOffers });
   const ctx = { input, mats, corners, fair1x2, fd, book, rotated, allowlist };
   const evals = selectionUniverse().map((s) => evaluateSelection(s, ctx)).filter((e) => e.prob !== null);
 

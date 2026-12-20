@@ -1,0 +1,456 @@
+{
+ "slug": "coppa-italia-ssc-napoli-vs-fiorentina-2026-12-16",
+ "fs_match_id": 8714351,
+ "league": {
+  "public_id": "179",
+  "fs_season_id": 17183,
+  "name": "Italy Coppa Italia"
+ },
+ "home": {
+  "slug": "ssc-napoli",
+  "fs_team_id": 74,
+  "name": "Napoli"
+ },
+ "away": {
+  "slug": "acf-fiorentina",
+  "fs_team_id": 471,
+  "name": "Fiorentina"
+ },
+ "kickoff_utc": "2026-12-16T20:00:00Z",
+ "status": "complete",
+ "score": {
+  "home": 1,
+  "away": 1,
+  "ht_home": 0,
+  "ht_away": 1
+ },
+ "lineups": {
+  "home": {
+   "starters": [
+    {
+     "fs_player_id": 177978,
+     "name": "Benoît Badiashile",
+     "shirt": 5,
+     "events": []
+    },
+    {
+     "fs_player_id": 744174,
+     "name": "Rafa Marín",
+     "shirt": 16,
+     "events": []
+    },
+    {
+     "fs_player_id": 145714,
+     "name": "Lorenzo Lucca",
+     "shirt": 20,
+     "events": []
+    },
+    {
+     "fs_player_id": 20874,
+     "name": "Giovanni Di Lorenzo",
+     "shirt": 22,
+     "events": []
+    },
+    {
+     "fs_player_id": 722315,
+     "name": "Giovane Santana do Nascimento",
+     "shirt": 23,
+     "events": []
+    },
+    {
+     "fs_player_id": 741840,
+     "name": "Alisson de Almeida Santos",
+     "shirt": 27,
+     "events": []
+    },
+    {
+     "fs_player_id": 40307,
+     "name": "Vanja Milinković Savić",
+     "shirt": 32,
+     "events": []
+    },
+    {
+     "fs_player_id": 801192,
+     "name": "Luca Marianucci",
+     "shirt": 35,
+     "events": []
+    },
+    {
+     "fs_player_id": 18090,
+     "name": "Leonardo Spinazzola",
+     "shirt": 37,
+     "events": []
+    },
+    {
+     "fs_player_id": 37827,
+     "name": "Stanislav Lobotka",
+     "shirt": 68,
+     "events": []
+    },
+    {
+     "fs_player_id": 17408,
+     "name": "André-Frank Zambo Anguissa",
+     "shirt": 99,
+     "events": []
+    }
+   ],
+   "bench": [
+    {
+     "fs_player_id": 758117,
+     "name": "Costantino Favasuli",
+     "shirt": 2,
+     "events": {
+      "player_out_time": "58'",
+      "player_in_events": [
+       {
+        "event_time": "72",
+        "event_type": "Goal"
+       }
+      ]
+     },
+     "replaced_fs_player_id": 18090
+    },
+    {
+     "fs_player_id": 120421,
+     "name": "Billy Gilmour",
+     "shirt": 6,
+     "events": {
+      "player_out_time": "81'",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": 17408
+    },
+    {
+     "fs_player_id": 4389,
+     "name": "Scott McTominay",
+     "shirt": 8,
+     "events": {
+      "player_out_time": "46'",
+      "player_in_events": [
+       {
+        "event_time": "90+6",
+        "event_type": "Red"
+       }
+      ]
+     },
+     "replaced_fs_player_id": 801192
+    },
+    {
+     "fs_player_id": 974112,
+     "name": "Claudio Pugliese",
+     "shirt": 12,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    },
+    {
+     "fs_player_id": 50105,
+     "name": "Amir Rrahmani",
+     "shirt": 13,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    },
+    {
+     "fs_player_id": 18931,
+     "name": "Nikita Contini",
+     "shirt": 14,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    },
+    {
+     "fs_player_id": 125134,
+     "name": "Mathías Olivera",
+     "shirt": 17,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    },
+    {
+     "fs_player_id": 691602,
+     "name": "Rasmus Højlund",
+     "shirt": 19,
+     "events": {
+      "player_out_time": "46'",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": 145714
+    },
+    {
+     "fs_player_id": 18282,
+     "name": "Matteo Politano",
+     "shirt": 21,
+     "events": {
+      "player_out_time": "44'",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": 722315
+    },
+    {
+     "fs_player_id": 978910,
+     "name": "Milton Pereyra",
+     "shirt": 36,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    },
+    {
+     "fs_player_id": 15713,
+     "name": "Noa Lang",
+     "shirt": 70,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    }
+   ]
+  },
+  "away": {
+   "starters": [
+    {
+     "fs_player_id": 24621,
+     "name": "Dodô",
+     "shirt": 2,
+     "events": []
+    },
+    {
+     "fs_player_id": 604455,
+     "name": "Radu Drăgușin",
+     "shirt": 3,
+     "events": []
+    },
+    {
+     "fs_player_id": 181036,
+     "name": "Marco Brescianini",
+     "shirt": 4,
+     "events": []
+    },
+    {
+     "fs_player_id": 810542,
+     "name": "Arthur Atta",
+     "shirt": 14,
+     "events": []
+    },
+    {
+     "fs_player_id": 746860,
+     "name": "Alejandro Jiménez Sánchez",
+     "shirt": 20,
+     "events": []
+    },
+    {
+     "fs_player_id": 185945,
+     "name": "Beto Bercique",
+     "shirt": 23,
+     "events": [
+      {
+       "event_time": "38",
+       "event_type": "Yellow"
+      }
+     ]
+    },
+    {
+     "fs_player_id": 846085,
+     "name": "Alieu Eybi Njie",
+     "shirt": 25,
+     "events": [
+      {
+       "event_time": "24",
+       "event_type": "Goal"
+      }
+     ]
+    },
+    {
+     "fs_player_id": 638141,
+     "name": "Wilfried Gnonto",
+     "shirt": 29,
+     "events": []
+    },
+    {
+     "fs_player_id": 833602,
+     "name": "Viery Fernandes Santos Lopes",
+     "shirt": 33,
+     "events": [
+      {
+       "event_time": "90+6",
+       "event_type": "Red"
+      }
+     ]
+    },
+    {
+     "fs_player_id": 463545,
+     "name": "David de Gea",
+     "shirt": 43,
+     "events": []
+    },
+    {
+     "fs_player_id": 181029,
+     "name": "Nicolò Fagioli",
+     "shirt": 44,
+     "events": []
+    }
+   ],
+   "bench": [
+    {
+     "fs_player_id": 160663,
+     "name": "Luca Ranieri",
+     "shirt": 6,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    },
+    {
+     "fs_player_id": 185725,
+     "name": "João Mário",
+     "shirt": 17,
+     "events": {
+      "player_out_time": "46'",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": 846085
+    },
+    {
+     "fs_player_id": 18039,
+     "name": "Luca Lezzerini",
+     "shirt": 19,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    },
+    {
+     "fs_player_id": 721009,
+     "name": "Cher Ndour",
+     "shirt": 27,
+     "events": {
+      "player_out_time": "64'",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": 810542
+    },
+    {
+     "fs_player_id": 142951,
+     "name": "Pedro Gonçalves",
+     "shirt": 28,
+     "events": {
+      "player_out_time": "90+3'",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": 746860
+    },
+    {
+     "fs_player_id": 861322,
+     "name": "Franco Mastantuono",
+     "shirt": 30,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    },
+    {
+     "fs_player_id": 706250,
+     "name": "Mateo Pellegrino Casalanguila",
+     "shirt": 32,
+     "events": {
+      "player_out_time": "76'",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": 185945
+    },
+    {
+     "fs_player_id": 962247,
+     "name": "Christ Ravynel Inao Oulaï",
+     "shirt": 42,
+     "events": {
+      "player_out_time": "76'",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": 181029
+    },
+    {
+     "fs_player_id": 86986,
+     "name": "Oliver Christensen",
+     "shirt": 53,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    },
+    {
+     "fs_player_id": 943512,
+     "name": "Brando Mazzeo",
+     "shirt": 72,
+     "events": {
+      "player_out_time": "-1",
+      "player_in_events": []
+     },
+     "replaced_fs_player_id": null
+    }
+   ]
+  }
+ },
+ "events": [
+  {
+   "side": "home",
+   "kind": "card",
+   "minute": 90,
+   "extra_minute": 6,
+   "minute_text": "90+6",
+   "fs_player_id": 4389,
+   "player_name": "Scott McTominay",
+   "assist_fs_player_id": null,
+   "assist_name": null,
+   "detail": "Red",
+   "shot_type": null
+  },
+  {
+   "side": "away",
+   "kind": "card",
+   "minute": 38,
+   "extra_minute": null,
+   "minute_text": "38",
+   "fs_player_id": 185945,
+   "player_name": "Beto Bercique",
+   "assist_fs_player_id": null,
+   "assist_name": null,
+   "detail": "Yellow",
+   "shot_type": null
+  },
+  {
+   "side": "away",
+   "kind": "card",
+   "minute": 90,
+   "extra_minute": 6,
+   "minute_text": "90+6",
+   "fs_player_id": 833602,
+   "player_name": "Viery Fernandes Santos Lopes",
+   "assist_fs_player_id": null,
+   "assist_name": null,
+   "detail": "Red",
+   "shot_type": null
+  }
+ ],
+ "xg": {
+  "home": 2.36,
+  "away": 1.82,
+  "prematch_home": 0,
+  "prematch_away": 1.62,
+  "prematch_source": "match"
+ }
+}

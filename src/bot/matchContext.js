@@ -97,20 +97,24 @@ export function nextStake(next) {
  * Răspunsurile la cele 6 întrebări, pe fiecare echipă, și lista a ce lipsește.
  * @param {{match:{home,away,kickoff?}, kickoff?:string, fotmob?:object, teams?:{home?:object,away?:object}, table?:object, fixtures?:object[]}} p
  */
-export function matchContext({ match, fotmob = null, teams = {}, table = null, fixtures = [], kickoff = null }) {
+export function matchContext({ match, fotmob = null, teams = {}, table = null, fixtures = [], kickoff = null, footystats = null }) {
   const ko = kickoff ?? match?.kickoff ?? match?.kickoff_at;
   const squad = squadCompare(fotmob);
   const side = (s) => {
     const name = match?.[s], t = teams?.[s] ?? null, fm = fotmob?.[s] ?? null;
     const last = t?.fatigue?.last_match ?? null;
     const nxt = t?.next_match ?? nextFixture(fixtures, name, ko);
+    // FootyStats (spec 004): XI-ul din ultimul meci, ca lot ESTIMATIV, când nu există formația oficială / ultimul XI FotMob.
+    const est = footystats?.available === false ? null : footystats?.estimated_lineup?.[s] ?? null;
+    const prevFromEst = est?.from_match ? { date: est.from_match.date, match: est.from_match.slug, competition: est.from_match.competition, rest_days: est.rest_days } : null;
     return {
+      lineup_estimate: est ? { starters: est.starters, from: est.from_match?.slug ?? null, rest_days: est.rest_days ?? null, caveats: est.caveats ?? [], estimated: true } : null,
       team: name,
       squad_value_m: s === 'home' ? squad.home_m : squad.away_m,
       formation: fm?.formation ?? null,
       form_last10: t?.form_last10 ?? null,
       goals_for_pm: t?.last10?.goals_for_pm ?? null,
-      previous: last ? { ...last, rest_days: t.fatigue.rest_days } : null,
+      previous: last ? { ...last, rest_days: t.fatigue.rest_days } : prevFromEst,
       matches_last_14d: t?.fatigue?.matches_last_14d ?? null,
       next: nxt,
       stake_now: tableStake(table, s),
@@ -121,7 +125,7 @@ export function matchContext({ match, fotmob = null, teams = {}, table = null, f
   const missing = [];
   for (const [s, x] of [['home', home], ['away', away]]) {
     if (!squad.known) { if (!missing.includes('squad_value')) missing.push('squad_value'); }
-    if (!x.formation && !missing.includes('formation')) missing.push('formation');
+    if (!x.formation && !x.lineup_estimate && !missing.includes('formation')) missing.push('formation');
     if (!x.previous) missing.push(`previous:${s}`);
     if (!x.next) missing.push(`next:${s}`);
     if (!x.stake_now.known) missing.push(`stake_now:${s}`);

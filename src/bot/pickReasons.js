@@ -13,6 +13,7 @@
  * ca să se vadă și ce e împotrivă.
  */
 
+import { footystatsReasons } from './footystatsCheck.js';
 import { countAbsent } from '../lib/playerNames.js';
 import { classifyExternalPick, relation } from './externalCheck.js';
 
@@ -274,11 +275,21 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
     }
   }
 
-  // Presa și lotul au loc rezervat: altfel modelele (primele în listă) le-ar tăia la 10.
+  // FootyStats (spec 004): xG, formă pre-meci și lotul estimat, motive și avertismente din bloc.
+  if (m?.footystats) {
+    const bp = pct100(pick?.prob);
+    const f = footystatsReasons(selection, m.footystats, bp === null ? null : bp / 100);
+    pro.push(...f.reasons);
+    con.push(...f.cautions);
+  }
+
+  // Presa, lotul și FootyStats au loc rezervat: altfel modelele (primele în listă) le-ar tăia la 10.
   const isPress = (r) => /^scores24|^lot:/.test(r);
+  const isFs = (r) => /^footystats:/.test(r);
   const press = pro.filter(isPress).slice(0, 2);
-  const rest = pro.filter((r) => !isPress(r)).slice(0, Math.max(0, max - press.length));
-  return { reasons: [...rest, ...press].slice(0, max), cautions: con };
+  const fsr = pro.filter(isFs).slice(0, 4);
+  const rest = pro.filter((r) => !isPress(r) && !isFs(r)).slice(0, Math.max(0, max - press.length - fsr.length));
+  return { reasons: [...rest, ...press, ...fsr].slice(0, max), cautions: con };
 }
 
 /**
@@ -292,9 +303,10 @@ export function sieveReason({ selection, detail = null, pick = null, panel = nul
   if (num(pick?.odds) !== null && pick.odds > 1) parts.push(`cotă ${pick.odds}`);
   if (major) parts.push('ligă cu date complete (+2pp)');
   const { reasons, cautions } = pickReasons({ selection, detail, pick, panel: null, external, max: 10 });
-  const data = reasons.filter((r) => !/^consiliu|^cotă reală|^scores24|^lot:/.test(r)).slice(0, 3);
+  const data = reasons.filter((r) => !/^consiliu|^cotă reală|^scores24|^lot:|^footystats:/.test(r)).slice(0, 3);
+  const fsOne = reasons.find((r) => /^footystats:/.test(r));
   const press = reasons.find((r) => /^scores24|^lot:/.test(r)) ?? cautions.find((r) => /^scores24|^lot:|^rotație/.test(r));
-  return [parts.join(', '), ...data, press ? `presă: ${press}` : 'presă: necitită'].filter(Boolean).join(' · ')
+  return [parts.join(', '), ...data, ...(fsOne ? [fsOne] : []), press ? `presă: ${press}` : 'presă: necitită'].filter(Boolean).join(' · ')
     + (cautions.length ? ` · ⚠️ ${cautions.length} contra` : '');
 }
 

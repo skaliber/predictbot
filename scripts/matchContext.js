@@ -20,7 +20,7 @@ const out = [];
 for (const [slug, d] of Object.entries(detail)) {
   if (args.slug && args.slug !== slug) continue;
   if (!d?.match) continue;
-  const ctx = matchContext({ match: d.match, kickoff: d.match.kickoff, fotmob: ext[slug]?.fotmob?.ok ? ext[slug].fotmob : null, teams: teams[slug] ?? {}, table: d.granular_sheet?.table ?? null, fixtures });
+  const ctx = matchContext({ match: d.match, kickoff: d.match.kickoff, fotmob: ext[slug]?.fotmob?.ok ? ext[slug].fotmob : null, teams: teams[slug] ?? {}, table: d.granular_sheet?.table ?? null, fixtures, footystats: d.footystats ?? null });
   out.push({ slug, label: `${kickoffRo(d.match.kickoff)} | ${leagueLabel(d.match.league)} | ${d.match.home} – ${d.match.away}`, ...ctx });
 }
 if (args.json) console.log(JSON.stringify(out, null, 1));

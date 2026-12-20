@@ -25,7 +25,7 @@
 | `src/bot/lineupCheck.js`, `scripts/lineupRisk.js`, `src/bot/matchContext.js` | lot estimat ca bază de rotație și ca răspuns la „formația și forma" |
 | `src/bot/subq.js` | verificare că `buildInput` poartă `footystats` și nu cote (test) |
 | `scripts/bets.js` | `push-detail --footystats=`, `push-odds --footystats=`, `rerun` |
-| `src/lib/rerun.js` | pur: fereastra zilei, lista fișierelor de arhivat, cheia de generație |
+| `src/lib/rerun.js` | pur: planul de arhivare (copiere / mutare), cheia de generație, validările (`published` cere `--force`), cererea veche |
 | `scripts/matchPipeline.js`, `scripts/marketSelector.js` | citesc `footystats-<data>.json` |
 | `extensions/bets/build.py` + `.claude/skills/bets/SKILL.md` + `CLAUDE.md` | pașii și regulile; `python3 extensions/bets/build.py --install` regenerează slice-urile |
 
@@ -37,6 +37,8 @@
 5. `pickReasons` / `sieveReason` / `composeSlips` (motive, avertismente)
 6. `collectOdds` / `oddsStep` / `matchPipeline` (cote)
 7. `lineupRisk` / `alert` / `matchContext` (lot estimat)
+8. `matchPipeline` (etapă opțională `footystats`; cotele pe goluri FootyStats satisfac `odds_goals`), `council.js` (dosarul local), `goalsContext` /
+   `betsCompose` (prin `pickReasons`), `reviewPanel --detail`, `runDocs` (textul pasului `detail`)
 Dacă un consumator citește fișa fără a trece prin `d.footystats`, testul de acoperire îl numește.
 
 ## Ordine și livrare

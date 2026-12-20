@@ -1,0 +1,93 @@
+{
+ "selection": {
+  "period": "last5",
+  "competition": null,
+  "venue": "all",
+  "matches": 5,
+  "competition_scope": "all_competitions",
+  "window_days": 365,
+  "from": "2026-11-23",
+  "to": "2026-12-16",
+  "season_label": null,
+  "available_periods": [
+   "last5",
+   "last10",
+   "last20",
+   "season_current",
+   "season_previous"
+  ]
+ },
+ "matches": [
+  {
+   "slug": "coppa-italia-ssc-napoli-vs-fiorentina-2026-12-16",
+   "match_date": "2026-12-16T20:00:00.000Z",
+   "status": "FINISHED",
+   "home_team_id": 233,
+   "away_team_id": 218,
+   "home_name": "SSC Napoli",
+   "home_slug": "ssc-napoli",
+   "away_name": "ACF Fiorentina",
+   "away_slug": "acf-fiorentina",
+   "score_home": 1,
+   "score_away": 1,
+   "league_name": "Coppa Italia"
+  },
+  {
+   "slug": "serie-a-parma-calcio-1913-vs-fiorentina-2026-12-13",
+   "match_date": "2026-12-13T17:00:00.000Z",
+   "status": "FINISHED",
+   "home_team_id": 220,
+   "away_team_id": 218,
+   "home_name": "Parma Calcio 1913",
+   "home_slug": "parma-calcio-1913",
+   "away_name": "ACF Fiorentina",
+   "away_slug": "acf-fiorentina",
+   "score_home": 1,
+   "score_away": 0,
+   "league_name": "Serie A"
+  },
+  {
+   "slug": "serie-a-fiorentina-vs-cagliari-2026-12-07",
+   "match_date": "2026-12-07T19:45:00.000Z",
+   "status": "FINISHED",
+   "home_team_id": 218,
+   "away_team_id": 216,
+   "home_name": "ACF Fiorentina",
+   "home_slug": "acf-fiorentina",
+   "away_name": "Cagliari Calcio",
+   "away_slug": "cagliari-calcio",
+   "score_home": 3,
+   "score_away": 1,
+   "league_name": "Serie A"
+  },
+  {
+   "slug": "serie-a-udinese-vs-fiorentina-2026-11-29",
+   "match_date": "2026-11-29T11:30:00.000Z",
+   "status": "FINISHED",
+   "home_team_id": 227,
+   "away_team_id": 218,
+   "home_name": "Udinese Calcio",
+   "home_slug": "udinese-calcio",
+   "away_name": "ACF Fiorentina",
+   "away_slug": "acf-fiorentina",
+   "score_home": 1,
+   "score_away": 0,
+   "league_name": "Serie A"
+  },
+  {
+   "slug": "serie-a-monza-vs-fiorentina-2026-11-23",
+   "match_date": "2026-11-23T19:45:00.000Z",
+   "status": "FINISHED",
+   "home_team_id": 2522,
+   "away_team_id": 218,
+   "home_name": "AC Monza",
+   "home_slug": "ac-monza",
+   "away_name": "ACF Fiorentina",
+   "away_slug": "acf-fiorentina",
+   "score_home": 3,
+   "score_away": 0,
+   "league_name": "Serie A"
+  }
+ ],
+ "generated_at": "2026-12-20T06:21:09.734Z"
+}
