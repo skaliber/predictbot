@@ -22,7 +22,7 @@ $ARGUMENTS
 Întâi FootyStats (spec 004; xG, PPG, formă pre-meci, cote reale și lotul estimativ din ultimul meci al fiecărei echipe), pe meciurile rulării:
 `node scripts/withSecrets.js node scripts/footystats.js --slugs=$(node scripts/withSecrets.js node scripts/bets.js slugs) --out=data/external/footystats-<data>.json`
 Apoi fișa, cu el: `node scripts/withSecrets.js node scripts/matchDetail.js --report=.bets/tmp/report.json --all --footystats=data/external/footystats-<data>.json --out=.bets/tmp/detail.json`
-FootyStats lipsă pe un meci (`ok: false`, 404, fără scope admin) nu oprește pasul: fișa poartă `footystats.available: false` cu motivul; îl spui. `--fresh` ignoră cache-ul de 30 min (rerulare). Pentru fiecare slug din `granular_needs_fallback`: extrage forma de pe scores24 (Pasul 1b) și rulează din nou cu `--scores24-form=`. Lab rulează mereu (`--no-lab` e interzis).
+FootyStats lipsă pe un meci (`ok: false`, 404, fără scope admin) nu oprește pasul: fișa poartă `footystats.available: false` cu motivul; îl spui. `--fresh` ignoră cache-ul de 30 min (rerulare). Exit 1 = unele meciuri au rămas cu motivul `max-calls`: ridici `--max-calls` și rulezi din nou (cache-ul le sare pe cele făcute). Pentru fiecare slug din `granular_needs_fallback`: extrage forma de pe scores24 (Pasul 1b) și rulează din nou cu `--scores24-form=`. Lab rulează mereu (`--no-lab` e interzis).
 
 ## Analiza
 

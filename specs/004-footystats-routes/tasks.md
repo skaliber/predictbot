@@ -8,7 +8,7 @@
 - [x] T006 `marketMatrix`: `collectOdds` + surse `footystats_xg` / `footystats_potentials`; `footystatsCheck`
 - [x] T007 `pickReasons` / `sieveReason`; `composeSlips`
 - [x] T008 lot estimat: `lineupCheck`, `lineupRisk`, `matchContext`, alert
-- [x] T009 `bets.js`: `push-detail|push-odds --footystats=`; `rerun` + `src/lib/rerun.js`
+- [x] T009 `bets.js`: `push-odds --footystats=`, `lineup --footystats=`; `rerun` + `src/lib/rerun.js`
 - [x] T010 `tests/footystatsCoverage.test.js` (R16)
 - [x] T011 slice-uri (`extensions/bets`), SKILL.md, CLAUDE.md, `.opencode/`
 - [x] T012 `npm test` verde, `npm run lint`

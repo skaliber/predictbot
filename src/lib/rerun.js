@@ -51,14 +51,14 @@ export async function executeRerun({ api, args, activeState, fsx, sha, flowVersi
   const slugs = typeof args.slugs === 'string' ? args.slugs.split(',').filter(Boolean) : null;
   if (old.scope && old.scope !== 'window' && !slugs) throw new Error(`rularea ${oldId} are domeniul „${old.scope}": dă --slugs= ca rularea nouă să aibă același domeniu`);
   const hasSlips = HAS_SLIPS.has(old.status);
-  if (hasSlips && !args.force) throw new Error(`rularea ${oldId} e „${old.status}" (are bilete la utilizator): rerularea o abandonează; adaugă --force dacă asta vrei`);
+  if (hasSlips && !args.force && !args['dry-run']) throw new Error(`rularea ${oldId} e „${old.status}" (are bilete la utilizator): rerularea o abandonează; adaugă --force dacă asta vrei`);
 
   const names = fsx.list('data/external');
   const plan = archivePlan({ date, names, fresh: Boolean(args.fresh) });
   const archiveDir = `data/archive/${date}-run${oldId}`;
   const summary = { date, old_run: oldId, old_status: old.status, fresh: Boolean(args.fresh), archive_dir: archiveDir,
     archive: [...plan.external.map((n) => `data/external/${n}`), ...(fsx.exists(plan.pipeline) ? [plan.pipeline] : [])] };
-  if (args['dry-run']) return { dry_run: true, ...summary };
+  if (args['dry-run']) return { dry_run: true, ...summary, ...(hasSlips && !args.force ? { warning: `rularea e „${old.status}": rerularea reală cere --force` } : {}) };
 
   // 2. copiere (originalele se șterg abia la final)
   for (const rel of summary.archive) fsx.copy(rel, path.join(archiveDir, rel.replace(/^data\//, '')));

@@ -24,7 +24,7 @@
 | `src/bot/pickReasons.js` | motive / avertismente din `m.footystats` |
 | `src/bot/lineupCheck.js`, `scripts/lineupRisk.js`, `src/bot/matchContext.js` | lot estimat ca bază de rotație și ca răspuns la „formația și forma" |
 | `src/bot/subq.js` | verificare că `buildInput` poartă `footystats` și nu cote (test) |
-| `scripts/bets.js` | `push-detail --footystats=`, `push-odds --footystats=`, `rerun` |
+| `scripts/bets.js` | `push-odds --footystats=`, `rerun` |
 | `src/lib/rerun.js` | pur: planul de arhivare (copiere / mutare), cheia de generație, validările (`published` cere `--force`), cererea veche |
 | `scripts/matchPipeline.js`, `scripts/marketSelector.js` | citesc `footystats-<data>.json` |
 | `extensions/bets/build.py` + `.claude/skills/bets/SKILL.md` + `CLAUDE.md` | pașii și regulile; `python3 extensions/bets/build.py --install` regenerează slice-urile |

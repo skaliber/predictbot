@@ -164,7 +164,7 @@ export function lineupRisk({ selection, pickedSide = null, baseline, observed } 
     for (const s of picked) {
       if (teams[s].rotation?.level === 'heavy' && estimated && !officialObserved) {
         level = 'watch';
-        reasons.push(`${s === 'home' ? 'gazdele' : 'oaspeții'}: ${teams[s].rotation.changes} schimbări față de lotul ESTIMAT, dar echipa observată e „${observed.lineup_type}": se verifică echipa oficială la start − 55 min`);
+        reasons.push(`${s === 'home' ? 'gazdele' : 'oaspeții'}: ${teams[s].rotation.changes} schimbări față de lotul ESTIMAT, dar echipa observată e „${observed.lineup_type ?? 'necunoscut'}": se verifică echipa oficială la start − 55 min`);
       } else if (teams[s].rotation?.level === 'heavy') {
         invalid = true; level = 'high';
         reasons.push(`${s === 'home' ? 'gazdele' : 'oaspeții'}: ${teams[s].rotation.changes} schimbări față de ultimul XI: fără pick de rezultat pe echipa asta`);

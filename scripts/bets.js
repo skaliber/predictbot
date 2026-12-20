@@ -22,12 +22,12 @@
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result|docs-review> --file=f.json
  *   docs --request="…" [--note="cerință"] [--reset-notes] [--show]   spec, plan și taskuri ale rulării (.bets/runs/<id>/)
  *        [--slug=S] [--round=1] [--slip=N] [--leg=N] [--alert=N] [--agent=SECRET]; --file=- citește stdin
- *   rerun --date=YYYY-MM-DD [--run=N] --reason="…" [--slugs=a,b] [--fresh] [--force] [--abandon-first] [--dry-run]   rerulează o zi (doar la cererea utilizatorului)
+ *   rerun --date=YYYY-MM-DD [--run=N] --reason="…" [--slugs=a,b] [--fresh] [--force] [--abandon-first] [--replace-active] [--dry-run]   rerulează o zi (doar la cererea utilizatorului)
  *   decide | alerts-due | alert-claim --alert=N | close | abandon --reason="…"
  */
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createBetsClient, BetsError } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
@@ -40,7 +40,6 @@ import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
 import { dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
 import { activeState, readRecords, runDir, pushedFile } from '../src/lib/subqStore.js';
 import { executeRerun } from '../src/lib/rerun.js';
-import { cpSync, rmSync as rmSyncFs, statSync } from 'node:fs';
 
 const [cmd, ...rest] = process.argv.slice(2);
 const args = Object.fromEntries(rest.filter((s) => s.startsWith('--')).map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
@@ -93,7 +92,7 @@ const commands = {
       list: (d) => (existsSync(d) ? readdirSync(d) : []),
       exists: (p) => existsSync(p),
       copy: (from, to) => { mkdirSync(path.dirname(to), { recursive: true }); cpSync(from, to, { recursive: statSync(from).isDirectory() }); },
-      remove: (p) => rmSyncFs(p, { recursive: true, force: true }),
+      remove: (p) => rmSync(p, { recursive: true, force: true }),
       read: (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null),
       writeActive: (state) => writeFileSync(ACTIVE, JSON.stringify(state)),
     };

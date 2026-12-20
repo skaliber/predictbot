@@ -125,7 +125,7 @@ export function matchContext({ match, fotmob = null, teams = {}, table = null, f
   const missing = [];
   for (const [s, x] of [['home', home], ['away', away]]) {
     if (!squad.known) { if (!missing.includes('squad_value')) missing.push('squad_value'); }
-    if (!x.formation && !x.lineup_estimate && !missing.includes('formation')) missing.push('formation');
+    if (!x.formation && !missing.includes('formation')) missing.push('formation');
     if (!x.previous) missing.push(`previous:${s}`);
     if (!x.next) missing.push(`next:${s}`);
     if (!x.stake_now.known) missing.push(`stake_now:${s}`);

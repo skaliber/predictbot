@@ -135,7 +135,7 @@ test('8. lotul estimat: alerta (schema), lineupRisk (doar bază), matchContext',
   const ctx = matchContext({ match: MATCH, footystats: BLOCK });
   assert.equal(ctx.home.lineup_estimate.starters.length, 11);
   assert.equal(ctx.home.previous.competition, 'Italy Coppa Italia');
-  assert.ok(!ctx.missing.includes('formation') || ctx.away.lineup_estimate === null);
+  assert.ok(ctx.missing.includes('formation'), 'fără formație oficială, lipsa se spune chiar și cu lot estimat');
 });
 
 test('9. pipeline pe meci: etapa footystats și cotele ei în matrice', () => {
