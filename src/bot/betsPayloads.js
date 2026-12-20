@@ -62,10 +62,13 @@ export function scores24Step(e, { at, agentId = 'scores24' }) {
 
 const names = (side) => (side?.starters ?? []).map((p) => (typeof p === 'string' ? p : p?.name)).filter(Boolean);
 
+const num = (x) => (Number.isFinite(Number(x)) && x !== null && x !== '' ? Number(x) : null);
 export function lineupOf(fm) {
   return { lineup_type: fm.lineup_type ?? 'unknown',
-    home: { formation: fm.home?.formation || null, starters: names(fm.home) },
-    away: { formation: fm.away?.formation || null, starters: names(fm.away) } };
+    // Valoarea XI-ului sub nume fără „market": serverul scoate din dosarul consiliului orice cheie cu „market"
+    // (cheile de cote), deci `starters_market_value` din FotMob nu ajungea la consiliu (19–20 dec 2026).
+    home: { formation: fm.home?.formation || null, starters: names(fm.home), squad_value_eur: num(fm.home?.starters_market_value), average_age: num(fm.home?.average_age) },
+    away: { formation: fm.away?.formation || null, starters: names(fm.away), squad_value_eur: num(fm.away?.starters_market_value), average_age: num(fm.away?.average_age) } };
 }
 
 export function fotmobStep(e, { at, agentId = 'fotmob' }) {

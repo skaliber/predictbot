@@ -75,3 +75,12 @@ test('matchFixtures refuză potrivirile ambigue', () => {
   assert.equal(pairs.length, 0);
   assert.equal(ambiguous, 1);
 });
+
+test('Saint = St. și numărul departamentului nu schimbă identitatea (Coupe de France)', async () => {
+  const { nameSimilarity } = await import('../src/lib/teamMatch.js');
+  assert.ok(nameSimilarity('US Saint Omer', 'St. Omer') >= 0.6);
+  assert.ok(nameSimilarity('Fleury 91', 'Fleury Merogis U.S') >= 0.6);
+  assert.ok(nameSimilarity('Racing Besancon', 'Besancon FC') >= 0.6);
+  // nu confundă echipe diferite
+  assert.ok(nameSimilarity('Saint Etienne', 'St. Omer') < 0.6);
+});

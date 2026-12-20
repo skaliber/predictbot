@@ -349,7 +349,7 @@ export function shortlistCouncil(picks, opts = {}) {
     if (!c) { dropAlts(p, null); continue; }
     if (used[c.class] < (o.caps[c.class] ?? 0) + 1) { take(c); reserves.push(clean(c)); dropAlts(p, c); } else { why.push({ slug: c.slug, selection: c.selection, reason: `plafon pe tip „${c.class}" atins` }); dropAlts(p, c); }
   }
-  return { shortlist: chosen, reserves, excluded: why, rules: o };
+  return { shortlist: chosen, reserves, excluded: why, eligible: eligible.map(clean), rules: o };
 }
 
 export default { stripOdds, teamSlug, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, modelProbs, mergePicks, shortlistCouncil, pickClass, isMajorLeague, SHORTLIST, withOdds, ESTIMATED };

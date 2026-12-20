@@ -16,6 +16,7 @@
  *   (orice push-* primește --slug=S sau --resend, ca să retrimită un pas deja acceptat)
  *   push-shortlist --report=r.json --external=s.json --pipeline=data/pipeline/<data>
  *   compose-slips --detail=d.json --external=s.json --out=slips.json
+ *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--markdown] [--out=f.json]   toate opțiunile de bilete, în 5 tabele
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
  *   lineup --external=s.json --slug=S | alert-email --alert=N --check=N --message-id=ID
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result|docs-review> --file=f.json
@@ -33,6 +34,7 @@ import { teamsOf } from '../src/bot/teamData.js';
 import { getTeam, getTeamStats, getTeamTrends, listMatches } from '../src/dataFetcher.js';
 import { flatten } from '../src/lib/evidence.js';
 import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.js';
+import { slipOptions, optionsMarkdown } from '../src/bot/slipOptions.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
 import { dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
 import { activeState, readRecords, runDir, pushedFile } from '../src/lib/subqStore.js';
@@ -217,6 +219,19 @@ const commands = {
     const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {},
       ...(await api.status(runId()).then((s) => ({ active: activeSlugs(s), steps: Object.fromEntries(s.matches.map((m) => [m.slug, m.steps ?? {}])) }))) });
     out({ ...(await api.shortlist(runId(), P.shortlistBody(list))), ...list });
+  },
+  // Toate opțiunile de bilete (nu doar lista scurtă), în tabele; alternativele nu se trimit serverului.
+  async 'slip-options'() {
+    const rounds = (await api.councilPositions(runId())).positions;
+    const rows = Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, P.marketsBody(r).rows]));
+    const st = await api.status(runId());
+    const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {},
+      active: activeSlugs(st), steps: Object.fromEntries(st.matches.map((m) => [m.slug, m.steps ?? {}])) });
+    const rep = await api.report(runId());
+    const opts = slipOptions({ eligible: list.eligible, decisions: rep.decisions ?? [], published: rep.slips ?? [] });
+    const index = new Map(st.matches.map((m) => [m.slug, { home: m.home, away: m.away, league: m.league, kickoff: m.kickoff_at }]));
+    if (args.out) writeFileSync(args.out, JSON.stringify(opts, null, 2));
+    if (args.markdown) process.stdout.write(`${optionsMarkdown(opts, index)}\n`); else out(opts);
   },
   async 'compose-slips'() {
     const body = composeSlips({ report: await api.report(runId()), details: json(req('detail')).matches ?? {}, externals: json(req('external')).matches ?? {}, subq: Object.fromEntries(Object.entries(readRecords(runId())).filter(([, r]) => r.cohort === 'with')) });
