@@ -30,25 +30,25 @@
 
 Fără schimbare de comportament. Creează scheletul din plan.md (Project Structure).
 
-- [ ] T001 Creează directorul `config/` și `.gitkeep`-ul lui în `config/.gitkeep`; verifică că `config/` nu e în `.gitignore` (`.gitignore`)
-- [ ] T002 Creează directorul `src/routes/` cu `src/routes/.gitkeep` (clienții noi de rute vin aici, nu în `src/dataFetcher.js`)
-- [ ] T003 Creează `data/reports/` cu `data/reports/.gitkeep` și adaugă în `.gitignore` doar `data/reports/*/` (rapoartele zilei nu se comit, scheletul da)
-- [ ] T004 Copiază fixture-ul pâlniei: fișierul `tests/fixtures/run-26-funnel.json` e deja comis (verifică cu `git ls-files`); verifică `cmp tests/fixtures/run-26-funnel.json specs/005-data-led-weighing/data/run-26-funnel.json` (identice) și notează în `tests/fixtures/README.md` ce conține (chei: `evaluated`, `candidates`, `council_passed`, `shortlist_main`, `shortlist_reserve`, `excluded`, `decisions`, `slips`)
-- [ ] T005 [P] Creează `tests/fixtures/route-probe-sample.json`: 3 meciuri × 5 rute din `specs/005-data-led-weighing/data/route-probe-2026-12-21.json` (cu un caz `calibration_gate`, un `not_computed`, un 404 și un `available: true`)
-- [ ] T006 Rulează `npm install && npm test && npm run lint` și notează în `specs/005-data-led-weighing/checklists/baseline.md` numărul de teste verzi și fișiere lint (linie de bază înainte de orice schimbare: 887 teste, 185 fișiere)
+- [X] T001 Creează directorul `config/` și `.gitkeep`-ul lui în `config/.gitkeep`; verifică că `config/` nu e în `.gitignore` (`.gitignore`)
+- [X] T002 Creează directorul `src/routes/` cu `src/routes/.gitkeep` (clienții noi de rute vin aici, nu în `src/dataFetcher.js`)
+- [X] T003 Creează `data/reports/` cu `data/reports/.gitkeep` și adaugă în `.gitignore` doar `data/reports/*/` (rapoartele zilei nu se comit, scheletul da)
+- [X] T004 Copiază fixture-ul pâlniei: fișierul `tests/fixtures/run-26-funnel.json` e deja comis (verifică cu `git ls-files`); verifică `cmp tests/fixtures/run-26-funnel.json specs/005-data-led-weighing/data/run-26-funnel.json` (identice) și notează în `tests/fixtures/README.md` ce conține (chei: `evaluated`, `candidates`, `council_passed`, `shortlist_main`, `shortlist_reserve`, `excluded`, `decisions`, `slips`)
+- [X] T005 [P] Creează `tests/fixtures/route-probe-sample.json`: 3 meciuri × 5 rute din `specs/005-data-led-weighing/data/route-probe-2026-12-21.json` (cu un caz `calibration_gate`, un `not_computed`, un 404 și un `available: true`)
+- [X] T006 Rulează `npm install && npm test && npm run lint` și notează în `specs/005-data-led-weighing/checklists/baseline.md` numărul de teste verzi și fișiere lint (linie de bază înainte de orice schimbare: 887 teste, 185 fișiere)
 
 ## Phase 2: Foundational (blochează toate poveștile)
 
 Orice poveste de mai jos depinde de aceste task-uri. Fără rețea în teste (constituția II).
 
-- [ ] T007 [P] Scrie `tests/dataFetcherExports.test.js`: `request` și `orNull` sunt funcții exportate; `orNull` întoarce `null` la `ApiError` 404 și aruncă la alt status (fără rețea, cu `request` simulat prin promise)
-- [ ] T008 Exportă `request` și `orNull` din `src/dataFetcher.js` (linia 38 și linia 267; adaugă `export`, nu schimba comportamentul); verifică că `tests/footystatsContract.test.js` rămâne verde
-- [ ] T009 Scrie `tests/runFeatures.test.js`: normalizatorul pur din `scripts/runFeatures.js` (exportat) pe un răspuns `history` fals produce forma din `data/run-features-1-26.json` și extrage `n=20`; extrage `lineup_type` (official / predicted / last_xi) și `granular_n_line` din „n=…” (câmpurile adăugate la extragerea din `scripts/runFeatures.js`) (ex. „n=20” ⇒ 20); fără rețea
-- [ ] T010 Scrie `scripts/runFeatures.js`: extrage din serverul `/bets` (`history`) per rulare și per meci rândurile `[selecție, surse, verdict, …, prob]` și pașii (`detail`, `fotmob`, `scores24` etc.), cu `--runs=1-26`, `--out=<fișier>`, fără căi absolute (R11; înlocuiește `data/extract-features.mjs`); log pe stderr, JSON pe stdout/`--out`
-- [ ] T011 În `scripts/runFeatures.js` extrage și `lineup_type` (official / predicted / last_xi) și `granular_n_line` (n-ul liniei din motivul de respingere `n=…`, din `rows[i][4]`) ca câmpuri noi pe meci (R1; fișierul comis nu le are)
-- [ ] T012 Adaugă în `scripts/runFeatures.js` `--help` și exit 2 la argument lipsă, cu mesaj în română
-- [ ] T013 Construiește `tests/fixtures/run-features-sample.json`: subset din `specs/005-data-led-weighing/data/run-features-1-26.json` care conține OBLIGATORIU cele 6 meciuri din 21 dec (Chelsea–Aston Villa, Safa–Qarabag, Digenis–Omonia Aradippou, HamKam–Kongsvinger, Rio Ave–Benfica, Trabzonspor–Kocaelispor) plus câte 2 meciuri din fiecare clasă de ligă (mare, mică, cupă, fără date) și un meci fără pas `detail`
-- [ ] T014 Scrie `tests/fixtures/README.md` (același fișier ca task-ul care copiază fixture-ul pâlniei; adaugă secțiunea) secțiunea „run-features-sample”: cum s-a extras subsetul (comanda) și de ce are cele 6 meciuri (SC-003)
+- [X] T007 [P] Scrie `tests/dataFetcherExports.test.js`: `request` și `orNull` sunt funcții exportate; `orNull` întoarce `null` la `ApiError` 404 și aruncă la alt status (fără rețea, cu `request` simulat prin promise)
+- [X] T008 Exportă `request` și `orNull` din `src/dataFetcher.js` (linia 38 și linia 267; adaugă `export`, nu schimba comportamentul); verifică că `tests/footystatsContract.test.js` rămâne verde
+- [X] T009 Scrie `tests/runFeatures.test.js`: normalizatorul pur din `scripts/runFeatures.js` (exportat) pe un răspuns `history` fals produce forma din `data/run-features-1-26.json` și extrage `n=20`; extrage `lineup_type` (official / predicted / last_xi) și `granular_n_line` din „n=…” (câmpurile adăugate la extragerea din `scripts/runFeatures.js`) (ex. „n=20” ⇒ 20); fără rețea
+- [X] T010 Scrie `scripts/runFeatures.js`: extrage din serverul `/bets` (`history`) per rulare și per meci rândurile `[selecție, surse, verdict, …, prob]` și pașii (`detail`, `fotmob`, `scores24` etc.), cu `--runs=1-26`, `--out=<fișier>`, fără căi absolute (R11; înlocuiește `data/extract-features.mjs`); log pe stderr, JSON pe stdout/`--out`
+- [X] T011 În `scripts/runFeatures.js` extrage și `lineup_type` (official / predicted / last_xi) și `granular_n_line` (n-ul liniei din motivul de respingere `n=…`, din `rows[i][4]`) ca câmpuri noi pe meci (R1; fișierul comis nu le are)
+- [X] T012 Adaugă în `scripts/runFeatures.js` `--help` și exit 2 la argument lipsă, cu mesaj în română
+- [X] T013 Construiește `tests/fixtures/run-features-sample.json`: subset din `specs/005-data-led-weighing/data/run-features-1-26.json` care conține OBLIGATORIU cele 6 meciuri din 21 dec (Chelsea–Aston Villa, Safa–Qarabag, Digenis–Omonia Aradippou, HamKam–Kongsvinger, Rio Ave–Benfica, Trabzonspor–Kocaelispor) plus câte 2 meciuri din fiecare clasă de ligă (mare, mică, cupă, fără date) și un meci fără pas `detail`
+- [X] T014 Scrie `tests/fixtures/README.md` (același fișier ca task-ul care copiază fixture-ul pâlniei; adaugă secțiunea) secțiunea „run-features-sample”: cum s-a extras subsetul (comanda) și de ce are cele 6 meciuri (SC-003)
 - [ ] T015 Commit „feat(fetcher,scripts): export request/orNull, runFeatures, fixture-uri” după `npm test && npm run lint` verzi; `git push -u origin claude/jolly-einstein-db6404` (retry până la 4 ori la eroare de rețea)
 
 ## Phase 3: User Story 1 - Profilul de date pe ligi și clasa fiecărui meci (Priority: P1) 🎯 MVP

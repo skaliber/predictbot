@@ -13,3 +13,6 @@ data/subq/
 # rularea activă /speckit-bets-run
 .bets/
 data/archive/
+
+# rapoartele zilei (spec 005): se comit doar scheletul
+data/reports/*/
