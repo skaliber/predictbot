@@ -57,13 +57,30 @@ test('T131: rutele pe echipă ({home,away}) mari se taie și ele, fără să aru
 
 test('T131: rezerva taie și rutele care nu sunt în ordinea fixă, cea mai mare întâi', () => {
   const big = ok({ x: 'a'.repeat(9000) });
-  const r = routesSheet({ get_fs_referee: big, get_league: ok({ x: 'b'.repeat(5000) }) });
+  const r = routesSheet({ get_match_batch_simulations: big, get_altceva: ok({ x: 'b'.repeat(5000) }) });
   assert.ok(Buffer.byteLength(JSON.stringify(r)) <= ROUTES_MAX_BYTES);
-  assert.equal(r.get_fs_referee.truncated, true);
+  assert.equal(r.get_match_batch_simulations.truncated, true);
 });
 
 test('T131: cheile de cotă trec (serverul le scoate), proza nu — comportament fixat', () => {
   const r = routesSheet({ get_match_batch_simulations: ok({ odds_1: 2.1, bookmaker_odds: { a: 1 }, avg_btts_pct: 50 }) });
   assert.equal(r.get_match_batch_simulations.data.avg_btts_pct, 50);
   assert.equal(r.get_match_batch_simulations.data.odds_1, 2.1);
+});
+
+test('routesSheet comprimă arbitrul și sezonul ligii: nimic nu se taie, arbitrul ajunge la consiliu', async () => {
+  const { compactReferee } = await import('../src/bot/routeSources.js');
+  const seasons = Array.from({ length: 9 }, (_, i) => ({ fs_season_id: i, stats: { appearances_overall: 2, cards_overall: 8, cards_per_match_overall: 4, yellow_cards_overall: 8, red_cards_overall: 0 }, meta: { league: 'L', season: `20${i}` } }));
+  const referee = { name: 'A. Taylor', bio: { nationality: 'Portugal', age: 40 }, seasons, provider_raw: { x: 'z'.repeat(40000) } };
+  const season = { fs_season_id: 5, year: '2026/2027', is_current: true, meta: { name: 'PL' }, stats: { seasonAVG_overall: 2.7, noise: 1 }, tables: 'q'.repeat(300000), top_lists: 'q'.repeat(90000), provider_raw: 'q'.repeat(100000), computed_table: [{ team: 'A', pts: 3 }] };
+  const r = routesSheet({ get_fs_referee: ok(referee), get_league_season: ok(season), get_league: ok({ id: 1 }), get_match_batch_simulations: ok({ avg_btts_pct: 50 }) });
+  assert.equal(r.dropped, undefined);
+  assert.equal(r.get_fs_referee.data.name, 'A. Taylor');
+  assert.equal(r.get_fs_referee.data.cards_per_match, 4);
+  assert.equal(r.get_fs_referee.data.provider_raw, undefined);
+  assert.equal(r.get_league_season.data.stats.seasonAVG_overall, 2.7);
+  assert.equal(r.get_league_season.data.tables, undefined);
+  assert.deepEqual(r.get_league_season.data.computed_table, [{ team: 'A', pts: 3 }]);
+  assert.equal(compactReferee(null), null);
+  assert.ok(Buffer.byteLength(JSON.stringify(r)) < 12 * 1024);
 });

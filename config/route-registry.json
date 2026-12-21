@@ -664,7 +664,7 @@
       "path_verified": false,
       "group": "no_client",
       "decision": "integrate",
-      "reason": "absențe/lot când FotMob lipsește (Azerbaidjan 0%, Cipru 33%) | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
+      "reason": "absențe/lot când FotMob lipsește (Azerbaidjan 0%, Cipru 33%) | probă 21 dec 2026: 17/17 ligi ok (1 fără id) | nu se mai colectează din 21 dec 2026 (decizia utilizatorului: ~10 cereri pe meci, date acoperite de FotMob și /teams/{slug}); clientul rămâne"
     },
     {
       "proposed": "integrate",
@@ -683,7 +683,7 @@
       "path_verified": false,
       "group": "no_client",
       "decision": "integrate",
-      "reason": "idem; baza pentru piețe pe jucători | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
+      "reason": "idem; baza pentru piețe pe jucători | probă 21 dec 2026: 17/17 ligi ok (1 fără id) | nu se mai colectează din 21 dec 2026 (decizia utilizatorului: ~10 cereri pe meci, date acoperite de FotMob și /teams/{slug}); clientul rămâne"
     },
     {
       "proposed": "integrate",
@@ -702,7 +702,7 @@
       "path_verified": false,
       "group": "no_client",
       "decision": "integrate",
-      "reason": "Q5 din contextul obligatoriu; azi se ia de mână | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
+      "reason": "Q5 din contextul obligatoriu; azi se ia de mână | probă 21 dec 2026: 17/17 ligi ok (1 fără id) | nu se mai colectează din 21 dec 2026 (decizia utilizatorului: ~10 cereri pe meci, date acoperite de FotMob și /teams/{slug}); clientul rămâne"
     },
     {
       "proposed": "integrate",
@@ -721,7 +721,7 @@
       "path_verified": false,
       "group": "no_client",
       "decision": "integrate",
-      "reason": "zile de pauză / meciul următor când `/teams/{slug}` dă 404 | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
+      "reason": "zile de pauză / meciul următor când `/teams/{slug}` dă 404 | probă 21 dec 2026: 17/17 ligi ok (1 fără id) | nu se mai colectează din 21 dec 2026 (decizia utilizatorului: ~10 cereri pe meci, date acoperite de FotMob și /teams/{slug}); clientul rămâne"
     },
     {
       "proposed": "integrate",

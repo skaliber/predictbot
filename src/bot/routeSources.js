@@ -10,6 +10,41 @@ export const SOURCE_ROLES = { batch_simulations: 'lower_only', own_lambda: 'lowe
 const pctToFrac = (x) => (Number.isFinite(Number(x)) && x !== null ? Number(x) / 100 : null);
 const unwrap = (r) => (r && r.status === 'ok' ? (r.data?.data ?? r.data) : null);
 
+const num = (x) => (Number.isFinite(Number(x)) && x !== null && x !== '' ? Number(x) : null);
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o && o[k] !== undefined && o[k] !== null).map((k) => [k, o[k]]));
+const REF_SEASON_KEYS = ['appearances_overall', 'cards_per_match_overall', 'yellow_cards_overall', 'red_cards_overall', 'penalties_given_per_match_overall', 'over35_cards_percentage_overall', 'over45_cards_percentage_overall'];
+const SEASON_STAT_KEYS = ['seasonAVG_overall', 'seasonAVG_home', 'seasonAVG_away', 'btts_percentage', 'seasonBTTSPercentage', 'xg_avg', 'homeWinPercentage', 'drawPercentage', 'awayWinPercentage', 'seasonCSPercentage', 'seasonOver15_num', 'seasonOver25_num', 'seasonOver35_num', 'cardsAVG_overall', 'cornersAVG_overall', 'foulsAVG_overall', 'shotsAVG_overall', 'goalTimingDisabled', 'totalMatches', 'matchesCompleted'];
+
+/**
+ * Arbitrul din `/fs/referees/{id}` fără `provider_raw` (cel mai mare bloc): identitate, medie de cartonașe pe meci pe toate sezoanele cu
+ * meciuri (`cards_per_match`, ponderată) și sezoanele cu meciuri, cu doar câmpurile care contează pentru cartonașe și penalty.
+ */
+export function compactReferee(d) {
+  if (!d || typeof d !== 'object') return d;
+  const seasons = (d.seasons ?? []).filter((x) => num(x?.stats?.appearances_overall) > 0);
+  const apps = seasons.reduce((a, x) => a + num(x.stats.appearances_overall), 0);
+  const cards = seasons.reduce((a, x) => a + (num(x.stats.cards_overall) ?? 0), 0);
+  return {
+    name: d.name ?? d.bio?.full_name ?? null,
+    nationality: d.bio?.nationality ?? null,
+    age: d.bio?.age ?? null,
+    appearances: apps,
+    cards_per_match: apps > 0 ? Math.round((cards / apps) * 100) / 100 : null,
+    seasons: seasons.map((x) => ({ ...pick(x.meta, ['league', 'season']), ...pick(x.stats, REF_SEASON_KEYS) })),
+  };
+}
+
+/** Sezonul de ligă din `/leagues/{id}/seasons/{sid}` fără `tables`, `top_lists`, `referees` și `provider_raw` (sute de KB): rămân mediile și clasamentul calculat. */
+export function compactLeagueSeason(d) {
+  if (!d || typeof d !== 'object') return d;
+  return {
+    ...pick(d, ['fs_season_id', 'year', 'is_current']),
+    meta: pick(d.meta, ['name', 'country', 'format', 'status', 'game_week', 'totalMatches', 'matchesCompleted', 'clubNum']),
+    stats: pick(d.stats, SEASON_STAT_KEYS),
+    ...(d.computed_table ? { computed_table: d.computed_table } : {}),
+  };
+}
+
 /** Consensul batch-simulations al unui meci (`routes.get_match_batch_simulations`) sau null. */
 export function batchConsensus(routes) {
   const d = unwrap(routes?.get_match_batch_simulations);
@@ -62,8 +97,8 @@ export function refereeCaution(selection, routes) {
   const d = unwrap(routes?.get_fs_referee);
   if (!d) return null;
   const name = d.name ?? d.full_name ?? null;
-  const avg = d.cards_per_match ?? d.avg_cards_per_match ?? d.cards_avg ?? null;
+  const avg = d.cards_per_match ?? d.avg_cards_per_match ?? d.cards_avg ?? compactReferee(d).cards_per_match ?? null;
   return `arbitru${name ? ` ${name}` : ''}${Number.isFinite(Number(avg)) ? `: ${Number(avg)} cartonașe/meci` : ''} — informativ, nu confirmă cartonașele`;
 }
 
-export default { SOURCE_ROLES, batchConsensus, batchProb, poissonCdf, ownLambdaProb, refereeCaution };
+export default { compactReferee, compactLeagueSeason, SOURCE_ROLES, batchConsensus, batchProb, poissonCdf, ownLambdaProb, refereeCaution };

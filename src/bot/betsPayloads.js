@@ -4,6 +4,7 @@
  */
 import { asFraction } from './reviewPanel.js';
 import { collectOdds } from './marketMatrix.js';
+import { compactReferee, compactLeagueSeason } from './routeSources.js';
 
 export const SCHEMA_VERSION = '1.0.7';
 const step = (agentId, status, extra) => ({ agent_id: agentId, status, schema_version: SCHEMA_VERSION, ...extra });
@@ -38,7 +39,15 @@ export function detailStep(d, agentId = 'detail', teams) {
 
 export const ROUTES_MAX_BYTES = 12 * 1024;
 // Cele mai mari răspunsuri (loturi, meciuri) se scot primele când blocul depășește plafonul; scoaterea se marchează, nu e tăcută.
-const ROUTES_DROP_ORDER = ['list_team_matches', 'get_team_players', 'get_team_squad', 'get_team_standings', 'get_league_season'];
+const ROUTES_DROP_ORDER = ['get_league_season', 'get_league'];
+// Răspunsurile mari se comprimă la ce folosește analiza (arbitrul, mediile și clasamentul ligii), ca să încapă toate în 12 KB, nu să se taie.
+function compactRoutes(routes) {
+  const out = { ...(routes ?? {}) };
+  const on = (id, fn) => { const e = out[id]; if (e?.status === 'ok' && e.data) out[id] = { ...e, data: fn(e.data?.data ?? e.data) }; };
+  on('get_fs_referee', compactReferee);
+  on('get_league_season', compactLeagueSeason);
+  return out;
+}
 const dropMarketKeys = (v) => {
   if (Array.isArray(v)) return v.map(dropMarketKeys);
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !/^market/i.test(k)).map(([k, x]) => [k, dropMarketKeys(x)]));
@@ -50,6 +59,7 @@ const dropMarketKeys = (v) => {
  * cele mai mari (marcate `truncated: true`, cu `dropped[]`).
  */
 export function routesSheet(routes) {
+  routes = compactRoutes(routes);
   // `get_match_ai_analyses` sunt predicții ale platformei: ar contamina votul orb și SubQ. Rămân doar în fișa locală.
   const { get_match_ai_analyses: _ai, ...facts } = routes ?? {};
   const clean = dropMarketKeys(scrubMarketText(facts));

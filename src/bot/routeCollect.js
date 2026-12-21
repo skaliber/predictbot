@@ -16,15 +16,7 @@ export const MATCH_ROUTES = {
   get_league: 'info',
   get_league_season: 'info',
   get_fs_referee: 'info',
-  get_team_players: 'info',
-  get_team_squad: 'info',
-  get_team_standings: 'info',
-  list_team_matches: 'info',
 };
-const TEAM_ROUTES = { get_team_players: 'getTeamPlayers', get_team_squad: 'getTeamSquad', get_team_standings: 'getTeamStandings', list_team_matches: 'listTeamMatches' };
-// `/teams/{slug}/matches` cere `status` (upcoming | finished): fără el dă BAD_REQUEST. Meciul următor și zilele de pauză au nevoie de ambele.
-const TEAM_MATCH_STATUSES = ['upcoming', 'finished'];
-
 const NO_ID = { status: 'unavailable', reason: 'no_id' };
 const present = (v) => v !== null && v !== undefined && v !== '';
 
@@ -49,7 +41,6 @@ export async function collectMatchRoutes({ sources: s, slug, matchData = null })
   const leagueId = matchData?.league?.public_id;
   const seasonId = matchData?.league?.fs_season_id;
   const refereeId = matchData?.referee?.fs_referee_id;
-  const sides = { home: matchData?.home?.slug, away: matchData?.away?.slug };
   const routes = {};
   const jobs = [
     ['get_match_ai_analyses', () => run(() => s.getMatchAiAnalyses(slug))],
@@ -58,20 +49,7 @@ export async function collectMatchRoutes({ sources: s, slug, matchData = null })
     ['get_league_season', () => (present(leagueId) && present(seasonId) ? run(() => s.getLeagueSeason(leagueId, seasonId)) : NO_ID)],
     ['get_fs_referee', () => (present(refereeId) ? run(() => s.getFsReferee(refereeId)) : NO_ID)],
   ];
-  for (const [id, fn] of Object.entries(TEAM_ROUTES)) {
-    jobs.push([id, async () => {
-      const out = {};
-      for (const side of ['home', 'away']) {
-        if (!present(sides[side])) { out[side] = NO_ID; continue; }
-        if (id !== 'list_team_matches') { out[side] = await run(() => s[fn](sides[side])); continue; }
-        const parts = {};
-        for (const status of TEAM_MATCH_STATUSES) parts[status] = await run(() => s[fn](sides[side], { status, limit: 5 }));
-        const oks = TEAM_MATCH_STATUSES.filter((x) => parts[x].status === 'ok');
-        out[side] = oks.length ? { status: 'ok', data: Object.fromEntries(oks.map((x) => [x, parts[x].data])) } : parts.upcoming;
-      }
-      return out;
-    }]);
-  }
+  // Decizie 21 dec 2026: rutele pe echipă (lot, clasament, meciuri) nu se mai colectează (~10 cereri pe meci; FotMob și /teams/{slug} acoperă datele).
   for (const [id, job] of jobs) routes[id] = await job();
   return { slug, routes };
 }

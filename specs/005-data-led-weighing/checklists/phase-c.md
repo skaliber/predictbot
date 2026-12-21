@@ -34,4 +34,4 @@
 - Cost: ~15 cereri pe meci (rute pe meci + 4 rute × 2 echipe, `listTeamMatches` de 2 ori); trec prin `request` și deci prin limiter-ul `API_MAX_RPM`; `--no-routes` le oprește.
 - `limitPool`: `total` e după filtrul de rotație; legurile scoase de rotație nu apar în notă.
 - Runda 2: matricea de acoperire din `coverageRowsFromRecords` exclude sursele `lower_only` (R9), cu test.
-- Rotația combinațiilor vine din scores24 (`rotationsFor`); `risk: 'high'` din `lineupRisk` (FotMob) nu e conectat în `slip-options` (nu există lineup oficial în fișierele rulării la acest pas). Costul real e ~17 cereri pe meci.
+- Rotația combinațiilor vine din scores24 (`rotationsFor`); `risk: 'high'` din `lineupRisk` (FotMob) nu e conectat în `slip-options` (nu există lineup oficial în fișierele rulării la acest pas). Costul era ~17 cereri pe meci; din 21 dec 2026 rutele pe echipă nu se mai colectează (~5 cereri), iar blocul `routes` încape în 12 KB fără tăieri (arbitrul și sezonul ligii se comprimă în `routesSheet`).
