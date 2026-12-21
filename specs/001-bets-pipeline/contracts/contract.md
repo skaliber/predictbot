@@ -327,6 +327,12 @@ Toate competițiile intră (statisticile echipei au `competition_scope: all_comp
 cota reală se trimite când există, altfel `odds: 0`, iar clientul afișează cota estimată `1/prob` marcată „estimată".
 Biletele de tip `builder` pot purta cote estimate; `value` cere în continuare cotă reală și EV > 0.
 
+## Anexă propusă (spec 005): limitele listei scurte și ale votului — propunere, nu implementare
+
+Nu schimbă nicio regulă de mai sus. Propunerile P1–P4 (lista completă la vot, mai multe rânduri pe meci, același criteriu de probabilitate pentru toate rândurile,
+`data_tier` și `missing[]` în raportul rulării) sunt în `specs/005-data-led-weighing/contracts/server-extension.md` și cer o modificare pe server, în afara acestui depozit,
+după decizia utilizatorului. Până atunci clientul cântărește tot și marchează „fără vot orb”.
+
 ## Extensie de client: pasul `subq` (nu face parte din contractul de server)
 
 La rulările deschise cu `--with-subq`, `bets.js` inserează local pasul `subq` între `markets` și `council1` și trimite rezultatul prin `push-detail --subq`, ca `detail.sheet.subq`. Serverul nu cunoaște pasul. `POST /docs` respinge orice `stage` în afara listei lui (`unknown stage`), deci pasul **nu are task propriu**: apare în spec (`## Rulare cu SubQ`), în plan și în titlurile taskurilor `markets` și `council1` de pe fiecare meci, care rămân etape valide și se bifează normal (specs/003-subq-advisory).
