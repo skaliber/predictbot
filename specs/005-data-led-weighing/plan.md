@@ -126,10 +126,10 @@ tests/
 ├── coverageMatrix.test.js
 ├── combos.test.js
 ├── matchInfo.test.js                  # ACTUALIZAT: etichete de țară pentru toate cele 34 de ligi (FR-001, raport)
-├── funnel.test.js
+├── funnel.test.js   # + caz sintetic cu failed_validation > 0
 ├── routesSources.test.js              # clienții din src/routes/sources.js, fără rețea (constituția II)
 ├── routeProbe.test.js                 # probe.js pe route-probe-sample.json, fără rețea
-├── dayReport.test.js                  # SC-004 (la vot: cifra din motiv = `final_prob` formatată în %, nu orice „%”; la prag: șansa și pragul; la plafon: șansa pariului și `why.retained.prob`; la validare: surse acoperite vs cerute, test sintetic; la dezacord între surse / consiliu: cifrele de acord din motiv, ex. „2/3 < 3/3”), SC-008
+├── dayReport.test.js                  # SC-004 (la vot: cifra din motiv = `final_prob` formatată în %, nu orice „%”; la prag: șansa și pragul; la plafon (inclusiv plafon pe tip, caz sintetic): șansa pariului și `why.retained.prob`; la validare: surse acoperite vs cerute, test sintetic; la dezacord între surse / consiliu: cifrele de acord din motiv, ex. „2/3 < 3/3”), SC-008
 ├── shortlistTier.test.js
 ├── legCards.test.js                   # ACTUALIZAT: clasa, vote_state, threshold_note (FR-008)
 ├── bets.test.js                       # ACTUALIZAT: regresie FR-021 pe `run-26-funnel.json`

@@ -25,7 +25,7 @@
 
 ## LegCard (extinde `legCards.js`)
 Câmpurile existente (probabilități pe surse, granular, încredere, pro/contra, cotă, prag, stare vot, motiv) plus `data_tier`, `data_missing[]`, `threshold_note`
-(prag diferit cotă reală vs fără cotă) și `vote_state`: `confirmat` | `respins_la_vot` | `esuat_la_validare` | `fara_vot_orb` (cu `why`: plafon tip, un rând pe meci, rezervă, șansă; la plafoane `why.retained = {selection, prob}` = pariul reținut în locul lui, derivat din `council_passed` + `shortlist_main` + `shortlist_reserve` (`prob` = șansa din consiliu, nu `final_prob`), completat de `legCards.js` / `dayReport.js`; `excluded[].reason` brut din server nu e suficient, nu are cifre).
+(prag diferit cotă reală vs fără cotă) și `vote_state`: `confirmat` | `respins_la_vot` | `esuat_la_validare` | `fara_vot_orb` (cu `why`: plafon tip, un rând pe meci, rezervă, șansă; la plafoane `why.retained = {selection, prob}` = pariul reținut în locul lui, derivat din `council_passed` + `shortlist_main` + `shortlist_reserve`, după cauza din `reason`: aceeași selecție deja pe listă ⇒ acea linie; „un pick pe meci” ⇒ pariul de pe listă cu același slug; plafon pe tip ⇒ pariul de pe listă de același tip cu `prob` minimă (fixture-ul n-are acest caz: test sintetic) (`prob` = șansa din consiliu, nu `final_prob`), completat de `legCards.js` / `dayReport.js`; `excluded[].reason` brut din server nu e suficient, nu are cifre).
 
 ## RouteEntry
 | Câmp | Tip | Regulă |
@@ -48,6 +48,7 @@ Câmpurile existente (probabilități pe surse, granular, încredere, pro/contra
 
 ## Funnel
 `evaluated`, `candidates`, `council_passed`, `shortlist_main`, `shortlist_reserve`, `validated`, `confirmed`, `rejected_at_vote`, `failed_validation`, `no_blind_vote`, `published_slips`;
+derivare din fixture (`run-26-funnel.json`): `validated` = nr. `decisions`; `confirmed` / `rejected_at_vote` = `decisions[].verdict` `confirmed` / `dropped`; `failed_validation` = (`shortlist_main` + `shortlist_reserve`) − `decisions`; `no_blind_vote` = `council_passed` − (`shortlist_main` + `shortlist_reserve`); `published_slips` = lungimea `slips`.
 invariant: `council_passed = confirmed + rejected_at_vote + failed_validation + no_blind_vote` (un pariu pe listă care pică la validare nu primește vot; unul din afara listei e `no_blind_vote`).
 
 ## Combo
