@@ -134,3 +134,8 @@ test('T124: slipOptions cu matrices + rotație: combinația pe același meci dis
   assert.ok(_slipOptions(base).combos.same_match.length > 0);
   assert.equal(_slipOptions({ ...base, rotations: { a: { heavy: true, changes: 6 } } }).combos.same_match.length, 0);
 });
+
+test('R9: sursele lower_only (batch, FootyStats) nu numără ca a doua sursă în matricea de acoperire', () => {
+  const r = coverageRowsFromRecords({ a: { markets: [{ selection: 'Over 2.5', probs: { model: 0.6, batch_simulations: 0.5, footystats_xg: 0.5, footystats_potentials: 0.5 }, verdict: 'x', odds: 0 }] } });
+  assert.deepEqual(r[0].rows[0][1], ['model']);
+});

@@ -33,3 +33,5 @@
 - Disponibilitatea pe ligi din registru e agregată pe ligile probei; secțiunea 9 o spune, nu o filtrează pe ligile zilei.
 - Cost: ~15 cereri pe meci (rute pe meci + 4 rute × 2 echipe, `listTeamMatches` de 2 ori); trec prin `request` și deci prin limiter-ul `API_MAX_RPM`; `--no-routes` le oprește.
 - `limitPool`: `total` e după filtrul de rotație; legurile scoase de rotație nu apar în notă.
+- Runda 2: matricea de acoperire din `coverageRowsFromRecords` exclude sursele `lower_only` (R9), cu test.
+- Rotația combinațiilor vine din scores24 (`rotationsFor`); `risk: 'high'` din `lineupRisk` (FotMob) nu e conectat în `slip-options` (nu există lineup oficial în fișierele rulării la acest pas). Costul real e ~17 cereri pe meci.
