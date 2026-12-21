@@ -18,6 +18,7 @@ export function makeSources({ request = defaultRequest, orNull = defaultOrNull }
     getTeamPlayers: (slug) => get(`/teams/${enc(slug)}/players`),
     getTeamSquad: (slug) => get(`/teams/${enc(slug)}/squad`),
     getTeamStandings: (slug) => get(`/teams/${enc(slug)}/standings`),
+    // `status` (upcoming | finished) e obligatoriu pe server; `query` poate aduce și `competition`, `venue`, `limit`, `page`
     listTeamMatches: (slug, query = {}) => get(`/teams/${enc(slug)}/matches`, { query }),
     // `/health` nu e rută de date: 404 nu e „lipsă”, ci eroare, deci fără orNull
     healthCheck: () => request('/health'),

@@ -195,3 +195,10 @@ test('T126: secțiunea 7 arată combinațiile pe același meci și cele de 4–5
   assert.match(md, /Combinații pe același meci/);
   assert.match(md, /Bilete de 4–5 leguri/);
 });
+
+test('T126: secțiunea 9 arată starea zilei din routes-day.json, sau spune că n-a fost colectată', () => {
+  const day = { date: '2026-12-21', routes: { health_check: { status: 'ok' }, list_fs_leagues: { status: 'failed', reason: 'HTTP 500' } } };
+  const md = routesSection(REG, SNAP, { routesDay: day }).md;
+  assert.match(md, /health_check ok · list_fs_leagues failed \(HTTP 500\)/);
+  assert.match(routesSection(REG, SNAP).md, /nu au fost colectate/);
+});

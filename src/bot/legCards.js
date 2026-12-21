@@ -17,7 +17,7 @@ const pct = (x) => (x === null || x === undefined || Number.isNaN(Number(x)) ? n
 const GRANULAR_FAMILIES = new Set(['goals', 'btts', 'team_goals', 'halves', 'corners', 'cards']);
 const SRC = {
   own: 'propriu', model: 'motor', pc_mc: 'Monte Carlo', pc_totals: 'PC totaluri', granular: 'granular', bet365: 'Bet365',
-  footystats_xg: 'FS xG', footystats_potentials: 'FS potențiale', market: 'piață', playerelo: 'PlayerElo',
+  footystats_xg: 'FS xG', footystats_potentials: 'FS potențiale', batch_simulations: 'simulări PC', own_lambda: 'Poisson din λ', market: 'piață', playerelo: 'PlayerElo',
 };
 
 /** Probabilitățile pe surse, ca text: „motor 93% · propriu 89% · granular 80%”. */
@@ -29,10 +29,10 @@ export function sourceProbs(row) {
 }
 
 /** Rolul fiecărei surse din rând (R9): `lower_only` doar coboară, `info` doar se afișează; restul confirmă (`confirms`). */
-const LOWER_ONLY = new Set(['footystats_xg', 'footystats_potentials', 'batch_simulations', 'own_lambda', 'granular_raw']);
+const LOWER_ONLY = new Set(['footystats_xg', 'footystats_potentials', 'batch_simulations', 'own_lambda']);
 export function sourceRoles(row) {
   const probs = row?.probs ?? row?.prob_by_source ?? {};
-  return Object.fromEntries(Object.keys(probs).map((k) => [k, LOWER_ONLY.has(k) ? 'lower_only' : 'confirms']));
+  return Object.fromEntries(Object.keys(probs).map((k) => [k, LOWER_ONLY.has(k) ? 'lower_only' : k === 'granular_raw' ? 'confirms_only_with_another' : 'confirms']));
 }
 
 /** Granularul pariului: linia, n, calibrat și intervalul. */

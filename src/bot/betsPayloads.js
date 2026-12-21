@@ -53,9 +53,24 @@ export function routesSheet(routes) {
   const clean = dropMarketKeys(scrubMarketText(routes ?? {}));
   const size = () => Buffer.byteLength(JSON.stringify(clean));
   const dropped = [];
+  const mark = { status: 'ok', truncated: true, reason: 'peste plafonul de 12 KB al blocului' };
+  // Rutele pe echipă au forma `{ home: {status,data}, away: {…} }`, celelalte `{ status, data }`: se taie întregul id, în ambele forme.
+  const droppable = (e) => e && (e.status === 'ok' || e.home?.status === 'ok' || e.away?.status === 'ok');
+  const cut = (id) => {
+    const e = clean[id];
+    clean[id] = e.status ? { ...mark } : Object.fromEntries(Object.entries(e).map(([side, v]) => [side, v?.status === 'ok' ? { ...mark } : v]));
+    dropped.push(id);
+  };
   for (const id of ROUTES_DROP_ORDER) {
     if (size() <= ROUTES_MAX_BYTES) break;
-    if (clean[id] && clean[id].status === 'ok') { clean[id] = { status: 'ok', truncated: true, reason: 'peste plafonul de 12 KB al blocului' }; dropped.push(id); }
+    if (droppable(clean[id])) cut(id);
+  }
+  // Rezerva: dacă tot nu încape, se taie restul, cel mai mare întâi (marcat, nu tăcut).
+  while (size() > ROUTES_MAX_BYTES) {
+    const rest = Object.keys(clean).filter((id) => id !== 'dropped' && droppable(clean[id]) && !dropped.includes(id) && !(clean[id].truncated))
+      .sort((x, y) => JSON.stringify(clean[y]).length - JSON.stringify(clean[x]).length);
+    if (!rest.length) break;
+    cut(rest[0]);
   }
   if (size() > ROUTES_MAX_BYTES) throw new Error(`blocul routes are ${size()} B (plafon ${ROUTES_MAX_BYTES}) chiar după ce s-au scos ${dropped.join(', ') || 'nimic'}: scurtează-l în src/bot/routeCollect.js`);
   return dropped.length ? { ...clean, dropped } : clean;

@@ -31,12 +31,12 @@
  * modele active în /lab/models, probabilitățile 1X2 pe fiecare model, separat,
  * cu `notice`-ul PredictCamp. Informație, nu sursă de pick: nu intră în
  * minimul surselor, în EV sau în miză. `--no-lab` îl sare.
- * `--no-routes` sare rutele integrate din registru (`routes` în fișă: batch-simulations, ai-analyses, ligă, sezon, arbitru, loturi, clasament).
+ * `--date=YYYY-MM-DD` dă ziua pentru routes-day.json (implicit azi, UTC). `--no-routes` sare rutele integrate din registru (`routes` în fișă: batch-simulations, ai-analyses, ligă, sezon, arbitru, loturi, clasament).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { getMatchData } from '../src/dataFetcher.js';
 import * as routeSources from '../src/routes/sources.js';
-import { collectMatchRoutes } from '../src/bot/routeCollect.js';
+import { collectMatchRoutes, collectDayRoutes } from '../src/bot/routeCollect.js';
 import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals, getLabModels, getMatchLab, getLabModelEvaluation } from '../src/dataFetcher.js';
 import { createLabClient, labMarkdown, unmappedLeagues } from '../src/bot/labCheck.js';
 import { favourite, detailSlugs } from '../src/bot/decisions.js';
@@ -213,6 +213,11 @@ if (lab) {
   out.lab = { available: ms.available, reason: ms.reason, notice: ms.notice, active_models: ms.models.length, unmapped_leagues: unmappedLeagues(ms.models) };
 }
 out.granular_needs_fallback = Object.values(out.matches).filter((d) => d.granular_needs_fallback).map((d) => d.slug);
+// Rutele zilei (health_check, ligile FootyStats): o dată pe rulare, în data/pipeline/<data>/routes-day.json (citit de raportul zilei).
+if (!args['no-routes']) {
+  const day = typeof args.date === 'string' ? args.date : new Date().toISOString().slice(0, 10);
+  try { await collectDayRoutes({ sources: routeSources, date: day }); } catch (err) { process.stderr.write(`routes-day: ${err.message}\n`); }
+}
 if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2));
 
 if (args.markdown) {

@@ -38,13 +38,17 @@ import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.
 import { slipOptions, optionsMarkdown } from '../src/bot/slipOptions.js';
 import { legCards, validationFromHistory } from '../src/bot/legCards.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
-import { tierDetailsForMatches, scoreDetails, tierExtras } from '../src/bot/dataTier.js';
+import { tierDetailsForMatches, tiersForMatches, scoreDetails, tierExtras } from '../src/bot/dataTier.js';
 import { dayReport, writeDayExport } from '../src/bot/dayReport.js';
 import { funnel as buildFunnel, funnelInputFromRun } from '../src/bot/funnel.js';
 import { dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
 import { activeState, readRecords, runDir, pushedFile } from '../src/lib/subqStore.js';
 import { preflightHealth } from '../src/bot/routeCollect.js';
 import * as routeSources from '../src/routes/sources.js';
+import { matricesFor, rotationsFor, coverageRowsFromRecords } from '../src/bot/comboInputs.js';
+import { combosSection, coverageSection, routesSection } from '../src/bot/dayReportExtra.js';
+import { allowlistStatus } from '../src/bot/marketValidation.js';
+import { loadRegistry, loadSnapshot } from '../src/lib/routeRegistry.js';
 import { executeRerun } from '../src/lib/rerun.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -253,7 +257,16 @@ const commands = {
     const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {}, detail: args.detail ? json(args.detail) : null,
       active: activeSlugs(st), steps: Object.fromEntries(st.matches.map((m) => [m.slug, m.steps ?? {}])) });
     const rep = await api.report(runId());
-    const opts = slipOptions({ eligible: list.eligible, decisions: rep.decisions ?? [], published: rep.slips ?? [] });
+    // Combinațiile (spec 005, FR-019/FR-020): matricea DC a meciului, clasa de date și rotația din scores24; fără ele combinațiile pe
+    // același meci ar fi goale, iar rotația n-ar scoate nimic.
+    const extAll = json(req('external')).matches ?? {};
+    const detMatches = args.detail ? json(args.detail).matches ?? {} : {};
+    const stepsAll = Object.fromEntries(st.matches.map((m) => [m.slug, m.steps ?? {}]));
+    const extrasAll = Object.fromEntries(Object.entries(rows).map(([s, r]) => [s, tierExtras({ rows: r, steps: stepsAll[s] ?? {}, external: extAll[s] })]));
+    const opts = slipOptions({ eligible: list.eligible, decisions: rep.decisions ?? [], published: rep.slips ?? [],
+      matrices: matricesFor(list.eligible, candidatesOf(json(req('report')))),
+      tiers: args.detail ? tiersForMatches(detMatches, undefined, extrasAll) : null,
+      rotations: rotationsFor(list.eligible.map((e) => e.slug), extAll) });
     const index = new Map(st.matches.map((m) => [m.slug, { home: m.home, away: m.away, league: m.league, kickoff: m.kickoff_at }]));
     // Fișa fiecărui pariu din pool (și al celor care nu pot fi la vot orb): date, motive, încredere.
     const stepsOf = Object.fromEntries(st.matches.map((m) => [m.slug, m.steps ?? {}]));
@@ -276,7 +289,10 @@ const commands = {
       let f = null;
       try { f = buildFunnel(funnelInputFromRun({ rep, list })); } catch (err) { process.stderr.write(`pâlnie: ${err.message}\n`); }
       const date = args.date ?? new Date().toISOString().slice(0, 10);
-      const report = dayReport({ date, takeovers: rep.takeovers ?? st.takeovers ?? [], funnel: f, scored, profiles: null, cards, opts, index });
+      const dayFile = path.join('data', 'pipeline', date, 'routes-day.json');
+      const report = dayReport({ date, takeovers: rep.takeovers ?? st.takeovers ?? [], funnel: f, scored, profiles: null, cards, opts, index,
+        extra: [combosSection(opts, index), coverageSection(coverageRowsFromRecords(records()), allowlistStatus()),
+          routesSection(loadRegistry(), loadSnapshot(), { leagues: [...new Set(st.matches.map((m) => m.league).filter(Boolean))], routesDay: existsSync(dayFile) ? json(dayFile) : null })] });
       if (!args['no-export']) { const files = writeDayExport(report, { dir: args['report-dir'] ?? path.join('data', 'reports', date) }); process.stderr.write(`raport integral: ${files.md}\n`); }
       process.stdout.write(`${report.markdown}\n`);
     } else out({ ...opts, cards });

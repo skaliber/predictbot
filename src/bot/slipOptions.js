@@ -94,19 +94,22 @@ export function slipOptions({ eligible, decisions = [], published = [], max = In
   const inTarget = triples.filter((t) => between(t.odds, TARGET));
   const near = triples.filter((t) => !between(t.odds, TARGET) && NEAR.some((x) => between(t.odds, x)));
   const dbl = doubles.filter((t) => between(t.odds, DOUBLES));
+  const comboLegs = legs.map((l) => ({
+    ...l, vote_state: l.status === 'votat: confirmat' ? 'confirmat' : 'fara_vot_orb',
+    data_tier: (tiers instanceof Map ? tiers.get(l.slug) : tiers?.[l.slug]) ?? null,
+    rotation: rotations[l.slug]?.rotation ?? rotations[l.slug] ?? null, risk: rotations[l.slug]?.risk ?? null,
+  }));
   return {
     legs, published,
     counts: { legs: legs.length, triples: triples.length, in_target: inTarget.length, near: near.length, doubles: dbl.length },
     in_target: best(inTarget, max), near: best(near, max), doubles: best(dbl, max),
     combos: {
       // FR-020: șansa din matrice + nota de corelație; cotă estimată, nu se trimit serverului
-      same_match: Object.entries(matrices).flatMap(([slug, m]) => matrixCombos(m.matrix, m.picks ?? [], { slug })).sort((a, b) => b.prob - a.prob),
+      same_match: Object.entries(matrices).flatMap(([slug, m]) => matrixCombos(m.matrix, m.picks ?? [], { slug, rotation: rotations[slug]?.rotation ?? rotations[slug] ?? null, risk: rotations[slug]?.risk ?? null })).sort((a, b) => b.prob - a.prob),
       // FR-019: 4–5 leguri pe meciuri diferite, șansa din produs; 2–3 leguri sunt în tabelele 3–5
-      multi: multiCombos(legs.map((l) => ({
-        ...l, vote_state: l.status === 'votat: confirmat' ? 'confirmat' : 'fara_vot_orb',
-        data_tier: (tiers instanceof Map ? tiers.get(l.slug) : tiers?.[l.slug]) ?? null,
-        rotation: rotations[l.slug]?.rotation ?? rotations[l.slug] ?? null, risk: rotations[l.slug]?.risk ?? null,
-      })), { minLegs: 4, maxLegs: 5 }),
+      multi: multiCombos(comboLegs, { minLegs: 4, maxLegs: 5 }),
+      // Limita de calcul se spune în tabel: câte leguri au intrat din câte (restul nu se pierde, doar nu se combină)
+      multi_pool: (({ used, total }) => ({ used, total }))(limitPool(comboLegs, 5)),
     },
   };
 }
@@ -168,6 +171,7 @@ export function optionsParts(opts, index) {
     ].join('\n\n'),
     multi: [
       `### Bilete de 4–5 leguri pe meciuri diferite (${opts.combos?.multi?.length ?? 0} combinații, șansă din produs)`,
+      opts.combos?.multi_pool && opts.combos.multi_pool.used < opts.combos.multi_pool.total ? `_Limită de calcul: s-au combinat cele mai probabile ${opts.combos.multi_pool.used} din ${opts.combos.multi_pool.total} leguri; restul rămân în Tabelul 2._` : '',
       ticketsTable(multiTickets(opts.combos?.multi ?? []), index, 'M'),
     ].join('\n\n'),
     note: '_Șansa unui bilet = produsul șanselor legurilor (meciuri diferite). „est.” = cotă estimată 1/șansă, nu cotă de la casă. Doar biletele din Tabel 1 au trecut prin validatori și vot orb; restul sunt alternative de verificat._',

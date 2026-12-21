@@ -25,21 +25,26 @@ const LABEL = { used: 'folosite', client_unused: 'client fără consumator', no_
 /**
  * @param registry  `config/route-registry.json`
  * @param snapshot  `config/api-tools.snapshot.json`; unealtă fără rând în registru = rută neclasificată (FR-013)
- * @param {string[]} [leagues] ligile zilei (pentru disponibilitate)
+ * @param {string[]} [leagues] ligile zilei (doar afișate: registrul păstrează disponibilitatea agregată pe ligile probei, nu pe fiecare ligă)
+ * @param {object} [routesDay] `data/pipeline/<data>/routes-day.json` (`collectDayRoutes`): starea API-ului și lista ligilor FootyStats în ziua rulării
  */
-export function routesSection(registry, snapshot = null, { leagues = [] } = {}) {
+export function routesSection(registry, snapshot = null, { leagues = [], routesDay = null } = {}) {
   const routes = (registry?.routes ?? []).filter((r) => r.group !== 'bets_server');
   const L = [`| Grup | Rute | Integrate | Ignorate | De probat |`, '|---|---|---|---|---|'];
   for (const g of ['used', 'client_unused', 'no_client']) {
     const r = routes.filter((x) => x.group === g);
-    const c = (d) => r.filter((x) => x.decision === d || (d === 'keep' && x.decision === 'keep')).length;
+    const c = (d) => r.filter((x) => x.decision === d).length;
     L.push(`| ${LABEL[g]} | ${r.length} | ${c('integrate')} | ${c('ignore')} | ${c('probe')} |`);
   }
   const unavailable = routes.filter((r) => r.availability && r.availability.unavailable > 0).map((r) => `\`${r.id}\`: ${r.availability.unavailable}/${r.availability.leagues_tested} ligi indisponibile (${Object.entries(r.availability.reasons ?? {}).map(([k, v]) => `${k} ${v}`).join(', ')})`);
   const notIntegrated = routes.filter((r) => r.decision === 'ignore').map((r) => `\`${r.id}\` — ${r.reason}`);
   const out = [L.join('\n')];
   if (leagues.length) out.push(`_Ligile zilei: ${leagues.join(', ')}._`);
-  out.push(unavailable.length ? `**Indisponibile pe unele ligi:**\n${unavailable.map((u) => `- ${u}`).join('\n')}` : '_nicio rută cu indisponibilitate măsurată_');
+  if (routesDay?.routes) {
+    const st = (id) => { const r = routesDay.routes[id]; return r ? `${r.status}${r.reason ? ` (${r.reason})` : ''}` : 'necitit'; };
+    out.push(`**Rutele zilei (${routesDay.date ?? '—'}):** health_check ${st('health_check')} · list_fs_leagues ${st('list_fs_leagues')}`);
+  } else out.push('_Rutele zilei (`routes-day.json`) nu au fost colectate._');
+  out.push(unavailable.length ? `**Indisponibile pe unele ligi (măsurat pe ligile probei din registru, nu pe fiecare ligă a zilei):**\n${unavailable.map((u) => `- ${u}`).join('\n')}` : '_nicio rută cu indisponibilitate măsurată_');
   out.push(notIntegrated.length ? `**Neintegrate (decizie „ignore”, cu motiv):**\n${notIntegrated.map((u) => `- ${u}`).join('\n')}` : '_toate rutele sunt integrate sau folosite_');
   if (snapshot) {
     const v = validateRegistry(registry, snapshot);

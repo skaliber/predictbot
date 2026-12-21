@@ -299,3 +299,13 @@ test('T124 (FR-019, FR-020): tabelele de combinații — șansă din produs / di
   assert.equal(parts.multi.split('\n').filter((l) => /^\| \S+ \d\d\.\d\d,|^\| — /.test(l)).length >= o.combos.multi.length, true);
   assert.equal(o.combos.multi.every((c) => c.publishable === false || c.legs.every((l) => l.vote_state === 'confirmat')), true);
 });
+
+test('T125: limita de calcul a combinațiilor de 4–5 leguri se spune în tabel', async () => {
+  const { slipOptions: so, optionsParts: op } = await import('../src/bot/slipOptions.js');
+  const eligible = Array.from({ length: 40 }, (_, i) => ({ slug: `liga-a${i}-vs-b${i}-2026-12-21`, selection: 'Over 1.5', prob: 0.8 + (i % 10) / 100, odds: 1.2, odds_source: 'x', council_prob: 0.8, status: 'x' }));
+  const o = so({ eligible, decisions: [] });
+  assert.ok(o.combos.multi_pool.used < o.combos.multi_pool.total);
+  assert.match(op(o, new Map()).multi, /Limită de calcul: s-au combinat cele mai probabile \d+ din 40/);
+  const small = so({ eligible: eligible.slice(0, 6), decisions: [] });
+  assert.equal(small.combos.multi_pool.used, small.combos.multi_pool.total);
+});

@@ -18,3 +18,18 @@
 - Reprizele ca sursă `own_lambda`: selectorul nu evaluează piețe de repriză (nu sunt în `selectionUniverse`), deci modelul din λ acoperă azi doar golurile pe echipă; reprizele rămân „informativ, fără confirmare” în matricea de acoperire.
 - Forma răspunsului `get_fs_referee` nu e publicată (OpenAPI fără scheme): `refereeCaution` acceptă mai multe nume de câmp și nu inventează cifre când lipsesc.
 - `limitPool`: combinațiile de 4–5 leguri se calculează pe cele mai probabile leguri dacă C(n,5) > 20.000 (pool-ul rămas e complet); aplicat ca limită de calcul.
+
+## După review (runda 1: NOT_CLEAN, 4 blocante)
+- `routesSheet` taie acum și rutele pe echipă (`{home,away}`) și are rezervă care taie restul, cel mai mare întâi; nu mai aruncă pe loturi reale.
+- `scripts/bets.js slip-options` conectează `matrices` (matricea DC din `selector_input.dc`), `tiers`, `rotations` (scores24) și `extra` (secțiunile 7–9, acoperirea din înregistrările matricei); logica e în `src/bot/comboInputs.js`, testată.
+- `matrixCombos` primește `rotation` / `risk` și returnează `[]` când rotația e masivă (T122).
+- `collectDayRoutes` e apelat din `matchDetail.js` (o dată pe rulare, `routes-day.json`), iar `bets.js` și `dayReport.js --routes-day=` îl citesc în secțiunea 9.
+- `list_team_matches` cerea `status` (upcoming | finished): clientul e apelat cu ambele (înainte: BAD_REQUEST).
+- `batch_simulations` intră și în matricea de piețe (`marketMatrix`, `LOWER_ONLY_SOURCES`) deci apare în fișa pariului; `source_role` e testat pe cardul din `legCards()`. `granular_raw` are rolul `confirms_only_with_another` (ca în selector).
+
+## Limite rămase (spuse)
+- `dayReport.js` offline nu are matrice DC în fișierul funnel: combinațiile pe același meci rămân goale acolo; calea de producție (`bets.js slip-options --markdown`) le calculează.
+- `own_lambda` apare în selector, nu în matricea de piețe (matricea nu are λ pe echipă în `detail`).
+- Disponibilitatea pe ligi din registru e agregată pe ligile probei; secțiunea 9 o spune, nu o filtrează pe ligile zilei.
+- Cost: ~15 cereri pe meci (rute pe meci + 4 rute × 2 echipe, `listTeamMatches` de 2 ori); trec prin `request` și deci prin limiter-ul `API_MAX_RPM`; `--no-routes` le oprește.
+- `limitPool`: `total` e după filtrul de rotație; legurile scoase de rotație nu apar în notă.

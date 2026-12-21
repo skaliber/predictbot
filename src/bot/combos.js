@@ -31,7 +31,9 @@ const pp = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(r(x * 100, 1)).toString().r
  * @param {string[]} picks     selecțiile candidate ale meciului
  * @param {{slug?: string, minProb?: number}} [o]
  */
-export function matrixCombos(matrix, picks, { slug = null, minProb = 0 } = {}) {
+export function matrixCombos(matrix, picks, { slug = null, minProb = 0, rotation = null, risk = null } = {}) {
+  // Rotația masivă la oricare echipă scoate toate combinațiile meciului (constituția V; T122), nu doar pe rezultat.
+  if (blockedByRotation({ rotation, risk })) return [];
   const marg = new Map();
   for (const p of picks) { const v = jointProb(matrix, p); if (v !== null) marg.set(p, v); }
   const sels = [...marg.keys()];

@@ -391,3 +391,13 @@ test('T135: source_role pe fișa pariului: batch/own_lambda/footystats = lower_o
   const r = _roles({ probs: { motor: 0.6, batch_simulations: 0.5, own_lambda: 0.55, footystats_xg: 0.5, granular: 0.7 } });
   assert.deepEqual(r, { motor: 'confirms', batch_simulations: 'lower_only', own_lambda: 'lower_only', footystats_xg: 'lower_only', granular: 'confirms' });
 });
+
+test('T135: marketMatrix pune batch_simulations în probs (lower_only, nu în sources_n)', async () => {
+  const { evaluateRow, LOWER_ONLY_SOURCES } = await import('../src/bot/marketMatrix.js');
+  assert.ok(LOWER_ONLY_SOURCES.includes('batch_simulations'));
+  const detail = { routes: BATCH };
+  const row = evaluateRow('Over 2.5', { detail });
+  assert.equal(row.probs.batch_simulations, 0.6);
+  const without = evaluateRow('Over 2.5', { detail: {} });
+  assert.equal(row.sources_n, without.sources_n);
+});

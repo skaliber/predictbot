@@ -19,6 +19,7 @@ import { devig } from '../betting/odds.js';
 import { minOdds } from './slipValue.js';
 import { sheetKey } from './granularSheet.js';
 import { fsProbs, footystatsFlags } from './footystatsCheck.js';
+import { batchProb } from './routeSources.js';
 
 export const MATRIX = {
   goalLines: [0.5, 1.5, 2.5, 3.5, 4.5],
@@ -34,7 +35,7 @@ export const MATRIX = {
 export const PROB_SOURCES = ['market', 'market_s24', 'bet365', 'model', 'pc_totals', 'pc_mc', 'granular', 'own'];
 
 /** FootyStats (spec 004): intră în minim (doar coboară), dar nu numără la `sources_n` și nu confirmă singure. */
-export const LOWER_ONLY_SOURCES = ['footystats_xg', 'footystats_potentials'];
+export const LOWER_ONLY_SOURCES = ['footystats_xg', 'footystats_potentials', 'batch_simulations'];
 
 const r1 = (x) => Math.round(x * 10) / 10;
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -226,6 +227,9 @@ export function sourceProbs(selection, { candidate = null, detail = null, extern
       ?? (team === null ? null : teamOwn[2] === 'Over' ? team : 1 - team);
   }
   Object.assign(out, fsProbs(sel, detail?.footystats));
+  // batch-simulations (spec 005): aceleași modele PredictCamp, deci doar coboară; liniile pe care le dă sursa (1X2, 2.5, BTTS).
+  const bp = batchProb(sel, detail?.routes);
+  if (bp !== null) out.batch_simulations = bp;
   for (const k of Object.keys(out)) {
     if (!Number.isFinite(out[k]) || out[k] < 0 || out[k] > 1) delete out[k];
     else out[k] = r3(out[k]);

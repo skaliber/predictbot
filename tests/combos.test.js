@@ -103,3 +103,34 @@ test('T122 (constituția V): rotația scoate combinația, pe rezultat și pe gol
   // „watch” nu scoate nimic
   assert.equal(multiCombos([base[0], L('b', 'Under 3.5', 0.85, 1.18, { risk: 'watch' })], { minLegs: 2, maxLegs: 2 }).length, 1);
 });
+
+import { rotationOfMatch, matricesFor, rotationsFor, coverageRowsFromRecords } from '../src/bot/comboInputs.js';
+import { slipOptions as _slipOptions } from '../src/bot/slipOptions.js';
+
+test('T122: rotația masivă scoate și combinațiile pe același meci (matrixCombos)', () => {
+  const M = [[0.10, 0.10, 0.05], [0.15, 0.20, 0.10], [0.10, 0.10, 0.10]];
+  assert.ok(matrixCombos(M, ['1X', 'Over 1.5'], { slug: 'a' }).length > 0);
+  assert.deepEqual(matrixCombos(M, ['1X', 'Over 1.5'], { slug: 'a', rotation: { heavy: true } }), []);
+  assert.deepEqual(matrixCombos(M, ['1X', 'Over 1.5'], { slug: 'a', rotation: { changes: 5 } }), []);
+  assert.deepEqual(matrixCombos(M, ['1X', 'Over 1.5'], { slug: 'a', risk: 'high' }), []);
+});
+
+test('comboInputs: matricea DC din λ-ul candidatului, rotația din scores24, rânduri de acoperire din matrice', () => {
+  const m = matricesFor([{ slug: 'a', selection: '1X' }, { slug: 'a', selection: 'Over 1.5' }, { slug: 'b', selection: '1' }],
+    [{ slug: 'a', selector_input: { dc: { lambda_home: 1.5, lambda_away: 1.1, rho: -0.03 } } }, { slug: 'b', selector_input: null }]);
+  assert.deepEqual(Object.keys(m), ['a']);
+  assert.deepEqual(m.a.picks, ['1X', 'Over 1.5']);
+  assert.ok(Math.abs(m.a.matrix.flat().reduce((x, y) => x + y, 0) - 1) < 1e-3);
+  assert.deepEqual(rotationOfMatch({ rotation: [{ team: 'home', level: 'heavy' }] }), { heavy: true, changes: 0 });
+  assert.equal(rotationOfMatch({ rotation: [] }), null);
+  assert.deepEqual(rotationsFor(['a', 'a', 'b'], { a: { rotation: [{ team: 'away', changes: 6 }] } }), { a: { heavy: true, changes: 6 } });
+  assert.deepEqual(coverageRowsFromRecords({ a: { markets: [{ selection: 'Over 2.5', probs: { model: 0.6, own: 0.5, x: null }, verdict: 'candidat_sigur', odds: 1.8 }] } }),
+    [{ rows: [['Over 2.5', ['model', 'own'], 'candidat_sigur', 1]] }]);
+});
+
+test('T124: slipOptions cu matrices + rotație: combinația pe același meci dispare când rotația e masivă', () => {
+  const M = [[0.10, 0.10, 0.05], [0.15, 0.20, 0.10], [0.10, 0.10, 0.10]];
+  const base = { eligible: [], decisions: [], matrices: { a: { matrix: M, picks: ['1X', 'Over 1.5'] } } };
+  assert.ok(_slipOptions(base).combos.same_match.length > 0);
+  assert.equal(_slipOptions({ ...base, rotations: { a: { heavy: true, changes: 6 } } }).combos.same_match.length, 0);
+});

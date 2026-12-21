@@ -22,6 +22,8 @@ export const MATCH_ROUTES = {
   list_team_matches: 'info',
 };
 const TEAM_ROUTES = { get_team_players: 'getTeamPlayers', get_team_squad: 'getTeamSquad', get_team_standings: 'getTeamStandings', list_team_matches: 'listTeamMatches' };
+// `/teams/{slug}/matches` cere `status` (upcoming | finished): fără el dă BAD_REQUEST. Meciul următor și zilele de pauză au nevoie de ambele.
+const TEAM_MATCH_STATUSES = ['upcoming', 'finished'];
 
 const NO_ID = { status: 'unavailable', reason: 'no_id' };
 const present = (v) => v !== null && v !== undefined && v !== '';
@@ -59,7 +61,14 @@ export async function collectMatchRoutes({ sources: s, slug, matchData = null })
   for (const [id, fn] of Object.entries(TEAM_ROUTES)) {
     jobs.push([id, async () => {
       const out = {};
-      for (const side of ['home', 'away']) out[side] = present(sides[side]) ? await run(() => s[fn](sides[side])) : NO_ID;
+      for (const side of ['home', 'away']) {
+        if (!present(sides[side])) { out[side] = NO_ID; continue; }
+        if (id !== 'list_team_matches') { out[side] = await run(() => s[fn](sides[side])); continue; }
+        const parts = {};
+        for (const status of TEAM_MATCH_STATUSES) parts[status] = await run(() => s[fn](sides[side], { status, limit: 5 }));
+        const oks = TEAM_MATCH_STATUSES.filter((x) => parts[x].status === 'ok');
+        out[side] = oks.length ? { status: 'ok', data: Object.fromEntries(oks.map((x) => [x, parts[x].data])) } : parts.upcoming;
+      }
       return out;
     }]);
   }

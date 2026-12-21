@@ -20,7 +20,12 @@ test('T130: fiecare rută per meci se cheamă cu parametrii rezolvați din /matc
   const r = await collectMatchRoutes({ sources: s, slug: 'serie-a-x-vs-y-2026-12-21', matchData: DATA });
   const names = calls.map((c) => c[0]);
   for (const n of ['getMatchAiAnalyses', 'getMatchBatchSimulations', 'getLeague', 'getLeagueSeason', 'getFsReferee']) assert.ok(names.includes(n), n);
-  for (const n of ['getTeamPlayers', 'getTeamSquad', 'getTeamStandings', 'listTeamMatches']) assert.equal(names.filter((x) => x === n).length, 2, `${n} pe ambele echipe`);
+  for (const n of ['getTeamPlayers', 'getTeamSquad', 'getTeamStandings']) assert.equal(names.filter((x) => x === n).length, 2, `${n} pe ambele echipe`);
+  // listTeamMatches cere `status`: upcoming + finished pe fiecare echipă
+  const ltm = calls.filter((c) => c[0] === 'listTeamMatches');
+  assert.equal(ltm.length, 4);
+  assert.deepEqual(ltm.map((c) => c[2].status).sort(), ['finished', 'finished', 'upcoming', 'upcoming']);
+  assert.deepEqual(Object.keys(r.routes.list_team_matches.home.data).sort(), ['finished', 'upcoming']);
   assert.deepEqual(calls.find((c) => c[0] === 'getLeague').slice(1), [DATA.league.public_id]);
   assert.deepEqual(calls.find((c) => c[0] === 'getLeagueSeason').slice(1), [DATA.league.public_id, DATA.league.fs_season_id]);
   assert.deepEqual(calls.find((c) => c[0] === 'getFsReferee').slice(1), [DATA.referee.fs_referee_id]);

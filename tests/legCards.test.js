@@ -214,3 +214,11 @@ test('vote_state: half_stake = confirmat; pe listă înainte de orice decizie = 
   assert.ok(!/null/.test(c.rejection_reason));
   assert.match(c.rejection_reason, /șansă necunoscută/);
 });
+
+test('T135: fișa pariului are source_role pe fiecare sursă din rând (batch/own_lambda/FS = lower_only)', () => {
+  const legs = [{ slug: 'a', selection: 'Over 2.5', prob: 0.8, odds: 1.2, odds_estimated: false, status: 'fără vot orb' }];
+  const row = { selection: 'Over 2.5', family: 'goals', probs: { model: 0.7, batch_simulations: 0.6, own_lambda: 0.65, footystats_xg: 0.62, granular_raw: 0.7 }, sources_n: 2, spread_pp: 5 };
+  const [c] = legCards({ legs, rows: { a: [row] } });
+  assert.deepEqual(c.source_role, { model: 'confirms', batch_simulations: 'lower_only', own_lambda: 'lower_only', footystats_xg: 'lower_only', granular_raw: 'confirms_only_with_another' });
+  assert.match(c.source_probs, /simulări PC 60%/);
+});

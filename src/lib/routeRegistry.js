@@ -10,8 +10,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const REGISTRY_PATH = join(ROOT, 'config/route-registry.json');
 export const SNAPSHOT_PATH = join(ROOT, 'config/api-tools.snapshot.json');
 export const CONTRACT_PATH = join(ROOT, 'specs/001-bets-pipeline/contracts/contract.md');
-/** Consumator planificat (Phase 8): singura excepție de la verificarea existenței fișierului. */
-/** Consumatorul rutelor fără fetcher în dataFetcher.js; fișierul există pe disc (spec 005, Faza 8), deci nu mai e excepție de existență. */
+/** Consumatorul rutelor `integrate` fără fetcher în dataFetcher.js (fișierul există; `--check` cere clienții exportați). */
 export const PLANNED_CONSUMER = 'src/routes/sources.js';
 export const GROUP_COUNTS = { used: 17, client_unused: 14, no_client: 16, bets_server: 30 };
 
