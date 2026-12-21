@@ -22,7 +22,7 @@ import { councilDossier, mergeCouncil, councilPicks, mergePicks, teamSlug, teamE
 import { getTeam, getTeamTrends, getTeamStats, getBotPredictions, getMl1x2, getMatch } from '../src/dataFetcher.js';
 import { statusExclusions } from '../src/bot/matchStatus.js';
 import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
-import { tiersForMatches, tierExtras } from '../src/bot/dataTier.js';
+import { tiersForMatches, tierExtras, stepsOfRecord } from '../src/bot/dataTier.js';
 import { marketsBody } from '../src/bot/betsPayloads.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
@@ -135,7 +135,7 @@ if (typeof args.detail === 'string') {
     const extras = {};
     for (const f of readdirSync(args.pipeline).filter((x) => x.endsWith('.json') && x !== 'index.json')) {
       const r = readJson(path.join(args.pipeline, f), '--pipeline');
-      extras[r.slug] = tierExtras({ rows: marketsBody(r).rows, steps: r.steps ?? {}, external: extMatches[r.slug] });
+      extras[r.slug] = tierExtras({ rows: marketsBody(r).rows, steps: stepsOfRecord(r), external: extMatches[r.slug] });
     }
     slOpts.tiers = tiersForMatches(det, undefined, extras);
   }

@@ -221,6 +221,18 @@ export function matchInputFromDetail(detail, extras = {}) {
  * cotă sau Bet365 și clasa iese aproape mereu D.
  * @param {{rows?: object[], steps?: object, external?: object}} a  rows = `marketsBody(record).rows`; steps = `status.matches[].steps`
  */
+/** Pașii dintr-o înregistrare `data/pipeline/<data>/<slug>.json`: `stages: { fotmob: { status } }` ⇒ `{ fotmob: 'ok' }`. */
+export const stepsOfRecord = (record) => Object.fromEntries(Object.entries(record?.stages ?? {}).map(([k, v]) => [k, v?.status]));
+
+/** Ca la calibrare (`scripts/runFeatures.js`): litere mici, sinonime; necunoscut ⇒ undefined. */
+const lineupKind = (raw) => {
+  const v = String(raw ?? '').toLowerCase();
+  if (['confirmed', 'official'].includes(v)) return 'official';
+  if (['predicted', 'probable', 'expected'].includes(v)) return 'predicted';
+  if (['last_xi', 'laststarting11', 'last_starting_11'].includes(v)) return 'last_xi';
+  return undefined;
+};
+
 export function tierExtras({ rows = [], steps = {}, external = null } = {}) {
   const one = rows.find((r) => r.selection === '1') ?? null;
   const out = {};
@@ -229,7 +241,7 @@ export function tierExtras({ rows = [], steps = {}, external = null } = {}) {
     out.odds_1x2_real = one.odds > 1 && Boolean(one.odds_source) && one.odds_source !== 'estimată';
   }
   if (rows.some((r) => 'bet365' in (r.prob_by_source ?? {}))) out.bet365 = true;
-  if (steps.fotmob) out.fotmob = steps.fotmob === 'ok' ? { ok: true, lineup_type: external?.fotmob?.lineup_type } : { ok: false, reason: external?.fotmob?.reason };
+  if (steps.fotmob) out.fotmob = steps.fotmob === 'ok' ? { ok: true, lineup_type: lineupKind(external?.fotmob?.lineup_type) } : { ok: false, reason: external?.fotmob?.reason };
   if (steps.news === 'ok') out.news = true;
   if (!('odds_1x2_real' in out) && steps.odds === 'ok') out.odds_1x2_real = false;
   return out;

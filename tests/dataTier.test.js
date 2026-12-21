@@ -259,7 +259,7 @@ test('tierExtras: pe un detail live bogat, cu config-ul înghețat real, clasa i
   assert.equal(tiersForMatches({ x: detail }, cfg).get(detail.slug), 'D');
   const rows = [{ selection: '1', prob_by_source: { model: 0.5, own: 0.5, pc_mc: 0.5, market: 0.5, bet365: 0.5 }, odds: 1.8, odds_source: 'scores24' }, { selection: 'Over 2.5', prob_by_source: { bet365: 0.6 } }];
   const extras = tierExtras({ rows, steps: { fotmob: 'ok', news: 'ok', odds: 'ok' }, external: { fotmob: { lineup_type: 'confirmed' } } });
-  assert.deepEqual(extras, { n_sources_1x2: 5, odds_1x2_real: true, bet365: true, fotmob: { ok: true, lineup_type: 'confirmed' }, news: true });
+  assert.deepEqual(extras, { n_sources_1x2: 5, odds_1x2_real: true, bet365: true, fotmob: { ok: true, lineup_type: 'official' }, news: true });
   assert.equal(tiersForMatches({ x: detail }, cfg, { [detail.slug]: extras }).get(detail.slug), 'A');
   // cotă estimată nu e reală; FotMob picat ⇒ ok:false
   const e2 = tierExtras({ rows: [{ selection: '1', prob_by_source: { model: 0.5 }, odds: 1.8, odds_source: 'estimată' }], steps: { fotmob: 'unavailable' } });
@@ -272,4 +272,14 @@ test('tierInfoFromDetail fără extras ⇒ null (nu inventăm o clasă D din fi�
   const { tierInfoFromDetail } = await import('../src/bot/dataTier.js');
   assert.equal(tierInfoFromDetail({ slug: 'a', match: { league: 'X' }, own: { home: 1 } }), null);
   assert.ok(tierInfoFromDetail({ slug: 'a', match: { league: 'X' }, own: { home: 1 } }, undefined, { news: true }).tier);
+});
+
+test('stepsOfRecord: stages din înregistrarea pipeline ⇒ statusuri; lineup_type normalizat ca la calibrare', async () => {
+  const { stepsOfRecord, tierExtras } = await import('../src/bot/dataTier.js');
+  const rec = { slug: 'a', stages: { fotmob: { status: 'ok' }, news: { status: 'unavailable', reason: 'x' }, odds: { status: 'ok' } }, markets: [] };
+  assert.deepEqual(stepsOfRecord(rec), { fotmob: 'ok', news: 'unavailable', odds: 'ok' });
+  assert.deepEqual(stepsOfRecord({}), {});
+  const ex = tierExtras({ rows: [], steps: stepsOfRecord(rec), external: { fotmob: { lineup_type: 'Confirmed' } } });
+  assert.deepEqual(ex.fotmob, { ok: true, lineup_type: 'official' });
+  assert.equal(ex.news, undefined);
 });
