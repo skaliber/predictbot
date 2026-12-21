@@ -23,7 +23,7 @@ cel calibrat / oficial, nu se adună cu ele). **Pragurile nu sunt fixate în pla
 întreg intervalul, deci nu se citează). De aceea clasele se definesc prin **cuartilele** scorurilor celor ~250 de meciuri:
 A ≥ Q3, B ≥ mediană, C ≥ Q1, D sub Q1. Se calculează o singură dată (`scripts/dataTiers.js --calibrate`), se scriu în `config/data-tiers.json` cu data și numărul de
 meciuri și se înghețe (se recalculează doar la cerere, ca clasa unui meci să nu se schimbe între rulări). Acceptarea nu depinde de o valoare absolută, ci de ordinea
-măsurată: top-5 + Liga I în A sau B (media peste ligile cu cupe și fallback), cupele cu ≥ 3 meciuri (Copa del Rey, Coupe de France, Taça de Portugal, KNVB Beker) cu media sub Primeira Liga și Süper Lig,
+măsurată: LaLiga, Serie A, Premier League, Bundesliga și Liga I au media peste ligile cu cupe și fallback, cupele cu ≥ 3 meciuri (Copa del Rey, Coupe de France, Taça de Portugal, KNVB Beker) cu media sub Primeira Liga și Süper Lig,
 Cipru și Azerbaidjan sub ele. Eliteserien (2 meciuri) e „insuficient măsurat” (R2) și nu intră în ordine.
 
 **Rațiune**: tabelul M3 arată că numărul de surse (3,0–6,4 pe 1X2) și prezența FotMob / Bet365 / granular PredictCamp separă ligile
@@ -51,6 +51,8 @@ Plafoanele pe tip rămân (le impune serverul). Nimeni nu e exclus pe clasă: cl
 
 **Rațiune**: pe 21 dec, Shafa (Azerbaidjan) și Digenis (Cipru) au luat 2 din 5 locuri, iar Chelsea Peste 1.5 a ieșit pe plafonul „Peste”.
 Un bonus de 2 pp nu mută nimic când probabilitățile sunt 78–93%.
+
+**Ordinea operațiilor**: ordonarea pe clasă se face **înainte** de regula „aceeași linie cel mult o dată” (`sameSelection`), altfel Chelsea Peste 1.5 (clasa A) rămâne în urma lui HamKam Over 1.5 (85%), care ocupă linia; în fereastra de 10 pp Chelsea trece înainte și ia linia.
 
 **Alternative respinse**: bonus mai mare (tot un număr ales din cap); excluderea clasei D (spec: toate opțiunile rămân expuse).
 

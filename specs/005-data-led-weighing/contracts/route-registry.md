@@ -9,23 +9,23 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 
 | Unealtă | Cale | Consumator | Decizie | Notă |
 |---|---|---|---|---|
-| `list_matches` | `GET /matches` | `dataFetcher.listMatches*` | keep | limit 50 / 500 admin |
-| `get_match` | `GET /matches/{slug}` | `getMatch`, `extractOdds` | keep | `market_odds` doar cheie admin |
+| `list_matches` | `GET /matches` | `src/dataFetcher.js` (`listMatches*`; `scripts/betslips.js`) | keep | limit 50 / 500 admin |
+| `get_match` | `GET /matches/{slug}` | `src/dataFetcher.js` (`getMatch`, `extractOdds`) | keep | `market_odds` doar cheie admin |
 | `get_match_bot_predictions` | `GET /matches/{slug}/bots` | `fetchMatchBundle` (`DEFAULT_INCLUDE`, apelat din `betslips.js:143`) | integrate (afișare; `source_role`: info) | boții derivă din aceleași modele: nu sunt independenți (R9); apar pe fișă, nu în probabilitate |
 | `get_match_ml_1x2` | `GET /matches/{slug}/ml-1x2` | `fetchMatchBundle`; intră deja în probabilitate prin `botLogic.js` (`mlSource`) | probe (propus: integrate) | a răspuns 12/14 în probă, inclusiv în afara celor 5 ligi (CLAUDE.md: 404 în rest); se măsoară pe 34 de ligi dacă poate număra ca sursă independentă pe 1X2 în matrice; fără client nou |
 | `get_match_models` | `GET /matches/{slug}/models` | `fetchMatchBundle` | keep | doar înainte de start |
 | `get_match_context` | `GET /matches/{slug}/context` | `fetchMatchBundle` | keep | H2H, formă |
-| `get_match_granular_stats` | `GET /matches/{slug}/granular-stats` | `matchDetail`, `granularSheet` | keep | sursa granularului; clasa A depinde de ea |
-| `get_match_corner_card_trends` | `GET /matches/{slug}/corner-card-trends` | `matchDetail` | keep | `eligible: false` în multe ligi |
-| `get_match_totals` | `GET /matches/{slug}/totals` | `getMatchTotals` | keep | extins în raport: corners / sot / handicap citite și raportate chiar când `calibration_gate` (R5, FR-014) |
-| `get_team` | `GET /teams/{slug}` | `teamData` | keep | |
-| `get_team_trends` | `GET /teams/{slug}/trends` | `teamData` | keep | |
-| `get_team_stats` | `GET /teams/{slug}/stats` | `teamData` | keep | `period=last10` |
-| `list_lab_models` | `GET /lab/models` | `getLabModels` | keep | |
-| `get_lab_model_evaluation` | `GET /lab/models/{id}/evaluation` | `getLabModelEvaluation` | keep | |
-| `get_match_lab` | `GET /matches/{slug}/lab` | `getMatchLab` | keep | |
-| `get_match_data` | `GET /matches/{slug}/data` | `footystats` | keep | `admin_scope_only` fără scope |
-| `get_match_odds` | `GET /matches/{slug}/odds` | `footystats` | keep | cote pe case |
+| `get_match_granular_stats` | `GET /matches/{slug}/granular-stats` | `scripts/matchDetail.js`, `src/bot/granularSheet.js` | keep | sursa granularului; clasa A depinde de ea |
+| `get_match_corner_card_trends` | `GET /matches/{slug}/corner-card-trends` | `scripts/matchDetail.js` | keep | `eligible: false` în multe ligi |
+| `get_match_totals` | `GET /matches/{slug}/totals` | `scripts/matchDetail.js` (`getMatchTotals`) | keep | extins în raport: corners / sot / handicap citite și raportate chiar când `calibration_gate` (R5, FR-014) |
+| `get_team` | `GET /teams/{slug}` | `src/bot/teamData.js` | keep | |
+| `get_team_trends` | `GET /teams/{slug}/trends` | `src/bot/teamData.js` | keep | |
+| `get_team_stats` | `GET /teams/{slug}/stats` | `src/bot/teamData.js` | keep | `period=last10` |
+| `list_lab_models` | `GET /lab/models` | `scripts/matchDetail.js` (`getLabModels`) | keep | |
+| `get_lab_model_evaluation` | `GET /lab/models/{id}/evaluation` | `scripts/matchDetail.js` (`getLabModelEvaluation`) | keep | |
+| `get_match_lab` | `GET /matches/{slug}/lab` | `scripts/matchDetail.js` (`getMatchLab`) | keep | |
+| `get_match_data` | `GET /matches/{slug}/data` | `src/bot/footystatsCollect.js`, `scripts/footystats.js` | keep | `admin_scope_only` fără scope |
+| `get_match_odds` | `GET /matches/{slug}/odds` | `src/bot/footystatsCollect.js`, `scripts/footystats.js` | keep | cote pe case |
 
 ## C. Funcție în client, fără nicio apelare din cod (14)
 
@@ -54,7 +54,7 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 | `get_lab_backtest` | `GET /lab/backtests/{leagueId}/result` *(din CLAUDE.md, tabelul Lab)* | probe (propus: integrate) | info | poate valida o piață pe ligă (alimentează `market-allowlist`, doar citire) |
 | `list_lab_backtests` | `GET /lab/backtests` *(din CLAUDE.md, tabelul Lab)* | probe (propus: integrate) | info | idem |
 | `get_match_ai_analyses` | `GET /matches/{slug}/ai-analyses` *(presupusă)* | probe (propus: integrate) | info | text + scor propus; apare pe fișă, fără probabilitate |
-| `get_match_batch_simulations` | `GET /matches/{slug}/batch-simulations` *(presupusă)* | probe → `lower_only` (propus: integrate) | goluri, BTTS, 1X2 | consens din 10 rulări (`avg_btts_pct`, `avg_over25_pct`); aceleași modele ⇒ nu numără ca sursă independentă |
+| `get_match_batch_simulations` | `GET /matches/{slug}/batch-simulations` *(presupusă)* | probe (propus: integrate) | lower_only | piețe: goluri, BTTS, 1X2; consens din 10 rulări (`avg_btts_pct`, `avg_over25_pct`); aceleași modele ⇒ nu numără ca sursă independentă |
 | `explain_bot_prediction` | `GET /bots/{id}/explain` *(presupusă)* | ignore | — | explicația unui bot; nu intră în decizie |
 | `simulate_match` | `POST /simulate` *(presupusă)* | ignore | — | scenariu „ce-ar fi”, asincron; nu e dată despre meciul real |
 | `get_job_status` | `GET /jobs/{id}` *(presupusă)* | ignore | — | doar pentru `simulate_match` |

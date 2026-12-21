@@ -36,6 +36,7 @@
         },
         "allOf": [
           { "if": { "properties": { "decision": { "const": "integrate" } } }, "then": { "required": ["consumer", "source_role"], "properties": { "consumer": { "type": "string" } } } },
+          { "if": { "properties": { "group": { "const": "used" } } }, "then": { "required": ["consumer"], "properties": { "consumer": { "type": "string" } } } },
           { "if": { "properties": { "decision": { "const": "probe" } } }, "then": { "required": ["proposed"], "properties": { "proposed": { "enum": ["integrate", "ignore"] } } } }
         ]
       }

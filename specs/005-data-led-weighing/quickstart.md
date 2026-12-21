@@ -13,7 +13,7 @@ Așteptat: 0 eșecuri; testele noi `dataTier`, `routeRegistry`, `coverageMatrix`
 node scripts/dataTiers.js --features=specs/005-data-led-weighing/data/run-features-1-26.json --calibrate --write   # întâi, o singură dată; scrie cuartilele în config/data-tiers.json
 node scripts/dataTiers.js --features=specs/005-data-led-weighing/data/run-features-1-26.json --markdown
 ```
-Așteptat (după calibrare pe cuartile, nu pe praguri fixe): scorul mediu al ligilor din top 5 + Liga I e peste cel al Primeira Liga și Süper Lig; scorul mediu al Copa del Rey, Coupe de France, Taça de Portugal și KNVB Beker e sub al acestora (Eliteserien, cu 2 meciuri, e „insuficient măsurat”); Cipru și Azerbaidjan sub Primeira Liga și Süper Lig; procentele reproduc tabelul M3 (±1 pp). Dacă ordinea nu iese, se corectează ponderile din `config/data-tiers.json`, nu testul.
+Așteptat (după calibrare pe cuartile, nu pe praguri fixe): scorul mediu al ligilor LaLiga, Serie A, Premier League, Bundesliga și Liga I e peste cel al Primeira Liga și Süper Lig; scorul mediu al Copa del Rey, Coupe de France, Taça de Portugal și KNVB Beker e sub al acestora (Eliteserien, cu 2 meciuri, e „insuficient măsurat”); Cipru și Azerbaidjan sub Primeira Liga și Süper Lig; procentele reproduc tabelul M3 (±1 pp). Dacă ordinea nu iese, se corectează ponderile din `config/data-tiers.json`, nu testul.
 
 ## 3. Registrul de rute (US3, SC-005)
 ```bash
@@ -28,11 +28,11 @@ node scripts/coverage.js --features=specs/005-data-led-weighing/data/run-feature
 ```
 Așteptat: 13.597 de rânduri (70%) fără a doua sursă, pe familii ca în spec (M2).
 
-## 5. Fișe, pâlnie și combinații pe rularea 26 (US2, US5, SC-002, SC-003, SC-007)
+## 5. Fișe, pâlnie și combinații pe rularea 26 (US2, US5, SC-002, SC-003, SC-004, SC-007)
 ```bash
-# fără rețea, din fixture-ul comis (SC-002, SC-003, SC-004):
+# fără rețea, din fixture-ul comis: doar pâlnia (11 = 2 + 4 + 0 + 5), starea votului și motivele respingerii (SC-002, SC-004):
 node scripts/dayReport.js --funnel=tests/fixtures/run-26-funnel.json --markdown
-# cu datele reale ale zilei (cere server și fișiere locale negit-ate):
+# clasele (Chelsea ≥ Q3 după calibrarea de la pasul 2), ordinea față de Shafa / Digenis (SC-003) și combinațiile din matrice (SC-007) cer datele reale ale zilei (server și fișiere locale negit-ate); `tiers` nu e în fixture:
 node scripts/withSecrets.js node scripts/bets.js slip-options --report=.bets/tmp/report.json \
   --detail=.bets/tmp/detail.json --pipeline=data/pipeline/2026-12-21 --markdown
 ```

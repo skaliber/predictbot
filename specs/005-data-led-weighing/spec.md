@@ -13,7 +13,7 @@ datele din API, toate rutele și pe care nu le folosim în analiză; ce piețe n
 intră în calcul; spec clar, bazat pe date.
 
 Toate cifrele de mai jos sunt **măsurate**, nu presupuse. Metoda și datele brute sunt în
-[`data/`](data/) (`extract-features.mjs`, `probe-routes.mjs`, `run-features-1-26.json`, `route-probe-2026-12-21.json`).
+[`data/`](data/) (`run-features-1-26.json` se reproduce fără rețea; `extract-features.mjs` și `probe-routes.mjs` sunt scripturile de extragere originale, cu căi absolute și server live; `route-probe-2026-12-21.json` e rezultatul probei).
 
 ---
 
@@ -26,7 +26,7 @@ Toate cifrele de mai jos sunt **măsurate**, nu presupuse. Metoda și datele bru
   `respins` 18.658 (96,1%), `candidat_sigur` 195, `candidat_valoare` 36, `fara_cota` 464, `neevaluat` 53.
   Doar **231 de rânduri (1,2%)** ajung candidați.
 - Motivul respingerii celor 18.658: „doar granular brut — nu confirmă singur” **12.496** (67% din respinse, 64% din toate
-  rândurile); EV sub prag 1.795; fără cotă și șansă prudentă sub prag 1.632; o singură sursă (`own`) 1.008; surse în dezacord
+  rândurile); EV sub prag 1.828 (inclusiv 21 cu cota minimă lipsă); fără cotă și șansă prudentă sub prag 1.632; o singură sursă (`own`) 1.008; surse în dezacord
   877; o singură sursă (Bet365 sau `pc_totals`) 353.
 - Rularea 26 (11 meciuri), pâlnia: **871** piețe evaluate → **14** candidați (12 siguri, 2 valoare) + 18 fără cotă → **11**
   pariuri trec de consiliu (3/3, ≥ 78%) → **5 + 1 rezervă** pe lista scurtă → 6 meciuri validate → **2 confirmate, 4 respinse**
@@ -50,7 +50,9 @@ Toate cifrele de mai jos sunt **măsurate**, nu presupuse. Metoda și datele bru
 **13.597 de rânduri (70%)** (goluri pe echipă + cornere + reprize + cartonașe; DNB, cu 7 rânduri, e tratat separat în FR-016) aparțin unor familii care nu au nicio a doua sursă, deci nu pot deveni candidat niciodată, oricât de
 bune ar fi cifrele granularului. Pariuri pe jucători (marcator, cartonaș pe jucător) nu au nicio piesă în matrice.
 
-### M3. Datele pe ligi (252 de meciuri, 34 de ligi)
+### M3. Datele pe ligi (250 de meciuri cu pași, din cele 252; 34 de ligi)
+
+Numitorul procentelor e 250 (meciurile care au cel puțin un pas salvat); Süper Lig are 11 meciuri în total, 10 cu pași.
 
 Sursa granularului: PredictCamp 211, scores24 (rezervă) 37, lipsă 4. FotMob indisponibil: 37 din 250 (14,8%). Cote reale pe
 pașii de cote indisponibile: 38 din 250 (15,2%). FootyStats încercat pe 69 de meciuri (din 20 dec): 60 reușite, 9 „meciul nu
@@ -78,10 +80,10 @@ există în FootyStats”. Lab: 13 meciuri. Surse medii pe rândul 1X2 / Peste 2
 | Taça de Portugal | 5 | 20% | 80% | 40% | 3,8 / 4,2 | 0% | 0% | **40%** |
 | Erovnuli Liga | 1 | 0% | 100% | 0% | 3,0 / 4,0 | 0% | 0% | **0%** |
 
-(Tabelul complet pe cele 34 de ligi e în `data/run-features-1-26.json`; fiecare cifră se reface cu `extract-features.mjs`.)
+(Tabelul complet pe cele 34 de ligi e în `data/run-features-1-26.json`; cifrele se reproduc din `run-features-1-26.json`, fără rețea; refacerea din server o face `scripts/runFeatures.js` din plan, nu `data/extract-features.mjs`, care are căi absolute și cere server live.)
 
 Concluzii măsurate: (a) **numele ligii nu prezice datele**: Conference League, Coupe de France și Taça de Portugal au mai
-puține surse decât ligi „secundare” ca Super League Grecia sau NB I; (b) Bet365 acoperă doar top 5 + Liga I; (c) cupele și
+puține surse decât ligi „secundare” ca Super League Grecia sau NB I; (b) Bet365 acoperă doar LaLiga, Serie A, Premier League, Bundesliga și Liga I (Ligue 1: 3 meciuri, fără Bet365); (c) cupele și
 ligile mici cad pe granularul de rezervă scores24 (necalibrat, n ≈ 19); (d) FotMob lipsește integral pe Azerbaijan și pe 2/3
 din Cipru.
 
@@ -96,9 +98,9 @@ din Cipru.
 Probe reale pe 14 meciuri din 21 dec (`data/route-probe-2026-12-21.json`):
 - `/totals` goluri: disponibil 14/14. **Cornere: 0/14** (`calibration_gate` 9, `not_computed` 5). **Șuturi pe poartă: 0/14**
   (`calibration_gate` 8, `league_not_served` 1, `not_computed` 5). Handicapul din `/totals`: 14/14.
-- `get_match_batch_simulations` (consens din 10 rulări: 1X2, `avg_btts_pct`, `avg_over25_pct`) și `get_match_ai_analyses`
-  răspund `complete` / cu text pe Chelsea–Villa; nicăieri în flux.
-- `get_team_standings` și `search_news` s-au folosit **de mână** la rularea 26 (clasament, presă), fără cod.
+- Observații manuale din 21 dec (apeluri MCP, nesalvate în `data/`, fără alt fișier care să le susțină): `get_match_batch_simulations` (consens din 10 rulări: 1X2,
+  `avg_btts_pct`, `avg_over25_pct`) și `get_match_ai_analyses` au răspuns `complete` / cu text pe Chelsea–Villa; `get_team_standings` și `search_news` s-au folosit de mână la
+  rularea 26 (clasament, presă), fără cod. Se reiau măsurat în probele din plan.
 - Cheia are limita 6.000 de cereri/minut; nicio rută neapelată nu e blocată de buget.
 
 ### M5. Combinațiile
@@ -114,7 +116,7 @@ Probe reale pe 14 meciuri din 21 dec (`data/route-probe-2026-12-21.json`):
   probabilitatea decide, iar cota informează.
 - La lista scurtă din 21 dec, **Shafa–Qarabag X2** (Azerbaidjan, FotMob 0%) și **Digenis–Omonia Sub 4.5** (Cipru, FotMob 33%)
   au luat 2 din 5 locuri, iar **Chelsea–Villa Peste 1.5** (Premier League, 6,6 surse, granular calibrat 79,6% pe n=20)
-  a ieșit pe plafonul „Peste”. Bonusul pentru ligi mari e +2 pp pe o listă de prefixe scrisă de mână.
+  a ieșit din listă fiindcă „Over 1.5” era deja pe ea (HamKam–Kongsvinger, 85%): regula „aceeași linie cel mult o dată”. Bonusul pentru ligi mari e +2 pp pe o listă de prefixe scrisă de mână.
 
 ---
 
@@ -158,7 +160,7 @@ meci, lasă 5 din 11 pariuri fără validare și vot.
 **Acceptance Scenarios**:
 
 1. **Given** 11 pariuri care au trecut de consiliu, **When** raportul se generează, **Then** fiecare apare cu fișă, și un total pe stări arată 11 = confirmate + respinse la vot + eșuate la validare + fără vot orb.
-2. **Given** un pariu scos de plafonul serverului (ex. Chelsea–Villa Peste 1.5), **When** se afișează, **Then** apare cu motivul exact al plafonului și cu nota de încredere din datele lui, nu cu „fără vot orb” simplu.
+2. **Given** un pariu scos de plafonul serverului (ex. Chelsea–Villa Peste 1.5), **When** se afișează, **Then** apare cu motivul exact (ex. „aceeași linie e deja pe listă”, plafon pe tip, un rând pe meci) și cu nota de încredere din datele lui, nu cu „fără vot orb” simplu.
 3. **Given** un pariu respins de votul orb, **When** se afișează, **Then** motivul conține șansa finală, cota, pragul 1/cotă și numărul de votanți peste prag.
 4. **Given** nicio ligă din clasa A și multe din D, **When** se ordonează, **Then** ordinea e clasa, apoi probabilitatea; nicio listă nu e tăiată la un număr fix, iar tabelele lungi se pot pagina sau exporta.
 
@@ -246,7 +248,7 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 - **FR-010**: Nota de încredere MUST descrie, nu schimba probabilitatea și nu scoate un pariu din tabele.
 
 **Rute**
-- **FR-011**: Sistemul MUST ține un **registru al rutelor** cu cele 47 de unelte PredictCamp: grupul (apelată din cod / funcție fără apelare / fără funcție), consumatorul, disponibilitatea pe ligile zilei și motivul când nu răspunde.
+- **FR-011**: Sistemul MUST ține un **registru al rutelor** cu cele 47 de unelte de date PredictCamp **și cele 30 de rute ale serverului `/bets`** (77 de intrări): grupul (apelată din cod / funcție fără apelare / fără funcție), consumatorul, disponibilitatea pe ligile zilei și motivul când nu răspunde.
 - **FR-012**: Pentru fiecare rută nefolosită, registrul MUST păstra o decizie: integrare (cu piața sau sursa pe care o alimentează) sau ignorare (cu motiv).
 - **FR-013**: O rută nouă din API MUST apărea ca „neclasificată” și MUST fi semnalată în raport.
 - **FR-014**: Rutele deja apelate (`/totals`, `/corner-card-trends`, `/lab`) MUST fi verificate pe câmpurile care nu ajung în nicio piață (corners / sot din `/totals`, handicap, `awards_points`); ce nu se folosește MUST fi listat.
@@ -283,9 +285,9 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 
 - **SC-001**: 100% din meciurile unei rulări au clasă de date (A–D) și lista surselor lipsă cu motiv; profilul reproduce tabelul M3 pe rulările 1–26 (aceleași procente, ±1 pp).
 - **SC-002**: Pe rularea 26, toate cele 11 pariuri care au trecut de consiliu apar cu fișă completă, iar confirmate + respinse la vot + eșuate la validare + fără vot orb = 11.
-- **SC-003**: Pe rularea 26, Chelsea–Villa Peste 1.5 (clasa A) se ordonează înaintea lui Digenis–Omonia Sub 4.5 și Shafa–Qarabag X2 (clase mai mici) la o diferență de șansă sub 10 pp.
+- **SC-003**: Pe rularea 26, Chelsea–Villa Peste 1.5 (clasă așteptată A, verificată la Faza A: scor ≥ Q3 după calibrare) se ordonează înaintea lui Digenis–Omonia Sub 4.5 și Shafa–Qarabag X2 (clase mai mici) la o diferență de șansă sub 10 pp.
 - **SC-004**: Fiecare respingere din raport are un motiv cu cel puțin o cifră (șansă, cotă, prag sau dezacord): 0 respingeri fără cifră.
-- **SC-005**: Registrul acoperă 47 din 47 de rute, fiecare în exact un grup, iar un test pică la o rută nouă neclasificată.
+- **SC-005**: Registrul acoperă 47 din 47 de unelte de date și 30 din 30 de rute `/bets`, fiecare în exact un grup; un test pică când snapshot-ul comis de unelte sau contractul `/bets` are o rută fără intrare (sau invers).
 - **SC-006**: Matricea de acoperire reproduce tabelul M2 (13.597 de rânduri, 70%, fără a doua sursă) și arată pentru fiecare familie decizia: sursă propusă sau „neconfirmabilă”.
 - **SC-007**: Pe un meci cu matrice cunoscută, șansa comună a unei combinații pe același meci diferă de produsul marginalelor cu valoarea corectă (test analitic).
 - **SC-008**: Raportul zilei se citește fără să deschizi alt fișier: pâlnia, profilul ligilor, fișele, tabelele de bilete și rutele neacoperite sunt în același document.

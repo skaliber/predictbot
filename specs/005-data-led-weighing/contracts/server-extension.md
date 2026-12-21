@@ -6,7 +6,7 @@ o schimbare cere anexă și modificare pe server (în afara acestui depozit). P�
 ## Cum e azi (contract, secțiunea „Lista scurtă”)
 - max. 6 rânduri principale + 2 rezerve; max. 1 rând pe meci; plafon pe clasă (3 rezultat / 2 Sub / 2 Peste / 1 altele, +1 la rezerve); aceeași selecție non-rezultat o dată.
 - Doar meciurile de pe listă primesc validare și vot orb.
-- Votul orb se măsoară față de pragul 1/cotă; pe rândurile fără cotă reală pragul e 50%.
+- Votul orb se măsoară față de pragul 1/cotă; pe rândurile fără cotă reală pragul e 50%. Regula nu e în `contract.md`, ci în `src/bot/reviewPanel.js:302` (`reconcile`), portată identic pe server (`golden-decide.json`); P3 cere schimbarea ambelor porturi, client și server.
 
 ## Efectul măsurat (rularea 26)
 11 pariuri au trecut de consiliu (3/3, ≥ 78%); 6 ajung la validare și vot (5 + 1 rezervă), deci **5 rămân fără vot orb**; din cele 6 votate, 2 confirmate și 4 respinse doar de prag (0/3 peste prag); cele 2 confirmate nu aveau cotă reală.
