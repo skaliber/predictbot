@@ -11,7 +11,7 @@
 - Phase 1 → Phase 2 (blochează tot) → US1 (Phase 3) = MVP.
 - US3 (Phase 4) și US4 (Phase 5) pot rula în paralel cu US1 după Phase 2 (fișiere diferite).
 - Phase 6 (etichete de ligă) înainte de US2: tabelele din `dayReport` au nevoie de țara ligii.
-- US2 (Phase 7) depinde de US1 (clasa, `tiersForMatches`), de Phase 5 (`loadAllowlist` / allowlist) și de Phase 6.
+- US2 (Phase 7) depinde de US1 (clasa, `tiersForMatches`), de Phase 5 (`allowlistStatus` / allowlist) și de Phase 6.
 - US5 (Phase 8) depinde de Phase 4 (deciziile finale din registru) și de Phase 7 (`slipOptions`, `dayReport`).
 - Poveștile sunt grupate după dependențe, nu strict după prioritate: US2 (P1) vine după US3/US4 (P2) pentru că le folosește (allowlist, etichete).
 - Phase 9 (anexa de server) și Phase 10 (Polish) la final.
@@ -46,7 +46,7 @@ Orice poveste de mai jos depinde de aceste task-uri. Fără rețea în teste (co
 - [ ] T009 Scrie `scripts/runFeatures.js`: extrage din serverul `/bets` (`history`) per rulare și per meci rândurile `[selecție, surse, verdict, …, prob]` și pașii (`detail`, `fotmob`, `scores24` etc.), cu `--runs=1-26`, `--out=<fișier>`, fără căi absolute (R11; înlocuiește `data/extract-features.mjs`); log pe stderr, JSON pe stdout/`--out`
 - [ ] T010 În `scripts/runFeatures.js` extrage și `lineup_type` (official / predicted / last_xi) și `granular_n_line` (n-ul liniei din motivul de respingere `n=…`, din `rows[i][4]`) ca câmpuri noi pe meci (R1; fișierul comis nu le are)
 - [ ] T011 Adaugă în `scripts/runFeatures.js` `--help` și exit 2 la argument lipsă, cu mesaj în română
-- [ ] T012 [P] Scrie `tests/runFeatures.test.js`: normalizatorul pur din `scripts/runFeatures.js` (exportat) pe un răspuns `history` fals produce forma din `data/run-features-1-26.json` și extrage `n=20` din „n=20” din motiv; fără rețea
+- [ ] T012 Scrie `tests/runFeatures.test.js`: normalizatorul pur din `scripts/runFeatures.js` (exportat) pe un răspuns `history` fals produce forma din `data/run-features-1-26.json` și extrage `n=20` din „n=20” din motiv; fără rețea
 - [ ] T013 Construiește `tests/fixtures/run-features-sample.json`: subset din `specs/005-data-led-weighing/data/run-features-1-26.json` care conține OBLIGATORIU cele 6 meciuri din 21 dec (Chelsea–Aston Villa, Safa–Qarabag, Digenis–Omonia Aradippou, HamKam–Kongsvinger, Rio Ave–Benfica, Trabzonspor–Kocaelispor) plus câte 2 meciuri din fiecare clasă de ligă (mare, mică, cupă, fără date) și un meci fără pas `detail`
 - [ ] T014 [P] Scrie `tests/fixtures/README.md` secțiunea „run-features-sample”: cum s-a extras subsetul (comanda) și de ce are cele 6 meciuri (SC-003)
 - [ ] T015 Commit „feat(fetcher,scripts): export request/orNull, runFeatures, fixture-uri” după `npm test && npm run lint` verzi; `git push -u origin claude/jolly-einstein-db6404` (retry până la 4 ori la eroare de rețea)
@@ -83,7 +83,7 @@ Orice poveste de mai jos depinde de aceste task-uri. Fără rețea în teste (co
 
 **Independent Test**: `node scripts/routeRegistry.js --check` iese 0 pe registrul comis și 1 când se scoate o intrare din `config/route-registry.json`; `node --test tests/routeRegistry.test.js tests/routeProbe.test.js`. Acoperă FR-011..FR-014, SC-005. (Rulează în paralel cu US1 după Phase 2.)
 
-- [ ] T035 [P] [US3] Creează `config/api-tools.snapshot.json`: cele 47 de nume de unelte MCP PredictCamp (lista din `specs/005-data-led-weighing/spec.md` M4: 17 + 14 + 16), `taken_at: 2026-12-21`, `source: "lista de unelte MCP PredictCamp"`
+- [ ] T035 [US3] Creează `config/api-tools.snapshot.json`: cele 47 de nume de unelte MCP PredictCamp (lista din `specs/005-data-led-weighing/spec.md` M4: 17 + 14 + 16), `taken_at: 2026-12-21`, `source: "lista de unelte MCP PredictCamp"`
 - [ ] T036 [US3] Creează `config/route-registry.json` din `specs/005-data-led-weighing/contracts/route-registry.md`: grupul A (17 rute `used`), cu `id`, `method`, `path`, `path_verified`, `group`, `consumer` (primul fișier din celulă), `notes` (restul consumatorilor), `decision: keep`, `reason`
 - [ ] T037 [US3] Adaugă în `config/route-registry.json` grupul C (14 rute `client_unused`), cu `get_match_stats` marcat `keep` (citită doar de agent prin MCP la reglare) și restul cu `decision` și `proposed` din tabelul C
 - [ ] T038 [US3] Adaugă în `config/route-registry.json` grupul D (16 rute `no_client`), cu `path_verified: false` unde calea e „(presupusă)”, `consumer: null`, `decision` ∈ {`probe`, `ignore`, `keep`} și `proposed` (15 `integrate` / 4 `ignore` la cele 19 rute `probe`)
@@ -94,12 +94,12 @@ Orice poveste de mai jos depinde de aceste task-uri. Fără rețea în teste (co
 - [ ] T043 [US3] În `tests/routeRegistry.test.js`: fiecare rută cu `path_verified: true` se potrivește cu `FOOTYSTATS_ROUTES` / fetcherele exportate din `src/dataFetcher.js`; cele cu `path_verified: false` nu intră în comparație
 - [ ] T044 [US3] În `tests/routeRegistry.test.js`: cele 30 de rute `/bets` se compară cu `specs/001-bets-pipeline/contracts/contract.md` (parsare simplă a tabelului de rute) și cu metodele din `src/lib/betsApi.js` (29; `GET /runs?date=` marcată fără metodă)
 - [ ] T045 [US3] Implementează `src/lib/routeRegistry.js`: `loadRegistry()`, `validateRegistry(registry, snapshot, fetchers, contract)` ⇒ `{ok, unclassified[], missing[], noConsumer[]}`, `groupCounts()`; funcții pure
-- [ ] T046 [US3] Scrie `scripts/routeRegistry.js`: `--check` (exit 1 la rută neclasificată / dispărută / `integrate` fără consumator), `--snapshot` (reîmprospătare explicită a `config/api-tools.snapshot.json`), `--markdown` (tabel folosite / neintegrate / indisponibile)
-- [ ] T047 [US3] Scrie `src/routes/probe.js`: `probeRoutes({ leagues, routes, call, maxCalls })` pe cele 19 rute `probe` (R8): id-uri (`fsSeasonId`, `fsPlayerId`, `fsRefereeId`, `league_id`) din `list_fs_leagues`, `/matches/{slug}/data`, `get_league`; fără id ⇒ `not_probed: no_id`; `health_check` o dată; scrie `available`, `reason` (404, `calibration_gate`, `not_computed`, `admin_scope_only`), `latency`
-- [ ] T048 [US3] În `src/routes/probe.js`: buget `--max-calls=700`, cache pe disc în `.bets/tmp/probe-cache/`, oprire la 429 (folosește `limiter` și `ApiError` din `src/dataFetcher.js`), rezultat cu `leagues_tested`, `ok`, `unavailable`, `reasons{}`
-- [ ] T049 [P] [US3] Scrie `tests/routeProbe.test.js`: `probeRoutes` cu `call` simulat pe `tests/fixtures/route-probe-sample.json` — `calibration_gate` și `not_computed` apar cu motiv (nu „lipsă”), 404 ⇒ `available: false`, `no_id` ⇒ `not_probed`, oprire la 429 și la `maxCalls` (fără rețea)
+- [ ] T046 [US3] Scrie `scripts/routeRegistry.js`: `--check` (exit 1 la rută neclasificată / dispărută / `integrate` fără consumator), `--snapshot` (reîmprospătare manuală a `config/api-tools.snapshot.json` din lista de unelte MCP PredictCamp, dată de agent în `--tools=<fișier>`; scriptul nu poate interoga singur lista MCP). Limita FR-013: „rută nouă” = diferență între lista actuală dată prin `--tools=` și registru; fără reîmprospătare manuală detecția nu vede rute noi, `--markdown` (tabel folosite / neintegrate / indisponibile)
+- [ ] T047 [P] [US3] Scrie `tests/routeProbe.test.js`: `probeRoutes` cu `call` simulat pe `tests/fixtures/route-probe-sample.json` — `calibration_gate` și `not_computed` apar cu motiv (nu „lipsă”), 404 ⇒ `available: false`, `no_id` ⇒ `not_probed`, oprire la 429 și la `maxCalls` (fără rețea)
+- [ ] T048 [US3] Scrie `src/routes/probe.js`: `probeRoutes({ leagues, routes, call, maxCalls })` pe cele 19 rute `probe` (R8): id-uri (`fsSeasonId`, `fsPlayerId`, `fsRefereeId`, `league_id`) din `list_fs_leagues`, `/matches/{slug}/data`, `get_league`; fără id ⇒ `not_probed: no_id`; `health_check` o dată; scrie `available`, `reason` (404, `calibration_gate`, `not_computed`, `admin_scope_only`), `latency`
+- [ ] T049 [US3] În `src/routes/probe.js`: buget `--max-calls=700`, cache pe disc în `.bets/tmp/probe-cache/`, oprire la 429 (folosește `limiter` și `ApiError` din `src/dataFetcher.js`), rezultat cu `leagues_tested`, `ok`, `unavailable`, `reasons{}`
 - [ ] T050 [US3] Adaugă în `scripts/routeRegistry.js` `--probe --max-calls=700 --out=data/reports/<data>/route-probe.json` (prin `node scripts/withSecrets.js`), care scrie rezultatul și completează `availability` în registru la cerere (`--write`)
-- [ ] T051 [US3] Rulează o dată `node scripts/withSecrets.js node scripts/routeRegistry.js --probe --max-calls=700` pe cele 34 de ligi și salvează `data/reports/2026-12-21/route-probe.json`; dacă API-ul e căzut, oprește-te și spune (regula „API-ul nu răspunde”)
+- [ ] T051 [US3] Rulează o dată `node scripts/withSecrets.js node scripts/routeRegistry.js --probe --max-calls=700` pe cele 34 de ligi și salvează `data/reports/2026-12-21/route-probe.json` și COPIAZĂ rezultatul în `specs/005-data-led-weighing/data/route-probe-live.json` (comis, ca dovadă pentru SC-005; `data/reports/*/` e ignorat de git); dacă API-ul e căzut, oprește-te și spune (regula „API-ul nu răspunde”)
 - [ ] T052 [US3] După probe, setează în `config/route-registry.json` decizia finală (`integrate` / `ignore`) pe fiecare din cele 19 rute `probe`, cu cifre în `reason` (`availability.ok` din `leagues_tested`) și `source_role` (`lower_only` / `info`); rutele nemăsurate rămân `probe`
 - [ ] T053 [P] [US3] Documentează în `specs/005-data-led-weighing/checklists/phase-a.md` rezultatul probei: câte rute răspund pe câte ligi, ce motive de indisponibilitate, deciziile finale (SC-005)
 - [ ] T054 [US3] Commit „feat(routes): registrul celor 77 de rute și probe” după `npm test && npm run lint` verzi; push
@@ -111,15 +111,15 @@ Orice poveste de mai jos depinde de aceste task-uri. Fără rețea în teste (co
 **Independent Test**: `node scripts/coverage.js --features=specs/005-data-led-weighing/data/run-features-1-26.json --markdown` reproduce M2. Acoperă FR-014..FR-018, SC-006.
 
 - [ ] T055 [US4] Scrie testele ÎNTÂI în `tests/coverageMatrix.test.js`: `coverageMatrix(rows)` pe `specs/005-data-led-weighing/data/run-features-1-26.json` ⇒ 19.406 rânduri, 13.597 (70%) fără a doua sursă, 195 sigur, 36 valoare, candidați 231; familiile din tabelul M2
-- [ ] T056 [US4] În `tests/coverageMatrix.test.js`: familia „Goluri pe echipă” ⇒ 0% cu ≥ 2 surse și `proposed_source` = model propriu din λ; „Cornere” ⇒ `status: informativ_fara_confirmare` și mențiunea că `/totals` e indisponibil (`calibration_gate` / `not_computed`)
+- [ ] T056 [US4] În `tests/coverageMatrix.test.js`: decizia scrisă pe TOATE cele 5 familii fără a doua sursă (FR-016): goluri pe echipă ⇒ model propriu din λ; reprize ⇒ derivat din λ cu fracția pe repriză; cornere ⇒ `/totals` când trece poarta, altfel informativ (0/14 azi, `calibration_gate` / `not_computed`); cartonașe ⇒ `corner-card-trends` + arbitru; DNB (7 rânduri) ⇒ dutching din 1X2; fiecare cu `proposed_source` sau „neconfirmabilă” și `status: informativ_fara_confirmare`; goluri pe echipă = 0% cu ≥ 2 surse
 - [ ] T057 [US4] În `tests/coverageMatrix.test.js`: familia „jucători” apare mereu cu `status: neacoperit` (FR-017), chiar dacă nu are rânduri; DNB (7 rânduri) rămâne în FR-016 dar nu în cele 13.597
-- [ ] T058 [US4] În `tests/coverageMatrix.test.js`: `unused_fields[]` pe `/totals` listează `corners`, `sot` (shots on target) și `handicap` când nu intră în nicio piață (FR-014); un câmp folosit nu apare
+- [ ] T058 [US4] În `tests/coverageMatrix.test.js`: `unused_fields[]` listează câmpurile care nu intră în nicio piață din TOATE cele trei rute apelate (FR-014): `/totals` (`corners`, `sot`, handicap), `/corner-card-trends` (câmpurile care nu ajung în fișă / piață) și `/lab` (modelele cu `experimental: true` fără consumator în probabilitate); un câmp folosit nu apare
 - [ ] T059 [US4] Implementează `src/bot/coverageMatrix.js`: `coverageMatrix(rows, { probe })` ⇒ `CoverageRow[]` (`family`, `distinct_selections`, `rows`, `mean_sources`, `pct_ge2_sources`, `pct_real_odds`, `sigur`, `valoare`, `proposed_source`, `status`) conform `data-model.md`
-- [ ] T060 [US4] În `src/bot/coverageMatrix.js` adaugă tabela deciziilor pe familie din R5 (sursă propusă sau „neconfirmabilă”) și `unusedFields(totalsProbe)`
+- [ ] T060 [US4] În `src/bot/coverageMatrix.js` adaugă tabela deciziilor pe familie din R5 (sursă propusă sau „neconfirmabilă”) și `unusedFields({ totals, cornerCardTrends, lab })` pe cele trei rute (FR-014); tabela deciziilor acoperă toate cele 5 familii din R5 (decizia e scrisă aici, nu în Phase 8)
 - [ ] T061 [US4] Scrie `scripts/coverage.js`: `--features=`, `--probe=`, `--markdown`, `--json`; tabel markdown cu familii, rânduri, surse medii, % ≥ 2 surse, status
-- [ ] T062 [US4] Fă `loadAllowlist` din `src/bot/marketValidation.js` (linia 60) să raporteze lipsa fișierului: întoarce `{ entries: [], missing: true, path }` (comportamentul vechi cu `entries` gol rămâne compatibil pentru apelanții din `src/bot/betslips.js:352`)
-- [ ] T063 [P] [US4] Creează `config/market-allowlist.json` gol valid (`{ "promoted": [] }` sau forma citită de `isPromoted`) cu comentariu de câmp `note`: promovarea cere walk-forward n ≥ 200, CLV > 0, ROI > 0 (FR-018, R5)
-- [ ] T064 [P] [US4] Adaugă în `tests/marketSelector.test.js` caz „fișier `config/market-allowlist.json` lipsă / gol”: nicio piață nu e promovată și `UNVALIDATED_MARKET` rămâne `downgrade`; `loadAllowlist` raportează `missing: true` pentru o cale inexistentă
+- [ ] T062 [US4] Adaugă în `src/bot/marketValidation.js` (lângă `loadAllowlist`, linia 60) funcția nouă `allowlistStatus(path = 'config/market-allowlist.json')` ⇒ `{ entries, missing, path }`; `loadAllowlist()` rămâne NESCHIMBATĂ (întoarce lista, cum o folosesc `src/bot/betslips.js:352`, `src/bot/betsCompose.js:17` și `:31`, `scripts/marketSelector.js:64`, `isPromoted` / `marketStatus` și testele existente)
+- [ ] T063 [US4] Creează `config/market-allowlist.json` gol valid (`{ "promoted": [] }` sau forma citită de `isPromoted`) cu comentariu de câmp `note`: promovarea cere walk-forward n ≥ 200, CLV > 0, ROI > 0 (FR-018, R5)
+- [ ] T064 [US4] Adaugă în `tests/marketSelector.test.js` caz „fișier `config/market-allowlist.json` lipsă / gol”: nicio piață nu e promovată și `UNVALIDATED_MARKET` rămâne `downgrade`; `loadAllowlist` pe cale inexistentă întoarce în continuare lista goală (neschimbat), iar `allowlistStatus` raportează `missing: true`
 - [ ] T065 [US4] Commit „feat(coverage): matricea de acoperire și allowlist” după `npm test && npm run lint` verzi; push
 
 ## Phase 6: Etichete de ligă pentru tabele (înainte de US2)
@@ -144,38 +144,41 @@ Prerechizit de afișare pentru tabelele din US2 (CLAUDE.md „Tabelele prezentat
 - [ ] T074 [US2] În `tests/shortlistTier.test.js`: ordonarea pe clasă se face ÎNAINTE de `sameSelection` — Chelsea Peste 1.5 (A, 0,80) trece înaintea lui HamKam Over 1.5 (0,85, aceeași linie) și ia linia; SC-003 cu `tiers` calculat din `tests/fixtures/run-features-sample.json` (Chelsea înaintea lui Digenis Sub 4.5 și Shafa X2 la diferență de 7 pp)
 - [ ] T075 [US2] În `tests/shortlistTier.test.js`: plafoanele pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și „un pick pe meci” rămân neschimbate
 - [ ] T076 [US2] Modifică `src/bot/council.js`: scoate `majorBonus` din `SHORTLIST` (linia 275), `MAJOR_LEAGUE_PREFIXES` (linia 277), `isMajorLeague` (linia 301 și exportul din linia 357) și scorul de la linia 313; adaugă `tiers` și `tier_window_pp` în `shortlistCouncil(picks, opts)` (linia 304) cu ordinea din R3
-- [ ] T077 [US2] Modifică `scripts/council.js` (linia 127): calculează `tiers` din `detail` cu `tiersForMatches` din `src/bot/dataTier.js` și pasează-l la `shortlistCouncil`; scoate importul nefolosit din linia 21 dacă rămâne mort
-- [ ] T078 [US2] Modifică `src/bot/betsCompose.js` `composeShortlist` (linia 53): `shortlistCouncil(picks, { tiers })` cu `tiers` din fișa meciurilor; fără `detail` ⇒ fără `tiers` (comportament definit în R3)
-- [ ] T079 [US2] Modifică `scripts/reviewPanel.js` (liniile 23 și 312): scoate referințele la `isMajorLeague` / `majorBonus` și folosește `tiers`; `grep -rn "isMajorLeague\|MAJOR_LEAGUE_PREFIXES\|majorBonus" src scripts tests` trebuie să iasă gol
-- [ ] T080 [US2] Modifică `src/bot/pickReasons.js`: `major: true` ⇒ clasa de date (`data_tier`) în motive și `sieveReason` („clasa A: 9,5/10, 6 surse” în loc de „ligă majoră”)
-- [ ] T081 [P] [US2] Actualizează `tests/pickReasons.test.js` (linia 86): aserțiunea pe `major: true` ⇒ pe clasa de date; actualizează testele din `tests/council.test.js` care folosesc `majorBonus` / `isMajorLeague`
-- [ ] T082 [US2] Scrie testele ÎNTÂI în `tests/legCards.test.js`: fișa are `data_tier`, `data_missing[]`, `threshold_note` („prag diferit: cotă reală vs fără cotă”) și `vote_state` ∈ {`confirmat`, `respins_la_vot`, `esuat_la_validare`, `fara_vot_orb`} (FR-006, FR-023)
-- [ ] T083 [US2] În `tests/legCards.test.js`: `why.retained` — aceeași selecție deja pe listă ⇒ acea linie (Chelsea Peste 1.5 ⇒ HamKam Over 1.5 0,85); „un pick pe meci” ⇒ pariul de pe listă cu același slug (Rio Ave Peste 1.5 ⇒ Rio Ave X2 0,843; Trabzonspor Sub 4.5 ⇒ Trabzonspor 1X 0,80 de pe rezervă); `prob` = șansa din consiliu, nu `final_prob`
-- [ ] T084 [US2] În `tests/legCards.test.js`: `excluded[]` se potrivește prin perechea (`slug`, `selection`) (Famalicão are X2 și Under 4.5 cu motive diferite); fără rând potrivit ⇒ `why = { cauză: "necunoscută" }`, fără motiv inventat; plafon pe tip (caz sintetic) ⇒ pariul de același tip cu `prob` minimă
-- [ ] T085 [US2] Modifică `src/bot/legCards.js`: adaugă `data_tier`, `data_missing[]`, `threshold_note`, `vote_state` și `why.retained` conform `data-model.md`, folosind funnel / `decisions` / `excluded` din fixture-ul sau din raportul serverului
-- [ ] T086 [US2] În `src/bot/legCards.js`: respingerea la vot ia cifrele din `decisions[]` (`final_prob`, prag 1/cotă din `reason`, `votes_supporting`), nu eticheta liniei; respingerea pe prag de șansă păstrează „75% < 78%”; dezacordul de consiliu păstrează „2/3 < 3/3” (FR-008)
-- [ ] T087 [US2] În `src/bot/legCards.js`: la validare picată motivul poartă cifra regulii (surse acoperite față de cele cerute din `REQUIRED_SOURCES`); nota de încredere rămâne descriptivă și nu schimbă șansa (FR-010)
-- [ ] T088 [US2] Scrie testele ÎNTÂI în `tests/dayReport.test.js`: secțiunile 0–10 din `contracts/report-sections.md` apar în ordine și un tabel cu meciuri începe cu `Ora (RO) | Liga | Meci`, cronologic, fără slug-uri (SC-008)
-- [ ] T089 [US2] În `tests/dayReport.test.js`: SC-004 la vot — cifra din motiv = `final_prob` formatată în % (ex. 90,5%), nu orice „%”; prag 1/cotă prezent; pe cele 4 respingeri din fixture
-- [ ] T090 [US2] În `tests/dayReport.test.js`: SC-004 la prag („75% < 78%” pe Athletic Over 1.5 și Famalicão X2), la plafon (șansa pariului și `why.retained.prob`, ex. „80% față de 85%”), la dezacord („2/3 < 3/3” pe Safa), la validare (caz sintetic: surse acoperite vs cerute)
-- [ ] T091 [US2] În `tests/dayReport.test.js`: „0 motive fără cifră” pe toate rândurile din `tests/fixtures/run-26-funnel.json` (5 fără vot orb + 4 respinse + 3 pre-consiliu)
-- [ ] T092 [US2] În `tests/dayReport.test.js`: tabelele lungi (secțiunile 4 și 7) nu se taie la un număr fix; exportul integral în `data/reports/<data>/` conține toate rândurile (FR-007)
-- [ ] T093 [US2] Implementează `src/bot/dayReport.js`: secțiunile 0–6 și 10 din `contracts/report-sections.md` (preluări de loc, pâlnie, profilul ligilor zilei, meciurile pe clase, fișa fiecărui pariu, biletele publicate, buildere/aproape de țintă/duble, limitele serverului 6 + 2 / un rând pe meci / prag 1/cotă); secțiunile 7–9 se adaugă în Phase 8
-- [ ] T094 [US2] Scrie `scripts/dayReport.js`: CLI subțire (`--funnel=<fixture>`, `--markdown`, `--out=data/reports/<data>/`); rulează fără rețea pe fixture; NU extinde `scripts/report.js` (leaderboard de acuratețe)
-- [ ] T095 [US2] Fă `scripts/bets.js slip-options` să apeleze `src/bot/dayReport.js` pentru `--markdown` (păstrează flagurile existente `--report`, `--external`, `--pipeline`, `--detail`); verifică `tests/bets.test.js` verde
-- [ ] T096 [US2] Modifică `src/bot/slipOptions.js`: scoate plafonul de afișare din Tabelul 2 și din fișe; păstrează „un leg în cel mult 3 bilete” DOAR pentru tabelele 3–5 (FR-007); aceeași linie și același meci pot apărea în bilete diferite, într-un bilet meciurile rămân diferite (FR-022)
-- [ ] T097 [P] [US2] Actualizează `tests/council.test.js` (conține testele `slipOptions`): fără plafon de afișare în Tabelul 2, aceeași linie în bilete diferite, un leg în ≤ 3 bilete doar pe tabelele 3–5 (FR-022)
-- [ ] T098 [P] [US2] Scrie testul ÎNTÂI în `tests/bets.test.js` (lângă linia 117): pe `tests/fixtures/run-26-funnel.json`, `composeSlips` nu mai compune biletul 15 (conține Trabzonspor 1X respins la vot, 81% față de pragul 89%); pe rularea 26 rămân 2 confirmate ⇒ nicio compunere de builder de 3 leguri, doar o dublă (FR-021, efect acceptat)
-- [ ] T099 [US2] Modifică `src/bot/betsCompose.js` `composeSlips`: publică pe server doar bilete cu toate legurile `confirmat` (`vote_state`); restul se marchează „fără vot orb” și rămân în tabele; adaugă nota de efect în ieșire
-- [ ] T100 [US2] Modifică `scripts/bets.js` `compose-slips` să afișeze motivul când un bilet nu se publică (leg respins la vot / fără vot orb) și să scrie biletele nepublicabile în `.bets/tmp/slips-unvoted.json` (nu se trimit serverului)
-- [ ] T101 [US2] Modifică `src/bot/marketValidation.js` și `src/bot/dayReport.js` secțiunea 8 doar cu mesajul de lipsă a `config/market-allowlist.json` (FR-018); verifică `tests/marketSelector.test.js` verde
-- [ ] T102 [US2] T-doc: actualizează `CLAUDE.md` secțiunea „Lista scurtă”: `majorBonus +2pp` ⇒ fereastra `tier_window_pp` (10 pp), clasa de date, `shortlistCouncil(picks, { tiers })`, fără `MAJOR_LEAGUE_PREFIXES`; adaugă paragraf nou „Clasa de date” (`src/bot/dataTier.js`, `config/data-tiers.json`, cuartile înghețate)
-- [ ] T103 [US2] T-doc: actualizează `AGENTS.md` (linia 361) cu aceeași regulă și `CLAUDE.md` secțiunea „Fișa fiecărui pariu” cu `vote_state`, `why.retained`, `threshold_note`
-- [ ] T104 [US2] T-doc: actualizează sursa skill-ului `extensions/bets/commands/speckit.bets.shortlist.md` (și, la nevoie, `speckit.bets.present.md` / `speckit.bets.slips.md`) și rulează `python3 extensions/bets/build.py --install` ca `.claude/skills/speckit-bets-*` să se regenereze; verifică `git diff --stat .claude/skills` doar pe slice-urile atinse
-- [ ] T105 [US2] T-doc: actualizează `.claude/skills/bets/SKILL.md` doar cu trimiteri la regulile din cod (constituția III: regulile nu se mută în prompt)
-- [ ] T106 [US2] Rulează `quickstart.md` pasul 5: `node scripts/dayReport.js --funnel=tests/fixtures/run-26-funnel.json --markdown` ⇒ pâlnie 11 = 2 + 4 + 0 + 5 și fiecare respingere cu cifră; notează rezultatul în `specs/005-data-led-weighing/checklists/phase-b.md`
-- [ ] T107 [US2] Rulează `node --test tests/shortlistTier.test.js tests/legCards.test.js tests/funnel.test.js tests/dayReport.test.js tests/council.test.js tests/bets.test.js tests/pickReasons.test.js tests/marketSelector.test.js` și apoi `npm test && npm run lint` complet; zero eșecuri
-- [ ] T108 [US2] Commit „feat(council): clasa ordonează lista scurtă, fișe cu stare de vot, pâlnie” după `npm test && npm run lint` verzi; push; actualizează descrierea PR #31
+- [ ] T077 [US2] Modifică `scripts/council.js`: adaugă flagul `--detail=<fișier>` pe ramura `--merge` (liniile ~95–127; azi `detail` există doar pe `--dossier`, liniile 41–43) și în `usage` (linia 28); calculează `tiers` cu `tiersForMatches` din `src/bot/dataTier.js` și pasează-l la `shortlistCouncil` (linia 127); fără `--detail` ⇒ fără `tiers`, ordonare doar pe probabilitate
+- [ ] T078 [US2] Modifică `src/bot/betsCompose.js` `composeShortlist` (linia 31, apelul `shortlistCouncil(picks)` la linia 53): adaugă parametrul `detail` (sau `tiers`) la semnătură; în `scripts/bets.js` comenzile `compose-shortlist` (linia ~236) și `shortlist` (linia ~245) primesc `--detail=` și îl pasează; fără detail ⇒ fără `tiers` (R3); fluxul `/speckit-bets-run` trece `--detail=.bets/tmp/detail.json`
+- [ ] T079 [US2] Adaugă în `tests/bets.test.js` testul pentru `composeShortlist` cu `detail`: pe un candidat set cu Chelsea A și Shafa D la 7 pp, `composeShortlist(..., { detail })` pune Chelsea înainte; fără `detail` ordinea e doar pe probabilitate (FR-004)
+- [ ] T080 [US2] Modifică `scripts/reviewPanel.js` (liniile 23 și 312): scoate referințele la `isMajorLeague` / `majorBonus` și folosește `tiers`; `grep -rn "isMajorLeague\|MAJOR_LEAGUE_PREFIXES\|majorBonus" src scripts tests` trebuie să iasă gol
+- [ ] T081 [US2] Modifică `src/bot/pickReasons.js`: `major: true` ⇒ clasa de date (`data_tier`) în motive și `sieveReason` („clasa A: 9,5/10, 6 surse” în loc de „ligă majoră”)
+- [ ] T082 [US2] Actualizează `tests/pickReasons.test.js` (linia 86): aserțiunea pe `major: true` ⇒ pe clasa de date; actualizează testele din `tests/council.test.js` care folosesc `majorBonus` / `isMajorLeague`
+- [ ] T083 [US2] Scrie testele ÎNTÂI în `tests/legCards.test.js`: fișa are `data_tier`, `data_missing[]`, `threshold_note` („prag diferit: cotă reală vs fără cotă”) și `vote_state` ∈ {`confirmat`, `respins_la_vot`, `esuat_la_validare`, `fara_vot_orb`} (FR-006, FR-023)
+- [ ] T084 [US2] În `tests/legCards.test.js`: `why.retained` — aceeași selecție deja pe listă ⇒ acea linie (Chelsea Peste 1.5 ⇒ HamKam Over 1.5 0,85); „un pick pe meci” ⇒ pariul de pe listă cu același slug (Rio Ave Peste 1.5 ⇒ Rio Ave X2 0,843; Trabzonspor Sub 4.5 ⇒ Trabzonspor 1X 0,80 de pe rezervă); `prob` = șansa din consiliu, nu `final_prob`
+- [ ] T085 [US2] În `tests/legCards.test.js`: `excluded[]` se potrivește prin perechea (`slug`, `selection`) (Famalicão are X2 și Under 4.5 cu motive diferite); fără rând potrivit ⇒ `why = { cauză: "necunoscută" }`, fără motiv inventat; plafon pe tip (caz sintetic) ⇒ pariul de același tip cu `prob` minimă
+- [ ] T086 [US2] În `tests/legCards.test.js`: FR-023 pe valori — cu cotă reală 1,12 ⇒ pragul 1/cotă 89% și `threshold_note` „prag diferit: cotă reală vs fără cotă”; fără cotă reală ⇒ prag 50% și cota estimată 1/șansă marcată „est.”; fișa afișează AMBELE cifre (șansa finală și pragul)
+- [ ] T087 [US2] Modifică `src/bot/legCards.js`: adaugă `data_tier`, `data_missing[]`, `threshold_note`, `vote_state` și `why.retained` conform `data-model.md`, folosind funnel / `decisions` / `excluded` din fixture-ul sau din raportul serverului
+- [ ] T088 [US2] În `src/bot/legCards.js`: respingerea la vot ia cifrele din `decisions[]` (`final_prob`, prag 1/cotă din `reason`, `votes_supporting`), nu eticheta liniei; respingerea pe prag de șansă păstrează „75% < 78%”; dezacordul de consiliu păstrează „2/3 < 3/3” (FR-008)
+- [ ] T089 [US2] În `src/bot/legCards.js`: la validare picată motivul poartă cifra regulii (surse acoperite față de cele cerute din `REQUIRED_SOURCES`); nota de încredere rămâne descriptivă și nu schimbă șansa (FR-010)
+- [ ] T090 [US2] Scrie testele ÎNTÂI în `tests/dayReport.test.js`: secțiunile 0–6 și 10 din `contracts/report-sections.md` apar în ordine (secțiunile 7–9 se testează în Phase 8) și un tabel cu meciuri începe cu `Ora (RO) | Liga | Meci`, cronologic, fără slug-uri (SC-008)
+- [ ] T091 [US2] În `tests/dayReport.test.js`: FR-005 — secțiunile 2 și 3 pe `tests/fixtures/run-features-sample.json` arată sursele lipsă cu motiv („indisponibilă: <motiv>” sau „lipsă”): Safa–Qarabag cu „FotMob: lipsă”, un meci cu Turnstile ca „indisponibilă”
+- [ ] T092 [US2] În `tests/dayReport.test.js`: FR-023 în raport — fișa afișează șansa finală, cota (reală / „est.”), pragul și nota „prag diferit” (Section 4); FR-007 — secțiunile 4 și 7 nu taie rânduri la un număr fix
+- [ ] T093 [US2] În `tests/dayReport.test.js`: SC-004 la vot — cifra din motiv = `final_prob` formatată în % (ex. 90,5%), nu orice „%”; prag 1/cotă prezent; pe cele 4 respingeri din fixture
+- [ ] T094 [US2] În `tests/dayReport.test.js`: SC-004 la prag („75% < 78%” pe Athletic Over 1.5 și Famalicão X2), la plafon (șansa pariului și `why.retained.prob`, ex. „80% față de 85%”), la dezacord („2/3 < 3/3” pe Safa), la validare (caz sintetic: surse acoperite vs cerute)
+- [ ] T095 [US2] În `tests/dayReport.test.js`: „0 motive fără cifră” pe toate rândurile din `tests/fixtures/run-26-funnel.json` (5 fără vot orb + 4 respinse + 3 pre-consiliu)
+- [ ] T096 [US2] În `tests/dayReport.test.js`: tabelele lungi (secțiunile 4 și 7) nu se taie la un număr fix; exportul integral în `data/reports/<data>/` conține toate rândurile (FR-007)
+- [ ] T097 [US2] Implementează `src/bot/dayReport.js`: secțiunile 0–6 și 10 din `contracts/report-sections.md` (preluări de loc, pâlnie, profilul ligilor zilei, meciurile pe clase, fișa fiecărui pariu, biletele publicate, buildere/aproape de țintă/duble, limitele serverului 6 + 2 / un rând pe meci / prag 1/cotă); secțiunile 7–9 se adaugă în Phase 8
+- [ ] T098 [US2] Scrie `scripts/dayReport.js`: CLI subțire (`--funnel=<fixture>`, `--markdown`, `--out=data/reports/<data>/`); rulează fără rețea pe fixture; NU extinde `scripts/report.js` (leaderboard de acuratețe)
+- [ ] T099 [US2] Fă `scripts/bets.js slip-options` să apeleze `src/bot/dayReport.js` pentru `--markdown` (scrie exportul integral în `data/reports/<data>/` și la `slip-options --markdown` (FR-007); păstrează flagurile existente `--report`, `--external`, `--pipeline`, `--detail`); verifică `tests/bets.test.js` verde
+- [ ] T100 [US2] Modifică `src/bot/slipOptions.js`: scoate plafonul de afișare din Tabelul 2 și din fișe; păstrează „un leg în cel mult 3 bilete” DOAR pentru tabelele 3–5 (FR-007); aceeași linie și același meci pot apărea în bilete diferite, într-un bilet meciurile rămân diferite (FR-022)
+- [ ] T101 [US2] Actualizează `tests/council.test.js` (conține testele `slipOptions`): fără plafon de afișare în Tabelul 2, aceeași linie în bilete diferite, un leg în ≤ 3 bilete doar pe tabelele 3–5 (FR-022)
+- [ ] T102 [US2] Scrie testul ÎNTÂI în `tests/bets.test.js` (lângă linia 117): pe `tests/fixtures/run-26-funnel.json`, `composeSlips` nu mai compune biletul 15 (conține Trabzonspor 1X respins la vot, 81% față de pragul 89%); pe rularea 26 rămân 2 confirmate ⇒ nicio compunere de builder de 3 leguri, doar o dublă (FR-021, efect acceptat)
+- [ ] T103 [US2] Modifică `src/bot/betsCompose.js` `composeSlips`: publică pe server doar bilete cu toate legurile `confirmat` (`vote_state`); restul se marchează „fără vot orb” și rămân în tabele; adaugă nota de efect în ieșire
+- [ ] T104 [US2] Modifică `scripts/bets.js` `compose-slips` să afișeze motivul când un bilet nu se publică (leg respins la vot / fără vot orb) și să scrie biletele nepublicabile în `.bets/tmp/slips-unvoted.json` (nu se trimit serverului)
+- [ ] T105 [US2] T-doc: actualizează `CLAUDE.md` secțiunea „Lista scurtă”: `majorBonus +2pp` ⇒ fereastra `tier_window_pp` (10 pp), clasa de date, `shortlistCouncil(picks, { tiers })`, fără `MAJOR_LEAGUE_PREFIXES`; adaugă paragraf nou „Clasa de date” (`src/bot/dataTier.js`, `config/data-tiers.json`, cuartile înghețate)
+- [ ] T106 [US2] T-doc: actualizează `AGENTS.md` (linia 361) cu aceeași regulă și `CLAUDE.md` secțiunea „Fișa fiecărui pariu” cu `vote_state`, `why.retained`, `threshold_note`
+- [ ] T107 [US2] T-doc: actualizează sursa skill-ului `extensions/bets/commands/speckit.bets.shortlist.md` (și, la nevoie, `speckit.bets.present.md` / `speckit.bets.slips.md`) și rulează `python3 extensions/bets/build.py --install` ca `.claude/skills/speckit-bets-*` să se regenereze; verifică `git diff --stat .claude/skills` doar pe slice-urile atinse
+- [ ] T108 [US2] T-doc: actualizează `.claude/skills/bets/SKILL.md` doar cu trimiteri la regulile din cod (constituția III: regulile nu se mută în prompt)
+- [ ] T109 [US2] Rulează `quickstart.md` pasul 5: `node scripts/dayReport.js --funnel=tests/fixtures/run-26-funnel.json --markdown` ⇒ pâlnie 11 = 2 + 4 + 0 + 5 și fiecare respingere cu cifră; notează rezultatul în `specs/005-data-led-weighing/checklists/phase-b.md`
+- [ ] T110 [US2] Rulează `node --test tests/shortlistTier.test.js tests/legCards.test.js tests/funnel.test.js tests/dayReport.test.js tests/council.test.js tests/bets.test.js tests/pickReasons.test.js tests/marketSelector.test.js` și apoi `npm test && npm run lint` complet; zero eșecuri
+- [ ] T111 [US2] Commit „feat(council): clasa ordonează lista scurtă, fișe cu stare de vot, pâlnie” după `npm test && npm run lint` verzi; push; actualizează descrierea PR #31
 
 ## Phase 8: User Story 5 - Toate combinațiile, nu doar triplele pe meciuri diferite (Priority: P3)
 
@@ -183,59 +186,72 @@ Prerechizit de afișare pentru tabelele din US2 (CLAUDE.md „Tabelele prezentat
 
 **Independent Test**: `node --test tests/combos.test.js tests/routesSources.test.js`; pe o matrice cunoscută `P(1X ∧ Peste 1.5)` = suma celulelor ≠ produsul marginalelor (SC-007). Depinde de Phase 4 (deciziile din registru) și Phase 7 (`slipOptions`, `dayReport`).
 
-- [ ] T109 [US5] Scrie testele ÎNTÂI în `tests/combos.test.js`: pe o matrice de scoruri cunoscută (valori analitice), `P(1X ∧ Peste 1.5)` = suma celulelor, diferă de produsul marginalelor cu valoarea calculată de mână, `correlation_note = joint − product` (SC-007)
-- [ ] T110 [US5] În `tests/combos.test.js`: combinații pe același meci — 1 + BTTS, dublă șansă + goluri, rezultat + goluri; `prob_method: matrix`; nicio combinație contradictorie (ex. 1 + 2) nu apare
-- [ ] T111 [US5] În `tests/combos.test.js`: bilete pe meciuri diferite de 2, 3, 4, 5 leguri cu `prob_method: product`, cotă reală sau estimată („est.”), `vote_state` al biletului = toate legurile confirmate ⇒ publicabil, altfel „fără vot orb”
-- [ ] T112 [US5] În `tests/combos.test.js`: un bilet de 4 leguri din intervalul cotei apare în tabelul lui cu șansa = produsul; o combinație cu un leg din clasa D se așază sub cele din A/B la șansă comparabilă (`min_tier`)
-- [ ] T113 [US5] În `tests/combos.test.js`: aceeași linie / același meci în bilete diferite (FR-022); într-un bilet meciurile sunt diferite, cu excepția combinațiilor declarate `same_match`
-- [ ] T114 [US5] Implementează `src/bot/combos.js`: `sameMatchCombos(matrix, picks)` (reutilizează `jointProb` din `src/bot/sameMatch.js`) și `multiCombos(legs, { minLegs: 2, maxLegs: 5, targetOdds })` ⇒ `Combo[]` conform `data-model.md` (`kind`, `prob`, `prob_method`, `correlation_note`, `odds`, `vote_state`, `min_tier`)
-- [ ] T115 [US5] Modifică `src/bot/slipOptions.js`: adaugă tabelele de combinații (același meci; 4+ leguri) marcate „fără vot orb”, cu cota estimată notată „est.”; nu se trimit serverului
-- [ ] T116 [US5] Adaugă secțiunea 7 „Combinații” în `src/bot/dayReport.js` (probabilitate din matrice, notă de corelație) și secțiunea 8 „Acoperirea piețelor” (din `coverageMatrix.js`, „informativ, fără confirmare”, lipsa lui `config/market-allowlist.json`) și secțiunea 9 „Rute” (din registru, folosite / neintegrate / indisponibile pe ligile zilei, rută neclasificată semnalată)
-- [ ] T117 [P] [US5] Extinde `tests/dayReport.test.js`: secțiunile 7, 8, 9 apar; ruta nouă „neclasificată” e semnalată (FR-013); matricea din secțiunea 8 reproduce M2 pe fixture
-- [ ] T118 [US5] Scrie `src/routes/sources.js`: clienți pentru rutele cu decizia finală `integrate` din registru (candidați: `get_match_batch_simulations`, `get_match_ai_analyses`, `get_team_standings`, `get_team_squad`, `get_team_players`, `list_team_matches`, `search_news`, `get_fs_referee`); folosesc `request`, `limiter`, `ApiError`, `orNull` din `src/dataFetcher.js`; niciun client nou de rețea
-- [ ] T119 [P] [US5] Scrie `tests/routesSources.test.js`: fiecare client din `src/routes/sources.js` cu `request` simulat — calea corectă, `orNull` pe 404, forma normalizată; fără rețea (constituția II)
-- [ ] T120 [US5] Conectează sursele noi la fișă ca `lower_only` (doar coboară probabilitatea) sau `info` (doar afișare), conform `source_role` din registru; ele NU numără la „≥ 2 surse” (R9); adaugă `source_role` pe fișa pariului în `src/bot/legCards.js`
-- [ ] T121 [P] [US5] Adaugă în `tests/marketSelector.test.js` și `tests/legCards.test.js`: o sursă `lower_only` coboară probabilitatea fără să deblocheze „≥ 2 surse”; una `info` nu schimbă nimic
-- [ ] T122 [US5] Actualizează `contracts/route-registry.md` și `config/route-registry.json`: rutele integrate trec la `decision: integrate` cu `consumer: src/routes/sources.js`; `node scripts/routeRegistry.js --check` iese 0
-- [ ] T123 [US5] Decide pentru familiile fără a doua sursă (R5) dacă se adaugă modelul propriu din λ (goluri pe echipă, reprize) ca sursă `lower_only` în `src/bot/marketSelector.js`; dacă DA, cu test pe valori analitice, dacă NU, notează decizia „neconfirmabilă” în `src/bot/coverageMatrix.js` (FR-016)
-- [ ] T124 [P] [US5] Rulează `node --test tests/combos.test.js tests/routesSources.test.js tests/dayReport.test.js tests/routeRegistry.test.js` și `npm test && npm run lint`; zero eșecuri; notează în `specs/005-data-led-weighing/checklists/phase-c.md` (SC-007)
-- [ ] T125 [US5] Commit „feat(combos): combinații și surse noi lower_only” după `npm test && npm run lint` verzi; push
+- [ ] T112 [US5] Scrie testele ÎNTÂI în `tests/combos.test.js`: pe o matrice de scoruri cunoscută (valori analitice), `P(1X ∧ Peste 1.5)` = suma celulelor, diferă de produsul marginalelor cu valoarea calculată de mână, `correlation_note = joint − product` (SC-007)
+- [ ] T113 [US5] În `tests/combos.test.js`: combinații pe același meci — 1 + BTTS, dublă șansă + goluri, rezultat + goluri; `prob_method: matrix`; nicio combinație contradictorie (ex. 1 + 2) nu apare
+- [ ] T114 [US5] În `tests/combos.test.js`: bilete pe meciuri diferite de 2, 3, 4, 5 leguri cu `prob_method: product`, cotă reală sau estimată („est.”), `vote_state` al biletului = toate legurile confirmate ⇒ publicabil, altfel „fără vot orb”
+- [ ] T115 [US5] În `tests/combos.test.js`: un bilet de 4 leguri din intervalul cotei apare în tabelul lui cu șansa = produsul; o combinație cu un leg din clasa D se așază sub cele din A/B la șansă comparabilă (`min_tier`)
+- [ ] T116 [US5] În `tests/combos.test.js`: aceeași linie / același meci în bilete diferite (FR-022); într-un bilet meciurile sunt diferite, cu excepția combinațiilor declarate `same_match`
+- [ ] T117 [US5] Implementează `src/bot/combos.js`: `sameMatchCombos(matrix, picks)` (reutilizează `jointProb` din `src/bot/sameMatch.js`) și `multiCombos(legs, { minLegs: 2, maxLegs: 5, targetOdds })` ⇒ `Combo[]` conform `data-model.md` (`kind`, `prob`, `prob_method`, `correlation_note`, `odds`, `vote_state`, `min_tier`)
+- [ ] T118 [P] [US5] Scrie ÎNTÂI în `tests/council.test.js` (testele `slipOptions`): tabelele de combinații randate conțin mențiunea „șansă din produs” pe bilete cu meciuri diferite și „din matrice” + nota de corelație pe combinații pe același meci (FR-020), marcajul „fără vot orb” și „est.” pe cota estimată, fără plafon de afișare (FR-019)
+- [ ] T119 [US5] Modifică `src/bot/slipOptions.js`: adaugă tabelele de combinații (același meci; 4+ leguri) marcate „fără vot orb”, cu cota estimată notată „est.”; nu se trimit serverului
+- [ ] T120 [P] [US5] Extinde `tests/dayReport.test.js`: ordinea completă a secțiunilor 0–10 din `contracts/report-sections.md`; secțiunile 7, 8, 9 apar; ruta nouă „neclasificată” e semnalată (FR-013); matricea din secțiunea 8 reproduce M2 pe fixture
+- [ ] T121 [US5] Adaugă secțiunea 7 „Combinații” în `src/bot/dayReport.js` (probabilitate din matrice, notă de corelație) și secțiunea 8 „Acoperirea piețelor” (inclusiv mesajul de lipsă a `config/market-allowlist.json`, FR-018, din `allowlistStatus`) (din `coverageMatrix.js`, „informativ, fără confirmare”, lipsa lui `config/market-allowlist.json`) și secțiunea 9 „Rute” (din registru, folosite / neintegrate / indisponibile pe ligile zilei, rută neclasificată semnalată)
+- [ ] T122 [US5] Scrie `tests/routesSources.test.js`: fiecare client din `src/routes/sources.js` cu `request` simulat — calea corectă, `orNull` pe 404, forma normalizată; fără rețea (constituția II)
+- [ ] T123 [US5] Scrie `src/routes/sources.js`: clienți pentru rutele cu decizia finală `integrate` din registru (candidați: `get_match_batch_simulations`, `get_match_ai_analyses`, `get_team_standings`, `get_team_squad`, `get_team_players`, `list_team_matches`, `search_news`, `get_fs_referee`); folosesc `request`, `limiter`, `ApiError`, `orNull` din `src/dataFetcher.js`; niciun client nou de rețea
+- [ ] T124 [US5] Adaugă în `tests/marketSelector.test.js` și `tests/legCards.test.js`: o sursă `lower_only` coboară probabilitatea fără să deblocheze „≥ 2 surse”; una `info` nu schimbă nimic
+- [ ] T125 [US5] Conectează sursele noi la fișă ca `lower_only` (doar coboară probabilitatea) sau `info` (doar afișare), conform `source_role` din registru; ele NU numără la „≥ 2 surse” (R9); adaugă `source_role` pe fișa pariului în `src/bot/legCards.js`
+- [ ] T126 [US5] Actualizează `contracts/route-registry.md` și `config/route-registry.json`: rutele integrate trec la `decision: integrate` cu `consumer: src/routes/sources.js`; `node scripts/routeRegistry.js --check` iese 0
+- [ ] T127 [US5] Implementează decizia deja scrisă în `src/bot/coverageMatrix.js` (Phase 5): pentru goluri pe echipă și reprize adaugă modelul propriu din λ (Poisson pe echipă din matricea DC) ca sursă `lower_only` în `src/bot/marketSelector.js`, cu test pe valori analitice în `tests/marketSelector.test.js`; cornerele, cartonașele și DNB rămân „informativ, fără confirmare” (nevalidate, fără walk-forward)
+- [ ] T128 [P] [US5] Rulează `node --test tests/combos.test.js tests/routesSources.test.js tests/dayReport.test.js tests/routeRegistry.test.js` și `npm test && npm run lint`; zero eșecuri; notează în `specs/005-data-led-weighing/checklists/phase-c.md` (SC-007)
+- [ ] T129 [US5] Commit „feat(combos): combinații și surse noi lower_only” după `npm test && npm run lint` verzi; push
 
 ## Phase 9: Faza D - anexa de contract pentru server
 
 Fără cod pe server (în afara depozitului). Constituția: contractul `/bets` are prioritate.
 
-- [ ] T126 Verifică `specs/005-data-led-weighing/contracts/server-extension.md` (P1–P4) față de rezultatele măsurate la final (pâlnia pe rularea 26, voturile) și actualizează cifrele dacă s-au schimbat
-- [ ] T127 Adaugă în `specs/001-bets-pipeline/contracts/contract.md` o secțiune „Anexă propusă (spec 005)” care trimite la `server-extension.md`, FĂRĂ a schimba regulile actuale; marchează clar „propunere, nu implementare”
-- [ ] T128 Deschide în PR-ul #31 un comentariu doar cu lista P1–P4 și cere decizia utilizatorului înainte de orice modificare pe server (nu se atinge DosarJust, SEAP, pretbox, PredictCamp)
+- [ ] T130 Verifică `specs/005-data-led-weighing/contracts/server-extension.md` (P1–P4) față de rezultatele măsurate la final (pâlnia pe rularea 26, voturile) și actualizează cifrele dacă s-au schimbat
+- [ ] T131 Adaugă în `specs/001-bets-pipeline/contracts/contract.md` o secțiune „Anexă propusă (spec 005)” care trimite la `server-extension.md`, FĂRĂ a schimba regulile actuale; marchează clar „propunere, nu implementare”
+- [ ] T132 Deschide în PR-ul #31 un comentariu doar cu lista P1–P4 și cere decizia utilizatorului înainte de orice modificare pe server (nu se atinge DosarJust, SEAP, pretbox, PredictCamp)
 
 ## Phase 10: Polish & cross-cutting
 
 Închidere: documentație, verificare completă, review.
 
-- [ ] T129 Actualizează `CLAUDE.md` cu paragrafe scurte pentru: registrul de rute (`config/route-registry.json`, `scripts/routeRegistry.js --check`), matricea de acoperire (`scripts/coverage.js`), raportul zilei (`scripts/dayReport.js`), combinații (`src/bot/combos.js`) și `scripts/runFeatures.js`
-- [ ] T130 Adaugă comenzile noi în secțiunea „Comenzi” din `CLAUDE.md`: `node scripts/dataTiers.js …`, `node scripts/routeRegistry.js --check`, `node scripts/coverage.js …`, `node scripts/dayReport.js --funnel=… --markdown`
-- [ ] T131 Verifică `grep -rn "isMajorLeague\|MAJOR_LEAGUE_PREFIXES\|majorBonus" src scripts tests .claude extensions CLAUDE.md AGENTS.md` ⇒ gol; verifică că nu mai există referiri la o listă de ligi majore scrisă de mână
-- [ ] T132 [P] Rulează `quickstart.md` pașii 1–6 în ordine și bifează fiecare în `specs/005-data-led-weighing/checklists/final.md`; pașii care cer date live (probe, `slip-options` cu rulare activă) se marchează „live”, cei offline se rulează
-- [ ] T133 Verifică constituția (principii I–VI) pe diff: probabilitatea decide, cota informează; `npm test` verde; regulile în cod, nu în prompt; rotația scoate rezultatul; fără secrete în repo; nimic pe DosarJust, SEAP, pretbox, PredictCamp
-- [ ] T134 Actualizează `specs/005-data-led-weighing/checklists/requirements.md`: bifează punctele rezolvate de implementare (FR-017, FR-018, FR-022, FR-023 au acum teste)
-- [ ] T135 Rulează `npm test && npm run lint` complet, apoi commit `feat(weighing): …` cu atribuirea cerută, push pe `claude/jolly-einstein-db6404`, actualizează descrierea PR #31 (draft)
+- [ ] T133 Actualizează `CLAUDE.md` cu paragrafe scurte pentru: registrul de rute (`config/route-registry.json`, `scripts/routeRegistry.js --check`), matricea de acoperire (`scripts/coverage.js`), raportul zilei (`scripts/dayReport.js`), combinații (`src/bot/combos.js`) și `scripts/runFeatures.js`
+- [ ] T134 Adaugă comenzile noi în secțiunea „Comenzi” din `CLAUDE.md`: `node scripts/dataTiers.js …`, `node scripts/routeRegistry.js --check`, `node scripts/coverage.js …`, `node scripts/dayReport.js --funnel=… --markdown`
+- [ ] T135 Verifică `grep -rn "isMajorLeague\|MAJOR_LEAGUE_PREFIXES\|majorBonus" src scripts tests .claude extensions CLAUDE.md AGENTS.md` ⇒ gol; verifică că nu mai există referiri la o listă de ligi majore scrisă de mână
+- [ ] T136 [P] Rulează `quickstart.md` pașii 1–6 în ordine și bifează fiecare în `specs/005-data-led-weighing/checklists/final.md`; pașii care cer date live (probe, `slip-options` cu rulare activă) se marchează „live”, cei offline se rulează
+- [ ] T137 Verifică constituția (principii I–VI) pe diff: probabilitatea decide, cota informează; `npm test` verde; regulile în cod, nu în prompt; rotația scoate rezultatul; fără secrete în repo; nimic pe DosarJust, SEAP, pretbox, PredictCamp
+- [ ] T138 Actualizează `specs/005-data-led-weighing/checklists/requirements.md`: bifează punctele rezolvate de implementare (FR-017, FR-018, FR-022, FR-023 au acum teste)
+- [ ] T139 Rulează `npm test && npm run lint` complet, apoi commit `feat(weighing): …` cu atribuirea cerută, push pe `claude/jolly-einstein-db6404`, actualizează descrierea PR #31 (draft)
 
 ---
 
 ## Exemple de execuție în paralel
 
 - După Phase 2: US1 (`src/bot/dataTier.js`, `scripts/dataTiers.js`), US3 (`src/lib/routeRegistry.js`, `src/routes/probe.js`) și US4 (`src/bot/coverageMatrix.js`, `scripts/coverage.js`) ating fișiere diferite și pot merge în paralel.
-- În cadrul unei povești, task-urile de test din fișiere diferite (`tests/dataTier.test.js`, `tests/routeRegistry.test.js`, `tests/coverageMatrix.test.js`, `tests/funnel.test.js`, `tests/shortlistTier.test.js`) se scriu în paralel; task-urile din același fișier rulează secvențial (de aceea nu au `[P]`).
+- Task-urile de test din fișiere diferite se scriu în paralel; cele care ating același fișier rulează secvențial (de aceea nu au `[P]`).
 - Subagenții pornesc unul câte unul și niciunul cât rulează o suită de teste (regula din `/speckit-bets-run`).
 
-## Acoperirea cerințelor (verificare rapidă)
+## Acoperirea cerințelor (generată din text; `LIPSĂ` = de reparat)
 
 | Cerință | Task-uri |
 |---|---|
-| FR-001..FR-005, SC-001 | Phase 3 |
-| FR-011..FR-013, SC-005 | Phase 4 |
-| FR-014..FR-018, SC-006 | Phase 5 (FR-014..FR-017 în matrice; FR-018 în allowlist) |
-| FR-004, FR-006..FR-010, FR-021..FR-023, SC-002..SC-004, SC-008 | Phase 6–7 |
-| FR-012, FR-016, FR-019, FR-020, SC-007 | Phase 8 |
-| FR-024 | Phase 7 (T-doc) și Phase 10 (verificarea constituției) |
+| FR-001..FR-004, SC-001 | T020, T025, T024, T031, T032 |
+| FR-005 | T091, T017 |
+| FR-006, FR-010 | T083, T087 |
+| FR-007 | T092, T096, T099, T100 |
+| FR-008, SC-004 | T093, T094, T088, T084, T087, T106 |
+| FR-009, SC-002 | T004, T069, T070, T071, T087, T095, T098, T102, T109, T110, T134 |
+| FR-011, FR-012, SC-005 | T036, T052, T123, T051 |
+| FR-013 | T046, T120 |
+| FR-014 | T058, T060 |
+| FR-015, FR-016, FR-017, SC-006 | T056, T057, T055, T059 |
+| FR-018 | T062, T064, T121, T063 |
+| FR-019, FR-020, SC-007 | T118, T112, T128, T117 |
+| FR-021 | T102 |
+| FR-022 | T100, T101, T116, T138 |
+| FR-023 | T083, T086, T092, T138 |
+| FR-024 | T105, T106, T107, T108 |
+| FR-004, SC-003 | T014, T074, T028, T029, T030, T072, T073, T076, T105 |
+| SC-008 | T090 |
