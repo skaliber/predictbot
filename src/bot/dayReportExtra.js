@@ -6,8 +6,8 @@ import { optionsParts } from './slipOptions.js';
 import { coverageMatrix, coverageMarkdown } from './coverageMatrix.js';
 import { validateRegistry } from '../lib/routeRegistry.js';
 
-export const combosSection = (opts, index) => {
-  const p = optionsParts(opts, index);
+export const combosSection = (opts, index, shown) => {
+  const p = optionsParts(opts, index, shown);
   return { n: 7, md: [p.same_match, p.multi].join('\n\n') };
 };
 
@@ -26,7 +26,7 @@ const LABEL = { used: 'folosite', client_unused: 'client fără consumator', no_
  * @param registry  `config/route-registry.json`
  * @param snapshot  `config/api-tools.snapshot.json`; unealtă fără rând în registru = rută neclasificată (FR-013)
  * @param {string[]} [leagues] ligile zilei (doar afișate: registrul păstrează disponibilitatea agregată pe ligile probei, nu pe fiecare ligă)
- * @param {object} [routesDay] `data/pipeline/<data>/routes-day.json` (`collectDayRoutes`): starea API-ului și lista ligilor FootyStats în ziua rulării
+ * @param {object} [routesDay] `data/routes/<data>/routes-day.json` (`collectDayRoutes`): starea API-ului și lista ligilor FootyStats în ziua rulării
  */
 export function routesSection(registry, snapshot = null, { leagues = [], routesDay = null } = {}) {
   const routes = (registry?.routes ?? []).filter((r) => r.group !== 'bets_server');

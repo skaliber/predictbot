@@ -38,7 +38,7 @@ export function detailStep(d, agentId = 'detail', teams) {
 
 export const ROUTES_MAX_BYTES = 12 * 1024;
 // Cele mai mari răspunsuri (loturi, meciuri) se scot primele când blocul depășește plafonul; scoaterea se marchează, nu e tăcută.
-const ROUTES_DROP_ORDER = ['list_team_matches', 'get_team_players', 'get_team_squad', 'get_team_standings', 'get_match_ai_analyses', 'get_league_season'];
+const ROUTES_DROP_ORDER = ['list_team_matches', 'get_team_players', 'get_team_squad', 'get_team_standings', 'get_league_season'];
 const dropMarketKeys = (v) => {
   if (Array.isArray(v)) return v.map(dropMarketKeys);
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !/^market/i.test(k)).map(([k, x]) => [k, dropMarketKeys(x)]));
@@ -50,7 +50,9 @@ const dropMarketKeys = (v) => {
  * cele mai mari (marcate `truncated: true`, cu `dropped[]`).
  */
 export function routesSheet(routes) {
-  const clean = dropMarketKeys(scrubMarketText(routes ?? {}));
+  // `get_match_ai_analyses` sunt predicții ale platformei: ar contamina votul orb și SubQ. Rămân doar în fișa locală.
+  const { get_match_ai_analyses: _ai, ...facts } = routes ?? {};
+  const clean = dropMarketKeys(scrubMarketText(facts));
   const size = () => Buffer.byteLength(JSON.stringify(clean));
   const dropped = [];
   const mark = { status: 'ok', truncated: true, reason: 'peste plafonul de 12 KB al blocului' };
@@ -186,7 +188,8 @@ export function oddsStep({ candidate, external = null, manual = null, bet365 = n
 export function marketsBody(record, agentId = 'matrix') {
   return { agent_id: agentId, rows: record.markets.map((m) => ({
     selection: m.selection,
-    prob_by_source: Object.fromEntries(Object.entries(m.probs ?? {}).filter(([, v]) => Number.isFinite(v))),
+    // `prob_eval` null = nicio sursă reală: o `lower_only` rămasă singură ar contrazice min(prob_by_source) de pe server.
+    prob_by_source: m.prob_eval === null ? {} : Object.fromEntries(Object.entries(m.probs ?? {}).filter(([, v]) => Number.isFinite(v))),
     prob_eval: m.prob_eval, odds: m.odds > 1 ? m.odds : 0, odds_source: m.odds_source ?? null,
     ev: m.ev_pct === null || m.ev_pct === undefined ? null : Math.round(m.ev_pct * 10) / 1000,
     verdict: m.verdict, reason: (m.reasons ?? []).join('; '),

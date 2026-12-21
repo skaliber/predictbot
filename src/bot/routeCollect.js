@@ -77,7 +77,7 @@ export async function collectMatchRoutes({ sources: s, slug, matchData = null })
 }
 
 /** Rutele pe zi: lista ligilor FootyStats (o dată) și starea API-ului. Scrie `<dir>/routes-day.json`. */
-export async function collectDayRoutes({ sources: s, date, dir = join('data', 'pipeline', date) }) {
+export async function collectDayRoutes({ sources: s, date, dir = join('data', 'routes', date) }) {
   const out = { date, routes: { list_fs_leagues: await run(() => s.listFsLeagues()), health_check: await run(() => s.healthCheck()) } };
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'routes-day.json'), `${JSON.stringify(out, null, 2)}\n`);

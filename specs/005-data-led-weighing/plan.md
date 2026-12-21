@@ -112,7 +112,7 @@ src/bot/
 ├── legCards.js                        # MODIFICAT: clasa pe fișă
 └── slipOptions.js                     # MODIFICAT: tabele cu combinații noi, clasă, fără plafon de afișare
 
-src/bot/routeCollect.js                 # NOU: `collectMatchRoutes` (per meci) și `collectDayRoutes` (rezultat în data/pipeline/<data>/routes-day.json); sources injectat, fără rețea în teste
+src/bot/routeCollect.js                 # NOU: `collectMatchRoutes` (per meci) și `collectDayRoutes` (rezultat în data/routes/<data>/routes-day.json); sources injectat, fără rețea în teste
 src/routes/                            # clienți noi, fiecare doar după decizia din registru
 ├── sources.js                         # batch_simulations, ai_analyses, standings, squad, … (după probe; `ml_1x2` are deja client); folosește `request`, `limiter`, `ApiError`, `orNull` din dataFetcher.js (120 req/min), nu un client nou
 └── probe.js                           # probe pe ligi, scrie data/reports/<data>/route-probe.json

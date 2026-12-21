@@ -416,7 +416,7 @@ dă ≥ 55%: posibil `team_id` duplicat.
   (`keep` / `integrate` / `probe` / `ignore`, cu motiv), `consumer` și `source_role` (`lower_only` doar coboară, `info` doar se afișează). `node scripts/routeRegistry.js --check` pică la rută neclasificată,
   dispărută, fără consumator sau fără client exportat din `src/routes/sources.js`; `--probe` măsoară disponibilitatea pe ligi (cache pe disc, plafon de cereri). Rută nouă în API = rând nou aici, nu în cod.
 - **Clienți și colectare** (`src/routes/sources.js`, `src/bot/routeCollect.js`): doar rutele `integrate` fără fetcher în `dataFetcher.js`. `matchDetail.js` colectează per meci (`detail.routes`, ~17 cereri; `--no-routes` le oprește)
-  și o dată pe zi (`data/pipeline/<data>/routes-day.json`); `bets.js open` începe cu `preflightHealth`. În fișă ajung prin `routesSheet` (fără proză de piață, fără `market*`, 12 KB). `batch_simulations` și modelul propriu din λ
+  și o dată pe zi (`data/routes/<data>/routes-day.json`); `bets.js open` începe cu `preflightHealth`. În fișă ajung prin `routesSheet` (fără proză de piață, fără `market*`, 12 KB). `batch_simulations` și modelul propriu din λ
   sunt `lower_only` (nu numără la „≥ 2 surse”); arbitrul e `info`, doar `caution` pe cartonașe.
 - **Matricea de acoperire** (`src/bot/coverageMatrix.js`, `scripts/coverage.js`, `scripts/runFeatures.js` extrage trăsăturile din `history`): pe familii de piețe, câte rânduri au ≥ 2 surse, cotă reală, siguri, valoare. Familiile fără a doua
   sursă (goluri pe echipă, reprize, cornere, cartonașe, DNB) sunt „informativ, fără confirmare”, nu confirmare. Lipsa `config/market-allowlist.json` se spune în raport.

@@ -213,7 +213,7 @@ if (lab) {
   out.lab = { available: ms.available, reason: ms.reason, notice: ms.notice, active_models: ms.models.length, unmapped_leagues: unmappedLeagues(ms.models) };
 }
 out.granular_needs_fallback = Object.values(out.matches).filter((d) => d.granular_needs_fallback).map((d) => d.slug);
-// Rutele zilei (health_check, ligile FootyStats): o dată pe rulare, în data/pipeline/<data>/routes-day.json (citit de raportul zilei).
+// Rutele zilei (health_check, ligile FootyStats): o dată pe rulare, în data/routes/<data>/routes-day.json (citit de raportul zilei).
 if (!args['no-routes']) {
   const day = typeof args.date === 'string' ? args.date : new Date().toISOString().slice(0, 10);
   try { await collectDayRoutes({ sources: routeSources, date: day }); } catch (err) { process.stderr.write(`routes-day: ${err.message}\n`); }

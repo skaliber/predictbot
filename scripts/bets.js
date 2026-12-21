@@ -35,7 +35,7 @@ import { teamsOf } from '../src/bot/teamData.js';
 import { getTeam, getTeamStats, getTeamTrends, listMatches } from '../src/dataFetcher.js';
 import { flatten } from '../src/lib/evidence.js';
 import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.js';
-import { slipOptions, optionsMarkdown } from '../src/bot/slipOptions.js';
+import { slipOptions, optionsMarkdown, MULTI_SHOWN } from '../src/bot/slipOptions.js';
 import { legCards, validationFromHistory } from '../src/bot/legCards.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
 import { tierDetailsForMatches, tiersForMatches, scoreDetails, tierExtras } from '../src/bot/dataTier.js';
@@ -289,12 +289,13 @@ const commands = {
       let f = null;
       try { f = buildFunnel(funnelInputFromRun({ rep, list })); } catch (err) { process.stderr.write(`pâlnie: ${err.message}\n`); }
       const date = args.date ?? new Date().toISOString().slice(0, 10);
-      const dayFile = path.join('data', 'pipeline', date, 'routes-day.json');
-      const report = dayReport({ date, takeovers: rep.takeovers ?? st.takeovers ?? [], funnel: f, scored, profiles: null, cards, opts, index,
-        extra: [combosSection(opts, index), coverageSection(coverageRowsFromRecords(records()), allowlistStatus()),
+      const dayFile = path.join('data', 'routes', date, 'routes-day.json');
+      const build = (shown) => dayReport({ date, takeovers: rep.takeovers ?? st.takeovers ?? [], funnel: f, scored, profiles: null, cards, opts, index,
+        extra: [combosSection(opts, index, shown), coverageSection(coverageRowsFromRecords(records()), allowlistStatus()),
           routesSection(loadRegistry(), loadSnapshot(), { leagues: [...new Set(st.matches.map((m) => m.league).filter(Boolean))], routesDay: existsSync(dayFile) ? json(dayFile) : null })] });
-      if (!args['no-export']) { const files = writeDayExport(report, { dir: args['report-dir'] ?? path.join('data', 'reports', date) }); process.stderr.write(`raport integral: ${files.md}\n`); }
-      process.stdout.write(`${report.markdown}\n`);
+      // Fără export n-ar mai exista lista integrală nicăieri: atunci ecranul rămâne neplafonat.
+      if (!args['no-export']) { const files = writeDayExport(build(), { dir: args['report-dir'] ?? path.join('data', 'reports', date) }); process.stderr.write(`raport integral: ${files.md}\n`); }
+      process.stdout.write(`${build(args['no-export'] ? undefined : { multiShown: MULTI_SHOWN }).markdown}\n`);
     } else out({ ...opts, cards });
   },
   async 'compose-slips'() {

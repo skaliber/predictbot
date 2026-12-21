@@ -137,8 +137,10 @@ const multiTickets = (list) => list.map((c) => ({
   legs: c.legs.map((l) => ({ ...l, status: l.vote_state === 'confirmat' ? 'votat: confirmat' : 'fără vot orb' })),
 }));
 
+export const MULTI_SHOWN = 20;
+
 /** Tabelele separat (raportul zilei le pune în secțiuni diferite): publicate, toate pariurile, buildere, aproape, duble. */
-export function optionsParts(opts, index) {
+export function optionsParts(opts, index, { multiShown = Infinity } = {}) {
   const { legs, published, counts } = opts;
   const pubTickets = published.map((s) => ({
     odds: s.total_odds, prob: s.prob, estimated: (s.legs ?? []).some((l) => l.odds_estimated ?? legs.find((x) => x.slug === l.slug && x.selection === l.selection)?.odds_estimated),
@@ -171,8 +173,9 @@ export function optionsParts(opts, index) {
     ].join('\n\n'),
     multi: [
       `### Bilete de 4–5 leguri pe meciuri diferite (${opts.combos?.multi?.length ?? 0} combinații, șansă din produs)`,
+      (opts.combos?.multi?.length ?? 0) > multiShown ? `_Afișate cele mai probabile ${multiShown}; lista întreagă e în raportul exportat (\`data/reports/<data>/report.md\`)._` : '',
       opts.combos?.multi_pool && opts.combos.multi_pool.used < opts.combos.multi_pool.total ? `_Limită de calcul: s-au combinat cele mai probabile ${opts.combos.multi_pool.used} din ${opts.combos.multi_pool.total} leguri; restul rămân în Tabelul 2._` : '',
-      ticketsTable(multiTickets(opts.combos?.multi ?? []), index, 'M'),
+      ticketsTable(multiTickets((opts.combos?.multi ?? []).slice(0, multiShown)), index, 'M'),
     ].join('\n\n'),
     note: '_Șansa unui bilet = produsul șanselor legurilor (meciuri diferite). „est.” = cotă estimată 1/șansă, nu cotă de la casă. Doar biletele din Tabel 1 au trecut prin validatori și vot orb; restul sunt alternative de verificat._',
   };

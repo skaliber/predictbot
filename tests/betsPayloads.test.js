@@ -6,7 +6,7 @@ const ok = (data) => ({ status: 'ok', data });
 
 test('T131: routesSheet scoate proza de piață din ai-analyses, batch-simulations și news', () => {
   const r = routesSheet({
-    get_match_ai_analyses: ok({ text: ['Bookmakers see Inter as favourites.', 'Inter controlează jocul în teren propriu.'], score: '2-0' }),
+    get_league: ok({ text: ['Bookmakers see Inter as favourites.', 'Inter controlează jocul în teren propriu.'], score: '2-0' }),
     get_match_batch_simulations: ok({ notes: ['odds of 1.96 for the home side', 'consens din 10 rulări'], avg_over25_pct: 58 }),
     search_news: ok({ items: ['Pariuri: cota a scăzut', 'Absent: portarul titular'] }),
   });
