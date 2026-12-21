@@ -47,7 +47,7 @@ function markdown() {
     const w = res.weighed[p.slug];
     // Fără scores24 / FotMob citite, verdictul nu poate fi „verificat": o spunem pe rând
     const verdict = w.verified ? w.verdict : `${w.verdict} — **neverificat** (presa / lotul n-au fost citite)`;
-    L.push(`| ${kickoffRo(p.match?.kickoff)} | ${mdCell(leagueLabel(p.match?.league))} | ${mdCell(name.get(p.slug))} | **${p.pick}** | ${mdCell(verdict)} | ${mdCell(w.pro.join('; ') || '—')} | ${mdCell(w.contra.join('; ') || '—')} |`);
+    L.push(`| ${kickoffRo(p.match?.kickoff)} | ${mdCell(leagueLabel(p.match?.league, { slug: p.slug }))} | ${mdCell(name.get(p.slug))} | **${p.pick}** | ${mdCell(verdict)} | ${mdCell(w.pro.join('; ') || '—')} | ${mdCell(w.contra.join('; ') || '—')} |`);
   }
   L.push('');
   const b = res.sieve_balanced;

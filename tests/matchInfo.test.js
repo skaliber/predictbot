@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { kickoffRo, leagueLabel, matchIndex, matchCells, byKickoff, mdCell } from '../src/lib/matchInfo.js';
 import { resolveApiKey } from '../src/config.js';
@@ -17,7 +18,11 @@ test('leagueLabel: țara în față pe ligile care n-o spun; necunoscute rămân
   assert.equal(leagueLabel('First Division A'), 'Belgia – First Division A (Jupiler Pro League)');
   assert.equal(leagueLabel('Ligat HaAl'), 'Israel – Ligat HaAl');
   assert.equal(leagueLabel('Europa League'), 'Europa League');
-  assert.equal(leagueLabel('Super League'), 'Super League', 'ambiguă (Elveția / Grecia): neschimbată');
+  assert.equal(leagueLabel('Super League'), 'Super League', 'ambiguă (Elveția / Grecia) fără profil: neschimbată');
+  assert.equal(leagueLabel('Super League', { country: 'Elveția' }), 'Elveția – Super League', 'țara din profilul ligii');
+  assert.equal(leagueLabel('Super League', { slug: 'super-league-grasshopper-vs-luzern-2026-12-19' }), 'Elveția – Super League');
+  assert.equal(leagueLabel('Super League', { slug: 'super-league-aek-vs-paok-2026-12-19' }), 'Super League');
+  assert.equal(leagueLabel('Super League Greece'), 'Grecia – Super League');
   assert.equal(leagueLabel(undefined), '—');
 });
 
@@ -78,4 +83,16 @@ test('slugName: nume lizibil din slug, fără dată; gol → „—"', async () 
   assert.equal(slugName('ghost-slug'), 'Ghost Slug');
   assert.equal(slugName(''), '—');
   assert.equal(slugName(undefined), '—');
+});
+
+test('leagueLabel: toate cele 34 de ligi din rulările 1–26 au țara în față (Super League cu profilul meciului)', () => {
+  const all = JSON.parse(readFileSync(new URL('../specs/005-data-led-weighing/data/run-features-1-26.json', import.meta.url), 'utf8'));
+  const leagues = new Map();
+  for (const r of all) if (!leagues.has(r.league)) leagues.set(r.league, r.slug);
+  assert.equal(leagues.size, 34);
+  for (const [lg, slug] of leagues) {
+    const label = leagueLabel(lg, { slug });
+    assert.match(label, / – |^Europa League$/, `${lg} → ${label}`);
+    assert.doesNotMatch(label, /-vs-/);
+  }
 });

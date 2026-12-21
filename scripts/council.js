@@ -142,7 +142,7 @@ if (args.write) {
   process.stderr.write(`council: ${picks.length} pick-uri ale consiliului; picks-${args.date}.json are acum ${combined.length}\n`);
 }
 if (args.markdown) {
-  const row = (p) => { const m = info[p.slug] ?? {}; return `| ${kickoffRo(m.kickoff)} | ${leagueLabel(m.league)} | ${names[p.slug] ?? '—'} | ${p.selection} | ${Math.round(p.prob * 100)}% | ${p.council_support}/3 | ${p.odds > 1 ? `${p.odds} (${p.odds_source})` : 'fără cotă'} |`; };
+  const row = (p) => { const m = info[p.slug] ?? {}; return `| ${kickoffRo(m.kickoff)} | ${leagueLabel(m.league, { slug: p.slug })} | ${names[p.slug] ?? '—'} | ${p.selection} | ${Math.round(p.prob * 100)}% | ${p.council_support}/3 | ${p.odds > 1 ? `${p.odds} (${p.odds_source})` : 'fără cotă'} |`; };
   const byTime = (a, b) => String(info[a.slug]?.kickoff).localeCompare(String(info[b.slug]?.kickoff));
   const H = ['| Ora (RO) | Liga | Meci | Pick | Șansă | Consiliu | Cotă |', '|---|---|---|---|---|---|---|'];
   process.stdout.write(`### Lista scurtă (${sl.shortlist.length} din ${picks.length} candidați)\n\n${[...H, ...[...sl.shortlist].sort(byTime).map(row)].join('\n')}\n\n`);
@@ -151,7 +151,7 @@ if (args.markdown) {
   const L = ['| Ora (RO) | Liga | Meci | Pick | Șansă | Consiliu | Cotă |', '|---|---|---|---|---|---|---|'];
   for (const p of rows) {
     const m = info[p.slug] ?? {};
-    L.push(`| ${kickoffRo(m.kickoff)} | ${leagueLabel(m.league)} | ${names[p.slug] ?? '—'} | ${p.selection} | ${Math.round(p.prob * 100)}% | ${p.council_support}/3 | ${p.odds > 1 ? `${p.odds} (${p.odds_source})` : 'fără cotă'} |`);
+    L.push(`| ${kickoffRo(m.kickoff)} | ${leagueLabel(m.league, { slug: p.slug })} | ${names[p.slug] ?? '—'} | ${p.selection} | ${Math.round(p.prob * 100)}% | ${p.council_support}/3 | ${p.odds > 1 ? `${p.odds} (${p.odds_source})` : 'fără cotă'} |`);
   }
   process.stdout.write(`${L.join('\n')}\n`);
 } else if (!args.write) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);

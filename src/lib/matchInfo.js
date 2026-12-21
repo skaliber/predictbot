@@ -28,11 +28,24 @@ const LEAGUE_LABEL = {
   'Liga I': 'România – Liga 1', 'Liga 1': 'România – Liga 1', 'Liga II': 'România – Liga 2', 'Liga 2': 'România – Liga 2',
   'Scottish Premiership': 'Scoția – Premiership', 'Super League Greece': 'Grecia – Super League',
   'Austrian Bundesliga': 'Austria – Bundesliga', 'Liga MX': 'Mexic – Liga MX',
+  '1st League': 'Cehia – 1. liga (1st League)', 'Conference League': 'Europa – Conference League',
+  'Copa del Rey': 'Spania – Copa del Rey', 'Coppa Italia': 'Italia – Coppa Italia', 'Coupe de France': 'Franța – Coupe de France',
+  'Cypriot First Division': 'Cipru – First Division', 'EFL Cup': 'Anglia – EFL Cup', Eliteserien: 'Norvegia – Eliteserien',
+  'Erovnuli Liga': 'Georgia – Erovnuli Liga', HNL: 'Croația – HNL', 'KNVB Beker': 'Olanda – KNVB Beker', MLS: 'SUA – MLS',
+  'NB I': 'Ungaria – NB I', 'Taça de Portugal': 'Portugalia – Taça de Portugal',
 };
 
+/** „Super League" există în Elveția și în Grecia (aici „Super League Greece"): țara se ia din profilul ligii (echipele din slug). */
+const SWISS_CLUBS = ['grasshopper', 'luzern', 'basel', 'zuerich', 'lausanne', 'st-gallen', 'young-boys', 'servette', 'lugano', 'sion', 'winterthur', 'yverdon'];
+
 /** Numele ligii cu țara în față, când lipsește; necunoscute sau ambigue (Super League) → neschimbat. */
-export function leagueLabel(league) {
+export function leagueLabel(league, { slug = null, country = null } = {}) {
   if (!league) return '—';
+  if (league === 'Super League') {
+    if (country) return `${country} – Super League`;
+    if (slug?.startsWith('super-league-') && SWISS_CLUBS.some((c) => slug.includes(c))) return 'Elveția – Super League';
+    return league; // fără profil: ambiguă, neschimbată
+  }
   return LEAGUE_LABEL[league] ?? league;
 }
 
@@ -104,7 +117,7 @@ export function matchCells(slug, index, label) {
   const cut = typeof label === 'string' ? label.indexOf(': ') : -1;
   const fromLabel = cut > 0 ? label.slice(0, cut).trim() : null;
   const name = m?.home && m?.away ? `${m.home} – ${m.away}` : fromLabel || slugName(slug);
-  return { when: kickoffRo(m?.kickoff), league: leagueLabel(m?.league), name, kickoff: m?.kickoff ?? null };
+  return { when: kickoffRo(m?.kickoff), league: leagueLabel(m?.league, { slug }), name, kickoff: m?.kickoff ?? null };
 }
 
 /** Sortare cronologică (fără oră la final), apoi după nume. */

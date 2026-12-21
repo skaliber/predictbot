@@ -105,7 +105,7 @@ function ticketsTable(tickets, index, prefix) {
     const when = (l) => Date.parse(index.get(l.slug)?.kickoff ?? '') || Infinity;
     for (const l of t.legs.slice().sort((a, b) => when(a) - when(b))) {
       const m = index.get(l.slug);
-      rows.push(`| ${kickoffRo(m?.kickoff)} | ${mdCell(leagueLabel(m?.league))} | ${mdCell(m?.home && m?.away ? `${m.home} – ${m.away}` : l.slug)} | ${id} | ${mdCell(l.selection)} | ${pct(l.prob)} | ${l.odds}${l.odds_estimated ? ' (est.)' : ''} | ${pct(1 / l.odds)} | ${l.status} |`);
+      rows.push(`| ${kickoffRo(m?.kickoff)} | ${mdCell(leagueLabel(m?.league, { slug: l.slug }))} | ${mdCell(m?.home && m?.away ? `${m.home} – ${m.away}` : l.slug)} | ${id} | ${mdCell(l.selection)} | ${pct(l.prob)} | ${l.odds}${l.odds_estimated ? ' (est.)' : ''} | ${pct(1 / l.odds)} | ${l.status} |`);
     }
     rows.push(`| — | — | **Total ${id}** | ${id} | ${t.legs.length} leguri | **${pct(t.prob)}** | **${t.odds}**${t.estimated ? ' (est.)' : ''} | ${pct(1 / t.odds)} | ${t.legs.every((l) => l.status.startsWith('votat')) ? 'toate votate' : 'cu leguri fără vot orb'} |`);
   });
@@ -123,7 +123,7 @@ export function optionsMarkdown(opts, index, cards = null) {
   const byTime = legs.slice().sort((a, b) => (Date.parse(index.get(a.slug)?.kickoff ?? '') || Infinity) - (Date.parse(index.get(b.slug)?.kickoff ?? '') || Infinity) || b.prob - a.prob);
   const allRows = byTime.map((l) => {
     const m = index.get(l.slug);
-    return `| ${kickoffRo(m?.kickoff)} | ${mdCell(leagueLabel(m?.league))} | ${mdCell(m?.home && m?.away ? `${m.home} – ${m.away}` : l.slug)} | ${mdCell(l.selection)} | ${pct(l.prob)} | ${l.odds}${l.odds_estimated ? ' (est.)' : ''} (${l.odds_source ?? '—'}) | ${pct(1 / l.odds)} | ${l.status} |`;
+    return `| ${kickoffRo(m?.kickoff)} | ${mdCell(leagueLabel(m?.league, { slug: l.slug }))} | ${mdCell(m?.home && m?.away ? `${m.home} – ${m.away}` : l.slug)} | ${mdCell(l.selection)} | ${pct(l.prob)} | ${l.odds}${l.odds_estimated ? ' (est.)' : ''} (${l.odds_source ?? '—'}) | ${pct(1 / l.odds)} | ${l.status} |`;
   });
   return [
     '### Tabel 1 — Biletele publicate pe server (au trecut de validatori și vot orb)',

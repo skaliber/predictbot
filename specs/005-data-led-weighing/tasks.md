@@ -124,15 +124,15 @@ Orice poveste de mai jos depinde de aceste task-uri. Fără rețea în teste (co
 - [X] T066 [US4] Adaugă în `tests/marketSelector.test.js` caz „fișier `config/market-allowlist.json` lipsă / gol”: nicio piață nu e promovată și `UNVALIDATED_MARKET` rămâne `downgrade`; `loadAllowlist` pe cale inexistentă întoarce în continuare lista goală (neschimbat), iar `allowlistStatus` raportează `missing: true`
 - [X] T067 [US4] Adaugă în `src/bot/marketValidation.js` (lângă `loadAllowlist`, linia 60) funcția nouă `allowlistStatus(path = 'config/market-allowlist.json')` ⇒ `{ entries, missing, path }`; `loadAllowlist()` rămâne NESCHIMBATĂ (întoarce lista, cum o folosesc `src/bot/betslips.js:352`, `src/bot/betsCompose.js:17` și `:31`, `scripts/marketSelector.js:64`, `isPromoted` / `marketStatus` și testele existente)
 - [X] T068 [US4] Creează `config/market-allowlist.json` cu conținutul `[]` (tablou gol: `loadAllowlist` acceptă DOAR tablou, un obiect ar fi ignorat în tăcere; nota despre pragul n ≥ 200, CLV > 0, ROI > 0 stă în `allowlistStatus` și în `CLAUDE.md`, nu în fișier) (FR-018, R5)
-- [ ] T069 [US4] Commit „feat(coverage): matricea de acoperire și allowlist” după `npm test && npm run lint` verzi; push
+- [X] T069 [US4] Commit „feat(coverage): matricea de acoperire și allowlist” după `npm test && npm run lint` verzi; push
 
 ## Phase 6: Etichete de ligă pentru tabele (înainte de US2)
 
 Prerechizit de afișare pentru tabelele din US2 (CLAUDE.md „Tabelele prezentate”, SC-008); nu e poveste de utilizator.
 
-- [ ] T070 [P] Actualizează `tests/matchInfo.test.js` (linia 20, care cere azi `Super League` neschimbată): etichete de țară pentru toate cele 34 de ligi și cazul ambiguu
-- [ ] T071 Corectează `src/lib/matchInfo.js` `LEAGUE_LABEL`: acoperă toate cele 34 de ligi (azi 19/34); `Super League` e ambiguă Elveția/Grecia ⇒ țara se ia din profilul ligii, nu din numele singur; tabelele de meciuri nu afișează niciodată slug
-- [ ] T072 Commit „fix(matchInfo): etichete de țară pe cele 34 de ligi” după `npm test && npm run lint` verzi; push
+- [X] T070 [P] Actualizează `tests/matchInfo.test.js` (linia 20, care cere azi `Super League` neschimbată): etichete de țară pentru toate cele 34 de ligi și cazul ambiguu
+- [X] T071 Corectează `src/lib/matchInfo.js` `LEAGUE_LABEL`: acoperă toate cele 34 de ligi (azi 19/34); `Super League` e ambiguă Elveția/Grecia ⇒ țara se ia din profilul ligii, nu din numele singur; tabelele de meciuri nu afișează niciodată slug
+- [X] T072 Commit „fix(matchInfo): etichete de țară pe cele 34 de ligi” după `npm test && npm run lint` verzi; push
 
 ## Phase 7: User Story 2 - Toate pariurile cântărite și expuse, fără plafon (Priority: P1)
 
