@@ -9,23 +9,23 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 
 | Unealtă | Cale | Consumator | Decizie | Notă |
 |---|---|---|---|---|
-| `list_matches` | `GET /matches` | `src/bot/betslips.js` (prin `getUpcomingMatchesWithMeta`), `src/dataFetcher.js` | keep | limit 50 / 500 admin |
-| `get_match` | `GET /matches/{slug}` | `src/dataFetcher.js` (`getMatch`, `extractOdds`) | keep | `market_odds` doar cheie admin |
+| `list_matches` | `GET /matches` | `src/bot/betslips.js` (prin `getUpcomingMatchesWithMeta`), `scripts/bets.js:196`; scripturi de cercetare: `backtest.js:86`, `optimizeWeights.js:37`, `validateGranular.js:26`, `validatePersonalities.js:29`, `validateTiers.js:34`, `hypotheses.js:43`, `experiments.js:42` | keep | limit 50 / 500 admin |
+| `get_match` | `GET /matches/{slug}` | `scripts/subq.js:105`, `scripts/council.js:121`, `scripts/settle.js:30`, `scripts/backtest.js:152` (și `fetchMatchBundle` ca rezervă); `extractOdds` doar citește răspunsul | keep | `market_odds` doar cheie admin |
 | `get_match_bot_predictions` | `GET /matches/{slug}/bots` | `src/dataFetcher.js` (`fetchMatchBundle`, `DEFAULT_INCLUDE`), apelat din `src/bot/betslips.js:143`; direct și din `scripts/council.js:71-72` | integrate (afișare; `source_role`: info) | boții derivă din aceleași modele: nu sunt independenți (R9); apar pe fișă, nu în probabilitate |
 | `get_match_ml_1x2` | `GET /matches/{slug}/ml-1x2` | `src/dataFetcher.js` (`fetchMatchBundle`) din `src/bot/betslips.js:143`; `scripts/council.js:71-72`; intră deja în probabilitate prin `src/bot/botLogic.js` (`mlSource`) | probe (propus: integrate) | a răspuns 12/14 în probă, inclusiv în afara celor 5 ligi (CLAUDE.md: 404 în rest); se măsoară pe 34 de ligi dacă poate număra ca sursă independentă pe 1X2 în matrice; fără client nou |
-| `get_match_models` | `GET /matches/{slug}/models` | `src/dataFetcher.js` (`fetchMatchBundle`), din `src/bot/betslips.js:143` | keep | doar înainte de start |
-| `get_match_context` | `GET /matches/{slug}/context` | `src/dataFetcher.js` (`fetchMatchBundle`), din `src/bot/betslips.js:143` | keep | H2H, formă |
-| `get_match_granular_stats` | `GET /matches/{slug}/granular-stats` | `scripts/matchDetail.js`, `src/bot/betslips.js:136,148` (`src/bot/granularSheet.js` doar parsează răspunsul) | keep | sursa granularului; clasa A depinde de ea |
+| `get_match_models` | `GET /matches/{slug}/models` | `scripts/matchDetail.js:183`; `src/dataFetcher.js` (`fetchMatchBundle`) din `src/bot/betslips.js:143` | keep | doar înainte de start |
+| `get_match_context` | `GET /matches/{slug}/context` | `scripts/matchDetail.js:183`; `src/dataFetcher.js` (`fetchMatchBundle`) din `src/bot/betslips.js:143` | keep | H2H, formă |
+| `get_match_granular_stats` | `GET /matches/{slug}/granular-stats` | `scripts/matchDetail.js:183`, `src/bot/betslips.js:136,148` (`src/bot/granularSheet.js` doar parsează răspunsul) | keep | sursa granularului; clasa A depinde de ea |
 | `get_match_corner_card_trends` | `GET /matches/{slug}/corner-card-trends` | `scripts/matchDetail.js:184`; `src/dataFetcher.js` (`fetchMatchBundle`, `DEFAULT_INCLUDE`) din `src/bot/betslips.js:143` | keep | `eligible: true` 14/14 în proba din 21 dec; `false` posibil pe alte ligi (CLAUDE.md) |
-| `get_match_totals` | `GET /matches/{slug}/totals` | `scripts/matchDetail.js` (`getMatchTotals`) | keep | extins în raport: corners / sot / handicap citite și raportate chiar când `calibration_gate` (R5, FR-014) |
-| `get_team` | `GET /teams/{slug}` | `scripts/bets.js:208`, `scripts/subq.js:57` (prin `src/bot/teamData.js`, wrapper cu funcții injectate) | keep | |
-| `get_team_trends` | `GET /teams/{slug}/trends` | `scripts/bets.js:208`, `scripts/subq.js:57` (prin `src/bot/teamData.js`) | keep | |
-| `get_team_stats` | `GET /teams/{slug}/stats` | `scripts/bets.js:208`, `scripts/subq.js:57` (prin `src/bot/teamData.js`), `scripts/footystats.js:37` | keep | `period=last10` (teamData) și `last5` (footystats) |
-| `list_lab_models` | `GET /lab/models` | `scripts/matchDetail.js` (`getLabModels`) | keep | |
-| `get_lab_model_evaluation` | `GET /lab/models/{id}/evaluation` | `scripts/matchDetail.js` (`getLabModelEvaluation`) | keep | |
-| `get_match_lab` | `GET /matches/{slug}/lab` | `scripts/matchDetail.js` (`getMatchLab`) | keep | |
-| `get_match_data` | `GET /matches/{slug}/data` | `src/bot/footystatsCollect.js`, `scripts/footystats.js` | keep | `admin_scope_only` fără scope |
-| `get_match_odds` | `GET /matches/{slug}/odds` | `src/bot/footystatsCollect.js`, `scripts/footystats.js` | keep | cote pe case |
+| `get_match_totals` | `GET /matches/{slug}/totals` | `scripts/matchDetail.js:184` | keep | extins în raport: corners / sot / handicap citite și raportate chiar când `calibration_gate` (R5, FR-014) |
+| `get_team` | `GET /teams/{slug}` | `src/bot/teamData.js:10` (wrapper cu funcții injectate; apelat din `scripts/bets.js:208`, `scripts/subq.js:57`), `scripts/council.js:57` | keep | |
+| `get_team_trends` | `GET /teams/{slug}/trends` | `src/bot/teamData.js:12` (din `scripts/bets.js:208`, `scripts/subq.js:57`), `scripts/council.js:59` | keep | |
+| `get_team_stats` | `GET /teams/{slug}/stats` | `src/bot/teamData.js:12` (din `scripts/bets.js:208`, `scripts/subq.js:57`), `scripts/footystats.js:37`, `src/bot/footystatsCollect.js:27`, `scripts/council.js:59` | keep | `period=last10` (teamData) și `last5` (footystats) |
+| `list_lab_models` | `GET /lab/models` | `scripts/matchDetail.js` (import la linia 36) | keep | |
+| `get_lab_model_evaluation` | `GET /lab/models/{id}/evaluation` | `scripts/matchDetail.js` (import la linia 36) | keep | |
+| `get_match_lab` | `GET /matches/{slug}/lab` | `scripts/matchDetail.js` (import la linia 36) | keep | |
+| `get_match_data` | `GET /matches/{slug}/data` | `src/bot/footystatsCollect.js:23`, `scripts/footystats.js:41` | keep | `admin_scope_only` fără scope |
+| `get_match_odds` | `GET /matches/{slug}/odds` | `src/bot/footystatsCollect.js:38` | keep | cote pe case |
 
 ## C. Funcție în client, fără nicio apelare din cod (14)
 

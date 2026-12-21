@@ -6,7 +6,7 @@
 
 ## Content Quality
 
-- [x] Fără detalii de implementare în cerințe (numele fișierelor apar doar la sursa cifrelor măsurate)
+- [~] Detalii de implementare în cerințe: parțial. Spec-ul repo-ului numește parametri și fișiere de configurare (`tier_window_pp`, `config/market-allowlist.json`, `compose-slips`) fiindcă regulile trăiesc în cod (constituția III); rămân ca excepție conștientă
 - [x] Centrat pe valoarea pentru utilizator (toate opțiunile, motive, priorități pe date)
 - [x] Scris pentru cititor ne-tehnic (tabele cu cifre, scenarii în limbaj de zi cu zi)
 - [x] Toate secțiunile obligatorii completate
@@ -16,7 +16,7 @@
 - [x] Nicio marcă [NEEDS CLARIFICATION]
 - [x] Cerințe testabile și neambigue (FR-001…FR-024)
 - [x] Criterii de succes măsurabile (SC-001…SC-008)
-- [x] Criterii de succes fără tehnologie
+- [~] Criterii de succes: SC-005 numește snapshot-ul de unelte (verificare tehnică inevitabilă pentru un registru de rute); restul sunt măsurabile fără tehnologie
 - [x] Scenarii de acceptare definite pe fiecare poveste
 - [x] Cazuri limită identificate
 - [x] Domeniul delimitat (limita serverului e dependență, nu parte din feature)

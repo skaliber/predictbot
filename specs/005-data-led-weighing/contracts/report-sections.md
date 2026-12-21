@@ -13,7 +13,7 @@ Un singur document (`bets.js slip-options --markdown`, care apelează `src/bot/d
 | 5 | Bilete publicate (votate) | tabelul 1 existent | FR-021 |
 | 6 | Buildere 1.5–1.6, aproape de țintă, duble | tabelele 3–5 existente, fără plafon de afișare | FR-007, FR-019 |
 | 7 | Combinații | același meci (probabilitate din matrice, notă de corelație) și 4+ leguri | FR-019..FR-022 |
-| 8 | Acoperirea piețelor | matricea pe familii, „informativ, fără confirmare” | FR-015..FR-017 |
+| 8 | Acoperirea piețelor | matricea pe familii, „informativ, fără confirmare”; lipsa lui `config/market-allowlist.json` (FR-018) | FR-015..FR-018 |
 | 9 | Rute | registrul: folosite / neintegrate / indisponibile pe ligile zilei | FR-011..FR-014 |
 | 10 | Limite ale serverului | 6 + 2, un rând pe meci, prag 1/cotă; ce rămâne „fără vot orb” | R4, R10 |
 

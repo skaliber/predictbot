@@ -120,7 +120,7 @@ Decizia finală `integrate` / `ignore` se ia după probe, cu cifre în registru.
 
 ## R9. Cum intră sursele noi în probabilitate
 
-**Decizie**: toate sursele noi sunt `lower_only` (doar coboară probabilitatea și apar pe fișă), ca scores24 și FootyStats, **nu** numără la „≥ 2 surse”,
+**Decizie**: sursele noi sunt `lower_only` (doar coboară probabilitatea și apar pe fișă) sau `info` (doar fișă, fără efect asupra probabilității), după coloana `source_role` din registru;, ca scores24 și FootyStats, **nu** numără la „≥ 2 surse”,
 până la o măsurare pe istoric. Excepția posibilă: `ml-1x2` (CLAUDE.md: calibrat pe 5 ligi, 404 în rest; în proba din 21 dec a răspuns totuși pe 12 din 14 meciuri, inclusiv în afara celor 5 ligi, deci se verifică în probe) pe 1X2 — decizie după probe și după compararea
 cu rezultatul real pe rulările 1–26.
 

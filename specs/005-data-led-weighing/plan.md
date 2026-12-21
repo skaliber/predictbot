@@ -95,6 +95,7 @@ scripts/bets.js                         # MODIFICAT: `slip-options` apelează da
 src/dataFetcher.js                     # MODIFICAT: se exportă `request` și `orNull` (azi locale), pentru src/routes/sources.js
 
 src/lib/
+├── matchInfo.js                       # MODIFICAT: `LEAGUE_LABEL` acoperă azi 19 din cele 34 de ligi măsurate; se extinde la toate, ca „liga cu țara în față” să funcționeze
 └── routeRegistry.js                   # încarcă registrul, diff față de lista de unelte / contract
 
 src/bot/
@@ -124,6 +125,7 @@ tests/
 ├── routeRegistry.test.js
 ├── coverageMatrix.test.js
 ├── combos.test.js
+├── matchInfo.test.js                  # ACTUALIZAT: etichete de țară pentru toate cele 34 de ligi (FR-001, raport)
 ├── funnel.test.js
 ├── routesSources.test.js              # clienții din src/routes/sources.js, fără rețea (constituția II)
 ├── routeProbe.test.js                 # probe.js pe route-probe-sample.json, fără rețea
@@ -147,7 +149,7 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 
 **Faza A (măsurare, fără schimbare de comportament)** — `config/route-registry.json` + `config/api-tools.snapshot.json` (alocate aici), `scripts/runFeatures.js` (extrage și `lineup_type`), export `request`/`orNull` din `dataFetcher.js` (necesar probei), `scripts/dataTiers.js`, `scripts/coverage.js`, `scripts/routeRegistry.js` (+ `src/routes/probe.js`), `dataTier.js` (calibrarea cuartilelor, verificarea că Chelsea ≥ Q3), `coverageMatrix.js`, `routeRegistry.js` + snapshot, `funnel.js` (doar calculul pâlniei din fixture), probe pe 34 de ligi. Rezultat: rapoarte reproductibile, SC-001, SC-005, SC-006.
 
-**Faza B (comportament)** — clasa în `shortlistCouncil` și în fișe (cu `council.js`, `scripts/council.js`, `betsCompose.js`, `scripts/reviewPanel.js`, `pickReasons.js` și T-doc: AGENTS.md / CLAUDE.md / sursa skill-urilor și `build.py --install`), tabelele fără plafon, `dayReport.js` (raportul cu pâlnia, SC-002, SC-004 și SC-008), `betsCompose.js` (FR-021), `src/bot/marketValidation.js` și `config/market-allowlist.json` (FR-018). Rezultat: SC-002, SC-003, SC-004, SC-008 (`shortlistCouncil(picks, { tiers })`, fereastra `tier_window_pp`).
+**Faza B (comportament)** — clasa în `shortlistCouncil` și în fișe (cu `council.js`, `scripts/council.js`, `betsCompose.js`, `scripts/reviewPanel.js`, `pickReasons.js` și T-doc: AGENTS.md / CLAUDE.md / sursa skill-urilor și `build.py --install`), tabelele fără plafon, `dayReport.js` (raportul cu pâlnia, SC-002, SC-004 și SC-008), `betsCompose.js` (FR-021), `scripts/bets.js` (`slip-options` → `src/bot/dayReport.js`; `compose-slips`), `src/bot/legCards.js` (clasa și `vote_state` pe fișă), `scripts/dayReport.js` (CLI), `src/lib/matchInfo.js`, `src/bot/marketValidation.js` și `config/market-allowlist.json` (FR-018). Rezultat: SC-002, SC-003, SC-004, SC-008 (`shortlistCouncil(picks, { tiers })`, fereastra `tier_window_pp`).
 
 **Faza C (surse și combinații)** — clienții de rute decise „integrare” în registru (`src/routes/sources.js`), `combos.js` (combinațiile din matrice) și tabelele de combinații din `slipOptions.js` (mutate din B în C, ca să nu apară înaintea `combos.js`). Rezultat: SC-007; sursele noi doar coboară.
 
@@ -157,6 +159,9 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 |---|---|---|
 | FR-004 | `council.js`, `scripts/council.js`, `scripts/reviewPanel.js`, `pickReasons.js`, `betsCompose.js` | `shortlistTier.test.js`, `council.test.js`, `pickReasons.test.js` |
 | FR-011, FR-012 | `routeRegistry.js`, `src/routes/probe.js`, `src/routes/sources.js` | `routeProbe.test.js` (disponibilitate), `routesSources.test.js` (clienți integrați) |
+| FR-005 (etichete) | `src/lib/matchInfo.js` | `matchInfo.test.js` |
+| SC-001 / R11 | `scripts/runFeatures.js` | `dataTier.test.js` (fixture) |
+| FR-011 (client) | `src/dataFetcher.js` (export `request`/`orNull`) | `routesSources.test.js` |
 | FR-001..FR-005 | `dataTier.js`, `scripts/dataTiers.js`, `config/data-tiers.json` | `dataTier.test.js` |
 | FR-006, FR-008, FR-010, FR-023 | `legCards.js`, `dayReport.js` | `legCards.test.js`, `dayReport.test.js` |
 | FR-007 | `slipOptions.js`, `dayReport.js` | `council.test.js` (slipOptions), `dayReport.test.js` |
