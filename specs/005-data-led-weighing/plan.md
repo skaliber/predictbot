@@ -159,7 +159,7 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 |---|---|---|
 | FR-004 | `council.js`, `scripts/council.js`, `scripts/reviewPanel.js`, `pickReasons.js`, `betsCompose.js` | `shortlistTier.test.js`, `council.test.js`, `pickReasons.test.js` |
 | FR-011, FR-012 | `routeRegistry.js`, `src/routes/probe.js`, `src/routes/sources.js` | `routeProbe.test.js` (disponibilitate), `routesSources.test.js` (clienți integrați) |
-| Etichete `Ora | Liga | Meci` cu țara (CLAUDE.md „Tabelele prezentate”; SC-008) | `src/lib/matchInfo.js` (`LEAGUE_LABEL` pe toate cele 34 de ligi; `Super League` e ambiguă Elveția/Grecia, deci țara se ia din profilul ligii, nu din numele singur) | `matchInfo.test.js` (se schimbă aserțiunea de la linia 20, care cere azi `Super League` neschimbată) |
+| Etichete `Ora (RO) / Liga / Meci` cu țara (CLAUDE.md „Tabelele prezentate”; SC-008) | `src/lib/matchInfo.js` (`LEAGUE_LABEL` pe toate cele 34 de ligi; `Super League` e ambiguă Elveția/Grecia, deci țara se ia din profilul ligii, nu din numele singur) | `matchInfo.test.js` (se schimbă aserțiunea de la linia 20, care cere azi `Super League` neschimbată) |
 | SC-001 / R11 | `scripts/runFeatures.js` | `dataTier.test.js` (fixture) |
 | FR-011 (client) | `src/dataFetcher.js` (export `request`/`orNull`) | `routesSources.test.js` |
 | FR-001..FR-005 | `dataTier.js`, `scripts/dataTiers.js`, `config/data-tiers.json`; randat în `dayReport.js` (secțiunile 2–3) | `dataTier.test.js`, `dayReport.test.js` |
