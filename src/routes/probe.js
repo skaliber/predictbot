@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const KNOWN_REASONS = ['calibration_gate', 'not_computed', 'admin_scope_only', 'not_found', 'no_models', 'empty_payload', 'not_available'];
+export const KNOWN_REASONS = ['calibration_gate', 'not_computed', 'admin_scope_only', 'not_found', 'no_models', 'empty_payload', 'not_available', 'bad_request', 'validation_pending', 'post_match_not_available'];
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
@@ -38,7 +38,8 @@ const teamRoute = (r) => /^\/teams\/\{slug\}/.test(r.path);
 /** Cache simplu pe disc (`.bets/tmp/probe-cache/`), cheie `<rută>:<slug>`. */
 export function diskCache(dir) {
   mkdirSync(dir, { recursive: true });
-  const file = (k) => join(dir, `${k.replace(/[^a-zA-Z0-9._-]/g, '_')}.json`);
+  const day = new Date().toISOString().slice(0, 10); // TTL: o zi calendaristică
+  const file = (k) => join(dir, `${day}-${k.replace(/[^a-zA-Z0-9._-]/g, '_')}.json`);
   return {
     get: (k) => (existsSync(file(k)) ? JSON.parse(readFileSync(file(k), 'utf8')) : undefined),
     set: (k, v) => writeFileSync(file(k), JSON.stringify(v)),
@@ -49,7 +50,7 @@ export function diskCache(dir) {
  * @param {{leagues: {name: string, matches: {slug: string, ids?: object, teamSlug?: string}[]}[], routes: {id: string, path: string}[], call: Function, maxCalls?: number, cache?: {get, set}, now?: () => number}} opts
  * @returns {{leagues_tested: number, calls: number, stopped: string|null, routes: Record<string, object>}}
  */
-export async function probeRoutes({ leagues, routes, call, maxCalls = 700, cache = null, now = () => Date.now() }) {
+export async function probeRoutes({ leagues, routes, call, maxCalls = 700, cache = null, now = () => Date.now(), leaguesByRoute = {} }) {
   const out = {};
   let calls = 0;
   let stopped = null;
@@ -60,7 +61,7 @@ export async function probeRoutes({ leagues, routes, call, maxCalls = 700, cache
   for (const r of routes) {
     const o = out[r.id];
     const global = !needsSlug(r) && !needsLeagueId(r) && !needsFsId(r);
-    const targets = global ? [{ name: '(global)', matches: [{ slug: '' }] }] : leagues;
+    const targets = global ? [{ name: '(global)', matches: [{ slug: '' }] }] : (leaguesByRoute[r.id] ?? leagues);
     for (const lg of targets) {
       const m = lg.matches?.[0];
       let id = null;
@@ -78,18 +79,19 @@ export async function probeRoutes({ leagues, routes, call, maxCalls = 700, cache
         calls += 1;
         const t0 = now();
         try {
-          const body = await call(r.id, { slug: teamRoute(r) ? m?.teamSlug : m?.slug, league: lg.name, ids: id });
+          const body = await call(r.id, { slug: teamRoute(r) ? m?.teamSlug : m?.slug, league: lg.name, ids: id, match: m });
           res = { body, ms: now() - t0 };
         } catch (e) {
           if (e?.status === 429) { stopped = '429'; break outer; }
           res = { error: { status: e?.status ?? null, code: e?.code ?? null }, ms: now() - t0 };
         }
-        cache?.set(key, res);
+        // Erorile tranzitorii (5xx, 429, rețea) nu se țin minte: la reluare se reîncearcă.
+        if (!res.error || (res.error.status >= 400 && res.error.status < 500 && res.error.status !== 429)) cache?.set(key, res);
       }
       o.leagues_tested += 1;
       o.latency_ms.push(res.ms);
       let outcome;
-      if (res.error) outcome = { ok: false, reason: res.error.status === 404 ? 'not_found' : (res.error.code ?? `http_${res.error.status ?? 'error'}`), partial: [] };
+      if (res.error) outcome = { ok: false, reason: res.error.status === 404 ? 'not_found' : (res.error.code ? String(res.error.code).toLowerCase() : `http_${res.error.status ?? 'error'}`), partial: [] };
       else if (isObj(res.body) && res.body.__status) outcome = { ok: false, reason: res.body.__status === 404 ? 'not_found' : `http_${res.body.__status}`, partial: [] };
       else outcome = classify(res.body);
       if (outcome.ok) o.ok += 1; else { o.unavailable += 1; bump(o, outcome.reason); }

@@ -49,19 +49,22 @@
       "consumer": "src/dataFetcher.js",
       "source_role": "lower_only",
       "availability": {
-        "leagues_tested": 11,
-        "ok": 11,
-        "unavailable": 0,
-        "reasons": {}
+        "leagues_tested": 18,
+        "ok": 14,
+        "unavailable": 4,
+        "reasons": {
+          "not_validated_for_competition": 1,
+          "not_found": 3
+        }
       },
-      "notes": "`src/bot/botLogic.js` (`mlSource`); `scripts/council.js:71-72`; `fetchMatchBundle` din `src/bot/betslips.js:143`; loc de apel: fetchMatchBundle (consumator existent; `src/bot/botLogic.js` mlSource)",
+      "notes": "`src/bot/botLogic.js` (`mlSource`); `scripts/council.js:71-72`; `fetchMatchBundle` din `src/bot/betslips.js:143`; loc de apel: fetchMatchBundle (consumator existent; `src/bot/botLogic.js` mlSource); loc de apel: fetchMatchBundle (consumator existent; `src/bot/botLogic.js` mlSource)",
       "id": "get_match_ml_1x2",
       "method": "GET",
       "path": "/matches/{slug}/ml-1x2",
       "path_verified": true,
       "group": "used",
       "decision": "integrate",
-      "reason": "a răspuns 12/14 în proba din 21 dec, inclusiv în afara celor 5 ligi; se măsoară pe 34 de ligi dacă poate număra ca sursă pe 1X2; fără client nou | probă 21 dec 2026: 11/11 ligi ok (0 fără id)"
+      "reason": "poate număra ca sursă pe 1X2 (rol lower_only: nu numără la „≥ 2 surse”); fără client nou | probă 21 dec 2026: 14/18 ligi ok (0 fără id), motive: {\"not_validated_for_competition\":1,\"not_found\":3}"
     },
     {
       "proposed": null,
@@ -292,8 +295,8 @@
       "consumer": null,
       "source_role": null,
       "availability": {
-        "leagues_tested": 10,
-        "ok": 10,
+        "leagues_tested": 17,
+        "ok": 17,
         "unavailable": 0,
         "reasons": {}
       },
@@ -304,45 +307,45 @@
       "path_verified": true,
       "group": "client_unused",
       "decision": "ignore",
-      "reason": "date FootyStats pe echipă; util când meciul n-are `/matches/{slug}/data` | probă 21 dec 2026: 10/10 ligi ok (1 fără id)"
+      "reason": "date FootyStats pe echipă; util când meciul n-are `/matches/{slug}/data` | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
     },
     {
       "proposed": "integrate",
       "consumer": "src/routes/sources.js",
       "source_role": "info",
       "availability": {
-        "leagues_tested": 10,
-        "ok": 10,
+        "leagues_tested": 17,
+        "ok": 17,
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
       "id": "get_league",
       "method": "GET",
       "path": "/leagues/{id}",
       "path_verified": true,
       "group": "client_unused",
       "decision": "integrate",
-      "reason": "acoperirea ligii (profil de ligă, FR-001) | probă 21 dec 2026: 10/10 ligi ok (1 fără id)"
+      "reason": "acoperirea ligii (profil de ligă, FR-001) | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
     },
     {
       "proposed": "integrate",
       "consumer": "src/routes/sources.js",
       "source_role": "info",
       "availability": {
-        "leagues_tested": 10,
-        "ok": 10,
+        "leagues_tested": 17,
+        "ok": 17,
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
       "id": "get_league_season",
       "method": "GET",
       "path": "/leagues/{id}/seasons/{fsSeasonId}",
       "path_verified": true,
       "group": "client_unused",
       "decision": "integrate",
-      "reason": "tabelă sezon pentru Q5 de context când granularul n-are `table` | probă 21 dec 2026: 10/10 ligi ok (1 fără id)"
+      "reason": "tabelă sezon pentru Q5 de context când granularul n-are `table` | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
     },
     {
       "proposed": null,
@@ -377,8 +380,8 @@
       "consumer": null,
       "source_role": null,
       "availability": {
-        "leagues_tested": 10,
-        "ok": 10,
+        "leagues_tested": 17,
+        "ok": 17,
         "unavailable": 0,
         "reasons": {}
       },
@@ -389,7 +392,7 @@
       "path_verified": true,
       "group": "client_unused",
       "decision": "ignore",
-      "reason": "medii pe sezon pentru ligile fără granular PC | probă 21 dec 2026: 10/10 ligi ok (1 fără id)"
+      "reason": "medii pe sezon pentru ligile fără granular PC | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
     },
     {
       "proposed": "ignore",
@@ -403,7 +406,7 @@
       "path_verified": true,
       "group": "client_unused",
       "decision": "probe",
-      "reason": "singura cale spre piețe pe jucători (neacoperite azi) | probă 21 dec 2026: 0/0 ligi ok (11 fără id); nemăsurat util, rămâne probe"
+      "reason": "singura cale spre piețe pe jucători (neacoperite azi) | probă 21 dec 2026: 0/0 ligi ok (18 fără id); nemăsurat util, rămâne probe"
     },
     {
       "proposed": "integrate",
@@ -415,14 +418,14 @@
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
       "id": "get_fs_referee",
       "method": "GET",
       "path": "/fs/referees/{fsRefereeId}",
       "path_verified": true,
       "group": "client_unused",
       "decision": "integrate",
-      "reason": "arbitru → cartonașe (familie fără a doua sursă); apare doar ca `caution` pe fișa pariului, nu coboară nicio probabilitate | probă 21 dec 2026: 5/5 ligi ok (6 fără id)"
+      "reason": "arbitru → cartonașe (familie fără a doua sursă); apare doar ca `caution` pe fișa pariului, nu coboară nicio probabilitate | probă 21 dec 2026: 5/5 ligi ok (13 fără id)"
     },
     {
       "proposed": null,
@@ -448,7 +451,7 @@
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
       "id": "list_fs_leagues",
       "method": "GET",
       "path": "/fs/leagues",
@@ -490,21 +493,21 @@
       "consumer": null,
       "source_role": null,
       "availability": {
-        "leagues_tested": 10,
+        "leagues_tested": 17,
         "ok": 0,
-        "unavailable": 10,
+        "unavailable": 17,
         "reasons": {
-          "validation_pending": 10
+          "validation_pending": 17
         }
       },
-      "notes": "revizuiește când Lab ieșe din `validation_pending`",
+      "notes": "revizuiește când Lab ieșe din `validation_pending`; revizuiește când Lab ieșe din `validation_pending`",
       "id": "get_lab_backtest",
       "method": "GET",
       "path": "/lab/backtests/{leagueId}/result",
       "path_verified": false,
       "group": "no_client",
       "decision": "ignore",
-      "reason": "poate valida o piață pe ligă (alimentează `market-allowlist`, doar citire) | probă 21 dec 2026: 0/10 ligi ok (1 fără id), motive: {\"validation_pending\":10}"
+      "reason": "poate valida o piață pe ligă (alimentează `market-allowlist`, doar citire) | probă 21 dec 2026: 0/17 ligi ok (1 fără id), motive: {\"validation_pending\":17}"
     },
     {
       "proposed": "integrate",
@@ -518,7 +521,7 @@
           "validation_pending": 1
         }
       },
-      "notes": "revizuiește când Lab ieșe din `validation_pending`",
+      "notes": "revizuiește când Lab ieșe din `validation_pending`; revizuiește când Lab ieșe din `validation_pending`",
       "id": "list_lab_backtests",
       "method": "GET",
       "path": "/lab/backtests",
@@ -532,40 +535,40 @@
       "consumer": "src/routes/sources.js",
       "source_role": "info",
       "availability": {
-        "leagues_tested": 11,
+        "leagues_tested": 18,
         "ok": 7,
-        "unavailable": 4,
+        "unavailable": 11,
         "reasons": {
-          "not_found": 4
+          "not_found": 11
         }
       },
-      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
       "id": "get_match_ai_analyses",
       "method": "GET",
       "path": "/matches/{slug}/ai-analyses",
       "path_verified": false,
       "group": "no_client",
       "decision": "integrate",
-      "reason": "text + scor propus; apare pe fișă, fără probabilitate | probă 21 dec 2026: 7/11 ligi ok (0 fără id), motive: {\"not_found\":4}"
+      "reason": "text + scor propus; apare pe fișă, fără probabilitate | probă 21 dec 2026: 7/18 ligi ok (0 fără id), motive: {\"not_found\":11}"
     },
     {
       "proposed": "integrate",
       "consumer": "src/routes/sources.js",
       "source_role": "lower_only",
       "availability": {
-        "leagues_tested": 11,
-        "ok": 11,
+        "leagues_tested": 18,
+        "ok": 18,
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
       "id": "get_match_batch_simulations",
       "method": "GET",
       "path": "/matches/{slug}/batch-simulations",
       "path_verified": false,
       "group": "no_client",
       "decision": "integrate",
-      "reason": "piețe: goluri, BTTS, 1X2; consens din 10 rulări; aceleași modele ⇒ nu numără ca sursă independentă | probă 21 dec 2026: 11/11 ligi ok (0 fără id)"
+      "reason": "piețe: goluri, BTTS, 1X2; consens din 10 rulări; aceleași modele ⇒ nu numără ca sursă independentă | probă 21 dec 2026: 18/18 ligi ok (0 fără id)"
     },
     {
       "proposed": null,
@@ -628,106 +631,102 @@
       "consumer": null,
       "source_role": null,
       "availability": {
-        "leagues_tested": 11,
+        "leagues_tested": 42,
         "ok": 0,
-        "unavailable": 11,
+        "unavailable": 42,
         "reasons": {
-          "http_500": 11
+          "http_500": 42
         }
       },
-      "notes": "",
+      "notes": "http_500 și pe meciuri terminate (nu 422); de raportat în anexa serverului",
       "id": "get_post_match_report",
       "method": "GET",
       "path": "/matches/{slug}/post-match-report",
       "path_verified": false,
       "group": "no_client",
       "decision": "ignore",
-      "reason": "verificare încrucișată la reglare (rezultatul oficial rămâne `/stats`, constituția IV) | probă 21 dec 2026: 0/11 ligi ok (0 fără id), motive: {\"http_500\":11}"
+      "reason": "verificare încrucișată la reglare (rezultatul oficial rămâne `/stats`, constituția IV) | probă 21 dec 2026: 0/42 ligi ok (0 fără id), motive: {\"http_500\":42}"
     },
     {
       "proposed": "integrate",
       "consumer": "src/routes/sources.js",
       "source_role": "info",
       "availability": {
-        "leagues_tested": 10,
-        "ok": 10,
+        "leagues_tested": 17,
+        "ok": 17,
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
       "id": "get_team_players",
       "method": "GET",
       "path": "/teams/{slug}/players",
       "path_verified": false,
       "group": "no_client",
       "decision": "integrate",
-      "reason": "absențe/lot când FotMob lipsește (Azerbaidjan 0%, Cipru 33%) | probă 21 dec 2026: 10/10 ligi ok (1 fără id)"
+      "reason": "absențe/lot când FotMob lipsește (Azerbaidjan 0%, Cipru 33%) | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
     },
     {
       "proposed": "integrate",
       "consumer": "src/routes/sources.js",
       "source_role": "info",
       "availability": {
-        "leagues_tested": 10,
-        "ok": 10,
+        "leagues_tested": 17,
+        "ok": 17,
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
       "id": "get_team_squad",
       "method": "GET",
       "path": "/teams/{slug}/squad",
       "path_verified": false,
       "group": "no_client",
       "decision": "integrate",
-      "reason": "idem; baza pentru piețe pe jucători | probă 21 dec 2026: 10/10 ligi ok (1 fără id)"
+      "reason": "idem; baza pentru piețe pe jucători | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
     },
     {
       "proposed": "integrate",
-      "consumer": null,
+      "consumer": "src/routes/sources.js",
       "source_role": "info",
       "availability": {
-        "leagues_tested": 10,
-        "ok": 0,
-        "unavailable": 10,
-        "reasons": {
-          "http_500": 10
-        }
+        "leagues_tested": 17,
+        "ok": 17,
+        "unavailable": 0,
+        "reasons": {}
       },
-      "notes": "calea e presupusă și a dat {\"http_500\":10}: de verificat cu parametrii corecți",
+      "notes": "calea e presupusă și a dat {\"http_500\":10}: de verificat cu parametrii corecți; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
       "id": "get_team_standings",
       "method": "GET",
-      "path": "/leagues/{id}/standings",
+      "path": "/teams/{slug}/standings",
       "path_verified": false,
       "group": "no_client",
-      "decision": "probe",
-      "reason": "Q5 din contextul obligatoriu; azi se ia de mână | probă 21 dec 2026: 0/10 ligi ok (1 fără id), motive: {\"http_500\":10}; nemăsurat util, rămâne probe"
+      "decision": "integrate",
+      "reason": "Q5 din contextul obligatoriu; azi se ia de mână | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
     },
     {
       "proposed": "integrate",
-      "consumer": null,
+      "consumer": "src/routes/sources.js",
       "source_role": "info",
       "availability": {
-        "leagues_tested": 10,
-        "ok": 0,
-        "unavailable": 10,
-        "reasons": {
-          "BAD_REQUEST": 10
-        }
+        "leagues_tested": 17,
+        "ok": 17,
+        "unavailable": 0,
+        "reasons": {}
       },
-      "notes": "calea e presupusă și a dat {\"BAD_REQUEST\":10}: de verificat cu parametrii corecți",
+      "notes": "calea e presupusă și a dat {\"BAD_REQUEST\":10}: de verificat cu parametrii corecți; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
       "id": "list_team_matches",
       "method": "GET",
       "path": "/teams/{slug}/matches",
       "path_verified": false,
       "group": "no_client",
-      "decision": "probe",
-      "reason": "zile de pauză / meciul următor când `/teams/{slug}` dă 404 | probă 21 dec 2026: 0/10 ligi ok (1 fără id), motive: {\"BAD_REQUEST\":10}; nemăsurat util, rămâne probe"
+      "decision": "integrate",
+      "reason": "zile de pauză / meciul următor când `/teams/{slug}` dă 404 | probă 21 dec 2026: 17/17 ligi ok (1 fără id)"
     },
     {
       "proposed": "integrate",
       "consumer": null,
-      "source_role": "info",
+      "source_role": null,
       "availability": {
         "leagues_tested": 1,
         "ok": 0,
@@ -736,14 +735,14 @@
           "http_500": 1
         }
       },
-      "notes": "calea e presupusă și a dat {\"http_500\":1}: de verificat cu parametrii corecți",
+      "notes": "calea e presupusă și a dat {\"http_500\":1}: de verificat cu parametrii corecți; http_500 cu `q` valid; revizuiește dacă serverul o repară; pasul `news` rămâne al agentului",
       "id": "search_news",
       "method": "GET",
       "path": "/news/search",
       "path_verified": false,
       "group": "no_client",
-      "decision": "probe",
-      "reason": "candidații pentru pasul `news`; sursa rămâne deschisă de agent (`source_url`) | probă 21 dec 2026: 0/1 ligi ok (0 fără id), motive: {\"http_500\":1}; nemăsurat util, rămâne probe"
+      "decision": "ignore",
+      "reason": "candidații pentru pasul `news`; sursa rămâne deschisă de agent (`source_url`) | probă 21 dec 2026: 0/1 ligi ok (0 fără id), motive: {\"http_500\":1}"
     },
     {
       "proposed": "integrate",
@@ -755,7 +754,7 @@
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "loc de apel: `scripts/bets.js open` (pasul 0, `preflightHealth`)",
+      "notes": "loc de apel: `scripts/bets.js open` (pasul 0, `preflightHealth`); loc de apel: `scripts/bets.js open` (pasul 0, `preflightHealth`)",
       "id": "health_check",
       "method": "GET",
       "path": "/health",

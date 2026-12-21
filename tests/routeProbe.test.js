@@ -90,3 +90,44 @@ test('classify: admin_scope_only și available:false cu motiv', () => {
   assert.equal(classify({ available: false, reason: 'calibration_gate' }).reason, 'calibration_gate');
   assert.equal(classify({ data: { a: 1 } }).ok, true);
 });
+
+test('429 lasă rezultatul parțial: rutele neajunse nu au ligi testate', async () => {
+  let n = 0;
+  const call = async () => { n += 1; if (n === 4) { const e = new Error('429'); e.status = 429; throw e; } return { data: { x: 1 } }; };
+  const r = await probeRoutes({ leagues: FIX.leagues, routes: ROUTES, call });
+  assert.equal(r.stopped, '429');
+  assert.equal(r.routes.get_match_totals.leagues_tested, 3);
+  assert.equal(r.calls, 4); // a 4-a cerere primește 429 și oprește proba
+  assert.equal(r.routes.get_match_lab.leagues_tested, 0);
+});
+
+test('rută pe echipă: folosește teamSlug, nu slug-ul meciului; fără el ⇒ no_id', async () => {
+  const seen = [];
+  const call = async (id, { slug }) => { seen.push(slug); return { data: { ok: 1 } }; };
+  const leagues = [{ name: 'L', matches: [{ slug: 'meci-1', teamSlug: 'echipa-a' }] }, { name: 'M', matches: [{ slug: 'meci-2' }] }];
+  const r = await probeRoutes({ leagues, routes: [{ id: 'get_team_standings', path: '/teams/{slug}/standings' }], call });
+  assert.deepEqual(seen, ['echipa-a']);
+  assert.equal(r.routes.get_team_standings.ok, 1);
+  assert.equal(r.routes.get_team_standings.per_league.M, 'no_id');
+});
+
+test('leaguesByRoute: ruta post-meci se probează pe meciuri terminate', async () => {
+  const seen = [];
+  const call = async (id, { slug }) => { seen.push(slug); return { data: { ok: 1 } }; };
+  const finished = [{ name: 'L', matches: [{ slug: 'terminat-1' }] }];
+  await probeRoutes({ leagues: FIX.leagues, routes: [{ id: 'get_post_match_report', path: '/matches/{slug}/post-match-report' }], call, leaguesByRoute: { get_post_match_report: finished } });
+  assert.deepEqual(seen, ['terminat-1']);
+});
+
+test('cache: erorile 5xx / 429 nu se țin minte, 404 da; motivele de eroare sunt cu litere mici', async () => {
+  const store = new Map();
+  const cache = { get: (k) => store.get(k), set: (k, v) => store.set(k, v) };
+  const leagues = [{ name: 'L', matches: [{ slug: 'a' }] }];
+  const route = [{ id: 'get_match_totals', path: '/matches/{slug}/totals' }];
+  const err = (status, code) => async () => { const e = new Error('x'); e.status = status; e.code = code; throw e; };
+  await probeRoutes({ leagues, routes: route, call: err(500), cache });
+  assert.equal(store.size, 0);
+  const r = await probeRoutes({ leagues, routes: route, call: err(400, 'BAD_REQUEST'), cache });
+  assert.equal(store.size, 1);
+  assert.deepEqual(r.routes.get_match_totals.reasons, { bad_request: 1 });
+});

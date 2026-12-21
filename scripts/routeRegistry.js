@@ -30,46 +30,62 @@ export async function fetcherTable() {
 
 const fill = (path, p) => path.replace(/\{(\w+)\}/g, (_, k) => encodeURIComponent(p[k] ?? p.id ?? ''));
 
+/** Parametri obligatorii ai rutelor care cer mai mult decât id-ul din cale (din schemele uneltelor MCP). */
+const QUERY = {
+  list_team_matches: () => ({ status: 'upcoming' }),
+  search_news: ({ match }) => ({ q: match?.homeName ?? 'football' }),
+};
+
 async function probe(args, registry) {
-  const { request, listMatches } = await import('../src/dataFetcher.js');
+  const { request, listMatches, getMatchData } = await import('../src/dataFetcher.js');
   const { probeRoutes, diskCache, toAvailability } = await import('../src/routes/probe.js');
   const maxCalls = Number(args['max-calls'] ?? 700);
   const routes = registry.routes.filter((r) => r.group !== 'bets_server' && r.proposed != null);
-  const from = new Date().toISOString().slice(0, 10);
-  const to = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-  const matches = await listMatches({ from, to, limit: 500 });
-  const byLeague = new Map();
-  for (const m of matches) {
-    const name = m.league_name ?? m.league?.name ?? 'necunoscută';
-    if (!byLeague.has(name)) byLeague.set(name, []);
-    byLeague.get(name).push(m);
-  }
-  const { getMatchData } = await import('../src/dataFetcher.js');
-  const leagues = [];
-  for (const [name, ms] of byLeague) {
-    const m = ms[0];
-    const ids = {};
-    let teamSlug = null;
-    // Id-urile vin din /matches/{slug}/data (1 cerere pe ligă); fără scope admin rămân goale ⇒ not_probed: no_id.
-    const d = await getMatchData(m.slug).catch(() => null);
-    if (d?.league?.public_id != null) ids.league_id = d.league.public_id;
-    if (d?.league?.fs_season_id != null) ids.fsSeasonId = d.league.fs_season_id;
-    const ref = d?.referee?.fs_referee_id ?? d?.referee?.id ?? d?.fs_referee_id;
-    if (ref != null) ids.fsRefereeId = ref;
-    teamSlug = d?.home?.slug ?? null;
-    leagues.push({ name, matches: [{ slug: m.slug, ids, teamSlug }] });
-  }
-  const call = async (id, { slug, ids }) => {
-    const r = routes.find((x) => x.id === id);
-    return request(fill(r.path, { slug, id: ids?.league_id, leagueId: ids?.league_id, ...ids }));
+  const day = (offset) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
+  const from = day(0);
+  let spent = 0; // cererile de pregătire (liste, /data) intră în același plafon
+  const list = async (opts) => { const ms = await listMatches({ limit: 500, ...opts }); spent += Math.max(1, Math.ceil(ms.length / 50)); return ms; };
+  const groupBy = (ms) => { const g = new Map(); for (const m of ms) { const n = m.league_name ?? m.league?.name ?? 'necunoscută'; if (!g.has(n)) g.set(n, []); g.get(n).push(m); } return g; };
+  const upcoming = groupBy(await list({ from, to: day(21) }));
+  const finished = groupBy(await list({ status: 'FINISHED', from: day(-14), to: from }));
+  const build = async (byLeague, withIds) => {
+    const leagues = [];
+    for (const [name, ms] of byLeague) {
+      const m = ms[0];
+      const ids = {};
+      let teamSlug = null;
+      if (withIds) {
+        // Id-urile vin din /matches/{slug}/data (1 cerere pe ligă); fără scope admin rămân goale ⇒ not_probed: no_id.
+        spent += 1;
+        const d = await getMatchData(m.slug).catch(() => null);
+        if (d?.league?.public_id != null) ids.league_id = d.league.public_id;
+        if (d?.league?.fs_season_id != null) ids.fsSeasonId = d.league.fs_season_id;
+        const ref = d?.referee?.fs_referee_id ?? d?.referee?.id ?? d?.fs_referee_id;
+        if (ref != null) ids.fsRefereeId = ref;
+        teamSlug = d?.home?.slug ?? null;
+      }
+      leagues.push({ name, matches: [{ slug: m.slug, ids, teamSlug, homeName: m.home_team }] });
+    }
+    return leagues;
   };
-  const result = await probeRoutes({ leagues, routes, call, maxCalls: maxCalls - leagues.length, cache: diskCache('.bets/tmp/probe-cache') });
-  const doc = { measured_at: from, ...result };
+  const leagues = await build(upcoming, true);
+  const finishedLeagues = await build(finished, false);
+  const call = async (id, { slug, ids, match }) => {
+    const r = routes.find((x) => x.id === id);
+    const q = QUERY[id]?.({ match });
+    return request(fill(r.path, { slug, id: ids?.league_id, leagueId: ids?.league_id, ...ids }), q ? { query: q } : {});
+  };
+  const result = await probeRoutes({
+    leagues, routes, call, maxCalls: maxCalls - spent, cache: diskCache('.bets/tmp/probe-cache'),
+    leaguesByRoute: { get_post_match_report: finishedLeagues },
+  });
+  const doc = { measured_at: from, prep_calls: spent, ...result };
   const out = args.out ?? `data/reports/${from}/route-probe.json`;
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify(doc, null, 2)}\n`);
-  process.stderr.write(`probă: ${result.calls} cereri, ${leagues.length} ligi, oprire: ${result.stopped ?? 'nu'} → ${out}\n`);
+  process.stderr.write(`probă: ${result.calls}+${spent} cereri, ${leagues.length} ligi (viitoare), ${finishedLeagues.length} (terminate), oprire: ${result.stopped ?? 'nu'} → ${out}\n`);
   if (args.write) {
+    if (result.stopped) { process.stderr.write(`Refuz --write: proba s-a oprit (${result.stopped}), cifrele sunt parțiale.\n`); return 1; }
     for (const r of registry.routes) {
       const o = result.routes[r.id];
       if (o && o.leagues_tested > 0) r.availability = toAvailability(o);
@@ -77,7 +93,7 @@ async function probe(args, registry) {
     writeFileSync(REGISTRY_PATH, `${JSON.stringify(registry, null, 2)}\n`);
     process.stderr.write('availability scrisă în config/route-registry.json\n');
   }
-  return 0;
+  return result.stopped ? 1 : 0;
 }
 
 async function main(argv) {
@@ -89,11 +105,13 @@ async function main(argv) {
     if (typeof args.tools !== 'string') { process.stderr.write(`Lipsește --tools=<fișier>.\n${USAGE}\n`); return 2; }
     const raw = readFileSync(args.tools, 'utf8').trim();
     const tools = raw.startsWith('[') ? JSON.parse(raw) : raw.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    if (!tools.length) { process.stderr.write('Fișierul --tools nu conține nicio unealtă: refuz.\n'); return 2; }
     const cur = new Set(loadSnapshot().tools);
     const added = tools.filter((t) => !cur.has(t));
     const removed = [...cur].filter((t) => !tools.includes(t));
     process.stdout.write(`${JSON.stringify({ added, removed })}\n`);
-    if (args.write) writeFileSync(SNAPSHOT_PATH, `${JSON.stringify({ taken_at: new Date().toISOString().slice(0, 10), source: 'lista de unelte MCP PredictCamp', tools }, null, 2)}\n`);
+    // Cu --write snapshot-ul se reîmprospătează și ieșirea 0 spune că scrierea a reușit; fără --write, diferența dă 1.
+    if (args.write) { writeFileSync(SNAPSHOT_PATH, `${JSON.stringify({ taken_at: new Date().toISOString().slice(0, 10), source: 'lista de unelte MCP PredictCamp', tools }, null, 2)}\n`); return 0; }
     return added.length || removed.length ? 1 : 0;
   }
   if (args.probe) return probe(args, registry);

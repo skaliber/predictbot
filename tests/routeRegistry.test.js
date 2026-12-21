@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validate } from '../src/lib/schema.js';
 import * as fetcher from '../src/dataFetcher.js';
+import { toAvailability } from '../src/routes/probe.js';
 import {
   loadRegistry, loadSnapshot, validateRegistry, groupCounts, GROUP_COUNTS, FETCHER_TABLE, extractContractRoutes,
   CONTRACT_PATH, normPath, registryMarkdown,
@@ -65,11 +66,11 @@ test('consumator: integrate / used fără consumator pică; probe / ignore făr�
   assert.deepEqual(run(strip('get_match_bot_predictions', '')).noConsumer, ['get_match_bot_predictions']); // integrate
   assert.deepEqual(run(strip('get_match_data', 'src/nu/exista.js')).noConsumer, ['get_match_data']);
   const planned = registry.routes.filter((r) => r.consumer === 'src/routes/sources.js').map((r) => r.id);
-  assert.ok(planned.length === 9);
+  assert.ok(planned.length === 11);
   assert.deepEqual(run().noConsumer, []); // excepția pentru fișierul planificat (până în Phase 8)
   assert.deepEqual(run(registry, snapshot, []).clientMissing.sort(), [...planned].sort()); // sources.js există, dar nu exportă clientul
   assert.deepEqual(run(registry, snapshot, ['getLeague']).clientMissing.includes('get_league'), false);
-  const nul = registry.routes.filter((r) => r.decision === 'probe' && r.group === 'no_client');
+  const nul = registry.routes.filter((r) => ['probe', 'ignore'].includes(r.decision) && r.group === 'no_client');
   assert.ok(nul.length > 0 && nul.every((r) => r.consumer === null));
 });
 
@@ -109,4 +110,23 @@ test('rol: nicio rută lower_only nu e consumator-sursă independentă (R9)', ()
 
 test('registryMarkdown: o linie pe rută', () => {
   assert.equal(registryMarkdown(registry).trim().split('\n').length, 79);
+});
+
+test('SC-005: availability din registru = proba live comisă (cifrele nu se pot strica pe tăcute)', () => {
+  const live = JSON.parse(readFileSync(new URL('../specs/005-data-led-weighing/data/route-probe-live.json', import.meta.url), 'utf8'));
+  const withAv = registry.routes.filter((r) => r.availability);
+  assert.ok(withAv.length >= 15);
+  for (const r of withAv) assert.deepEqual(r.availability, toAvailability(live.routes[r.id]), r.id);
+  // deciziile finale: 12 integrate, 6 ignore, 1 rămasă probe (get_fs_player: fără id în probă)
+  const fin = registry.routes.filter((r) => r.proposed != null);
+  const n = (d) => fin.filter((r) => r.decision === d).length;
+  assert.deepEqual([n('integrate'), n('ignore'), n('probe')], [12, 6, 1]);
+  assert.equal(fin.find((r) => r.decision === 'probe').id, 'get_fs_player');
+});
+
+test('registryMarkdown: rândul unei rute are consumator, decizie și disponibilitate', () => {
+  const line = registryMarkdown(registry).split('\n').find((l) => l.startsWith('| get_match_batch_simulations'));
+  assert.match(line, /integrate/);
+  assert.match(line, /src\/routes\/sources\.js/);
+  assert.match(line, /18\/18/);
 });
