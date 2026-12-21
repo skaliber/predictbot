@@ -15,12 +15,12 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 | `get_match_ml_1x2` | `GET /matches/{slug}/ml-1x2` | `src/dataFetcher.js` (`fetchMatchBundle`) din `src/bot/betslips.js:143`; `scripts/council.js:71-72`; intră deja în probabilitate prin `src/bot/botLogic.js` (`mlSource`) | probe (propus: integrate) | a răspuns 12/14 în probă, inclusiv în afara celor 5 ligi (CLAUDE.md: 404 în rest); se măsoară pe 34 de ligi dacă poate număra ca sursă independentă pe 1X2 în matrice; fără client nou |
 | `get_match_models` | `GET /matches/{slug}/models` | `src/dataFetcher.js` (`fetchMatchBundle`), din `src/bot/betslips.js:143` | keep | doar înainte de start |
 | `get_match_context` | `GET /matches/{slug}/context` | `src/dataFetcher.js` (`fetchMatchBundle`), din `src/bot/betslips.js:143` | keep | H2H, formă |
-| `get_match_granular_stats` | `GET /matches/{slug}/granular-stats` | `scripts/matchDetail.js`, `src/bot/granularSheet.js` | keep | sursa granularului; clasa A depinde de ea |
-| `get_match_corner_card_trends` | `GET /matches/{slug}/corner-card-trends` | `scripts/matchDetail.js` | keep | `eligible: false` în multe ligi |
+| `get_match_granular_stats` | `GET /matches/{slug}/granular-stats` | `scripts/matchDetail.js`, `src/bot/betslips.js:136,148` (`src/bot/granularSheet.js` doar parsează răspunsul) | keep | sursa granularului; clasa A depinde de ea |
+| `get_match_corner_card_trends` | `GET /matches/{slug}/corner-card-trends` | `scripts/matchDetail.js` | keep | `eligible: true` 14/14 în proba din 21 dec; `false` posibil pe alte ligi (CLAUDE.md) |
 | `get_match_totals` | `GET /matches/{slug}/totals` | `scripts/matchDetail.js` (`getMatchTotals`) | keep | extins în raport: corners / sot / handicap citite și raportate chiar când `calibration_gate` (R5, FR-014) |
-| `get_team` | `GET /teams/{slug}` | `src/bot/teamData.js` | keep | |
-| `get_team_trends` | `GET /teams/{slug}/trends` | `src/bot/teamData.js` | keep | |
-| `get_team_stats` | `GET /teams/{slug}/stats` | `src/bot/teamData.js` | keep | `period=last10` |
+| `get_team` | `GET /teams/{slug}` | `scripts/bets.js:208`, `scripts/subq.js:57` (prin `src/bot/teamData.js`, wrapper cu funcții injectate) | keep | |
+| `get_team_trends` | `GET /teams/{slug}/trends` | `scripts/bets.js:208`, `scripts/subq.js:57` (prin `src/bot/teamData.js`) | keep | |
+| `get_team_stats` | `GET /teams/{slug}/stats` | `scripts/bets.js:208`, `scripts/subq.js:57` (prin `src/bot/teamData.js`), `scripts/footystats.js:37` | keep | `period=last10` (teamData) și `last5` (footystats) |
 | `list_lab_models` | `GET /lab/models` | `scripts/matchDetail.js` (`getLabModels`) | keep | |
 | `get_lab_model_evaluation` | `GET /lab/models/{id}/evaluation` | `scripts/matchDetail.js` (`getLabModelEvaluation`) | keep | |
 | `get_match_lab` | `GET /matches/{slug}/lab` | `scripts/matchDetail.js` (`getMatchLab`) | keep | |

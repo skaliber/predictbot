@@ -21,7 +21,7 @@ Toate cifrele de mai jos sunt **măsurate**, nu presupuse. Metoda și datele bru
 
 ### M1. Ce intră și ce iese din cântărire (serverul, rulările 1–26, 13–21 dec 2026)
 
-- 26 de rulări, **252 de meciuri unice, 34 de ligi**. 250 au matrice de piețe (2 fără: MLS fără date, un meci fără pași).
+- 26 de rulări pe server; **252 de meciuri unice, 34 de ligi** (fișierul `run-features-1-26.json` păstrează ultima rulare a fiecărui meci: 12 valori distincte de `run`, restul rulărilor își au meciurile suprascrise). 250 au matrice de piețe (2 fără: MLS fără date, un meci fără pași).
 - Matricea evaluează **19.406 de rânduri** (~78 pe meci, 108 selecții distincte). Verdictele:
   `respins` 18.658 (96,1%), `candidat_sigur` 195, `candidat_valoare` 36, `fara_cota` 464, `neevaluat` 53.
   Doar **231 de rânduri (1,2%)** ajung candidați.

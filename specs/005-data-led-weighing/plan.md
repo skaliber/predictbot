@@ -41,7 +41,7 @@ ca scores24 și FootyStats, până se măsoară pe istoric).
 
 | Principiu | Verdict | Cum e respectat |
 |---|---|---|
-| I. Probabilitatea decide, cota informează | **PASS cu excepție justificată** | Excepție: în fereastra de 10 pp față de cea mai mare probabilitate, clasa de date poate trece înaintea probabilității (ex. Chelsea Peste 1.5, ≥ 78% în consiliu, granular 79,6%, înaintea lui Shafa X2, 87% în consiliu). Justificare: cererea explicită a utilizatorului din 21 dec 2026 (ligile cu date au prioritate) și faptul că probabilitatea e minimul surselor, deci una de 88% pe 2 surse cântărește mai puțin decât 80% pe 6. În afara ferestrei decide probabilitatea; nimeni nu e exclus pe clasă. Se documentează în CLAUDE.md (task T-doc mai jos) și în descrierea PR-ului, conform guvernanței. FR-023 afișează pragul 1/cotă dar nu respinge nimic pe cotă lipsă. Votul orb din server rămâne, iar discrepanța (cote reale mici vs fără cotă) se documentează ca dependență de server. |
+| I. Probabilitatea decide, cota informează | **PASS cu excepție justificată** | Efect măsurat pe rularea 26: candidații au 0,78–0,88, deci toți 11 sunt în fereastra de 10 pp față de 0,88 și ordinea e practic după clasă, apoi probabilitate; fereastra e parametru (`tier_window_pp`), minimul cerut de SC-003 e ~7 pp (Shafa / Digenis 87% vs Chelsea ~80%), iar valoarea 10 se poate coborî după măsurare. Excepție: în fereastra de 10 pp față de cea mai mare probabilitate, clasa de date poate trece înaintea probabilității (ex. Chelsea Peste 1.5, ≥ 78% în consiliu, granular 79,6%, înaintea lui Shafa X2, 87% în consiliu). Justificare: cererea explicită a utilizatorului din 21 dec 2026 (ligile cu date au prioritate) și faptul că probabilitatea e minimul surselor, deci una de 88% pe 2 surse cântărește mai puțin decât 80% pe 6. În afara ferestrei decide probabilitatea; nimeni nu e exclus pe clasă. Se documentează în CLAUDE.md (task T-doc mai jos) și în descrierea PR-ului, conform guvernanței. FR-023 afișează pragul 1/cotă dar nu respinge nimic pe cotă lipsă. Votul orb din server rămâne, iar discrepanța (cote reale mici vs fără cotă) se documentează ca dependență de server. |
 | II. Cod → test → commit → push | PASS | Fiecare modul nou are test cu valori analitice și fixture; `npm test` verde înainte de commit. |
 | III. Reguli în cod, nu în prompt | PASS condiționat | Clasa, registrul, acoperirea și combinațiile sunt module testate. Pragurile claselor sunt cuartile calibrate la Faza A (nu valori fixate acum); gate-ul se închide când `config/data-tiers.json` există cu data calibrării. |
 | IV. Verificare completă, reglare oficială | PASS | Toate pariurile cu fișă și motiv; `verify_list` neatins; reglarea rămâne din `/stats`. |
@@ -84,6 +84,7 @@ config/
 └── market-allowlist.json              # NOU, inițial [] (azi lipsește)
 # `config/` e director nou (nu există în repo; `marketValidation.js` așteaptă `config/market-allowlist.json` și întoarce listă goală fără el)
 
+src/bot/marketValidation.js                # MODIFICAT (FR-018): `loadAllowlist` raportează lipsa lui `config/market-allowlist.json` (azi întoarce `[]` fără semnal)
 src/bot/betsCompose.js                  # MODIFICAT: `composeSlips` nu pune în bilet leguri respinse la vot (FR-021; azi P1 conține Trabzonspor 1X); `composeShortlist` (linia 53) pasează `{ tiers }` la `shortlistCouncil`
 scripts/council.js                      # MODIFICAT: apelul `shortlistCouncil` (linia 127) pasează `{ tiers }`
 scripts/reviewPanel.js                  # MODIFICAT: nu mai importă `isMajorLeague` (liniile 23, 312); `sieveReason` primește clasa, nu `major`
@@ -124,6 +125,8 @@ tests/
 ├── coverageMatrix.test.js
 ├── combos.test.js
 ├── funnel.test.js
+├── routesSources.test.js              # clienții din src/routes/sources.js, fără rețea (constituția II)
+├── routeProbe.test.js                 # probe.js pe route-probe-sample.json, fără rețea
 ├── dayReport.test.js                  # SC-004 (0 respingeri fără cifră), SC-008
 ├── shortlistTier.test.js
 ├── legCards.test.js                   # ACTUALIZAT: clasa, vote_state, threshold_note (FR-008)
@@ -142,9 +145,9 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 
 ## Faze
 
-**Faza A (măsurare, fără schimbare de comportament)** — `scripts/runFeatures.js` (extrage și `lineup_type`), export `request`/`orNull` din `dataFetcher.js` (necesar probei), `scripts/dataTiers.js`, `scripts/coverage.js`, `scripts/routeRegistry.js` (+ `src/routes/probe.js`), `dataTier.js` (calibrarea cuartilelor, verificarea că Chelsea ≥ Q3), `coverageMatrix.js`, `routeRegistry.js` + snapshot, `funnel.js` (doar calculul pâlniei din fixture), probe pe 34 de ligi. Rezultat: rapoarte reproductibile, SC-001, SC-005, SC-006.
+**Faza A (măsurare, fără schimbare de comportament)** — `config/route-registry.json` + `config/api-tools.snapshot.json` (alocate aici), `scripts/runFeatures.js` (extrage și `lineup_type`), export `request`/`orNull` din `dataFetcher.js` (necesar probei), `scripts/dataTiers.js`, `scripts/coverage.js`, `scripts/routeRegistry.js` (+ `src/routes/probe.js`), `dataTier.js` (calibrarea cuartilelor, verificarea că Chelsea ≥ Q3), `coverageMatrix.js`, `routeRegistry.js` + snapshot, `funnel.js` (doar calculul pâlniei din fixture), probe pe 34 de ligi. Rezultat: rapoarte reproductibile, SC-001, SC-005, SC-006.
 
-**Faza B (comportament)** — clasa în `shortlistCouncil` și în fișe (cu `council.js`, `scripts/council.js`, `betsCompose.js`, `scripts/reviewPanel.js`, `pickReasons.js` și T-doc: AGENTS.md / CLAUDE.md / sursa skill-urilor și `build.py --install`), tabelele fără plafon, `dayReport.js` (raportul cu pâlnia, SC-002, SC-004 și SC-008), `betsCompose.js` (FR-021), `config/market-allowlist.json`. Rezultat: SC-002, SC-003, SC-004, SC-008 (`shortlistCouncil(picks, { tiers })`, fereastra `tier_window_pp`).
+**Faza B (comportament)** — clasa în `shortlistCouncil` și în fișe (cu `council.js`, `scripts/council.js`, `betsCompose.js`, `scripts/reviewPanel.js`, `pickReasons.js` și T-doc: AGENTS.md / CLAUDE.md / sursa skill-urilor și `build.py --install`), tabelele fără plafon, `dayReport.js` (raportul cu pâlnia, SC-002, SC-004 și SC-008), `betsCompose.js` (FR-021), `src/bot/marketValidation.js` și `config/market-allowlist.json` (FR-018). Rezultat: SC-002, SC-003, SC-004, SC-008 (`shortlistCouncil(picks, { tiers })`, fereastra `tier_window_pp`).
 
 **Faza C (surse și combinații)** — clienții de rute decise „integrare” în registru (`src/routes/sources.js`), `combos.js` (combinațiile din matrice) și tabelele de combinații din `slipOptions.js` (mutate din B în C, ca să nu apară înaintea `combos.js`). Rezultat: SC-007; sursele noi doar coboară.
 

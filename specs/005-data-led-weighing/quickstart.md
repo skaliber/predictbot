@@ -33,8 +33,9 @@ Așteptat: 13.597 de rânduri (70%) fără a doua sursă, pe familii ca în spec
 # fără rețea, din fixture-ul comis: doar pâlnia (11 = 2 + 4 + 0 + 5), starea votului și motivele respingerii (SC-002, SC-004):
 node scripts/dayReport.js --funnel=tests/fixtures/run-26-funnel.json --markdown
 # clasele (Chelsea ≥ Q3 după calibrarea de la pasul 2), ordinea față de Shafa / Digenis (SC-003) și combinațiile din matrice (SC-007) cer datele reale ale zilei (server și fișiere locale negit-ate); `tiers` nu e în fixture:
+# cere rulare activă (`--run=N` sau `.bets/active-run.json`) și `--external`:
 node scripts/withSecrets.js node scripts/bets.js slip-options --report=.bets/tmp/report.json \
-  --detail=.bets/tmp/detail.json --pipeline=data/pipeline/2026-12-21 --markdown
+  --external=data/external/scores24-2026-12-21.json --detail=.bets/tmp/detail.json --pipeline=data/pipeline/2026-12-21 --markdown
 ```
 Așteptat: pâlnie cu confirmate + respinse la vot + eșuate la validare + fără vot orb = 11; Chelsea–Villa Peste 1.5 (clasă A) înaintea lui Digenis Sub 4.5 și Shafa X2 la diferență de șansă sub 10 pp; fiecare respingere cu cifră; combinații pe același meci cu probabilitate din matrice.
 

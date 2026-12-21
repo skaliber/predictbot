@@ -18,7 +18,7 @@ Toate cifrele vin din [data/](data/) (rulările 1–26, 252 de meciuri, 34 de li
 | Presă / absențe verificate (pasul `news`) | 0,5 |
 | Lab sau `ml-1x2` disponibil | 0,5 |
 
-**Derivarea din date** (`dataTier.js` pe `run-features-1-26.json`): `steps.fotmob = ok` se tratează ca lot **oficial** în fixture (fișierul nu are `lineup_type`); în rularea live, `scripts/runFeatures.js` extrage și `lineup_type`, iar `predicted` / `last_xi` valorează 1,0. „Granular calibrat n ≥ 10” se derivă din `sample` (mărimea eșantionului), nu din `granular_n` (lungimea listei).
+**Derivarea din date** (`dataTier.js` pe `run-features-1-26.json`): `steps.fotmob = ok` se tratează ca lot **oficial** în fixture (fișierul nu are `lineup_type`); în rularea live, `scripts/runFeatures.js` extrage și `lineup_type`, iar `predicted` / `last_xi` valorează 1,0. „Granular calibrat n ≥ 10”: câmpul `sample` din `run-features` e eșantionul de splituri (10 + 10), nu n-ul liniei, iar `granular_n` e lungimea listei; de aceea regula pe fișierul istoric e `granular_source = predictcamp` ⇒ calibrat (n = 20 observat în motivele de respingere), `scores24` ⇒ necalibrat. În rularea live, `scripts/runFeatures.js` extrage câmpul nou `granular_n_line` (n-ul liniei testate) și regula devine `granular_n_line ≥ 10`.
 
 Maxim 10,0 (3,0 + 2,0 + 1,5 + 1,0 + 1,0 + 0,5 + 0,5 + 0,5; granularul scores24 și lotul FotMob estimat sunt alternative la
 cel calibrat / oficial, nu se adună cu ele). **Pragurile nu sunt fixate în plan.** Valorile absolute ale pragurilor nu pot fi fixate înainte de a rula ponderile pe cele ~250 de meciuri (aproximările făcute în review au dat rezultate diferite pe
@@ -44,6 +44,8 @@ clasa meciului vine doar din datele lui (spec, caz limită). **Prior de ligă**:
 **Rațiune**: ligile cu 1–2 meciuri (Erovnuli, MLS) nu susțin o medie.
 
 ## R3. Cum ordonează clasa lista scurtă
+
+**Efect măsurat al ferestrei**: pe rularea 26 candidații au 0,78–0,88, deci toți cei 11 sunt la ≤ 10 pp de cel mai bun și ordinea e în practică după clasă, apoi probabilitate. E intenționat (cererea utilizatorului din 21 dec: ligile cu date au prioritate) și e un parametru; minimul cerut de SC-003 e ~7 pp.
 
 **Interfață**: `shortlistCouncil(picks, { tiers })` primește `tiers` = `Map<slug, 'A'|'B'|'C'|'D'>` calculat de `dataTier.js` din `detail`; fără `tiers` comportamentul e ordinea după probabilitate (fără `majorBonus`). Fereastra e `tier_window_pp` în `config/data-tiers.json`, valoare 10 din SC-003 (Chelsea Peste 1.5 înaintea lui Digenis/Shafa la diferență sub 10 pp); se poate recalibra, e un parametru, nu o constantă din cod.
 
