@@ -137,7 +137,7 @@ tests/
 ├── council.test.js                    # ACTUALIZAT (conține și testele `slipOptions`): fără majorBonus, fereastra de 10 pp, fără plafon de afișare, aceeași linie în bilete diferite (FR-022)
 ├── marketSelector.test.js             # ACTUALIZAT: `config/market-allowlist.json` lipsă / gol (FR-018)
 └── fixtures/
-    ├── run-features-sample.json       # subset din data/run-features-1-26.json
+    ├── run-features-sample.json       # subset din data/run-features-1-26.json; include obligatoriu cele 6 meciuri din 21 dec (Chelsea, Shafa, Digenis, HamKam, Rio Ave, Trabzonspor), pentru SC-003
     ├── run-26-funnel.json             # COMIS (11 pariuri, lista scurtă 5+1, voturi, bilet): baza SC-002..SC-004; copie în specs/…/data/
     └── route-probe-sample.json
 ```

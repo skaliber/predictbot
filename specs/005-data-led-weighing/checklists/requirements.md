@@ -24,13 +24,13 @@
 
 ## Feature Readiness
 
-- [x] Fiecare cerință funcțională are criteriu de acceptare
+- [~] Fiecare cerință funcțională are criteriu de acceptare (FR-017, FR-018, FR-022, FR-023 au doar test în plan, fără SC propriu)
 - [x] Scenariile acoperă fluxurile principale (ligi, opțiuni, rute, piețe, combinații)
 - [x] Rezultatele sunt verificabile prin SC
-- [~] Cifrele sunt reproductibile din `data/`, cu excepția celor marcate în spec „observație manuală, nesalvată” (voturile 80/82/82, Chelsea 79,6%, Trabzonspor, batch simulations)
+- [~] Cifrele sunt reproductibile din `data/`, cu excepția celor marcate în spec „observație manuală, nesalvată” (voturile 80/82/82, n scores24 al liniei, Chelsea 79,6%, Trabzonspor, batch simulations)
 
 ## Notes
 
-- Validare: spec-ul a trecut dintr-o iterare; planul a trecut prin 9 runde de review independent (vezi istoricul comiturilor), fiecare cu corecturi de consecvență.
+- Validare: spec-ul a trecut dintr-o iterare; planul a trecut prin 10 runde de review independent (vezi istoricul comiturilor), fiecare cu corecturi de consecvență.
 - Pragurile exacte ale claselor A–D se calibrează în Faza A (cuartile ale scorurilor măsurate), nu în plan.
 - Plafonul listei scurtă (6+2, un rând pe meci) e al serverului: cere anexă de contract; până atunci cântărirea completă e în client.
