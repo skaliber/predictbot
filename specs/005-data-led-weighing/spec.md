@@ -27,7 +27,7 @@ Toate cifrele de mai jos sunt **măsurate**, nu presupuse. Metoda și datele bru
   Doar **231 de rânduri (1,2%)** ajung candidați.
 - Motivul respingerii celor 18.658: „doar granular brut — nu confirmă singur” **12.496** (67% din respinse, 64% din toate
   rândurile); EV sub prag 1.828 (inclusiv 21 cu cota minimă lipsă); fără cotă și șansă prudentă sub prag 1.632; o singură sursă (`own`) 1.008; surse în dezacord
-  877; o singură sursă (Bet365 sau `pc_totals`) 353.
+  877; o singură sursă (Bet365 sau `pc_totals`) 353; altele ≈ 490 (granular calibrat sub 50%, granular unilateral, `FOOTYSTATS_*` etc.; suma celor șase motive de mai sus = 18.161 din 18.658).
 - Rularea 26 (11 meciuri), pâlnia: **871** piețe evaluate → **14** candidați (12 siguri, 2 valoare) + 18 fără cotă → **11**
   pariuri trec de consiliu (3/3, ≥ 78%) → **5 + 1 rezervă** pe lista scurtă → 6 meciuri validate → **2 confirmate, 4 respinse**
   la votul orb → **1 bilet** publicat (3 leguri, dintre care unul respins la vot).
