@@ -99,7 +99,7 @@ Doar biletele cu toate legurile confirmate la vot se publică pe server; restul 
 Grupurile: 17 apelate din cod (inclusiv `get_match_bot_predictions` și `get_match_ml_1x2`, cerute de `fetchMatchBundle` prin `DEFAULT_INCLUDE`, apelat din `betslips.js:143`), 14 cu funcție dar neapelate din cod (inclusiv `get_match_stats`, citită doar de agent prin MCP la reglare), 16 fără funcție.
 Fiecare intrare: `id`, `method`, `path`, `path_verified` (adevărat doar unde există dovadă în repo: `dataFetcher.js`, OpenAPI 004, contract), `group` (`used` /
 `client_unused` / `no_client` / `bets_server`), `consumer`, `decision` (`keep` / `integrate` / `probe` / `ignore`), `proposed` (la `probe`: `integrate` / `ignore`),
-`reason`, `availability` (din probe). O rută fără client are `consumer: null` și decizie `probe`: devine `integrate` (cu consumator) doar în Faza C, după probe. Căile cu
+`reason`, `availability` (din probe). O rută fără client are `consumer: null` și decizie `probe`, `ignore` sau `keep` (la `probe` devine `integrate` (cu consumator) doar în Faza C, după probe). Căile cu
 `path_verified: false` nu intră în nicio comparație de test până la probe. `scripts/routeRegistry.js` pică (exit 1) când:
 o unealtă din lista API nu are intrare, o intrare nu mai există, sau o rută `integrate` nu are consumator.
 

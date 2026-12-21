@@ -20,6 +20,7 @@
           "proposed": { "enum": ["integrate", "ignore", null] },
           "group": { "enum": ["used", "client_unused", "no_client", "bets_server"] },
           "consumer": { "type": ["string", "null"] },
+          "notes": { "type": "string" },
           "decision": { "enum": ["keep", "integrate", "probe", "ignore"] },
           "reason": { "type": "string", "minLength": 1 },
           "source_role": { "enum": ["independent", "lower_only", "info", null] },

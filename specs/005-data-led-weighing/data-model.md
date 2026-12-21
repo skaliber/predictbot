@@ -36,6 +36,7 @@ Câmpurile existente (probabilități pe surse, granular, încredere, pro/contra
 | `method`, `path` | string | |
 | `group` | `used`\|`client_unused`\|`no_client`\|`bets_server` | |
 | `consumer` | string \| null | fișierul principal care o apelează din cod (ceilalți consumatori merg în `notes`); obligatoriu la `used` / `integrate`; `null` la `probe` și `ignore` fără client (o rută `probe` apelată deja din cod, ca `get_match_ml_1x2`, are consumator) |
+| `notes` | string, opțional | ceilalți consumatori și observații |
 | `decision` | `keep`\|`integrate`\|`probe`\|`ignore` | |
 | `reason` | string | obligatoriu; la `ignore` spune de ce nu schimbă o decizie |
 | `availability` | `{leagues_tested, ok, unavailable, reasons{}}` \| null | din probe; obligatoriu pentru a trece o rută din `probe` în `integrate` / `ignore` |

@@ -28,16 +28,16 @@ node scripts/coverage.js --features=specs/005-data-led-weighing/data/run-feature
 ```
 Așteptat: 13.597 de rânduri (70%) fără a doua sursă, pe familii ca în spec (M2).
 
-## 5. Fișe, pâlnie și combinații pe rularea 26 (US2, US5, SC-002, SC-003, SC-004, SC-007)
+## 5. Fișe, pâlnie și combinații pe rularea 26 (US2, SC-002, SC-003, SC-004)
 ```bash
 # fără rețea, din fixture-ul comis: doar pâlnia (11 = 2 + 4 + 0 + 5), starea votului și motivele respingerii (SC-002, SC-004):
 node scripts/dayReport.js --funnel=tests/fixtures/run-26-funnel.json --markdown
-# clasele (Chelsea ≥ Q3 după calibrarea de la pasul 2), ordinea față de Shafa / Digenis (SC-003) și combinațiile din matrice (SC-007) se verifică offline: `tiers` se calculează din `tests/fixtures/run-features-sample.json` (conține cele 6 meciuri din 21 dec: Chelsea, Shafa, Digenis, HamKam, Rio Ave, Trabzonspor) și se compară cu `run-26-funnel.json`; cardul complet (SC-002) cere datele live:
+# clasele (Chelsea ≥ Q3 după calibrarea de la pasul 2), ordinea față de Shafa / Digenis (SC-003) se verifică offline (combinațiile din matrice, SC-007, doar la pasul 6, test analitic): `tiers` se calculează din `tests/fixtures/run-features-sample.json` (conține cele 6 meciuri din 21 dec: Chelsea, Shafa, Digenis, HamKam, Rio Ave, Trabzonspor) și se compară cu `run-26-funnel.json`; cardul complet (SC-002) cere datele live:
 # cere rulare activă (`--run=N` sau `.bets/active-run.json`) și `--external`:
 node scripts/withSecrets.js node scripts/bets.js slip-options --report=.bets/tmp/report.json \
   --external=data/external/scores24-2026-12-21.json --detail=.bets/tmp/detail.json --pipeline=data/pipeline/2026-12-21 --markdown
 ```
-Așteptat: pâlnie cu confirmate + respinse la vot + eșuate la validare + fără vot orb = 11; Chelsea–Villa Peste 1.5 (clasă A) înaintea lui Digenis Sub 4.5 și Shafa X2 la diferență de șansă sub 10 pp; fiecare respingere cu cifră; combinații pe același meci cu probabilitate din matrice.
+Așteptat: pâlnie cu confirmate + respinse la vot + eșuate la validare + fără vot orb = 11; Chelsea–Villa Peste 1.5 (clasă A) înaintea lui Digenis Sub 4.5 și Shafa X2 la diferență de șansă sub 10 pp; fiecare respingere cu cifră.
 
 ## 6. Test analitic (SC-007)
 `tests/combos.test.js`: pe matrice cunoscută, `P(1X ∧ Peste 1.5)` = suma celulelor; diferă de produsul marginalelor cu valoarea calculată de mână.

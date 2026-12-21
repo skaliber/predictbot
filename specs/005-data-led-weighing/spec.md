@@ -84,7 +84,7 @@ există în FootyStats”. Lab: 13 meciuri. Surse medii pe rândul 1X2 / Peste 2
 
 Concluzii măsurate: (a) **numele ligii nu prezice datele**: Conference League, Coupe de France și Taça de Portugal au mai
 puține surse decât ligi „secundare” ca Super League Grecia sau NB I; (b) Bet365 acoperă doar LaLiga, Serie A, Premier League, Bundesliga și Liga I (Ligue 1: 3 meciuri, Bet365 pe 2); (c) cupele și
-ligile mici cad pe granularul de rezervă scores24 (necalibrat; n-ul liniei nu e salvat în `run-features`, doar observat manual în motivele de respingere, ex. n = 20); (d) FotMob lipsește integral pe Azerbaijan și pe 2/3
+ligile mici cad pe granularul de rezervă scores24 (necalibrat; n-ul liniei apare doar în textul motivelor de respingere (`rows[i][4]`), nu ca câmp separat); (d) FotMob lipsește integral pe Azerbaijan și pe 2/3
 din Cipru.
 
 ### M4. Rutele API (47 de unelte PredictCamp; măsurate din cod și din apeluri reale)
@@ -286,7 +286,7 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 - **SC-001**: 100% din meciurile unei rulări au clasă de date (A–D) și lista surselor lipsă cu motiv; profilul reproduce tabelul M3 pe rulările 1–26 (aceleași procente, ±1 pp).
 - **SC-002**: Pe rularea 26 (pâlnia se verifică pe fixture; fișa completă, cu probabilități pe surse și granular, se verifică pe datele live), toate cele 11 pariuri care au trecut de consiliu apar cu fișă completă, iar confirmate + respinse la vot + eșuate la validare + fără vot orb = 11.
 - **SC-003**: Pe rularea 26, Chelsea–Villa Peste 1.5 (clasă așteptată A, verificată la Faza A: scor ≥ Q3 după calibrare) se ordonează înaintea lui Digenis–Omonia Sub 4.5 și Shafa–Qarabag X2 (clase mai mici) la o diferență de șansă sub 10 pp.
-- **SC-004**: Fiecare respingere din raport (la vot, la validare, pe prag) și fiecare pariu lăsat pe dinafară de un plafon are un motiv cu cel puțin o cifră (șansă, cotă, prag, dezacord sau șansa pariului reținut): 0 motive fără cifră.
+- **SC-004**: Fiecare respingere din raport (la vot, la validare, pe prag) și fiecare pariu lăsat pe dinafară de un plafon are un motiv care conține șansa (în %) a pariului respins și pragul sau, la plafon, șansa celui reținut (o cifră din motiv, nu din eticheta liniei): 0 motive fără cifră.
 - **SC-005**: Registrul acoperă 47 din 47 de unelte de date și 30 din 30 de rute `/bets`, fiecare în exact un grup; un test pică când snapshot-ul comis de unelte sau contractul `/bets` are o rută fără intrare (sau invers).
 - **SC-006**: Matricea de acoperire reproduce tabelul M2 (13.597 de rânduri, 70%, fără a doua sursă) și arată pentru fiecare familie decizia: sursă propusă sau „neconfirmabilă”.
 - **SC-007**: Pe un meci cu matrice cunoscută, șansa comună a unei combinații pe același meci diferă de produsul marginalelor cu valoarea corectă (test analitic).

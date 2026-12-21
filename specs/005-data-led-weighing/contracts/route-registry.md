@@ -7,7 +7,7 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 
 ## A. Rute de date apelate din cod în flux (17)
 
-| Unealtă | Cale | Consumator | Decizie | Notă |
+| Unealtă | Cale | Consumator (principal; ceilalți în coloana Notă) | Decizie | Notă |
 |---|---|---|---|---|
 | `list_matches` | `GET /matches` | `src/bot/betslips.js` (prin `getUpcomingMatchesWithMeta`), `src/cli.js:70` și `src/index.js:61` (prin `getUpcomingMatches`), `scripts/bets.js:196`; scripturi de cercetare: `backtest.js:86`, `optimizeWeights.js:37`, `validateGranular.js:26`, `validatePersonalities.js:29`, `validateTiers.js:34`, `hypotheses.js:43`, `experiments.js:42` | keep | limit 50 / 500 admin |
 | `get_match` | `GET /matches/{slug}` | `scripts/subq.js:105`, `scripts/council.js:121`, `scripts/settle.js:30`, `scripts/backtest.js:152` (și `fetchMatchBundle` ca rezervă, din `src/bot/betslips.js:143`, `src/index.js:19,40`); `extractOdds` doar citește răspunsul | keep | `market_odds` doar cheie admin |
