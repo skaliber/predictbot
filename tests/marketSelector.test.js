@@ -4,7 +4,7 @@ import {
   selectionUniverse, familyOf, sideOfSelection, matrixProb, marketProbFor, oddsBook, normalizeSelection,
   selectorInput, selectMarkets, picksFromSelection, SELECTOR, VALUE_ONLY_FLAGS,
 } from '../src/bot/marketSelector.js';
-import { marketOf, marketStatus, isPromoted, valueAllowed } from '../src/bot/marketValidation.js';
+import { marketOf, marketStatus, isPromoted, valueAllowed, loadAllowlist, allowlistStatus } from '../src/bot/marketValidation.js';
 import { scoreMatrix } from '../src/models/poisson.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
@@ -303,4 +303,101 @@ test('review: sigurul și umbra pe aceeași linie — picks păstrează „unval
   assert.equal(p.unvalidated, true);
   assert.match(p.role, /safe/);
   assert.match(r.summary ?? '', /fără piață de-vigată/);
+});
+
+test('allowlist lipsă / gol: nicio piață nu e promovată, UNVALIDATED_MARKET rămâne downgrade, allowlistStatus spune missing', () => {
+  const gone = '/nu/exista/market-allowlist.json';
+  assert.deepEqual(loadAllowlist(gone), []);
+  assert.deepEqual(allowlistStatus(gone), { entries: [], missing: true, path: gone });
+  const real = allowlistStatus();
+  assert.equal(real.missing, false);
+  assert.deepEqual(real.entries, []); // config/market-allowlist.json = [] (FR-018)
+  assert.deepEqual(loadAllowlist(), []);
+  const st = marketStatus('Corners Under 9.5', { allowlist: loadAllowlist(gone) });
+  assert.equal(st.status, 'unvalidated');
+  assert.equal(valueAllowed(st), false);
+});
+
+// ---- T135/T139 (Faza 8): surse noi lower_only din rutele integrate ----
+import { batchProb, ownLambdaProb, poissonCdf, refereeCaution } from '../src/bot/routeSources.js';
+import { selectorInput as _si, selectMarkets as _sel } from '../src/bot/marketSelector.js';
+import { pickReasons as _pr } from '../src/bot/pickReasons.js';
+import { sourceRoles as _roles } from '../src/bot/legCards.js';
+
+const BATCH = { get_match_batch_simulations: { status: 'ok', data: { status: 'complete', consensus: { probabilities: { home: 50, draw: 20, away: 30 }, avg_btts_pct: 40, avg_over25_pct: 60 } } } };
+
+test('T135: batch-simulations dă probabilități doar pe liniile sursei (1X2, 2.5, BTTS)', () => {
+  assert.equal(batchProb('1', BATCH), 0.5);
+  assert.equal(batchProb('X', BATCH), 0.2);
+  assert.equal(batchProb('Over 2.5', BATCH), 0.6);
+  assert.ok(Math.abs(batchProb('Under 2.5', BATCH) - 0.4) < 1e-12);
+  assert.equal(batchProb('BTTS Yes', BATCH), 0.4);
+  assert.equal(batchProb('Over 1.5', BATCH), null);
+  assert.equal(batchProb('1X', BATCH), null);
+  assert.equal(batchProb('1', { get_match_batch_simulations: { status: 'ok', data: { status: 'in_progress' } } }), null);
+  assert.equal(batchProb('1', { get_match_batch_simulations: { status: 'unavailable', reason: 'not_found' } }), null);
+});
+
+test('T139: modelul propriu din λ e Poisson pe echipă, pe valori analitice', () => {
+  // λ=1: P(0)=e^-1, P(≤1)=2e^-1
+  assert.ok(Math.abs(poissonCdf(0, 1) - Math.exp(-1)) < 1e-12);
+  assert.ok(Math.abs(poissonCdf(1, 1) - 2 * Math.exp(-1)) < 1e-12);
+  const dc = { lambda_home: 1, lambda_away: 2 };
+  assert.ok(Math.abs(ownLambdaProb('Home Under 1.5', dc) - 2 * Math.exp(-1)) < 1e-12);
+  assert.ok(Math.abs(ownLambdaProb('Home Over 1.5', dc) - (1 - 2 * Math.exp(-1))) < 1e-12);
+  assert.ok(Math.abs(ownLambdaProb('Away Under 0.5', dc) - Math.exp(-2)) < 1e-12);
+  assert.equal(ownLambdaProb('Over 2.5', dc), null);
+});
+
+const DCIN = { lambda_home: 1.6, lambda_away: 1.1, rho: -0.03 };
+const evalOf = (routes) => {
+  const input = _si({ slug: 'a-vs-b', dc: DCIN, own: { home: 1.6, away: 1.1 }, routes });
+  const res = _sel(input);
+  return res;
+};
+
+test('T135: batch ca sursă lower_only coboară prob, dar confirming rămâne la motor + own (≥ 2 surse nu crește)', () => {
+  const lowBatch = { get_match_batch_simulations: { status: 'ok', data: { status: 'complete', consensus: { probabilities: { home: 10, draw: 20, away: 70 }, avg_btts_pct: 5, avg_over25_pct: 5 } } } };
+  const ev = (routes) => evalOf(routes).evaluations.find((x) => x.selection === 'Over 2.5');
+  const base = ev(null);
+  const low = ev(lowBatch);
+  assert.ok(!base.sources.some((s) => s.source === 'batch_simulations'));
+  const bs = low.sources.find((s) => s.source === 'batch_simulations');
+  assert.deepEqual([bs.confirms, bs.lower_only, bs.source_role], [false, true, 'lower_only']);
+  assert.equal(low.prob, 0.05);
+  assert.ok(low.prob < base.prob);
+  assert.equal(low.confirming, base.confirming);
+});
+
+test('T139: own_lambda apare pe goluri pe echipă ca lower_only și nu schimbă confirming', () => {
+  const e = evalOf(null).evaluations.find((x) => x.selection === 'Home Over 1.5');
+  const ol = e.sources.find((s) => s.source === 'own_lambda');
+  assert.deepEqual([ol.confirms, ol.lower_only], [false, true]);
+  assert.ok(Math.abs(ol.prob - (1 - poissonCdf(1, 1.6))) < 1e-3);
+  assert.ok(!evalOf(null).evaluations.find((x) => x.selection === 'Over 2.5').sources.some((s) => s.source === 'own_lambda'));
+});
+
+test('T135: arbitrul e `info`: doar caution pe cartonașe, niciun efect pe alte piețe', () => {
+  const routes = { get_fs_referee: { status: 'ok', data: { name: 'A. Taylor', cards_per_match: 4.8 } } };
+  assert.match(refereeCaution('Cards Over 4.5', routes), /A\. Taylor.*4\.8/);
+  assert.equal(refereeCaution('Over 2.5', routes), null);
+  const { cautions } = _pr({ selection: 'Cards Over 4.5', detail: { routes } });
+  assert.ok(cautions.some((c) => /arbitru/.test(c)));
+  const none = _pr({ selection: 'Over 2.5', detail: { routes } });
+  assert.ok(!none.cautions.some((c) => /arbitru/.test(c)));
+});
+
+test('T135: source_role pe fișa pariului: batch/own_lambda/footystats = lower_only', () => {
+  const r = _roles({ probs: { motor: 0.6, batch_simulations: 0.5, own_lambda: 0.55, footystats_xg: 0.5, granular: 0.7 } });
+  assert.deepEqual(r, { motor: 'confirms', batch_simulations: 'lower_only', own_lambda: 'lower_only', footystats_xg: 'lower_only', granular: 'confirms' });
+});
+
+test('T135: marketMatrix pune batch_simulations în probs (lower_only, nu în sources_n)', async () => {
+  const { evaluateRow, LOWER_ONLY_SOURCES } = await import('../src/bot/marketMatrix.js');
+  assert.ok(LOWER_ONLY_SOURCES.includes('batch_simulations'));
+  const detail = { routes: BATCH };
+  const row = evaluateRow('Over 2.5', { detail });
+  assert.equal(row.probs.batch_simulations, 0.6);
+  const without = evaluateRow('Over 2.5', { detail: {} });
+  assert.equal(row.sources_n, without.sources_n);
 });

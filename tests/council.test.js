@@ -144,13 +144,14 @@ test('shortlistCouncil: cel mult 6, un pick pe meci, rezultatul întâi, plafon 
   assert.ok(r.reserves.length <= 2);
 });
 
-test('shortlistCouncil: la egalitate, liga mare (date complete) trece înainte', async () => {
-  const { shortlistCouncil } = await import('../src/bot/council.js');
+test('shortlistCouncil: fără clase, la egalitate ordinea e după șansă (fără bonus de ligă majoră)', async () => {
+  const { shortlistCouncil, SHORTLIST } = await import('../src/bot/council.js');
+  assert.equal('majorBonus' in SHORTLIST, false);
   const r = shortlistCouncil([
-    { slug: 'liga-ii-a-vs-b', selection: '1X', prob: 0.8, odds: 1.2, council_support: 3 },
     { slug: 'ligue-1-brest-vs-troyes', selection: '1X', prob: 0.8, odds: 1.24, council_support: 3 },
+    { slug: 'liga-ii-a-vs-b', selection: '1X', prob: 0.81, odds: 1.2, council_support: 3 },
   ], { top: 1, reserves: 0 });
-  assert.equal(r.shortlist[0].slug, 'ligue-1-brest-vs-troyes');
+  assert.equal(r.shortlist[0].slug, 'liga-ii-a-vs-b');
 });
 
 import { modelProbs } from '../src/bot/council.js';
@@ -258,4 +259,53 @@ test('slipOptions: toate combinațiile, cu același leg în mai multe bilete și
   const md = optionsMarkdown({ ...o, published: [] }, new Map());
   for (let n = 1; n <= 5; n += 1) assert.match(md, new RegExp(`### Tabel ${n} `));
   assert.match(md, /\| Ora \(RO\) \| Liga \| Meci \|/);
+});
+
+test('T105/T106 (FR-007, FR-022): Tabelul 2 fără plafon de afișare; un leg în ≤ 3 bilete doar pe tabelele 3–5', async () => {
+  const { slipOptions, optionsParts } = await import('../src/bot/slipOptions.js');
+  const eligible = Array.from({ length: 30 }, (_, i) => ({ slug: `m${i}-vs-z`, selection: 'Over 1.5', prob: 0.8 + (i % 10) / 200, odds: 0, council_support: 3 }));
+  const o = slipOptions({ eligible });
+  assert.equal(o.legs.length, 30);
+  const idx = new Map(eligible.map((p) => [p.slug, { home: p.slug, away: 'Z', league: 'Premier League', kickoff: '2026-12-21T18:00:00Z' }]));
+  const parts = optionsParts({ ...o, published: [] }, idx);
+  assert.equal(parts.all.split('\n').filter((l) => /^\| \w{3} \d\d\.\d\d,/.test(l)).length, 30);
+  for (const table of [o.in_target, o.near, o.doubles]) {
+    const use = new Map();
+    for (const t of table) for (const l of t.legs) use.set(`${l.slug}|${l.selection}`, (use.get(`${l.slug}|${l.selection}`) ?? 0) + 1);
+    assert.ok([...use.values()].every((n) => n <= 3));
+    // aceeași linie în bilete diferite e permisă; într-un bilet meciurile sunt diferite
+    for (const t of table) assert.equal(new Set(t.legs.map((l) => l.slug)).size, t.legs.length);
+  }
+  assert.ok(o.in_target.length + o.near.length + o.doubles.length > 12, 'nu mai există plafonul fix de 12 pe tabel');
+});
+
+test('T124 (FR-019, FR-020): tabelele de combinații — șansă din produs / din matrice + nota de corelație, „fără vot orb”, „est.”, fără plafon', async () => {
+  const { slipOptions, optionsParts } = await import('../src/bot/slipOptions.js');
+  const eligible = Array.from({ length: 8 }, (_, i) => ({ slug: `m${i}-vs-z`, selection: 'Over 1.5', prob: 0.8 + i / 100, odds: i === 0 ? 1.2 : 0, council_support: 3 }));
+  const M = [[0.10, 0.10, 0.05], [0.15, 0.20, 0.10], [0.10, 0.10, 0.10]];
+  const o = slipOptions({ eligible, decisions: [{ slug: 'm0-vs-z', selection: 'Over 1.5', verdict: 'confirmed' }], matrices: { 'm0-vs-z': { matrix: M, picks: ['1X', 'Over 1.5', 'BTTS Yes'] } }, tiers: new Map([['m1-vs-z', 'D']]) });
+  assert.ok(o.combos.same_match.length >= 2);
+  assert.ok(o.combos.multi.length >= 10, 'bilete de 4–5 leguri, fără plafon de 12');
+  assert.ok(o.combos.multi.every((c) => c.legs.length >= 4));
+  const idx = new Map(eligible.map((p) => [p.slug, { home: p.slug, away: 'Z', league: 'Premier League', kickoff: '2026-12-21T18:00:00Z' }]));
+  const parts = optionsParts({ ...o, published: [] }, idx);
+  assert.match(parts.same_match, /din matrice/);
+  assert.match(parts.same_match, /\+1,3 pp/);
+  assert.match(parts.same_match, /fără vot orb/);
+  assert.match(parts.same_match, /est\./);
+  assert.match(parts.multi, /șansă din produs/);
+  assert.match(parts.multi, /fără vot orb/);
+  assert.match(parts.multi, /est\./);
+  assert.equal(parts.multi.split('\n').filter((l) => /^\| \S+ \d\d\.\d\d,|^\| — /.test(l)).length >= o.combos.multi.length, true);
+  assert.equal(o.combos.multi.every((c) => c.publishable === false || c.legs.every((l) => l.vote_state === 'confirmat')), true);
+});
+
+test('T125: limita de calcul a combinațiilor de 4–5 leguri se spune în tabel', async () => {
+  const { slipOptions: so, optionsParts: op } = await import('../src/bot/slipOptions.js');
+  const eligible = Array.from({ length: 40 }, (_, i) => ({ slug: `liga-a${i}-vs-b${i}-2026-12-21`, selection: 'Over 1.5', prob: 0.8 + (i % 10) / 100, odds: 1.2, odds_source: 'x', council_prob: 0.8, status: 'x' }));
+  const o = so({ eligible, decisions: [] });
+  assert.ok(o.combos.multi_pool.used < o.combos.multi_pool.total);
+  assert.match(op(o, new Map()).multi, /Limită de calcul: s-au combinat cele mai probabile \d+ din 40/);
+  const small = so({ eligible: eligible.slice(0, 6), decisions: [] });
+  assert.equal(small.combos.multi_pool.used, small.combos.multi_pool.total);
 });

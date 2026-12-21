@@ -31,8 +31,12 @@
  * modele active în /lab/models, probabilitățile 1X2 pe fiecare model, separat,
  * cu `notice`-ul PredictCamp. Informație, nu sursă de pick: nu intră în
  * minimul surselor, în EV sau în miză. `--no-lab` îl sare.
+ * `--date=YYYY-MM-DD` dă ziua pentru routes-day.json (implicit azi, UTC). `--no-routes` sare rutele integrate din registru (`routes` în fișă: batch-simulations, ai-analyses, ligă, sezon, arbitru, loturi, clasament).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { getMatchData } from '../src/dataFetcher.js';
+import * as routeSources from '../src/routes/sources.js';
+import { collectMatchRoutes, collectDayRoutes } from '../src/bot/routeCollect.js';
 import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals, getLabModels, getMatchLab, getLabModelEvaluation } from '../src/dataFetcher.js';
 import { createLabClient, labMarkdown, unmappedLeagues } from '../src/bot/labCheck.js';
 import { favourite, detailSlugs } from '../src/bot/decisions.js';
@@ -190,6 +194,11 @@ for (const [i, slug] of slugs.entries()) {
     // Verdictul pe pick-ul motorului rămâne local (ca granular_check): fișa orbă nu vede pick-ul nostru.
     out.matches[slug].footystats_check = e?.ok && c.pick ? footystatsFlags(c.pick.selection, c.pick.prob_pct / 100, e.block) : [];
   }
+  // Rutele integrate din registru (spec 005, FR-011): `--no-routes` le oprește; fiecare cădere se notează în fișă, nu oprește meciul.
+  if (!args['no-routes']) {
+    const matchData = await safe(() => getMatchData(slug));
+    out.matches[slug].routes = (await collectMatchRoutes({ sources: routeSources, slug, matchData: data(matchData) })).routes;
+  }
   if (lab) {
     // Lab e opțional și experimental: clientul nu aruncă; o ligă fără model nu costă nicio cerere.
     const l = await lab.forMatch(slug, c.match);
@@ -204,12 +213,17 @@ if (lab) {
   out.lab = { available: ms.available, reason: ms.reason, notice: ms.notice, active_models: ms.models.length, unmapped_leagues: unmappedLeagues(ms.models) };
 }
 out.granular_needs_fallback = Object.values(out.matches).filter((d) => d.granular_needs_fallback).map((d) => d.slug);
+// Rutele zilei (health_check, ligile FootyStats): o dată pe rulare, în data/routes/<data>/routes-day.json (citit de raportul zilei).
+if (!args['no-routes']) {
+  const day = typeof args.date === 'string' ? args.date : new Date().toISOString().slice(0, 10);
+  try { await collectDayRoutes({ sources: routeSources, date: day }); } catch (err) { process.stderr.write(`routes-day: ${err.message}\n`); }
+}
 if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2));
 
 if (args.markdown) {
   // Ora (RO) și liga în față, la fiecare rând: utilizatorul caută meciul la casă după ele.
   // Un „|" în numele ligii ar rupe coloanele.
-  const when = (d) => `${kickoffRo(d.match?.kickoff)} | ${mdCell(leagueLabel(d.match?.league))}`;
+  const when = (d) => `${kickoffRo(d.match?.kickoff)} | ${mdCell(leagueLabel(d.match?.league, { slug: d.slug }))}`;
   // Numele meciului: niciodată slug-ul brut; „|" din nume sau din texte nu rupe coloanele.
   const nameOf = (slug, d) => mdCell(d.match?.home && d.match?.away ? `${d.match.home} – ${d.match.away}` : slugName(slug));
   // Cronologic, ca orice tabel cu meciuri; fără oră la final.
@@ -308,7 +322,7 @@ if (args.markdown) {
     L.push('', '### Lab (experimental) — ProphitBet, doar 1X2', '',
       '_Modele de laborator separate de PredictCamp (Pick / ansamblu / boți). Probabilități calibrate pe fiecare model, nu recomandări; nu intră în calculul pick-urilor._');
     for (const [slug, d] of labRows) {
-      L.push('', `**${kickoffRo(d.match?.kickoff)} · ${mdCell(leagueLabel(d.match?.league))} · ${nameOf(slug, d)}**`, '');
+      L.push('', `**${kickoffRo(d.match?.kickoff)} · ${mdCell(leagueLabel(d.match?.league, { slug: d.slug }))} · ${nameOf(slug, d)}**`, '');
       L.push(labMarkdown(d.lab, Object.fromEntries(d.lab.models.map((m) => [m.model_id, m.evaluation]))));
     }
   }

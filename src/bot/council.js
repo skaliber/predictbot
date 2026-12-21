@@ -20,6 +20,7 @@
  *
  * Totul e determinist și testat (tests/council.test.js).
  */
+import { loadTierConfig } from './dataTier.js';
 import { oddsBook, normalizeSelection, matrixProb, sideOfSelection } from './marketSelector.js';
 import { dixonColesMatrix } from '../models/dixonColes.js';
 import { scoreMatrix } from '../models/poisson.js';
@@ -268,14 +269,14 @@ export function mergePicks(existing, council) {
  *   se completează cu o cotă estimată 1/prob);
  * - un singur pick pe meci; pe un meci cu pick de rezultat eligibil, rezultatul are prioritate;
  * - plafon pe tip (`caps`): altfel lista devine iar „Sub 4.5 peste tot";
- * - ligile cu date complete (presă, loturi, granular pe sezoane) primesc `majorBonus` la sortare.
+ * - clasa de date A–D a meciului (`src/bot/dataTier.js`, spec 005) ordonează candidații aflați la cel mult `tier_window_pp`
+ *   (10 pp, din `config/data-tiers.json`) de cel mai bun: întâi clasa, apoi șansa; în afara ferestrei decide șansa. Nimeni nu e
+ *   exclus pe clasă. Fără `tiers`, ordinea e doar după șansă.
  */
 // sameSelection: aceeași selecție pe goluri / altele (ex. „Under 4.5") cel mult o dată
 // pe lista scurtă + rezerve (12 dec 2026: „tot Sub 4.5 peste tot").
-export const SHORTLIST = { top: 6, reserves: 2, minSupport: 3, minProb: 0.78, majorBonus: 0.02,
+export const SHORTLIST = { top: 6, reserves: 2, minSupport: 3, minProb: 0.78,
   caps: { result: 3, under: 2, over: 2, other: 1 }, sameSelection: 1 };
-export const MAJOR_LEAGUE_PREFIXES = ['premier-league-', 'laliga-', 'bundesliga-', 'serie-a-', 'ligue-1-', 'eredivisie-',
-  'primeira-liga-', 'super-lig-', 'first-division-a-', 'championship-', 'liga-i-', 'scottish-premiership-', 'super-league-'];
 
 /**
  * Cota e informativă (13 dec 2026): când nu există o cotă reală utilizabilă, se derivă una
@@ -297,12 +298,13 @@ export function pickClass(sel) {
   return 'other';
 }
 
-export function isMajorLeague(slug) {
-  return MAJOR_LEAGUE_PREFIXES.some((p) => String(slug).startsWith(p));
-}
+const TIER_RANK = { A: 0, B: 1, C: 2, D: 3 };
+const tierOfSlug = (tiers, slug) => (tiers instanceof Map ? tiers.get(slug) : tiers?.[slug]) ?? null;
+const rankOf = (t) => TIER_RANK[t] ?? 4; // fără clasă (necalibrat / necunoscut) ⇒ după D, dar tot la vot
 
 export function shortlistCouncil(picks, opts = {}) {
-  const o = { ...SHORTLIST, ...opts, caps: { ...SHORTLIST.caps, ...(opts.caps ?? {}) } };
+  const { tiers = null, ...rest0 } = opts;
+  const o = { ...SHORTLIST, tier_window_pp: loadTierConfig().tier_window_pp ?? 10, ...rest0, caps: { ...SHORTLIST.caps, ...(opts.caps ?? {}) } };
   const why = [];
   const eligible = [];
   for (const p of picks ?? []) {
@@ -310,7 +312,7 @@ export function shortlistCouncil(picks, opts = {}) {
     if ((p.council_support ?? 0) < o.minSupport) reasons.push(`consiliu ${p.council_support ?? 0}/3 < ${o.minSupport}/3`);
     if (!(p.prob >= o.minProb)) reasons.push(`șansă ${Math.round((p.prob ?? 0) * 100)}% < ${Math.round(o.minProb * 100)}%`);
     if (reasons.length) why.push({ slug: p.slug, selection: p.selection, reason: reasons.join('; ') });
-    else eligible.push({ ...p, ...withOdds(p), class: pickClass(p.selection), score: p.prob + (isMajorLeague(p.slug) ? o.majorBonus : 0) });
+    else eligible.push({ ...p, ...withOdds(p), class: pickClass(p.selection), score: p.prob, ...(tiers ? { data_tier: tierOfSlug(tiers, p.slug) } : {}) });
   }
   // Un pick pe meci: rezultatul eligibil întâi, apoi cel mai sigur.
   const bySlug = new Map();
@@ -322,6 +324,12 @@ export function shortlistCouncil(picks, opts = {}) {
     perMatch.push({ ...list[0], alts: list.slice(1) });
   }
   perMatch.sort((a, b) => b.score - a.score || b.prob - a.prob || a.slug.localeCompare(b.slug));
+  if (tiers && perMatch.length) {
+    // Fereastra: candidații la ≤ tier_window_pp de cel mai bun se ordonează întâi pe clasă, apoi pe șansă.
+    const floor = perMatch[0].score - o.tier_window_pp / 100 - 1e-9;
+    const inWin = perMatch.filter((x) => x.score >= floor).sort((a, b) => rankOf(a.data_tier) - rankOf(b.data_tier) || b.score - a.score || a.slug.localeCompare(b.slug));
+    perMatch.splice(0, inWin.length, ...inWin);
+  }
   const used = { result: 0, under: 0, over: 0, other: 0 };
   const sameSel = new Map();
   // Rezultatul (1, 1X…) e pe echipe diferite; doar liniile de goluri / altele se repetă identic.
@@ -354,4 +362,4 @@ export function shortlistCouncil(picks, opts = {}) {
   return { shortlist: chosen, reserves, excluded: why, eligible: eligible.map(clean), rules: o };
 }
 
-export default { stripOdds, teamSlug, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, modelProbs, mergePicks, shortlistCouncil, pickClass, isMajorLeague, SHORTLIST, withOdds, ESTIMATED };
+export default { stripOdds, teamSlug, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, modelProbs, mergePicks, shortlistCouncil, pickClass, SHORTLIST, withOdds, ESTIMATED };

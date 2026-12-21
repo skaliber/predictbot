@@ -10,6 +10,7 @@ import { marketStatus, marketOf, loadAllowlist } from './marketValidation.js';
 import { pickReasons } from './pickReasons.js';
 import { goalsContext, tightestLines } from './goalsContext.js';
 import { subqCautions } from './subq.js';
+import { tiersForMatches, tierExtras } from './dataTier.js';
 
 export const isGoals = (s) => /^(Home |Away )?(Over|Under) |^BTTS /.test(String(s));
 // Contract 1.0.3 §1: piețele care nu sunt validate orice ar spune clientul.
@@ -27,8 +28,9 @@ export const rotated = (selection, external) => {
  * @param rounds  pozițiile din runda 2: [{ member, slug, picks }]
  * @param rows    slug → rândurile evaluării `markets` trimise serverului
  * @param steps   slug → starea pașilor pe server (`status.matches[].steps`)
+ * @param detail  fișa `detail.json` (`{matches}`) sau `{matches}` direct: din ea se derivă clasa de date; fără ea ordinea e doar pe șansă (FR-004)
  */
-export function composeShortlist({ rounds, candidates, rows, externals, steps, active, allowlist = loadAllowlist() }) {
+export function composeShortlist({ rounds, candidates, rows, externals, steps, active, allowlist = loadAllowlist(), detail = null, tierConfig }) {
   const byMember = new Map();
   for (const r of rounds) {
     if (!byMember.has(r.member)) byMember.set(r.member, { member: r.member, picks: [] });
@@ -50,7 +52,9 @@ export function composeShortlist({ rounds, candidates, rows, externals, steps, a
     // Serverul plafonează și la sursele `model` / `own` din evaluarea `markets` (contract, D18).
     else picks.push({ ...p, prob: Math.min(p.prob, ...['model', 'own'].map((k) => row?.prob_by_source?.[k]).filter(Number.isFinite)), odds: row?.odds > 1 ? row.odds : 0, odds_source: row?.odds > 1 ? row.odds_source ?? null : null, unvalidated: isUnvalidated(p.selection, allowlist) });
   }
-  const sl = shortlistCouncil(picks);
+  const tiers = detail ? tiersForMatches(detail.matches ?? detail, tierConfig,
+    Object.fromEntries(Object.keys(rows).map((slug) => [slug, tierExtras({ rows: rows[slug] ?? [], steps: steps[slug] ?? {}, external: externals[slug] ?? null })]))) : null;
+  const sl = shortlistCouncil(picks, tiers ? { tiers } : {});
   return { shortlist: sl.shortlist, reserves: sl.reserves, excluded: [...removed, ...sl.excluded], eligible: sl.eligible };
 }
 
@@ -93,17 +97,32 @@ export function composeSlips({ report, details, externals, subq = {} }) {
   const leg = ({ slug, selection, odds, prob, reasons, cautions }) => ({ slug, selection, odds, prob, reasons, cautions });
   const slip = (kind, ls) => ({ kind, total_odds: round(ls.reduce((o, l) => o * l.odds, 1), 2), prob: round(ls.reduce((p, l) => p * l.prob, 1), 4), stake: null, legs: ls.map(leg) });
   const value = legs.filter((l) => l.verdict === 'confirmed' && !l.odds_estimated && !l.unvalidated && l.prob * l.odds - 1 > 0).map((l) => slip('value', [l]));
-  const safe = legs.filter((l) => ['confirmed', 'half_stake', 'dropped'].includes(l.verdict) && l.prob >= 0.8 && l.majority);
+  // FR-021 (spec 005): se publică doar biletele cu TOATE legurile confirmate la vot. Un leg respins la vot (pe cota lui)
+  // nu mai intră într-un builder publicat; biletul care l-ar fi avut rămâne în `unvoted`, cu motivul, și nu pleacă la server.
+  const passes = (l) => l.prob >= 0.8 && l.majority;
+  const safeConfirmed = legs.filter((l) => l.verdict === 'confirmed' && passes(l));
+  const safeAll = legs.filter((l) => ['confirmed', 'half_stake', 'dropped'].includes(l.verdict) && passes(l));
   // Cerința din 13 dec 2026: min. 3 leguri pe piețe diferite, cota totală ~1.5–1.6.
   const opts = { targetOdds: [1.5, 1.6], minLegsPerBuilder: 3, legsPerBuilder: 3, maxBuilders: 2 };
-  const strict = buildSafeBuilders(safe, { ...opts, distinctMarkets: true });
-  const builders = (strict.builders.length ? strict : buildSafeBuilders(safe, opts)).builders
-    // Ca în reviewPanel: același leg poate fi și la valoare, dar expunerea dublă se spune pe bilet.
-    .map((b) => slip('builder', b.legs.map((x) => {
-      const found = safe.find((y) => y.slug === x.slug && y.selection === x.selection);
-      // Cota în afara țintei se spune pe bilet, nu doar în motorul de buildere.
-      const l = b.target_note ? { ...found, cautions: [...found.cautions, b.target_note] } : found;
-      return value.some((v) => v.legs[0].slug === l.slug) ? { ...l, cautions: [...l.cautions, 'același meci e și în biletul de valoare: expunerea se adună'] } : l;
-    })));
-  return { slips: [...value, ...builders] };
+  const buildFrom = (safe) => {
+    const strict = buildSafeBuilders(safe, { ...opts, distinctMarkets: true });
+    return (strict.builders.length ? strict : buildSafeBuilders(safe, opts)).builders
+      // Ca în reviewPanel: același leg poate fi și la valoare, dar expunerea dublă se spune pe bilet.
+      .map((b) => slip('builder', b.legs.map((x) => {
+        const found = safe.find((y) => y.slug === x.slug && y.selection === x.selection);
+        // Cota în afara țintei se spune pe bilet, nu doar în motorul de buildere.
+        const l = b.target_note ? { ...found, cautions: [...found.cautions, b.target_note] } : found;
+        return value.some((v) => v.legs[0].slug === l.slug) ? { ...l, cautions: [...l.cautions, 'același meci e și în biletul de valoare: expunerea se adună'] } : l;
+      })));
+  };
+  const builders = buildFrom(safeConfirmed);
+  const verdictOf = (l) => legs.find((x) => x.slug === l.slug && x.selection === l.selection);
+  const unvoted = buildFrom(safeAll)
+    .filter((b) => !builders.some((p) => p.legs.every((l, i) => l.slug === b.legs[i]?.slug && l.selection === b.legs[i]?.selection) && p.legs.length === b.legs.length))
+    .map((b) => {
+      const bad = b.legs.map((l) => ({ l, v: verdictOf(l) })).filter((x) => x.v?.verdict !== 'confirmed');
+      return { ...b, reason: `nepublicabil: ${bad.map((x) => `${x.l.selection} (${x.v?.verdict}, ${Math.round((x.v?.prob ?? 0) * 100)}%, cotă ${x.l.odds}, prag ${Math.round(100 / x.l.odds)}%)`).join('; ')} nu e confirmat la vot` };
+    });
+  const note = unvoted.length ? `${unvoted.length} bilet(e) cu leguri neconfirmate nu se publică (FR-021): rămân în tabele, „fără vot orb”` : null;
+  return { slips: [...value, ...builders], unvoted, note };
 }

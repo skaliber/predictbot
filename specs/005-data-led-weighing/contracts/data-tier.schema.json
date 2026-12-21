@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "config/data-tiers.json și rezultatele profilului",
+  "type": "object",
+  "required": [
+    "version",
+    "calibrated_at",
+    "n_matches",
+    "quartiles",
+    "weights",
+    "tier_window_pp"
+  ],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "calibrated_at": {
+      "type": "string",
+      "format": "date"
+    },
+    "n_matches": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "min_league_matches": {
+      "const": 3
+    },
+    "quartiles": {
+      "type": "object",
+      "required": [
+        "q1",
+        "median",
+        "q3"
+      ],
+      "properties": {
+        "q1": {
+          "type": "number"
+        },
+        "median": {
+          "type": "number"
+        },
+        "q3": {
+          "type": "number"
+        }
+      }
+    },
+    "weights": {
+      "type": "object",
+      "required": [
+        "granular_pc_calibrated",
+        "granular_scores24",
+        "fotmob_official",
+        "fotmob_estimated",
+        "sources_1x2_ge5",
+        "sources_1x2_ge4",
+        "sources_1x2_ge3",
+        "odds_1x2_real",
+        "bet365",
+        "footystats_xg_verified",
+        "news_verified",
+        "lab_or_ml1x2"
+      ],
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "tier_window_pp": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "$defs": {
+    "MatchDataScore": {
+      "type": "object",
+      "required": [
+        "slug",
+        "league",
+        "score",
+        "tier",
+        "present",
+        "missing"
+      ],
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "league": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "tier": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "present": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source",
+              "weight"
+            ],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "number"
+              },
+              "detail": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source",
+              "state",
+              "reason"
+            ],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "lipsă",
+                  "indisponibilă"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "league_prior_used": {
+          "type": "boolean"
+        }
+      }
+    },
+    "LeagueProfile": {
+      "type": "object",
+      "required": [
+        "league",
+        "n_matches",
+        "tier"
+      ],
+      "properties": {
+        "league": {
+          "type": "string"
+        },
+        "n_matches": {
+          "type": "integer"
+        },
+        "tier": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "insuficient"
+          ]
+        },
+        "score_mean": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

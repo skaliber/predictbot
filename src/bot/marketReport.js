@@ -23,7 +23,7 @@ export function marketSelectionMarkdown(ms, { families = true } = {}) {
     const sh = r.value_unvalidated ? `${r.value_unvalidated.selection} ${odd(r.value_unvalidated)} EV +${r.value_unvalidated.ev_pct}%` : '—';
     // Fără sigur: doar motivul lui (prima parte a rezumatului), nu tot rezumatul repetat.
     const safeCell = r.safe || r.safe_result ? safe : r.error ? `eroare: ${r.error}` : String(r.summary ?? '—').split(' · ')[0];
-    L.push(`| ${cell(kickoffRo(r.match?.kickoff))} | ${cell(leagueLabel(r.match?.league))} | ${cell(name)} | ${cell(safeCell)} | ${cell(val)} | ${cell(sh)} |`);
+    L.push(`| ${cell(kickoffRo(r.match?.kickoff))} | ${cell(leagueLabel(r.match?.league, { slug: r.slug }))} | ${cell(name)} | ${cell(safeCell)} | ${cell(val)} | ${cell(sh)} |`);
   }
   const picks = ms?.picks ?? [];
   L.push('', `**picks-<data>.json:** ${picks.length} intrări (${picks.filter((p) => p.role.includes('safe')).length} sigure, ${picks.filter((p) => p.role.includes('value') && !p.unvalidated).length} valoare, ${picks.filter((p) => p.unvalidated && p.role.includes('value')).length} umbră). Trec toate prin panel (Pasul 3d).`);
@@ -34,7 +34,7 @@ export function marketSelectionMarkdown(ms, { families = true } = {}) {
     for (const r of sm) {
       const c = r.same_match[0];
       const name = r.match?.home && r.match?.away ? `${r.match.home} – ${r.match.away}` : slugName(r.slug);
-      L.push(`| ${cell(kickoffRo(r.match?.kickoff))} | ${cell(leagueLabel(r.match?.league))} | ${cell(name)} | ${cell(c.selection)} | ${pct(c.prob)} | ${cell(c.result)} ${pct(c.result_prob)} | −${c.cost_pp}pp | ${c.break_even_odds} |`);
+      L.push(`| ${cell(kickoffRo(r.match?.kickoff))} | ${cell(leagueLabel(r.match?.league, { slug: r.slug }))} | ${cell(name)} | ${cell(c.selection)} | ${pct(c.prob)} | ${cell(c.result)} ${pct(c.result_prob)} | −${c.cost_pp}pp | ${c.break_even_odds} |`);
     }
   }
   if (families) {

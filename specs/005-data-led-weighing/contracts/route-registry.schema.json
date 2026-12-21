@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "config/route-registry.json",
+  "type": "object",
+  "required": ["version", "measured_at", "routes"],
+  "properties": {
+    "version": { "type": "string" },
+    "measured_at": { "type": "string", "format": "date" },
+    "routes": {
+      "type": "array",
+      "minItems": 77,
+      "items": {
+        "type": "object",
+        "required": ["id", "method", "path", "path_verified", "group", "decision", "reason"],
+        "properties": {
+          "id": { "type": "string" },
+          "method": { "enum": ["GET", "POST"] },
+          "path": { "type": "string" },
+          "path_verified": { "type": "boolean" },
+          "proposed": { "enum": ["integrate", "ignore", null] },
+          "group": { "enum": ["used", "client_unused", "no_client", "bets_server"] },
+          "consumer": { "type": ["string", "null"] },
+          "notes": { "type": "string" },
+          "decision": { "enum": ["keep", "integrate", "probe", "ignore"] },
+          "reason": { "type": "string", "minLength": 1 },
+          "source_role": { "enum": ["independent", "lower_only", "info", null] },
+          "availability": {
+            "type": ["object", "null"],
+            "required": ["leagues_tested", "ok", "unavailable", "reasons"],
+            "properties": {
+              "leagues_tested": { "type": "integer", "minimum": 0 },
+              "ok": { "type": "integer", "minimum": 0 },
+              "unavailable": { "type": "integer", "minimum": 0 },
+              "reasons": { "type": "object", "additionalProperties": { "type": "integer" } }
+            }
+          }
+        },
+        "allOf": [
+          { "if": { "properties": { "decision": { "const": "integrate" } } }, "then": { "required": ["consumer", "source_role"], "properties": { "consumer": { "type": "string" } } } },
+          { "if": { "properties": { "group": { "const": "used" } } }, "then": { "required": ["consumer"], "properties": { "consumer": { "type": "string" } } } },
+          { "if": { "properties": { "decision": { "const": "probe" } } }, "then": { "required": ["proposed"], "properties": { "proposed": { "enum": ["integrate", "ignore"] } } } }
+        ]
+      }
+    }
+  }
+}

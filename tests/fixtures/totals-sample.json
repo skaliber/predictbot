@@ -1,0 +1,156 @@
+{
+ "match": {
+  "slug": "cypriot-first-division-olympiakos-nicosia-vs-pafos-fc-2026-12-21",
+  "kickoff": "2026-12-21T17:00:00.000Z",
+  "status": "TIMED"
+ },
+ "kind": "model_probability",
+ "note": "Probabilități din modelele peste/sub PredictCamp, calculate doar din datele meciurilor.",
+ "totals": {
+  "goals": {
+   "available": true,
+   "reason": null,
+   "expected": {
+    "total": 2.65,
+    "home": 0.76,
+    "away": 1.89
+   },
+   "distribution": [
+    7,
+    18.7,
+    24.8,
+    21.9,
+    14.5,
+    7.7,
+    3.4,
+    1.3,
+    0.6
+   ],
+   "distribution_tail_from": 8,
+   "lines": [
+    {
+     "line": 0.5,
+     "over_pct": 93,
+     "under_pct": 7,
+     "awards_points": false
+    },
+    {
+     "line": 1.5,
+     "over_pct": 74.3,
+     "under_pct": 25.7,
+     "awards_points": true
+    },
+    {
+     "line": 2.5,
+     "over_pct": 49.5,
+     "under_pct": 50.5,
+     "awards_points": true
+    },
+    {
+     "line": 3.5,
+     "over_pct": 27.6,
+     "under_pct": 72.4,
+     "awards_points": true
+    },
+    {
+     "line": 4.5,
+     "over_pct": 13,
+     "under_pct": 87,
+     "awards_points": true
+    },
+    {
+     "line": 5.5,
+     "over_pct": 5.3,
+     "under_pct": 94.7,
+     "awards_points": false
+    }
+   ],
+   "model": {
+    "version": "team_pois_k100_v1",
+    "family": "team Poisson (hybrid grid)",
+    "validated_from": "2024-07-01",
+    "computed_at": "2026-12-21T03:35:43.738Z"
+   },
+   "actual": null
+  },
+  "corners": {
+   "available": false,
+   "reason": "not_computed",
+   "expected": null,
+   "distribution": null,
+   "lines": [],
+   "model": null,
+   "actual": null
+  },
+  "sot": {
+   "available": false,
+   "reason": "not_computed",
+   "expected": null,
+   "distribution": null,
+   "lines": [],
+   "model": null,
+   "actual": null
+  }
+ },
+ "handicap": {
+  "available": true,
+  "kind": "model_probability",
+  "lines": [
+   {
+    "line": -1.5,
+    "home_pct": 4.1,
+    "away_pct": 95.9,
+    "tie_pct": 0,
+    "awards_points": false,
+    "conditional_on": "not_push",
+    "home_win_pct": 4.1,
+    "push_pct": 0,
+    "away_win_pct": 95.9
+   },
+   {
+    "line": -1,
+    "home_pct": 4.6,
+    "away_pct": 95.4,
+    "tie_pct": 10.3,
+    "awards_points": false,
+    "conditional_on": "not_push",
+    "home_win_pct": 4.1,
+    "push_pct": 10.3,
+    "away_win_pct": 85.6
+   },
+   {
+    "line": 0,
+    "home_pct": 18.4,
+    "away_pct": 81.6,
+    "tie_pct": 21.5,
+    "awards_points": true,
+    "conditional_on": "not_push",
+    "home_win_pct": 14.4,
+    "push_pct": 21.5,
+    "away_win_pct": 64.1
+   },
+   {
+    "line": 1,
+    "home_pct": 48.3,
+    "away_pct": 51.7,
+    "tie_pct": 25.5,
+    "awards_points": true,
+    "conditional_on": "not_push",
+    "home_win_pct": 36,
+    "push_pct": 25.5,
+    "away_win_pct": 38.5
+   },
+   {
+    "line": 1.5,
+    "home_pct": 61.5,
+    "away_pct": 38.5,
+    "tie_pct": 0,
+    "awards_points": true,
+    "conditional_on": "not_push",
+    "home_win_pct": 61.5,
+    "push_pct": 0,
+    "away_win_pct": 38.5
+   }
+  ]
+ }
+}

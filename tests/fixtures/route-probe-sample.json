@@ -1,0 +1,187 @@
+{
+ "_note": "Eșantion real din route-probe-2026-12-21.json: 3 meciuri × 5 rute (totals, granular, corner-card-trends, ml-1x2, lab). Cheia unui răspuns: <rută>:<slug>. __status = eroare HTTP simulată.",
+ "leagues": [
+  {
+   "name": "Cypriot First Division",
+   "matches": [
+    {
+     "slug": "cypriot-first-division-olympiakos-nicosia-vs-pafos-fc-2026-12-21"
+    }
+   ]
+  },
+  {
+   "name": "Super Lig",
+   "matches": [
+    {
+     "slug": "super-lig-trabzonspor-vs-kocaelispor-2026-12-21"
+    }
+   ]
+  },
+  {
+   "name": "Azerbaijan Premier League",
+   "matches": [
+    {
+     "slug": "azerbaijan-premier-league-imisli-fk-vs-sabah-2026-12-21"
+    }
+   ]
+  }
+ ],
+ "responses": {
+  "get_match_totals:cypriot-first-division-olympiakos-nicosia-vs-pafos-fc-2026-12-21": {
+   "data": {
+    "totals": {
+     "goals": {
+      "available": true
+     },
+     "corners": {
+      "available": false,
+      "reason": "not_computed"
+     },
+     "sot": {
+      "available": false,
+      "reason": "not_computed"
+     }
+    },
+    "handicap": {
+     "available": true
+    }
+   }
+  },
+  "get_match_granular_stats:cypriot-first-division-olympiakos-nicosia-vs-pafos-fc-2026-12-21": {
+   "data": {
+    "match_date": null,
+    "status": null,
+    "kickoff_changed_at": null,
+    "previous_match_date": null,
+    "match_slug": null,
+    "match_id": null,
+    "competition_id": null,
+    "generated_at": null,
+    "prediction_summary": null,
+    "team_comparison": null,
+    "current_form": null,
+    "goals_scored": null
+   }
+  },
+  "get_match_corner_card_trends:cypriot-first-division-olympiakos-nicosia-vs-pafos-fc-2026-12-21": {
+   "data": {
+    "eligible": true
+   }
+  },
+  "get_match_ml_1x2:cypriot-first-division-olympiakos-nicosia-vs-pafos-fc-2026-12-21": {
+   "data": {
+    "probabilities": {
+     "1": 0.4,
+     "X": 0.3,
+     "2": 0.3
+    }
+   }
+  },
+  "get_match_lab:cypriot-first-division-olympiakos-nicosia-vs-pafos-fc-2026-12-21": {
+   "available": false,
+   "models": []
+  },
+  "get_match_totals:super-lig-trabzonspor-vs-kocaelispor-2026-12-21": {
+   "data": {
+    "totals": {
+     "goals": {
+      "available": true
+     },
+     "corners": {
+      "available": false,
+      "reason": "calibration_gate"
+     },
+     "sot": {
+      "available": false,
+      "reason": "calibration_gate"
+     }
+    },
+    "handicap": {
+     "available": true
+    }
+   }
+  },
+  "get_match_granular_stats:super-lig-trabzonspor-vs-kocaelispor-2026-12-21": {
+   "data": {
+    "match_date": null,
+    "status": null,
+    "kickoff_changed_at": null,
+    "previous_match_date": null,
+    "match_slug": null,
+    "match_id": null,
+    "competition_id": null,
+    "generated_at": null,
+    "prediction_summary": null,
+    "team_comparison": null,
+    "current_form": null,
+    "goals_scored": null
+   }
+  },
+  "get_match_corner_card_trends:super-lig-trabzonspor-vs-kocaelispor-2026-12-21": {
+   "data": {
+    "eligible": true
+   }
+  },
+  "get_match_ml_1x2:super-lig-trabzonspor-vs-kocaelispor-2026-12-21": {
+   "data": {
+    "probabilities": {
+     "1": 0.4,
+     "X": 0.3,
+     "2": 0.3
+    }
+   }
+  },
+  "get_match_lab:super-lig-trabzonspor-vs-kocaelispor-2026-12-21": {
+   "available": false,
+   "models": []
+  },
+  "get_match_totals:azerbaijan-premier-league-imisli-fk-vs-sabah-2026-12-21": {
+   "data": {
+    "totals": {
+     "goals": {
+      "available": true
+     },
+     "corners": {
+      "available": false,
+      "reason": "not_computed"
+     },
+     "sot": {
+      "available": false,
+      "reason": "not_computed"
+     }
+    },
+    "handicap": {
+     "available": true
+    }
+   }
+  },
+  "get_match_granular_stats:azerbaijan-premier-league-imisli-fk-vs-sabah-2026-12-21": {
+   "data": {
+    "match_date": null,
+    "status": null,
+    "kickoff_changed_at": null,
+    "previous_match_date": null,
+    "match_slug": null,
+    "match_id": null,
+    "competition_id": null,
+    "generated_at": null,
+    "prediction_summary": null,
+    "team_comparison": null,
+    "current_form": null,
+    "goals_scored": null
+   }
+  },
+  "get_match_corner_card_trends:azerbaijan-premier-league-imisli-fk-vs-sabah-2026-12-21": {
+   "data": {
+    "eligible": true
+   }
+  },
+  "get_match_ml_1x2:azerbaijan-premier-league-imisli-fk-vs-sabah-2026-12-21": {
+   "__status": 404
+  },
+  "get_match_lab:azerbaijan-premier-league-imisli-fk-vs-sabah-2026-12-21": {
+   "available": false,
+   "models": []
+  }
+ }
+}

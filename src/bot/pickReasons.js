@@ -14,6 +14,7 @@
  */
 
 import { footystatsReasons } from './footystatsCheck.js';
+import { refereeCaution } from './routeSources.js';
 import { countAbsent } from '../lib/playerNames.js';
 import { classifyExternalPick, relation } from './externalCheck.js';
 
@@ -115,7 +116,7 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
   }
   if (num(pick?.council_support) !== null) {
     const cp = pct100(pick.council_prob ?? pick.prob);
-    const text = `consiliu ${pick.council_support}/3${cp !== null ? `, șansă ${r0(cp)}%` : ''}${pick.model_probs?.length ? ` (plafonată la modele: ${pick.model_probs.map((x) => `${r0(pct100(x))}%`).join(' / ')})` : ''}`;
+    const text = `consiliu ${pick.council_support}/3${cp !== null ? `, șansă ${r0(cp)}%` : ''}${pick.model_probs?.length ? ` (plafonată la modele: ${pick.model_probs.map((x) => `${r0(pct100(typeof x === 'object' && x !== null ? x.prob : x))}%`).join(' / ')})` : ''}`;
     (pick.council_support >= 2 ? pro : con).push(text);
   }
 
@@ -283,6 +284,10 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
     con.push(...f.cautions);
   }
 
+  // Arbitrul (`get_fs_referee`, rol `info`): doar avertisment pe cartonașe, nu motiv pro și nu schimbă șansa.
+  const ref = refereeCaution(selection, m?.routes);
+  if (ref) con.push(ref);
+
   // Presa, lotul și FootyStats au loc rezervat: altfel modelele (primele în listă) le-ar tăia la 10.
   const isPress = (r) => /^scores24|^lot:/.test(r);
   const isFs = (r) => /^footystats:/.test(r);
@@ -296,12 +301,12 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
  * De ce a ajuns un meci în sită (lista supusă votului): regulile listei scurte
  * îndeplinite, plus primele 3 motive din date și presa.
  */
-export function sieveReason({ selection, detail = null, pick = null, panel = null, external = null, major = false }) {
+export function sieveReason({ selection, detail = null, pick = null, panel = null, external = null, dataTier = null }) {
   const parts = [];
   if (num(pick?.council_support) !== null) parts.push(`consiliu ${pick.council_support}/3`);
   if (num(pick?.prob) !== null) parts.push(`șansă ${r0(pct100(pick.prob))}%`);
   if (num(pick?.odds) !== null && pick.odds > 1) parts.push(`cotă ${pick.odds}`);
-  if (major) parts.push('ligă cu date complete (+2pp)');
+  if (dataTier?.tier && dataTier.tier !== 'necalibrat') parts.push(`clasa ${dataTier.tier}: ${String(dataTier.score).replace('.', ',')}/10, ${dataTier.n_sources} surse`);
   const { reasons, cautions } = pickReasons({ selection, detail, pick, panel: null, external, max: 10 });
   const data = reasons.filter((r) => !/^consiliu|^cotă reală|^scores24|^lot:|^footystats:/.test(r)).slice(0, 3);
   const fsOne = reasons.find((r) => /^footystats:/.test(r));

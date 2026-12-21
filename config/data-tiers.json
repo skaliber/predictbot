@@ -1,0 +1,26 @@
+{
+  "version": "1",
+  "min_league_matches": 3,
+  "tier_window_pp": 10,
+  "quartiles": {
+    "q1": 7.5,
+    "median": 8,
+    "q3": 8.5
+  },
+  "calibrated_at": "2026-12-21",
+  "n_matches": 250,
+  "weights": {
+    "granular_pc_calibrated": 3,
+    "granular_scores24": 1,
+    "fotmob_official": 2,
+    "fotmob_estimated": 1,
+    "sources_1x2_ge5": 1.5,
+    "sources_1x2_ge4": 1,
+    "sources_1x2_ge3": 0.5,
+    "odds_1x2_real": 1,
+    "bet365": 1,
+    "footystats_xg_verified": 0.5,
+    "news_verified": 0.5,
+    "lab_or_ml1x2": 0.5
+  }
+}

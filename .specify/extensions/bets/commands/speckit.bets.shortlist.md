@@ -27,7 +27,7 @@ Rulare cu SubQ: opinia SubQ nu intră în lista scurtă.
 ## Trimite
 
 ```bash
-node scripts/withSecrets.js node scripts/bets.js push-shortlist --report=.bets/tmp/report.json --external=data/external/scores24-<data>.json --pipeline=data/pipeline/<data>
+node scripts/withSecrets.js node scripts/bets.js push-shortlist --report=.bets/tmp/report.json --external=data/external/scores24-<data>.json --pipeline=data/pipeline/<data> --detail=.bets/tmp/detail.json
 ```
 
 (`node scripts/withSecrets.js node scripts/bets.js …`: prefixul ia cheile de pe server.)

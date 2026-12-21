@@ -4,6 +4,7 @@
  */
 import { asFraction } from './reviewPanel.js';
 import { collectOdds } from './marketMatrix.js';
+import { compactReferee, compactLeagueSeason } from './routeSources.js';
 
 export const SCHEMA_VERSION = '1.0.7';
 const step = (agentId, status, extra) => ({ agent_id: agentId, status, schema_version: SCHEMA_VERSION, ...extra });
@@ -27,11 +28,64 @@ export function detailStep(d, agentId = 'detail', teams) {
   if (!d || d.error) return step(agentId, 'failed', { reason: d?.error ?? 'meciul lipsește din matchDetail' });
   const src = ['predictcamp', 'scores24'].includes(d.granular_source) ? d.granular_source : 'missing';
   // Fișa ajunge în dosarul consiliului și al votanților orbi: fără pick-ul nostru și verdictul pe el.
-  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, footystats_check: _fc, footystats: fs, ...sheet } = d;
+  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, footystats_check: _fc, footystats: fs, routes: rt, ...sheet } = d;
   // FootyStats (spec 004): blocul fără cote, curățat de proză de piață și cu plafon de mărime. Doar în `sheet`:
   // `payload.teams` are `additionalProperties: false`.
   if (fs !== undefined) sheet.footystats = footystatsSheet(fs);
+  // Rutele integrate (spec 005): fără proză de piață, fără chei `market*`, cu plafon.
+  if (rt !== undefined) sheet.routes = routesSheet(rt);
   return step(agentId, 'ok', { payload: { granular_source: src, sheet, ...(teams ? { teams: scrubMarketText(teams) } : {}) } });
+}
+
+export const ROUTES_MAX_BYTES = 12 * 1024;
+// Cele mai mari răspunsuri (loturi, meciuri) se scot primele când blocul depășește plafonul; scoaterea se marchează, nu e tăcută.
+const ROUTES_DROP_ORDER = ['get_league_season', 'get_league'];
+// Răspunsurile mari se comprimă la ce folosește analiza (arbitrul, mediile și clasamentul ligii), ca să încapă toate în 12 KB, nu să se taie.
+function compactRoutes(routes) {
+  const out = { ...(routes ?? {}) };
+  const on = (id, fn) => { const e = out[id]; if (e?.status === 'ok' && e.data) out[id] = { ...e, data: fn(e.data?.data ?? e.data) }; };
+  on('get_fs_referee', compactReferee);
+  on('get_league_season', compactLeagueSeason);
+  return out;
+}
+const dropMarketKeys = (v) => {
+  if (Array.isArray(v)) return v.map(dropMarketKeys);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !/^market/i.test(k)).map(([k, x]) => [k, dropMarketKeys(x)]));
+  return v;
+};
+/**
+ * Blocul `routes` al fișei (`collectMatchRoutes(...).routes`): proza de piață din `search_news`, `get_match_ai_analyses` și
+ * `get_match_batch_simulations` iese ca la `scrubMarketText`, cheile `market*` dispar, iar peste 12 KB se scot răspunsurile
+ * cele mai mari (marcate `truncated: true`, cu `dropped[]`).
+ */
+export function routesSheet(routes) {
+  routes = compactRoutes(routes);
+  // `get_match_ai_analyses` sunt predicții ale platformei: ar contamina votul orb și SubQ. Rămân doar în fișa locală.
+  const { get_match_ai_analyses: _ai, ...facts } = routes ?? {};
+  const clean = dropMarketKeys(scrubMarketText(facts));
+  const size = () => Buffer.byteLength(JSON.stringify(clean));
+  const dropped = [];
+  const mark = { status: 'ok', truncated: true, reason: 'peste plafonul de 12 KB al blocului' };
+  // Rutele pe echipă au forma `{ home: {status,data}, away: {…} }`, celelalte `{ status, data }`: se taie întregul id, în ambele forme.
+  const droppable = (e) => e && (e.status === 'ok' || e.home?.status === 'ok' || e.away?.status === 'ok');
+  const cut = (id) => {
+    const e = clean[id];
+    clean[id] = e.status ? { ...mark } : Object.fromEntries(Object.entries(e).map(([side, v]) => [side, v?.status === 'ok' ? { ...mark } : v]));
+    dropped.push(id);
+  };
+  for (const id of ROUTES_DROP_ORDER) {
+    if (size() <= ROUTES_MAX_BYTES) break;
+    if (droppable(clean[id])) cut(id);
+  }
+  // Rezerva: dacă tot nu încape, se taie restul, cel mai mare întâi (marcat, nu tăcut).
+  while (size() > ROUTES_MAX_BYTES) {
+    const rest = Object.keys(clean).filter((id) => id !== 'dropped' && droppable(clean[id]) && !dropped.includes(id) && !(clean[id].truncated))
+      .sort((x, y) => JSON.stringify(clean[y]).length - JSON.stringify(clean[x]).length);
+    if (!rest.length) break;
+    cut(rest[0]);
+  }
+  if (size() > ROUTES_MAX_BYTES) throw new Error(`blocul routes are ${size()} B (plafon ${ROUTES_MAX_BYTES}) chiar după ce s-au scos ${dropped.join(', ') || 'nimic'}: scurtează-l în src/bot/routeCollect.js`);
+  return dropped.length ? { ...clean, dropped } : clean;
 }
 
 export const FOOTYSTATS_MAX_BYTES = 12 * 1024;
@@ -144,7 +198,8 @@ export function oddsStep({ candidate, external = null, manual = null, bet365 = n
 export function marketsBody(record, agentId = 'matrix') {
   return { agent_id: agentId, rows: record.markets.map((m) => ({
     selection: m.selection,
-    prob_by_source: Object.fromEntries(Object.entries(m.probs ?? {}).filter(([, v]) => Number.isFinite(v))),
+    // `prob_eval` null = nicio sursă reală: o `lower_only` rămasă singură ar contrazice min(prob_by_source) de pe server.
+    prob_by_source: m.prob_eval === null ? {} : Object.fromEntries(Object.entries(m.probs ?? {}).filter(([, v]) => Number.isFinite(v))),
     prob_eval: m.prob_eval, odds: m.odds > 1 ? m.odds : 0, odds_source: m.odds_source ?? null,
     ev: m.ev_pct === null || m.ev_pct === undefined ? null : Math.round(m.ev_pct * 10) / 1000,
     verdict: m.verdict, reason: (m.reasons ?? []).join('; '),

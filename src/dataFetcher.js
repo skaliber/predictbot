@@ -35,7 +35,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { base, query, headers = {}, retries = config.api.retries } = {}) {
+export async function request(path, { base, query, headers = {}, retries = config.api.retries } = {}) {
   const baseUrl = base ?? config.api.baseUrl;
   const url = new URL(baseUrl + path);
   for (const [k, v] of Object.entries(query ?? {})) {
@@ -264,7 +264,7 @@ export async function getMatchLab(slug) {
 
 const enc = encodeURIComponent;
 /** 404 = entitatea nu e (încă) ingerată: `null` explicit; orice altă eroare rămâne eroare. */
-const orNull = (p) => p.catch((err) => { if (err instanceof ApiError && err.status === 404) return null; throw err; });
+export const orNull = (p) => p.catch((err) => { if (err instanceof ApiError && err.status === 404) return null; throw err; });
 
 /** Tot ce are un meci stocat: identitate, scor, statistici, xG pre-meci, loturi, evenimente, H2H, forma echipelor. */
 export const getMatchData = (slug) => orNull(request(`/matches/${enc(slug)}/data`));

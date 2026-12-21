@@ -358,9 +358,33 @@ rămâne doar pe cote reale. Serverul trebuie să accepte `odds: 0` în shortlis
 **Lista scurtă (max. 6).** Consiliul propune zeci de candidați; la panel și în
 buildere merg doar cei din `shortlist-<data>.json` (`shortlistCouncil`): acord
 3/3, șansă ≥ 78%, un pick pe meci (rezultatul întâi), plafon
-pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și +2pp la sortare pentru ligile
-cu date complete. Plus 2 rezerve. Aceeași linie (ex. „Under 4.5") cel mult o
-dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista, explicit.
+pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele). Sortarea e pe **clasa de date** (spec 005):
+`shortlistCouncil(picks, { tiers })` pune întâi clasa (A…D) printre candidații aflați la
+cel mult `tier_window_pp` (10 pp, din `config/data-tiers.json`) de cel mai bun, apoi șansa;
+fără `tiers` ordinea e doar pe șansă. Nu mai există niciun bonus de ligă și nicio listă de prefixe de ligi majore:
+nicio ligă nu e „majoră” după nume, doar după datele măsurate. Plus 2 rezerve. Aceeași linie
+(ex. „Under 4.5") cel mult o dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista,
+explicit. `bets.js push-shortlist|slip-options --detail=<detail.json>` și `council.js --merge
+--detail=` calculează clasele.
+
+**Clasa de date** (`src/bot/dataTier.js`, `config/data-tiers.json`, `scripts/dataTiers.js`,
+spec 005). Fiecare meci primește un scor 0–10 din ce date există efectiv (granular calibrat,
+FotMob oficial, câte surse pe 1X2, cotă reală, Bet365, xG verificat, presă, Lab / ml-1x2) și o
+clasă A/B/C/D după cuartilele înghețate din `config/data-tiers.json` (recalibrare doar cu
+`--calibrate --write --force`). O ligă are clasă doar cu ≥ `min_league_matches` (3) meciuri
+măsurate; altfel „insuficient". Clasa ordonează, nu exclude: un meci D rămâne în tabele cu
+sursele lipsă și motivul.
+
+**Toate opțiunile de bilete** (`src/bot/slipOptions.js`, `bets.js slip-options --markdown`, cerința din 20 dec 2026): lista scurtă (max. 6, plafoane pe tip) dă cu 5 meciuri la vot un singur builder, iar utilizatorul vrea toate variantele. După `slips`, prezentarea are cinci tabele: 1) biletele publicate pe server (validatori + vot orb), 2) toate pariurile care au trecut de consiliu (3/3, ≥78%), 3) buildere în ținta 1.5–1.6, 4) aproape de țintă (1.3–1.5 / 1.6–1.8), 5) duble. Aceeași linie (ex. „Peste 1.5”) și același meci pot apărea în bilete diferite; într-un bilet meciurile sunt diferite, iar un leg apare în cel mult 3 bilete pe tabel. Doar Tabelul 1 e votat; restul sunt marcate „fără vot orb”, nu se trimit serverului, cota estimată e notată „est.”.
+
+**Fișa fiecărui pariu** (`src/bot/legCards.js`, `bets.js slip-options --detail=<detail.json> --markdown`, cerința din 21 dec 2026). Serverul acceptă max. 6 + 2 rezerve și un rând pe meci la lista scurtă, deci doar ele trec prin validatori și vot orb. Restul pariurilor care au trecut de consiliu nu dispar: fiecare primește un rând cu șansa pe surse, granular (n, calibrat, interval), motive pro / contra din date, **nota de încredere** (ridicată / medie / scăzută, cu motiv) și motivul pentru care nu e la vot sau a fost respins (șansă, cotă, prag 1/cotă). Nota descrie, nu schimbă șansa și nu scoate pariul din tabele.
+Fișa (spec 005) adaugă `data_tier`, `data_missing[]`, `vote_state` (`confirmat` / `respins_la_vot` / `esuat_la_validare` /
+`fara_vot_orb`), `threshold_note` și `why.retained` (pariul reținut în locul lui, cu șansa din consiliu: „80% față de 85%").
+FR-023: șansa și pragul apar împreună; cu cotă reală pragul e 1/cotă, fără cotă reală 50% („prag diferit: cotă reală vs fără cotă").
+`bets.js slip-options --markdown` scrie **raportul zilei** (`src/bot/dayReport.js`, secțiunile din
+`specs/005-data-led-weighing/contracts/report-sections.md`) și exportul integral în `data/reports/<data>/`; `scripts/dayReport.js`
+îl reface dintr-un fișier, fără rețea. `compose-slips` publică doar bilete cu toate legurile confirmate la vot (FR-021); restul merg în
+`.bets/tmp/slips-unvoted.json`, cu motivul.
 
 **Builderele țintesc cota 1.5–1.6, min. 3 leguri pe piețe diferite, cu motive din date** (cerința din 12 dec
 2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.6], minLegsPerBuilder: 3, distinctMarkets: true })` alege combinația de
@@ -389,6 +413,20 @@ dă ≥ 55%: posibil `team_id` duplicat.
 - în buildere, un leg ne-`confirmed` costă 3pp la comparația combinațiilor (`buildSafeBuilders`);
 - valoarea cere piața de-vigată în surse și șansă ≥ 40% (`MODEL_ONLY_EDGE`,
   `VALUE_LOW_PROB`, doar pe valoare; sigurul nu e atins).
+
+## Registru de rute, acoperire, combinații (spec 005)
+
+- **Registrul de rute** (`config/route-registry.json`, 77 de intrări: 47 de unelte de date + 30 de rute `/bets`; `config/api-tools.snapshot.json` = lista API comisă). Fiecare rută are grup, decizie
+  (`keep` / `integrate` / `probe` / `ignore`, cu motiv), `consumer` și `source_role` (`lower_only` doar coboară, `info` doar se afișează). `node scripts/routeRegistry.js --check` pică la rută neclasificată,
+  dispărută, fără consumator sau fără client exportat din `src/routes/sources.js`; `--probe` măsoară disponibilitatea pe ligi (cache pe disc, plafon de cereri). Rută nouă în API = rând nou aici, nu în cod.
+- **Clienți și colectare** (`src/routes/sources.js`, `src/bot/routeCollect.js`): doar rutele `integrate` fără fetcher în `dataFetcher.js`. `matchDetail.js` colectează per meci (`detail.routes`, ~5 cereri; `--no-routes` le oprește; rutele pe echipă `get_team_players` / `get_team_squad` / `get_team_standings` / `list_team_matches` nu se mai colectează din 21 dec 2026, iar `routesSheet` comprimă arbitrul și sezonul ligii ca toate rutele să încapă în 12 KB)
+  și o dată pe zi (`data/pipeline/<data>/routes-day.json`); `bets.js open` începe cu `preflightHealth`. În fișă ajung prin `routesSheet` (fără proză de piață, fără `market*`, 12 KB). `batch_simulations` și modelul propriu din λ
+  sunt `lower_only` (nu numără la „≥ 2 surse”); arbitrul e `info`, doar `caution` pe cartonașe.
+- **Matricea de acoperire** (`src/bot/coverageMatrix.js`, `scripts/coverage.js`, `scripts/runFeatures.js` extrage trăsăturile din `history`): pe familii de piețe, câte rânduri au ≥ 2 surse, cotă reală, siguri, valoare. Familiile fără a doua
+  sursă (goluri pe echipă, reprize, cornere, cartonașe, DNB) sunt „informativ, fără confirmare”, nu confirmare. Lipsa `config/market-allowlist.json` se spune în raport.
+- **Combinații** (`src/bot/combos.js`, `src/bot/comboInputs.js`): pe același meci șansa vine din matricea DC (nu din produs), cu nota de corelație; 4–5 leguri pe meciuri diferite au șansa din produs. Rotația masivă (scores24) sau riscul `high`
+  scoate combinația. Cota e estimată (`est.`), nu se trimit serverului. Dacă pool-ul e prea mare se combină cele mai probabile leguri și tabelul spune câte din câte.
+- **Propuneri pentru server** (P1–P4) sunt în `specs/005-data-led-weighing/contracts/server-extension.md`: propunere, nu implementare.
 
 ## Selector multi-piață (`--markets=all`)
 
@@ -461,6 +499,10 @@ npm run report                                     # leaderboard acuratețe/ROI
 npm run bets -- --hours=48 --markdown              # bilete (motorul pentru /bets)
 node scripts/betslips.js --hours=12 --hours-min=0 --markets=all > r.json   # + selectorul multi-piață
 node scripts/marketSelector.js --report=r.json --detail=d.json --external=s24.json --date=YYYY-MM-DD --write
+node scripts/dataTiers.js --features=f.json --markdown   # clasa de date pe meci și profilul pe ligă
+node scripts/routeRegistry.js --check              # registrul de rute vs lista API și clienții
+node scripts/coverage.js --features=f.json --markdown  # acoperirea pe familii de piețe
+node scripts/dayReport.js --funnel=<fișier> --markdown # raportul zilei, offline
 npm run backtest -- --refit --limit=200            # walk-forward Dixon-Coles
 npm run serve                                      # HTTP API pe PORT (3081)
 ./scripts/deploy.sh                                # deploy pe 62.171.157.32
