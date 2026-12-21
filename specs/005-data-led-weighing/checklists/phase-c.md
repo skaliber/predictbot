@@ -24,14 +24,14 @@
 - `scripts/bets.js slip-options` conectează `matrices` (matricea DC din `selector_input.dc`), `tiers`, `rotations` (scores24) și `extra` (secțiunile 7–9, acoperirea din înregistrările matricei); logica e în `src/bot/comboInputs.js`, testată.
 - `matrixCombos` primește `rotation` / `risk` și returnează `[]` când rotația e masivă (T122).
 - `collectDayRoutes` e apelat din `matchDetail.js` (o dată pe rulare, `routes-day.json`), iar `bets.js` și `dayReport.js --routes-day=` îl citesc în secțiunea 9.
-- `list_team_matches` cerea `status` (upcoming | finished): clientul e apelat cu ambele (înainte: BAD_REQUEST).
+- `list_team_matches` cerea `status` (upcoming | finished); clientul acceptă `status`, dar din 21 dec 2026 rutele pe echipă nu se mai colectează.
 - `batch_simulations` intră și în matricea de piețe (`marketMatrix`, `LOWER_ONLY_SOURCES`) deci apare în fișa pariului; `source_role` e testat pe cardul din `legCards()`. `granular_raw` are rolul `confirms_only_with_another` (ca în selector).
 
 ## Limite rămase (spuse)
 - `dayReport.js` offline nu are matrice DC în fișierul funnel: combinațiile pe același meci rămân goale acolo; calea de producție (`bets.js slip-options --markdown`) le calculează.
 - `own_lambda` apare în selector, nu în matricea de piețe (matricea nu are λ pe echipă în `detail`).
 - Disponibilitatea pe ligi din registru e agregată pe ligile probei; secțiunea 9 o spune, nu o filtrează pe ligile zilei.
-- Cost: ~15 cereri pe meci (rute pe meci + 4 rute × 2 echipe, `listTeamMatches` de 2 ori); trec prin `request` și deci prin limiter-ul `API_MAX_RPM`; `--no-routes` le oprește.
+- Cost: ~5 cereri pe meci (rutele pe echipă nu se mai colectează din 21 dec 2026; înainte ~15); trec prin `request` și deci prin limiter-ul `API_MAX_RPM`; `--no-routes` le oprește.
 - `limitPool`: `total` e după filtrul de rotație; legurile scoase de rotație nu apar în notă.
 - Runda 2: matricea de acoperire din `coverageRowsFromRecords` exclude sursele `lower_only` (R9), cu test.
 - Rotația combinațiilor vine din scores24 (`rotationsFor`); `risk: 'high'` din `lineupRisk` (FotMob) nu e conectat în `slip-options` (nu există lineup oficial în fișierele rulării la acest pas). Costul era ~17 cereri pe meci; din 21 dec 2026 rutele pe echipă nu se mai colectează (~5 cereri), iar blocul `routes` încape în 12 KB fără tăieri (arbitrul și sezonul ligii se comprimă în `routesSheet`).

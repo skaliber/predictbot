@@ -21,15 +21,19 @@ const SEASON_STAT_KEYS = ['seasonAVG_overall', 'seasonAVG_home', 'seasonAVG_away
  */
 export function compactReferee(d) {
   if (!d || typeof d !== 'object') return d;
+  if (d.cards_per_match !== undefined && d.appearances !== undefined) return d; // deja compactat (idempotent)
   const seasons = (d.seasons ?? []).filter((x) => num(x?.stats?.appearances_overall) > 0);
+  // media doar din sezoanele cu `cards_overall` cunoscut: lipsa nu înseamnă 0 cartonașe
+  const known = seasons.filter((x) => num(x.stats.cards_overall) !== null);
   const apps = seasons.reduce((a, x) => a + num(x.stats.appearances_overall), 0);
-  const cards = seasons.reduce((a, x) => a + (num(x.stats.cards_overall) ?? 0), 0);
+  const knownApps = known.reduce((a, x) => a + num(x.stats.appearances_overall), 0);
+  const cards = known.reduce((a, x) => a + num(x.stats.cards_overall), 0);
   return {
     name: d.name ?? d.bio?.full_name ?? null,
     nationality: d.bio?.nationality ?? null,
-    age: d.bio?.age ?? null,
+    age: num(d.bio?.age) > 0 ? d.bio.age : null,
     appearances: apps,
-    cards_per_match: apps > 0 ? Math.round((cards / apps) * 100) / 100 : null,
+    cards_per_match: knownApps > 0 ? Math.round((cards / knownApps) * 100) / 100 : null,
     seasons: seasons.map((x) => ({ ...pick(x.meta, ['league', 'season']), ...pick(x.stats, REF_SEASON_KEYS) })),
   };
 }
@@ -98,7 +102,8 @@ export function refereeCaution(selection, routes) {
   if (!d) return null;
   const name = d.name ?? d.full_name ?? null;
   const avg = d.cards_per_match ?? d.avg_cards_per_match ?? d.cards_avg ?? compactReferee(d).cards_per_match ?? null;
-  return `arbitru${name ? ` ${name}` : ''}${Number.isFinite(Number(avg)) ? `: ${Number(avg)} cartonașe/meci` : ''} — informativ, nu confirmă cartonașele`;
+  const known = avg !== null && avg !== undefined && Number.isFinite(Number(avg)) && Number(avg) > 0;
+  return `arbitru${name ? ` ${name}` : ''}${known ? `: ${Number(avg)} cartonașe/meci (media tuturor sezoanelor și competițiilor)` : ''} — informativ, nu confirmă cartonașele`;
 }
 
 export default { compactReferee, compactLeagueSeason, SOURCE_ROLES, batchConsensus, batchProb, poissonCdf, ownLambdaProb, refereeCaution };

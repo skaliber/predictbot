@@ -25,10 +25,10 @@ test('T131: fără chei market* oriunde în bloc', () => {
 
 test('T131: peste 12 KB se scot răspunsurile mari, marcat, și blocul încape', () => {
   const big = ok({ rows: Array.from({ length: 400 }, (_, i) => ({ i, name: `jucator ${i}`, pos: 'MF' })) });
-  const r = routesSheet({ get_team_squad: big, get_team_players: big, get_match_batch_simulations: ok({ avg_btts_pct: 50 }) });
+  const r = routesSheet({ get_altul_a: big, get_altul_b: big, get_match_batch_simulations: ok({ avg_btts_pct: 50 }) });
   assert.ok(Buffer.byteLength(JSON.stringify(r)) <= ROUTES_MAX_BYTES);
-  assert.equal(r.get_team_squad.truncated, true);
-  assert.ok(r.dropped.includes('get_team_squad'));
+  assert.equal(r.get_altul_a.truncated, true);
+  assert.ok(r.dropped.includes('get_altul_a'));
   assert.equal(r.get_match_batch_simulations.data.avg_btts_pct, 50);
 });
 
@@ -47,11 +47,11 @@ test('T131: detailStep pune sheet.routes doar prin routesSheet', () => {
 
 test('T131: rutele pe echipă ({home,away}) mari se taie și ele, fără să arunce', () => {
   const side = { status: 'ok', data: { rows: Array.from({ length: 200 }, (_, i) => ({ i, name: `jucator ${i}` })) } };
-  const r = routesSheet({ get_team_squad: { home: side, away: side }, get_team_players: { home: side, away: side }, get_match_batch_simulations: ok({ avg_btts_pct: 50 }) });
+  const r = routesSheet({ get_altul_a: { home: side, away: side }, get_altul_b: { home: side, away: side }, get_match_batch_simulations: ok({ avg_btts_pct: 50 }) });
   assert.ok(Buffer.byteLength(JSON.stringify(r)) <= ROUTES_MAX_BYTES);
-  assert.equal(r.get_team_squad.home.truncated, true);
-  assert.equal(r.get_team_squad.away.truncated, true);
-  assert.ok(r.dropped.includes('get_team_squad'));
+  assert.equal(r.get_altul_a.home.truncated, true);
+  assert.equal(r.get_altul_a.away.truncated, true);
+  assert.ok(r.dropped.includes('get_altul_a'));
   assert.equal(r.get_match_batch_simulations.data.avg_btts_pct, 50);
 });
 

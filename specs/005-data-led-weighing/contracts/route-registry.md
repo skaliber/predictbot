@@ -62,7 +62,7 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 | `get_job_status` | `GET /jobs/{id}` *(presupusă)* | ignore | — | doar pentru `simulate_match` |
 | `get_match_of_the_day` | `GET /match-of-the-day` *(presupusă)* | ignore | — | alegere editorială, nu dată |
 | `get_post_match_report` | `GET /matches/{slug}/post-match-report` *(presupusă)* | probe (propus: ignore) | info | verificare încrucișată la reglare (rezultatul oficial rămâne `/stats`, constituția IV) |
-| `get_team_players` | `GET /teams/{slug}/players` *(presupusă)* | probe (propus: integrate) | info | absențe/lot când FotMob lipsește (Azerbaidjan 0%, Cipru 33%) |
+| `get_team_players` | `GET /teams/{slug}/players` *(presupusă)* | integrate (client; necolectat din 21 dec 2026) | info | absențe/lot când FotMob lipsește (Azerbaidjan 0%, Cipru 33%) |
 | `get_team_squad` | `GET /teams/{slug}/squad` *(presupusă)* | probe (propus: integrate) | info | idem; baza pentru piețe pe jucători |
 | `get_team_standings` | `GET /leagues/{id}/standings` *(presupusă)* | probe (propus: integrate) | info | Q5 din contextul obligatoriu; azi se ia de mână |
 | `list_team_matches` | `GET /teams/{slug}/matches` *(presupusă)* | probe (propus: integrate) | info | zile de pauză / meciul următor când `/teams/{slug}` dă 404 |

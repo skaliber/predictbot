@@ -657,7 +657,7 @@
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "client în src/routes/sources.js; nu se apelează din routeCollect.js (decizia din 21 dec 2026)",
       "id": "get_team_players",
       "method": "GET",
       "path": "/teams/{slug}/players",
@@ -676,7 +676,7 @@
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "loc de apel: src/bot/routeCollect.js collectMatchRoutes; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "client în src/routes/sources.js; nu se apelează din routeCollect.js (decizia din 21 dec 2026)",
       "id": "get_team_squad",
       "method": "GET",
       "path": "/teams/{slug}/squad",
@@ -695,7 +695,7 @@
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "calea e presupusă și a dat {\"http_500\":10}: de verificat cu parametrii corecți; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "client în src/routes/sources.js; nu se apelează din routeCollect.js (decizia din 21 dec 2026)",
       "id": "get_team_standings",
       "method": "GET",
       "path": "/teams/{slug}/standings",
@@ -714,7 +714,7 @@
         "unavailable": 0,
         "reasons": {}
       },
-      "notes": "calea e presupusă și a dat {\"BAD_REQUEST\":10}: de verificat cu parametrii corecți; loc de apel: src/bot/routeCollect.js collectMatchRoutes",
+      "notes": "client în src/routes/sources.js; nu se apelează din routeCollect.js (decizia din 21 dec 2026)",
       "id": "list_team_matches",
       "method": "GET",
       "path": "/teams/{slug}/matches",

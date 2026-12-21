@@ -52,3 +52,17 @@ test('T128: cele 4 re-exporturi C sunt identice cu fetcherele din dataFetcher', 
 test('T128: exporturile numite sunt legate la valorile implicite', () => {
   for (const n of ['getMatchAiAnalyses', 'getMatchBatchSimulations', 'getTeamPlayers', 'getTeamSquad', 'getTeamStandings', 'listTeamMatches', 'healthCheck']) assert.equal(typeof sources[n], 'function', n);
 });
+
+import { refereeCaution, compactReferee } from '../src/bot/routeSources.js';
+test('arbitru fără medie cunoscută: caution fără cifră inventată; media ignoră sezoanele fără cards_overall; idempotent', () => {
+  const ok = (data) => ({ status: 'ok', data });
+  for (const d of [{ name: 'X', seasons: [] }, { name: 'X', seasons: [{ stats: { appearances_overall: 0, cards_overall: 0 } }] }]) {
+    const c = refereeCaution('Cards Over 4.5', { get_fs_referee: ok(d) });
+    assert.ok(!/cartonașe\/meci/.test(c), c);
+  }
+  const d = { name: 'X', bio: { age: 0 }, seasons: [{ stats: { appearances_overall: 3, cards_overall: null } }, { stats: { appearances_overall: 2, cards_overall: 10 } }] };
+  const c = compactReferee(d);
+  assert.equal(c.cards_per_match, 5);
+  assert.equal(c.age, null);
+  assert.deepEqual(compactReferee(c), c);
+});
