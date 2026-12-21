@@ -84,7 +84,7 @@ config/
 └── market-allowlist.json              # NOU, inițial [] (azi lipsește)
 # `config/` e director nou (nu există în repo; `marketValidation.js` așteaptă `config/market-allowlist.json` și întoarce listă goală fără el)
 
-src/bot/marketValidation.js                # MODIFICAT (FR-018): `loadAllowlist` raportează lipsa lui `config/market-allowlist.json` (azi întoarce `[]` fără semnal)
+src/bot/marketValidation.js                # MODIFICAT (FR-018): `allowlistStatus()` (NOU) raportează lipsa lui `config/market-allowlist.json`; `loadAllowlist` rămâne neschimbată (acceptă doar tablou, altfel `[]`) (azi întoarce `[]` fără semnal)
 src/bot/betsCompose.js                  # MODIFICAT: `composeSlips` nu pune în bilet leguri respinse la vot (FR-021; azi P1 conține Trabzonspor 1X); `composeShortlist` (linia 53) pasează `{ tiers }` la `shortlistCouncil`
 scripts/council.js                      # MODIFICAT: apelul `shortlistCouncil` (linia 127) pasează `{ tiers }`
 scripts/reviewPanel.js                  # MODIFICAT: nu mai importă `isMajorLeague` (liniile 23, 312); `sieveReason` primește clasa, nu `major`
@@ -93,6 +93,7 @@ AGENTS.md, CLAUDE.md                    # MODIFICAT (T-doc): fraza „+2pp / maj
 extensions/bets/commands/speckit.bets.shortlist.md  # MODIFICAT (sursa skill-ului); apoi `python3 extensions/bets/build.py --install` regenerează `.claude/skills/speckit-bets-*`; plus `.claude/skills/bets/SKILL.md`
 scripts/bets.js                         # MODIFICAT: `slip-options` apelează dayReport.js; `compose-slips` folosește regula nouă; `open` face pasul 0 `health_check` (API căzut ⇒ oprire)
 scripts/matchDetail.js                  # MODIFICAT: CLI; apelează `src/bot/routeCollect.js` și pune rezultatul în fișă
+src/lib/schema.js                       # MODIFICAT: `validate` acceptă `type` ca tablou (schema registrului folosește ["string","null"]); test în tests/schema.test.js (NOU)
 src/bot/betsPayloads.js                 # MODIFICAT: `routesSheet` (curățat de proză de piață, plafon 12 KB) pentru `sheet.routes`, ca `footystatsSheet`
 src/bot/marketSelector.js               # MODIFICAT: `get_match_batch_simulations` ca sursă `lower_only` (nu numără la „≥ 2 surse”)
 src/dataFetcher.js                     # MODIFICAT: se exportă `request` și `orNull` (azi locale), pentru src/routes/sources.js
@@ -176,7 +177,7 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 | FR-013 | `routeRegistry.js`, `config/route-registry.json` | `routeRegistry.test.js` |
 | FR-014 | `coverageMatrix.js` (`unused_fields`) | `coverageMatrix.test.js` |
 | FR-015..FR-017 | `coverageMatrix.js`, `scripts/coverage.js`; randat în `dayReport.js` (secțiunea 8) | `coverageMatrix.test.js`, `dayReport.test.js` |
-| FR-018 | `config/market-allowlist.json`, `src/bot/marketValidation.js` (MODIFICAT: `loadAllowlist` raportează lipsa fișierului), `dayReport.js` secțiunea 8 | `marketSelector.test.js` (existent) + caz fișier lipsă |
+| FR-018 | `config/market-allowlist.json`, `src/bot/marketValidation.js` (MODIFICAT: `allowlistStatus()` raportează lipsa fișierului, `loadAllowlist` neschimbată), `dayReport.js` secțiunea 8 | `marketSelector.test.js` (existent) + caz fișier lipsă |
 | FR-019, FR-020 | `combos.js`, `sameMatch.js`; randat în `dayReport.js` (secțiunea 7, extins în Faza C) | `combos.test.js` (valori analitice), `dayReport.test.js` |
 | FR-021 | `betsCompose.js` (`composeSlips`), `scripts/bets.js` | `bets.test.js` (existent, linia 117) + test nou pe fixture: biletul 15 cu Trabzonspor 1X respins nu se mai compune |
 | FR-022 | `combos.js`, `slipOptions.js` | `combos.test.js`, `council.test.js` (slipOptions) |
