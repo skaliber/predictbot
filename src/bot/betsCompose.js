@@ -10,7 +10,7 @@ import { marketStatus, marketOf, loadAllowlist } from './marketValidation.js';
 import { pickReasons } from './pickReasons.js';
 import { goalsContext, tightestLines } from './goalsContext.js';
 import { subqCautions } from './subq.js';
-import { tiersForMatches } from './dataTier.js';
+import { tiersForMatches, tierExtras } from './dataTier.js';
 
 export const isGoals = (s) => /^(Home |Away )?(Over|Under) |^BTTS /.test(String(s));
 // Contract 1.0.3 §1: piețele care nu sunt validate orice ar spune clientul.
@@ -52,7 +52,8 @@ export function composeShortlist({ rounds, candidates, rows, externals, steps, a
     // Serverul plafonează și la sursele `model` / `own` din evaluarea `markets` (contract, D18).
     else picks.push({ ...p, prob: Math.min(p.prob, ...['model', 'own'].map((k) => row?.prob_by_source?.[k]).filter(Number.isFinite)), odds: row?.odds > 1 ? row.odds : 0, odds_source: row?.odds > 1 ? row.odds_source ?? null : null, unvalidated: isUnvalidated(p.selection, allowlist) });
   }
-  const tiers = detail?.matches || detail ? tiersForMatches(detail.matches ?? detail, tierConfig) : null;
+  const tiers = detail ? tiersForMatches(detail.matches ?? detail, tierConfig,
+    Object.fromEntries(Object.keys(rows).map((slug) => [slug, tierExtras({ rows: rows[slug] ?? [], steps: steps[slug] ?? {}, external: externals[slug] ?? null })]))) : null;
   const sl = shortlistCouncil(picks, tiers ? { tiers } : {});
   return { shortlist: sl.shortlist, reserves: sl.reserves, excluded: [...removed, ...sl.excluded], eligible: sl.eligible };
 }

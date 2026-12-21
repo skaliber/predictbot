@@ -186,3 +186,20 @@ test('FR-010: nota de încredere nu schimbă șansa și pariul rămâne în tabe
   assert.equal(c.prob, 0.8);
   assert.equal(legCardsMarkdown([c], new Map()).split('\n').filter((l) => /^\| —/.test(l)).length, 1);
 });
+
+test('validationFromHistory: validatorul cu cele mai puține surse; fără validări ⇒ null', async () => {
+  const { validationFromHistory } = await import('../src/bot/legCards.js');
+  assert.equal(validationFromHistory({}), null);
+  const v = validationFromHistory({ validations: [{ validator: 'v1', sources_checked: ['scores24', 'fotmob', 'news'] }, { validator: 'v2', sources_checked: ['scores24'] }] });
+  assert.equal(v.validator, 'v2');
+  assert.deepEqual(v.sources_checked, ['scores24']);
+});
+
+test('vote_state: half_stake = confirmat; pe listă înainte de orice decizie = în așteptarea votului; final_prob lipsă nu dă „null%”', () => {
+  const leg = { slug: 'a', selection: 'X2', prob: 0.87, odds: 1.07, odds_estimated: false, status: 'x' };
+  assert.equal(legCards({ legs: [leg], decisions: [{ slug: 'a', selection: 'X2', verdict: 'half_stake', final_prob: 0.9, ballots: [] }] })[0].vote_state, 'confirmat');
+  assert.equal(legCards({ legs: [leg], shortlist: [{ slug: 'a', selection: 'X2', prob: 0.87 }] })[0].vote_state, 'in_asteptarea_votului');
+  const [c] = legCards({ legs: [leg], decisions: [{ slug: 'a', selection: 'X2', verdict: 'dropped', reason: '0/3', ballots: [] }] });
+  assert.ok(!/null/.test(c.rejection_reason));
+  assert.match(c.rejection_reason, /șansă necunoscută/);
+});

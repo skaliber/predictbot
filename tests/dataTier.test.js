@@ -248,3 +248,22 @@ test('Chelsea–Aston Villa e ≥ Q3 după calibrarea înghețată', () => {
   assert.ok(s.score >= cfg.quartiles.q3);
   assert.equal(s.tier, 'A');
 });
+
+test('tierExtras: pe un detail live bogat, cu config-ul înghețat real, clasa iese A doar cu extras din rularea live', async () => {
+  const { tierExtras, tiersForMatches, loadTierConfig } = await import('../src/bot/dataTier.js');
+  const detail = { slug: 'x-vs-y-2026-12-21', match: { league: 'Premier League' }, granular_source: 'predictcamp', granular_sheet: { markets: [{ calibrated: true, n: 30 }] },
+    ensemble: { prediction: '1' }, own: { home: 60 }, monte_carlo: { home: 60 }, lab: { covered: true, models: [] },
+    footystats: { available: true, prematch: { xg: { verified: true } } } };
+  const cfg = loadTierConfig();
+  // fără extras: fără FotMob, cotă, Bet365, presă ⇒ sub Q1
+  assert.equal(tiersForMatches({ x: detail }, cfg).get(detail.slug), 'D');
+  const rows = [{ selection: '1', prob_by_source: { model: 0.5, own: 0.5, pc_mc: 0.5, market: 0.5, bet365: 0.5 }, odds: 1.8, odds_source: 'scores24' }, { selection: 'Over 2.5', prob_by_source: { bet365: 0.6 } }];
+  const extras = tierExtras({ rows, steps: { fotmob: 'ok', news: 'ok', odds: 'ok' }, external: { fotmob: { lineup_type: 'confirmed' } } });
+  assert.deepEqual(extras, { n_sources_1x2: 5, odds_1x2_real: true, bet365: true, fotmob: { ok: true, lineup_type: 'confirmed' }, news: true });
+  assert.equal(tiersForMatches({ x: detail }, cfg, { [detail.slug]: extras }).get(detail.slug), 'A');
+  // cotă estimată nu e reală; FotMob picat ⇒ ok:false
+  const e2 = tierExtras({ rows: [{ selection: '1', prob_by_source: { model: 0.5 }, odds: 1.8, odds_source: 'estimată' }], steps: { fotmob: 'unavailable' } });
+  assert.equal(e2.odds_1x2_real, false);
+  assert.equal(e2.fotmob.ok, false);
+  assert.deepEqual(tierExtras({}), {});
+});

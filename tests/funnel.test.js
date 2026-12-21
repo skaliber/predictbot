@@ -44,3 +44,9 @@ test('funnelInputFromRun: din raportul live ⇒ aceeași formă și aceleași nu
 test('funnelMarkdown: afișează egalitatea 11 = 2 + 4 + 0 + 5', () => {
   assert.match(funnelMarkdown(funnel(FIX)), /11 = 2 \+ 4 \+ 0 \+ 5/);
 });
+
+test('funnel: half_stake se numără ca confirmat', () => {
+  const f = funnel({ council_passed: [{}, {}], shortlist_main: [{}, {}], shortlist_reserve: [], decisions: [{ slug: 'a', selection: '1', verdict: 'half_stake' }, { slug: 'b', selection: '1', verdict: 'dropped' }], slips: [] });
+  assert.equal(f.confirmed, 1);
+  assert.equal(f.rejected_at_vote, 1);
+});

@@ -25,3 +25,5 @@ Rulat pe 21 dec 2026, fără rețea, pe fixture-ele din `tests/fixtures/`.
 
 - `validations` (cifra surselor acoperite la validare) se completează din `status` doar când serverul expune `sources_checked` pe meci; până atunci fișa spune „fără cifre de la server”, nu inventează.
 - Regenerarea `.claude/skills/speckit-bets-*` s-a făcut prin aceleași înlocuiri în copiile instalate, pentru că `specify` nu e instalat în sandbox; sursa e `extensions/bets/build.py`.
+- Clasa live: `tierExtras` (`src/bot/dataTier.js`) aduce din rularea live ce fișa singură n-are (surse pe 1X2, cotă reală, Bet365, FotMob, presă), ca la calibrarea cuartilelor; fără ele un detail bogat iese D (test în `tests/dataTier.test.js`). Căile vechi `council.js --merge --detail` și `reviewPanel.js` n-au statusurile serverului și folosesc doar fișa: clasa lor e o limită, nu e calea /speckit-bets-run.
+- `slip-options --markdown` scrie exportul în `data/reports/<data>/`; `--no-export` îl oprește.

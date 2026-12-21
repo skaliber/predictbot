@@ -16,7 +16,7 @@
  *   (orice push-* primește --slug=S sau --resend, ca să retrimită un pas deja acceptat)
  *   push-shortlist --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json]   cu --detail lista se ordonează și pe clasa de date
  *   compose-slips --detail=d.json --external=s.json --out=slips.json
- *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json] [--markdown [--date=YYYY-MM-DD]] [--out=f.json]   toate opțiunile de bilete; --markdown = raportul zilei (secțiunile 0–6, 10) + export în data/reports/<data>/
+ *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json] [--markdown [--date=YYYY-MM-DD] [--no-export]] [--out=f.json]   toate opțiunile de bilete; --markdown = raportul zilei (secțiunile 0–6, 10) + export în data/reports/<data>/
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
  *   lineup --external=s.json --slug=S [--footystats=f.json] | alert-email --alert=N --check=N --message-id=ID
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result|docs-review> --file=f.json
@@ -36,9 +36,9 @@ import { getTeam, getTeamStats, getTeamTrends, listMatches } from '../src/dataFe
 import { flatten } from '../src/lib/evidence.js';
 import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.js';
 import { slipOptions, optionsMarkdown } from '../src/bot/slipOptions.js';
-import { legCards } from '../src/bot/legCards.js';
+import { legCards, validationFromHistory } from '../src/bot/legCards.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
-import { tierDetailsForMatches, scoreDetails } from '../src/bot/dataTier.js';
+import { tierDetailsForMatches, scoreDetails, tierExtras } from '../src/bot/dataTier.js';
 import { dayReport, writeDayExport } from '../src/bot/dayReport.js';
 import { funnel as buildFunnel, funnelInputFromRun } from '../src/bot/funnel.js';
 import { dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
@@ -251,20 +251,27 @@ const commands = {
     const opts = slipOptions({ eligible: list.eligible, decisions: rep.decisions ?? [], published: rep.slips ?? [] });
     const index = new Map(st.matches.map((m) => [m.slug, { home: m.home, away: m.away, league: m.league, kickoff: m.kickoff_at }]));
     // Fișa fiecărui pariu din pool (și al celor care nu pot fi la vot orb): date, motive, încredere.
+    const stepsOf = Object.fromEntries(st.matches.map((m) => [m.slug, m.steps ?? {}]));
+    const extrasBySlug = Object.fromEntries(Object.entries(rows).map(([s, r]) => [s, tierExtras({ rows: r, steps: stepsOf[s] ?? {}, external: (json(req('external')).matches ?? {})[s] })]));
+    // Cifra de la validare: doar pentru pariurile de pe listă care n-au primit vot (au picat la validare).
+    const voted = new Set((rep.decisions ?? []).map((d) => `${d.slug}|${d.selection}`));
+    const validations = {};
+    if (voted.size) for (const slug of new Set([...list.shortlist, ...list.reserves].filter((p) => !voted.has(`${p.slug}|${p.selection}`)).map((p) => p.slug))) {
+      try { const v = validationFromHistory(await api.history(runId(), slug)); if (v) validations[slug] = v; } catch (err) { process.stderr.write(`history ${slug}: ${err.message}\n`); }
+    }
     const cards = legCards({ legs: opts.legs, rows: Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, r.markets ?? []])), details: args.detail ? json(args.detail).matches ?? {} : {}, externals: json(req('external')).matches ?? {},
       decisions: rep.decisions ?? [], eligible: list.eligible, excluded: list.excluded, shortlist: [...list.shortlist, ...list.reserves],
-      tiers: args.detail ? tierDetailsForMatches(json(args.detail).matches ?? {}) : null });
+      tiers: args.detail ? tierDetailsForMatches(json(args.detail).matches ?? {}, undefined, extrasBySlug) : null, validations });
     if (args.out) writeFileSync(args.out, JSON.stringify({ ...opts, cards }, null, 2));
     if (args.markdown) {
       // Raportul zilei: secțiunile 0–6 și 10 (spec 005); exportul integral rămâne în data/reports/<data>/ (FR-007).
       const details = args.detail ? json(args.detail).matches ?? {} : {};
-      const scored = scoreDetails(details).map((x) => ({ ...x, league: x.league ?? index.get(x.slug)?.league, kickoff: x.kickoff ?? index.get(x.slug)?.kickoff }));
+      const scored = scoreDetails(details, undefined, extrasBySlug).map((x) => ({ ...x, league: x.league ?? index.get(x.slug)?.league, kickoff: x.kickoff ?? index.get(x.slug)?.kickoff }));
       let f = null;
       try { f = buildFunnel(funnelInputFromRun({ rep, list })); } catch (err) { process.stderr.write(`pâlnie: ${err.message}\n`); }
       const date = args.date ?? new Date().toISOString().slice(0, 10);
       const report = dayReport({ date, takeovers: rep.takeovers ?? st.takeovers ?? [], funnel: f, scored, profiles: null, cards, opts, index });
-      const files = writeDayExport(report, { dir: args['report-dir'] ?? path.join('data', 'reports', date) });
-      process.stderr.write(`raport integral: ${files.md}\n`);
+      if (!args['no-export']) { const files = writeDayExport(report, { dir: args['report-dir'] ?? path.join('data', 'reports', date) }); process.stderr.write(`raport integral: ${files.md}\n`); }
       process.stdout.write(`${report.markdown}\n`);
     } else out({ ...opts, cards });
   },

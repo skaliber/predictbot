@@ -70,6 +70,17 @@ export function confidence({ row = null, verdict = null, cautions = [], prob = n
   return { level: 'medie', why: bits.length ? bits.join('; ') : 'surse în acord, fără confirmare completă' };
 }
 
+/**
+ * `history` al unui meci ⇒ `{ sources_checked }` pentru fișa pariului: validatorul cu cele mai puține surse acoperite
+ * (el decide „validat”). Forma după contract: `validations[]` cu `validator` și `sources_checked`. Fără așa ceva ⇒ null.
+ */
+export function validationFromHistory(h) {
+  const list = (h?.validations ?? h?.validation ?? []).filter((v) => Array.isArray(v?.sources_checked));
+  if (!list.length) return null;
+  const worst = list.reduce((a, b) => (coverageGaps(b.sources_checked).length > coverageGaps(a.sources_checked).length ? b : a));
+  return { sources_checked: worst.sources_checked, validator: worst.validator ?? null };
+}
+
 const THRESHOLD_NOTE = 'prag diferit: cotă reală vs fără cotă';
 const keyOf = (p) => `${p.slug}|${p.selection}`;
 
@@ -133,7 +144,7 @@ export function legCards({ legs, rows = {}, details = {}, externals = {}, decisi
     const t = tierOf(l.slug);
     // Starea votului: cele 4 stări din data-model. Un pariu pe lista scurtă fără decizie, când alte pariuri au fost votate, a picat la validare.
     const voted = decisions.length > 0;
-    const vote_state = d ? (d.verdict === 'confirmed' ? 'confirmat' : 'respins_la_vot') : (onList.has(key) && voted ? 'esuat_la_validare' : 'fara_vot_orb');
+    const vote_state = d ? (d.verdict === 'confirmed' || d.verdict === 'half_stake' ? 'confirmat' : 'respins_la_vot') : (onList.has(key) && voted ? 'esuat_la_validare' : (onList.has(key) ? 'in_asteptarea_votului' : 'fara_vot_orb'));
     let why = null;
     let notVoted = null;
     if (!d) {
@@ -145,8 +156,8 @@ export function legCards({ legs, rows = {}, details = {}, externals = {}, decisi
       } else why = whyNotVoted({ leg: l, councilProb: elig.get(key)?.prob, excluded, shortlist, onList: onList.has(key) });
       notVoted = why.text ?? (why['cauză'] ? `cauză ${why['cauză']}` : null);
     }
-    const rejection = d && d.verdict !== 'confirmed'
-      ? `${d.reason} (șansă ${pctRo(d.final_prob)}%, cotă ${l.odds}${l.odds_estimated ? ' est.' : ''}, prag ${pct(1 / l.odds)}%)`
+    const rejection = d && vote_state === 'respins_la_vot'
+      ? `${d.reason} (${Number.isFinite(d.final_prob) ? `șansă ${pctRo(d.final_prob)}%` : 'șansă necunoscută'}, cotă ${l.odds}${l.odds_estimated ? ' est.' : ''}, prag ${pct(1 / l.odds)}%)`
       : (vote_state === 'esuat_la_validare' ? why.text : null);
     return {
       slug: l.slug, selection: l.selection, prob: l.prob, odds: l.odds, odds_estimated: l.odds_estimated,
@@ -171,7 +182,7 @@ const cell = (s) => String(s ?? '—').replace(/\|/g, '/').replace(/\s+/g, ' ').
 export function legCardsMarkdown(cards, index) {
   const head = '| Ora (RO) | Liga | Meci | Pick | Clasă | Șansă (prag) | Cotă | Pe surse | Granular | Încredere | Pro (din date) | Contra (din date) | Stare vot / motiv |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|';
   const kick = (s) => Date.parse(index.get(s)?.kickoff ?? '') || Infinity;
-  const STATE = { confirmat: 'confirmat', respins_la_vot: 'respins la vot', esuat_la_validare: 'picat la validare', fara_vot_orb: 'fără vot orb' };
+  const STATE = { in_asteptarea_votului: 'în așteptarea votului', confirmat: 'confirmat', respins_la_vot: 'respins la vot', esuat_la_validare: 'picat la validare', fara_vot_orb: 'fără vot orb' };
   const body = cards.slice().sort((a, b) => kick(a.slug) - kick(b.slug) || b.prob - a.prob).map((c) => {
     const m = index.get(c.slug);
     const name = m?.home && m?.away ? `${m.home} – ${m.away}` : c.slug;

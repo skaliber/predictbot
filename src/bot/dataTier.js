@@ -214,6 +214,27 @@ export function matchInputFromDetail(detail, extras = {}) {
   };
 }
 
+/**
+ * `extras` pentru `matchInputFromDetail` din ce are rularea live, în același fel în care s-au măsurat cuartilele
+ * (`scripts/runFeatures.js`): sursele pe 1X2 și cota reală din rândurile matricei, Bet365 din sursele rândurilor,
+ * statusurile pașilor de pe server, lotul FotMob din scores24-json. Fără ele fișa singură nu are FotMob, presă,
+ * cotă sau Bet365 și clasa iese aproape mereu D.
+ * @param {{rows?: object[], steps?: object, external?: object}} a  rows = `marketsBody(record).rows`; steps = `status.matches[].steps`
+ */
+export function tierExtras({ rows = [], steps = {}, external = null } = {}) {
+  const one = rows.find((r) => r.selection === '1') ?? null;
+  const out = {};
+  if (one) {
+    out.n_sources_1x2 = Object.keys(one.prob_by_source ?? {}).length;
+    out.odds_1x2_real = one.odds > 1 && Boolean(one.odds_source) && one.odds_source !== 'estimată';
+  }
+  if (rows.some((r) => 'bet365' in (r.prob_by_source ?? {}))) out.bet365 = true;
+  if (steps.fotmob) out.fotmob = steps.fotmob === 'ok' ? { ok: true, lineup_type: external?.fotmob?.lineup_type } : { ok: false, reason: external?.fotmob?.reason };
+  if (steps.news === 'ok') out.news = true;
+  if (!('odds_1x2_real' in out) && steps.odds === 'ok') out.odds_1x2_real = false;
+  return out;
+}
+
 /** Clasa, scorul și numărul de surse prezente ale unui meci din fișa `matchDetail` (pentru motive: „clasa A: 9,5/10, 6 surse”). */
 export function tierInfoFromDetail(detail, config = loadTierConfig(), extras = {}) {
   const r = matchDataScore(matchInputFromDetail(detail, extras), config);

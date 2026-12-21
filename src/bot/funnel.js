@@ -3,7 +3,7 @@
  * cu invariantul `council_passed = confirmed + rejected_at_vote + failed_validation + no_blind_vote`.
  * Funcții pure, fără rețea; intrarea e forma fixture-ului `tests/fixtures/run-26-funnel.json`.
  */
-const VERDICTS = new Set(['confirmed', 'dropped']);
+const VERDICTS = new Set(['confirmed', 'half_stake', 'dropped']); // half_stake = confirmat cu miză redusă
 
 /** Raportul live ⇒ forma fixture-ului. `list` = rezultatul `shortlistCouncil`. */
 export function funnelInputFromRun({ rep = {}, list = {}, decisions = rep.decisions ?? [], slips = rep.slips ?? [] } = {}) {
@@ -26,7 +26,7 @@ export function funnel(input) {
   const main = (input.shortlist_main ?? []).length;
   const reserve = (input.shortlist_reserve ?? []).length;
   const passed = (input.council_passed ?? []).length;
-  const confirmed = decisions.filter((d) => d.verdict === 'confirmed').length;
+  const confirmed = decisions.filter((d) => d.verdict === 'confirmed' || d.verdict === 'half_stake').length;
   const rejected = decisions.filter((d) => d.verdict === 'dropped').length;
   const failed = main + reserve - decisions.length;
   const noVote = passed - (main + reserve);

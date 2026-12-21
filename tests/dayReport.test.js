@@ -117,7 +117,12 @@ test('T100: 0 motive fără cifră pe toate rândurile din fixture (5 fără vot
   assert.ok(withReason.length >= 12);
   for (const c of withReason) {
     const text = c.rejection_reason ?? c.not_voted_reason ?? '';
-    assert.match(text, /\d+%|\d\/3/, `${c.selection} ${c.slug.slice(0, 25)}: „${text}”`);
+    // cifra trebuie legată de cazul concret: șansa pariului, final_prob / pragul, șansa celui reținut sau n/3
+    const d = FX.decisions.find((x) => x.slug === c.slug && x.selection === c.selection);
+    const wanted = d ? [String(Number((d.final_prob * 100).toFixed(1))).replace('.', ','), 'prag \\d+%']
+      : c.why?.retained ? [String(Math.round(c.prob * 100)), String(Math.round(c.why.retained.prob * 100))]
+        : [c.why?.rule === 'dezacord_consiliu' ? '\\d/3 < 3/3' : '\\d+% < 78%'];
+    for (const w of wanted) assert.match(text, new RegExp(w), `${c.selection} ${c.slug.slice(0, 25)}: „${text}” fără ${w}`);
   }
 });
 
