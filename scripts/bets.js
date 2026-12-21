@@ -16,7 +16,7 @@
  *   (orice push-* primește --slug=S sau --resend, ca să retrimită un pas deja acceptat)
  *   push-shortlist --report=r.json --external=s.json --pipeline=data/pipeline/<data>
  *   compose-slips --detail=d.json --external=s.json --out=slips.json
- *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--markdown] [--out=f.json]   toate opțiunile de bilete, în 5 tabele
+ *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json] [--markdown] [--out=f.json]   toate opțiunile de bilete, în 5 tabele
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
  *   lineup --external=s.json --slug=S [--footystats=f.json] | alert-email --alert=N --check=N --message-id=ID
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result|docs-review> --file=f.json
@@ -36,6 +36,7 @@ import { getTeam, getTeamStats, getTeamTrends, listMatches } from '../src/dataFe
 import { flatten } from '../src/lib/evidence.js';
 import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.js';
 import { slipOptions, optionsMarkdown } from '../src/bot/slipOptions.js';
+import { legCards } from '../src/bot/legCards.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
 import { dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
 import { activeState, readRecords, runDir, pushedFile } from '../src/lib/subqStore.js';
@@ -246,8 +247,11 @@ const commands = {
     const rep = await api.report(runId());
     const opts = slipOptions({ eligible: list.eligible, decisions: rep.decisions ?? [], published: rep.slips ?? [] });
     const index = new Map(st.matches.map((m) => [m.slug, { home: m.home, away: m.away, league: m.league, kickoff: m.kickoff_at }]));
-    if (args.out) writeFileSync(args.out, JSON.stringify(opts, null, 2));
-    if (args.markdown) process.stdout.write(`${optionsMarkdown(opts, index)}\n`); else out(opts);
+    // Fișa fiecărui pariu din pool (și al celor care nu pot fi la vot orb): date, motive, încredere.
+    const cards = legCards({ legs: opts.legs, rows: Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, r.markets ?? []])), details: args.detail ? json(args.detail).matches ?? {} : {}, externals: json(req('external')).matches ?? {},
+      decisions: rep.decisions ?? [], eligible: list.eligible, excluded: list.excluded, shortlist: [...list.shortlist, ...list.reserves] });
+    if (args.out) writeFileSync(args.out, JSON.stringify({ ...opts, cards }, null, 2));
+    if (args.markdown) process.stdout.write(`${optionsMarkdown(opts, index, cards)}\n`); else out({ ...opts, cards });
   },
   async 'compose-slips'() {
     const body = composeSlips({ report: await api.report(runId()), details: json(req('detail')).matches ?? {}, externals: json(req('external')).matches ?? {}, subq: Object.fromEntries(Object.entries(readRecords(runId())).filter(([, r]) => r.cohort === 'with')) });

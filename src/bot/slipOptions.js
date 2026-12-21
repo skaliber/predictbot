@@ -11,6 +11,7 @@
  * se arată în tabele separate, cu statusul fiecărui leg (votat / fără vot orb), și nu se trimit serverului.
  */
 import { kickoffRo, leagueLabel, mdCell } from '../lib/matchInfo.js';
+import { legCardsMarkdown } from './legCards.js';
 
 const r = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 const pct = (x) => `${Math.round(x * 100)}%`;
@@ -112,7 +113,7 @@ function ticketsTable(tickets, index, prefix) {
 }
 
 /** Cele cinci tabele, în ordinea în care se prezintă. */
-export function optionsMarkdown(opts, index) {
+export function optionsMarkdown(opts, index, cards = null) {
   const { legs, published, counts } = opts;
   const pubTickets = published.map((s) => ({
     odds: s.total_odds, prob: s.prob, estimated: (s.legs ?? []).some((l) => l.odds_estimated ?? legs.find((x) => x.slug === l.slug && x.selection === l.selection)?.odds_estimated),
@@ -129,6 +130,7 @@ export function optionsMarkdown(opts, index) {
     pubTickets.length ? ticketsTable(pubTickets, index, 'P') : '_serverul n-a publicat niciun bilet_',
     `### Tabel 2 — Toate pariurile care au trecut de consiliu (3/3, ≥ 78%): ${counts.legs}`,
     `| Ora (RO) | Liga | Meci | Pick | Șansă | Cotă (sursă) | Prag (1/cotă) | Status |\n|---|---|---|---|---|---|---|---|\n${allRows.join('\n')}`,
+    ...(cards?.length ? [`### Fișa fiecărui pariu (toate cele ${cards.length}): șansa pe surse, granular, încredere, motive pro și contra, de ce nu e la vot\n\n${legCardsMarkdown(cards, index)}`] : []),
     `### Tabel 3 — Buildere în ținta 1.5–1.6, 3 leguri pe meciuri diferite (${counts.in_target} combinații, cele mai probabile)`,
     ticketsTable(opts.in_target, index, 'B'),
     `### Tabel 4 — Aproape de țintă, cota 1.3–1.5 sau 1.6–1.8 (${counts.near} combinații)`,

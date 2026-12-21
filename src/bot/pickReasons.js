@@ -115,7 +115,7 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
   }
   if (num(pick?.council_support) !== null) {
     const cp = pct100(pick.council_prob ?? pick.prob);
-    const text = `consiliu ${pick.council_support}/3${cp !== null ? `, șansă ${r0(cp)}%` : ''}${pick.model_probs?.length ? ` (plafonată la modele: ${pick.model_probs.map((x) => `${r0(pct100(x))}%`).join(' / ')})` : ''}`;
+    const text = `consiliu ${pick.council_support}/3${cp !== null ? `, șansă ${r0(cp)}%` : ''}${pick.model_probs?.length ? ` (plafonată la modele: ${pick.model_probs.map((x) => `${r0(pct100(typeof x === 'object' && x !== null ? x.prob : x))}%`).join(' / ')})` : ''}`;
     (pick.council_support >= 2 ? pro : con).push(text);
   }
 
