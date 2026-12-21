@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const KNOWN_REASONS = ['calibration_gate', 'not_computed', 'admin_scope_only', 'not_found', 'no_models', 'empty_payload', 'not_available', 'bad_request', 'validation_pending', 'post_match_not_available'];
+export const KNOWN_REASONS = ['calibration_gate', 'not_computed', 'admin_scope_only', 'not_found', 'no_models', 'empty_payload', 'not_available', 'bad_request', 'validation_pending', 'post_match_not_available', 'not_validated_for_competition', 'http_500'];
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 

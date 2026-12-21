@@ -30,18 +30,18 @@ export const FAMILY_DECISIONS = {
   DNB: 'dutching din 1X2 (există); neconfirmabilă separat',
 };
 export const PLAYERS_SOURCE = 'get_team_players / get_team_squad';
-/** Familii cu mai puțin de jumătate din rânduri cu ≥ 2 surse sunt „fără a doua sursă”. */
-export const NO_SECOND_SOURCE = ['Goluri pe echipă', 'Cornere', 'Reprize', 'Cartonașe'];
+/** DNB (7 rânduri) rămâne separat în FR-016 și nu intră în cele 13.597. */
+export const SEPARATE_FAMILIES = ['DNB'];
 
 const r2 = (x) => Math.round(x * 100) / 100;
 const pct = (n, d) => (d ? Math.round((100 * n) / d) : 0);
 
 /**
  * @param {object[]} matches rânduri run-features
- * @param {{probe?: object}} [opts] `probe` = rezultatul `probeRoutes` (nota despre `/totals`)
+ * @param {{totalsSamples?: object[]}} [opts] răspunsuri `/totals` (brute sau rezumate de probă) pentru nota despre Cornere
  * @returns {object[]} CoverageRow[]: family, distinct_selections, rows, mean_sources, pct_ge2_sources, pct_real_odds, sigur, valoare, proposed_source, status
  */
-export function coverageMatrix(matches, { probe = null } = {}) {
+export function coverageMatrix(matches, { totalsSamples = null } = {}) {
   const fam = new Map();
   for (const m of matches) {
     for (const [sel, sources, verdict, realOdds] of m.rows ?? []) {
@@ -67,10 +67,10 @@ export function coverageMatrix(matches, { probe = null } = {}) {
       status: pctGe2 < 50 ? 'informativ_fara_confirmare' : 'confirmabil',
     });
   }
-  const totals = probe?.routes?.get_match_totals;
-  if (totals) {
+  const note = totalsNote(totalsSamples);
+  if (note) {
     const c = out.find((x) => x.family === 'Cornere');
-    if (c) c.probe_note = `/totals răspunde pe ${totals.ok}/${totals.leagues_tested} ligi; corners parțial: ${JSON.stringify(totals.reasons)}`;
+    if (c) c.probe_note = note;
   }
   // FR-017: jucătorii apar mereu, chiar fără rânduri.
   out.push({
@@ -80,10 +80,26 @@ export function coverageMatrix(matches, { probe = null } = {}) {
   return out;
 }
 
+/**
+ * Nota despre Cornere: câte meciuri au `/totals` corners disponibil și de ce nu.
+ * Acceptă răspunsuri brute (`totals.corners.available`) sau rezumate de probă (`corners`, `corners_reason`).
+ */
+export function totalsNote(samples) {
+  if (!Array.isArray(samples) || !samples.length) return null;
+  let ok = 0; const reasons = {};
+  for (const x of samples) {
+    const raw = x?.totals?.corners ?? x?.data?.totals?.corners;
+    const available = raw ? raw.available === true : x?.corners === true;
+    if (available) ok += 1;
+    else { const r = raw?.reason ?? x?.corners_reason ?? 'not_available'; reasons[r] = (reasons[r] ?? 0) + 1; }
+  }
+  return `/totals corners disponibil pe ${ok}/${samples.length} meciuri${Object.keys(reasons).length ? `; indisponibil: ${Object.entries(reasons).map(([k, v]) => `${k} ×${v}`).join(', ')}` : ''}`;
+}
+
 /** Rânduri din familiile fără a doua sursă (DNB, cu 7 rânduri, rămâne separat în FR-016). */
 export function coverageSummary(matrix) {
   const total = matrix.reduce((a, r) => a + r.rows, 0);
-  const none = matrix.filter((r) => NO_SECOND_SOURCE.includes(r.family)).reduce((a, r) => a + r.rows, 0);
+  const none = matrix.filter((r) => r.status === 'informativ_fara_confirmare' && !SEPARATE_FAMILIES.includes(r.family)).reduce((a, r) => a + r.rows, 0);
   const sigur = matrix.reduce((a, r) => a + r.sigur, 0);
   const valoare = matrix.reduce((a, r) => a + r.valoare, 0);
   return { total_rows: total, no_second_source_rows: none, pct_no_second_source: pct(none, total), sigur, valoare, candidates: sigur + valoare };
@@ -126,8 +142,8 @@ export function unusedFields({ totals, cornerCardTrends, lab } = {}) {
     for (const p of leaves(cornerCardTrends)) if (!covered(p, USED.cornerCardTrends)) out.push({ route: '/corner-card-trends', field: p });
   }
   if (lab) {
-    // Lab e experimental și nu intră în nicio probabilitate: modelele (chiar goale) nu au consumator.
-    out.push({ route: '/lab', field: 'models', available: lab.available ?? null, reason: lab.reason ?? (lab.experimental ? 'experimental' : null) });
+    // Lab e experimental și nu intră în nicio probabilitate: modelele existente nu au consumator.
+    if (lab.experimental === true && Array.isArray(lab.models) && lab.models.length) out.push({ route: '/lab', field: 'models', available: lab.available ?? null, reason: 'experimental' });
   }
   return out;
 }
@@ -135,9 +151,10 @@ export function unusedFields({ totals, cornerCardTrends, lab } = {}) {
 const STATUS_LABEL = { informativ_fara_confirmare: 'informativ, fără confirmare', confirmabil: 'confirmabil', neacoperit: 'neacoperit' };
 
 export function coverageMarkdown(matrix) {
+  const notes = matrix.filter((r) => r.probe_note).map((r) => `\n_${r.family}: ${r.probe_note}._`);
   const L = ['| Familie | Selecții | Rânduri | Surse medii | ≥ 2 surse | Cotă reală | Siguri | Valoare | Status | Sursă propusă |', '|---|---|---|---|---|---|---|---|---|---|'];
   for (const r of matrix) {
     L.push(`| ${r.family} | ${r.distinct_selections} | ${r.rows.toLocaleString('ro-RO')} | ${String(r.mean_sources).replace('.', ',')} | ${r.pct_ge2_sources}% | ${r.pct_real_odds}% | ${r.sigur} | ${r.valoare} | ${STATUS_LABEL[r.status] ?? r.status} | ${r.proposed_source ?? '—'} |`);
   }
-  return `${L.join('\n')}\n`;
+  return `${L.join('\n')}\n${notes.join('\n')}${notes.length ? '\n' : ''}`;
 }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { coverageMatrix, coverageSummary, unusedFields, familyOf, coverageMarkdown, FAMILY_DECISIONS } from '../src/bot/coverageMatrix.js';
+import { coverageMatrix, coverageSummary, unusedFields, totalsNote, familyOf, coverageMarkdown, FAMILY_DECISIONS } from '../src/bot/coverageMatrix.js';
 
 const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const ALL = load('../specs/005-data-led-weighing/data/run-features-1-26.json');
@@ -70,17 +70,39 @@ test('unused_fields: corners / sot / handicap din /totals, câmpurile nefolosite
   assert.ok(cct.some((f) => f.startsWith('home_team.shots')));
   assert.ok(cct.some((f) => f.startsWith('league_coverage')));
   assert.ok(!cct.includes('home_team.corners.avg') && !cct.includes('eligible')); // folosite: nu apar
-  assert.deepEqual(fields('/lab'), ['models']);
+  assert.deepEqual(fields('/lab'), []); // fără modele pe liga eșantionului: nimic de raportat
+  const withModels = unusedFields({ lab: { experimental: true, available: true, models: [{ model_id: 'm1' }] } });
+  assert.deepEqual(withModels.map((x) => x.field), ['models']);
+});
+
+test('nota Cornere: /totals corners 0/14 cu not_computed / calibration_gate din proba comisă; din răspunsuri brute', () => {
+  const probe14 = load('../specs/005-data-led-weighing/data/route-probe-2026-12-21.json');
+  const note = totalsNote(probe14);
+  assert.match(note, /disponibil pe 0\/14/);
+  assert.match(note, /not_computed/);
+  assert.match(note, /calibration_gate/);
+  assert.match(totalsNote([load('./fixtures/totals-sample.json')]), /0\/1.*(not_computed|calibration_gate)/);
+  assert.equal(totalsNote([]), null);
+  const m = coverageMatrix(ALL, { totalsSamples: probe14 });
+  assert.match(m.find((r) => r.family === 'Cornere').probe_note, /0\/14/);
+  assert.match(coverageMarkdown(m), /Cornere: \/totals corners disponibil pe 0\/14/);
 });
 
 test('coverageMarkdown: o linie pe familie + antet', () => {
   assert.equal(coverageMarkdown(M).trim().split('\n').length, 2 + M.length);
 });
 
-test('CLI scripts/coverage.js reproduce M2 în markdown', () => {
-  const r = spawnSync(process.execPath, ['scripts/coverage.js', '--features=specs/005-data-led-weighing/data/run-features-1-26.json', '--markdown'], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /Goluri pe echipă \| 23 \| 4\.818/);
-  assert.match(r.stdout, /13\.597/);
+test('CLI scripts/coverage.js reproduce M2 (cifre din --json, nu din formatul locale)', () => {
+  const base = ['scripts/coverage.js', '--features=specs/005-data-led-weighing/data/run-features-1-26.json'];
+  const j = spawnSync(process.execPath, [...base, '--json', '--totals=specs/005-data-led-weighing/data/route-probe-2026-12-21.json', '--trends=tests/fixtures/corner-card-trends-sample.json'], { encoding: 'utf8' });
+  assert.equal(j.status, 0, j.stderr);
+  const out = JSON.parse(j.stdout);
+  assert.equal(out.summary.no_second_source_rows, 13597);
+  assert.equal(out.matrix.find((r) => r.family === 'Goluri pe echipă').rows, 4818);
+  assert.match(out.matrix.find((r) => r.family === 'Cornere').probe_note, /0\/14/);
+  assert.ok(out.unused_fields.some((u) => u.route === '/corner-card-trends'));
+  const md = spawnSync(process.execPath, [...base, '--markdown'], { encoding: 'utf8' });
+  assert.equal(md.status, 0);
+  assert.match(md.stdout, /Goluri pe echipă/);
   assert.equal(spawnSync(process.execPath, ['scripts/coverage.js']).status, 2);
 });
