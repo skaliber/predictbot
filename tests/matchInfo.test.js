@@ -85,14 +85,15 @@ test('slugName: nume lizibil din slug, fără dată; gol → „—"', async () 
   assert.equal(slugName(undefined), '—');
 });
 
-test('leagueLabel: toate cele 34 de ligi din rulările 1–26 au țara în față (Super League cu profilul meciului)', () => {
+test('leagueLabel: toate cele 34 de ligi din rulările 1–26 au țara în față, pe fiecare meci (Super League după echipe)', () => {
   const all = JSON.parse(readFileSync(new URL('../specs/005-data-led-weighing/data/run-features-1-26.json', import.meta.url), 'utf8'));
-  const leagues = new Map();
-  for (const r of all) if (!leagues.has(r.league)) leagues.set(r.league, r.slug);
-  assert.equal(leagues.size, 34);
-  for (const [lg, slug] of leagues) {
-    const label = leagueLabel(lg, { slug });
-    assert.match(label, / – |^Europa League$/, `${lg} → ${label}`);
+  assert.equal(new Set(all.map((r) => r.league)).size, 34);
+  for (const r of all) {
+    const label = leagueLabel(r.league, { slug: r.slug });
+    assert.match(label, / – /, `${r.league} (${r.slug}) → ${label}`);
     assert.doesNotMatch(label, /-vs-/);
   }
+  assert.equal(leagueLabel('Super League', { slug: 'super-league-thun-vs-sion-2026-12-14' }), 'Elveția – Super League');
+  assert.equal(leagueLabel('Super League', { slug: 'super-league-vaduz-vs-lugano-2026-12-14' }), 'Elveția – Super League');
+  assert.equal(leagueLabel('Super League', { slug: 'super-league-division-vs-aek-2026-12-14' }), 'Super League'); // „sion” nu e în „division”
 });

@@ -38,7 +38,7 @@ export function profileMarkdown(profiles) {
   const list = [...profiles.values()].sort((a, b) => (b.score_mean ?? 0) - (a.score_mean ?? 0));
   const out = ['| Liga (țara) | Meciuri | Clasă | Scor mediu | Granular PC % | scores24 % | FotMob % | Surse 1X2 | Bet365 % | Cotă reală % |', '|---|---|---|---|---|---|---|---|---|---|'];
   for (const p of list) {
-    out.push(`| ${mdCell(leagueLabel(p.league))} | ${p.n_matches} | ${p.tier} | ${f1(p.score_mean)} | ${f1(p.granular_pc_pct)} | ${f1(p.granular_s24_pct)} | ${f1(p.fotmob_pct)} | ${f1(p.sources_1x2_mean)} | ${f1(p.bet365_pct)} | ${f1(p.odds_1x2_real_pct)} |`);
+    out.push(`| ${mdCell(leagueLabel(p.league, { slug: p.slug_sample }))} | ${p.n_matches} | ${p.tier} | ${f1(p.score_mean)} | ${f1(p.granular_pc_pct)} | ${f1(p.granular_s24_pct)} | ${f1(p.fotmob_pct)} | ${f1(p.sources_1x2_mean)} | ${f1(p.bet365_pct)} | ${f1(p.odds_1x2_real_pct)} |`);
   }
   return out.join('\n');
 }

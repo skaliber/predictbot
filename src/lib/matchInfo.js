@@ -36,14 +36,16 @@ const LEAGUE_LABEL = {
 };
 
 /** „Super League" există în Elveția și în Grecia (aici „Super League Greece"): țara se ia din profilul ligii (echipele din slug). */
-const SWISS_CLUBS = ['grasshopper', 'luzern', 'basel', 'zuerich', 'lausanne', 'st-gallen', 'young-boys', 'servette', 'lugano', 'sion', 'winterthur', 'yverdon'];
+const SWISS_CLUBS = ['grasshopper', 'luzern', 'basel', 'zuerich', 'lausanne', 'st-gallen', 'young-boys', 'servette', 'lugano', 'sion', 'winterthur', 'yverdon', 'thun', 'vaduz', 'lausanne-sport', 'st-gallen'];
+/** Potrivire pe cuvinte întregi din slug (nu substring: „sion” nu se potrivește în „division”). */
+const slugHasWord = (slug, w) => `-${slug}-`.includes(`-${w}-`);
 
 /** Numele ligii cu țara în față, când lipsește; necunoscute sau ambigue (Super League) → neschimbat. */
 export function leagueLabel(league, { slug = null, country = null } = {}) {
   if (!league) return '—';
   if (league === 'Super League') {
     if (country) return `${country} – Super League`;
-    if (slug?.startsWith('super-league-') && SWISS_CLUBS.some((c) => slug.includes(c))) return 'Elveția – Super League';
+    if (slug?.startsWith('super-league-') && SWISS_CLUBS.some((c) => slugHasWord(slug, c))) return 'Elveția – Super League';
     return league; // fără profil: ambiguă, neschimbată
   }
   return LEAGUE_LABEL[league] ?? league;
