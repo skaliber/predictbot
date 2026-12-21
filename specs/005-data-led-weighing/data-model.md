@@ -25,7 +25,7 @@
 
 ## LegCard (extinde `legCards.js`)
 Câmpurile existente (probabilități pe surse, granular, încredere, pro/contra, cotă, prag, stare vot, motiv) plus `data_tier`, `data_missing[]`, `threshold_note`
-(prag diferit cotă reală vs fără cotă) și `vote_state`: `confirmat` | `respins_la_vot` | `esuat_la_validare` | `fara_vot_orb` (cu `why`: plafon tip, un rând pe meci, rezervă, șansă; la plafoane `why.retained = {selection, prob}` = pariul reținut în locul lui, derivat din `council_passed` + `shortlist_main`, completat de `legCards.js` / `dayReport.js`; `excluded[].reason` brut din server nu e suficient, nu are cifre).
+(prag diferit cotă reală vs fără cotă) și `vote_state`: `confirmat` | `respins_la_vot` | `esuat_la_validare` | `fara_vot_orb` (cu `why`: plafon tip, un rând pe meci, rezervă, șansă; la plafoane `why.retained = {selection, prob}` = pariul reținut în locul lui, derivat din `council_passed` + `shortlist_main` + `shortlist_reserve` (`prob` = șansa din consiliu, nu `final_prob`), completat de `legCards.js` / `dayReport.js`; `excluded[].reason` brut din server nu e suficient, nu are cifre).
 
 ## RouteEntry
 | Câmp | Tip | Regulă |
