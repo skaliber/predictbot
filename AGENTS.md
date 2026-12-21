@@ -361,7 +361,7 @@ buildere merg doar cei din `shortlist-<data>.json` (`shortlistCouncil`): acord
 pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele). Sortarea e pe **clasa de date** (spec 005):
 `shortlistCouncil(picks, { tiers })` pune întâi clasa (A…D) printre candidații aflați la
 cel mult `tier_window_pp` (10 pp, din `config/data-tiers.json`) de cel mai bun, apoi șansa;
-fără `tiers` ordinea e doar pe șansă. Nu mai există `majorBonus` / `MAJOR_LEAGUE_PREFIXES`:
+fără `tiers` ordinea e doar pe șansă. Nu mai există niciun bonus de ligă și nicio listă de prefixe de ligi majore:
 nicio ligă nu e „majoră” după nume, doar după datele măsurate. Plus 2 rezerve. Aceeași linie
 (ex. „Under 4.5") cel mult o dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista,
 explicit. `bets.js push-shortlist|slip-options --detail=<detail.json>` și `council.js --merge
@@ -402,6 +402,20 @@ dă ≥ 55%: posibil `team_id` duplicat.
 - în buildere, un leg ne-`confirmed` costă 3pp la comparația combinațiilor (`buildSafeBuilders`);
 - valoarea cere piața de-vigată în surse și șansă ≥ 40% (`MODEL_ONLY_EDGE`,
   `VALUE_LOW_PROB`, doar pe valoare; sigurul nu e atins).
+
+## Registru de rute, acoperire, combinații (spec 005)
+
+- **Registrul de rute** (`config/route-registry.json`, 77 de intrări: 47 de unelte de date + 30 de rute `/bets`; `config/api-tools.snapshot.json` = lista API comisă). Fiecare rută are grup, decizie
+  (`keep` / `integrate` / `probe` / `ignore`, cu motiv), `consumer` și `source_role` (`lower_only` doar coboară, `info` doar se afișează). `node scripts/routeRegistry.js --check` pică la rută neclasificată,
+  dispărută, fără consumator sau fără client exportat din `src/routes/sources.js`; `--probe` măsoară disponibilitatea pe ligi (cache pe disc, plafon de cereri). Rută nouă în API = rând nou aici, nu în cod.
+- **Clienți și colectare** (`src/routes/sources.js`, `src/bot/routeCollect.js`): doar rutele `integrate` fără fetcher în `dataFetcher.js`. `matchDetail.js` colectează per meci (`detail.routes`, ~17 cereri; `--no-routes` le oprește)
+  și o dată pe zi (`data/pipeline/<data>/routes-day.json`); `bets.js open` începe cu `preflightHealth`. În fișă ajung prin `routesSheet` (fără proză de piață, fără `market*`, 12 KB). `batch_simulations` și modelul propriu din λ
+  sunt `lower_only` (nu numără la „≥ 2 surse”); arbitrul e `info`, doar `caution` pe cartonașe.
+- **Matricea de acoperire** (`src/bot/coverageMatrix.js`, `scripts/coverage.js`, `scripts/runFeatures.js` extrage trăsăturile din `history`): pe familii de piețe, câte rânduri au ≥ 2 surse, cotă reală, siguri, valoare. Familiile fără a doua
+  sursă (goluri pe echipă, reprize, cornere, cartonașe, DNB) sunt „informativ, fără confirmare”, nu confirmare. Lipsa `config/market-allowlist.json` se spune în raport.
+- **Combinații** (`src/bot/combos.js`, `src/bot/comboInputs.js`): pe același meci șansa vine din matricea DC (nu din produs), cu nota de corelație; 4–5 leguri pe meciuri diferite au șansa din produs. Rotația masivă (scores24) sau riscul `high`
+  scoate combinația. Cota e estimată (`est.`), nu se trimit serverului. Dacă pool-ul e prea mare se combină cele mai probabile leguri și tabelul spune câte din câte.
+- **Propuneri pentru server** (P1–P4) sunt în `specs/005-data-led-weighing/contracts/server-extension.md`: propunere, nu implementare.
 
 ## Selector multi-piață (`--markets=all`)
 
@@ -474,6 +488,10 @@ npm run report                                     # leaderboard acuratețe/ROI
 npm run bets -- --hours=48 --markdown              # bilete (motorul pentru /bets)
 node scripts/betslips.js --hours=12 --hours-min=0 --markets=all > r.json   # + selectorul multi-piață
 node scripts/marketSelector.js --report=r.json --detail=d.json --external=s24.json --date=YYYY-MM-DD --write
+node scripts/dataTiers.js --features=f.json --markdown   # clasa de date pe meci și profilul pe ligă
+node scripts/routeRegistry.js --check              # registrul de rute vs lista API și clienții
+node scripts/coverage.js --features=f.json --markdown  # acoperirea pe familii de piețe
+node scripts/dayReport.js --funnel=<fișier> --markdown # raportul zilei, offline
 npm run backtest -- --refit --limit=200            # walk-forward Dixon-Coles
 npm run serve                                      # HTTP API pe PORT (3081)
 ./scripts/deploy.sh                                # deploy pe 62.171.157.32

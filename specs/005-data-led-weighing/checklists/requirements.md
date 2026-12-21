@@ -24,10 +24,10 @@
 
 ## Feature Readiness
 
-- [~] Fiecare cerință funcțională are criteriu de acceptare (FR-017, FR-018, FR-022, FR-023 au doar test în plan, fără SC propriu)
+- [x] Fiecare cerință funcțională are criteriu de acceptare (FR-017, FR-018, FR-022, FR-023 au acum teste: `tests/coverageMatrix.test.js`, `tests/dayReport.test.js`, `tests/combos.test.js`, `tests/legCards.test.js`)
 - [x] Scenariile acoperă fluxurile principale (ligi, opțiuni, rute, piețe, combinații)
 - [x] Rezultatele sunt verificabile prin SC
-- [~] Cifrele sunt reproductibile din `data/`, cu excepția celor marcate în spec „observație manuală, nesalvată” (voturile 80/82/82, Chelsea 79,6%, Trabzonspor, batch simulations)
+- [~] Cifrele sunt reproductibile din `data/` (M2/M3 rulate la T149), cu excepția celor marcate în spec „observație manuală, nesalvată” (voturile 80/82/82, Chelsea 79,6%, Trabzonspor, batch simulations)
 
 ## Notes
 

@@ -222,21 +222,21 @@ Prerechizit de afișare pentru tabelele din US2 (CLAUDE.md „Tabelele prezentat
 
 Fără cod pe server (în afara depozitului). Constituția: contractul `/bets` are prioritate.
 
-- [ ] T143 Verifică `specs/005-data-led-weighing/contracts/server-extension.md` (P1–P4) față de rezultatele măsurate la final (pâlnia pe rularea 26, voturile) și actualizează cifrele dacă s-au schimbat
-- [ ] T144 Adaugă în `specs/001-bets-pipeline/contracts/contract.md` o secțiune „Anexă propusă (spec 005)” care trimite la `server-extension.md`, FĂRĂ a schimba regulile actuale; marchează clar „propunere, nu implementare”
-- [ ] T145 Deschide în PR-ul #31 un comentariu doar cu lista P1–P4 și cere decizia utilizatorului înainte de orice modificare pe server (nu se atinge DosarJust, SEAP, pretbox, PredictCamp)
+- [X] T143 Verifică `specs/005-data-led-weighing/contracts/server-extension.md` (P1–P4) față de rezultatele măsurate la final (pâlnia pe rularea 26, voturile) și actualizează cifrele dacă s-au schimbat
+- [X] T144 Adaugă în `specs/001-bets-pipeline/contracts/contract.md` o secțiune „Anexă propusă (spec 005)” care trimite la `server-extension.md`, FĂRĂ a schimba regulile actuale; marchează clar „propunere, nu implementare”
+- [X] T145 Deschide în PR-ul #31 un comentariu doar cu lista P1–P4 și cere decizia utilizatorului înainte de orice modificare pe server (nu se atinge DosarJust, SEAP, pretbox, PredictCamp)
 
 ## Phase 10: Polish & cross-cutting
 
 Închidere: documentație, verificare completă, review.
 
-- [ ] T146 Actualizează `CLAUDE.md` cu paragrafe scurte pentru: registrul de rute (`config/route-registry.json`, `scripts/routeRegistry.js --check`), matricea de acoperire (`scripts/coverage.js`), raportul zilei (`scripts/dayReport.js`), combinații (`src/bot/combos.js`) și `scripts/runFeatures.js`
-- [ ] T147 Adaugă comenzile noi în secțiunea „Comenzi” din `CLAUDE.md`: `node scripts/dataTiers.js …`, `node scripts/routeRegistry.js --check`, `node scripts/coverage.js …`, `node scripts/dayReport.js --funnel=… --markdown`
-- [ ] T148 Verifică `grep -rniE "isMajorLeague|MAJOR_LEAGUE_PREFIXES|majorBonus|\+2 ?pp|ligile cu date complete" src scripts tests .claude/skills extensions CLAUDE.md AGENTS.md` ⇒ gol; verifică că nu mai există referiri la o listă de ligi majore scrisă de mână
-- [ ] T149 Rulează `quickstart.md` pașii 1–6 în ordine și bifează fiecare în `specs/005-data-led-weighing/checklists/final.md`; pașii care cer date live (probe, `slip-options` cu rulare activă) se marchează „live”, cei offline se rulează
-- [ ] T150 Verifică constituția (principii I–VI) pe diff: probabilitatea decide, cota informează; `npm test` verde; regulile în cod, nu în prompt; rotația scoate rezultatul; fără secrete în repo; nimic pe DosarJust, SEAP, pretbox, PredictCamp
-- [ ] T151 Actualizează `specs/005-data-led-weighing/checklists/requirements.md`: bifează punctele rezolvate de implementare (FR-017, FR-018, FR-022, FR-023 au acum teste)
-- [ ] T152 Rulează `npm test && npm run lint` complet, apoi commit `feat(weighing): …` cu atribuirea cerută, push pe `claude/jolly-einstein-db6404`, actualizează descrierea PR #31 (draft)
+- [X] T146 Actualizează `CLAUDE.md` cu paragrafe scurte pentru: registrul de rute (`config/route-registry.json`, `scripts/routeRegistry.js --check`), matricea de acoperire (`scripts/coverage.js`), raportul zilei (`scripts/dayReport.js`), combinații (`src/bot/combos.js`) și `scripts/runFeatures.js`
+- [X] T147 Adaugă comenzile noi în secțiunea „Comenzi” din `CLAUDE.md`: `node scripts/dataTiers.js …`, `node scripts/routeRegistry.js --check`, `node scripts/coverage.js …`, `node scripts/dayReport.js --funnel=… --markdown`
+- [X] T148 Verifică `grep -rniE "isMajorLeague|MAJOR_LEAGUE_PREFIXES|majorBonus|\+2 ?pp|ligile cu date complete" src scripts tests .claude/skills extensions CLAUDE.md AGENTS.md` ⇒ gol; verifică că nu mai există referiri la o listă de ligi majore scrisă de mână
+- [X] T149 Rulează `quickstart.md` pașii 1–6 în ordine și bifează fiecare în `specs/005-data-led-weighing/checklists/final.md`; pașii care cer date live (probe, `slip-options` cu rulare activă) se marchează „live”, cei offline se rulează
+- [X] T150 Verifică constituția (principii I–VI) pe diff: probabilitatea decide, cota informează; `npm test` verde; regulile în cod, nu în prompt; rotația scoate rezultatul; fără secrete în repo; nimic pe DosarJust, SEAP, pretbox, PredictCamp
+- [X] T151 Actualizează `specs/005-data-led-weighing/checklists/requirements.md`: bifează punctele rezolvate de implementare (FR-017, FR-018, FR-022, FR-023 au acum teste)
+- [X] T152 Rulează `npm test && npm run lint` complet, apoi commit `feat(weighing): …` cu atribuirea cerută, push pe `claude/jolly-einstein-db6404`, actualizează descrierea PR #31 (draft)
 
 ---
 
