@@ -27,7 +27,7 @@ Toate cifrele de mai jos sunt **măsurate**, nu presupuse. Metoda și datele bru
   Doar **231 de rânduri (1,2%)** ajung candidați.
 - Motivul respingerii celor 18.658: „doar granular brut — nu confirmă singur” **12.496** (67% din respinse, 64% din toate
   rândurile); EV sub prag 1.828 (inclusiv 21 cu cota minimă lipsă); fără cotă și șansă prudentă sub prag 1.632; o singură sursă (`own`) 1.008; surse în dezacord
-  877; o singură sursă (Bet365 sau `pc_totals`) 353; altele ≈ 490 (granular calibrat sub 50%, granular unilateral, `FOOTYSTATS_*` etc.; suma celor șase motive de mai sus = 18.161 din 18.658).
+  877; o singură sursă (Bet365 sau `pc_totals`) 353; altele 464 (granular calibrat sub 50%, granular unilateral, `FOOTYSTATS_*` etc.; suma celor șase motive de mai sus = 18.194 din 18.658).
 - Rularea 26 (11 meciuri), pâlnia: **871** piețe evaluate → **14** candidați (12 siguri, 2 valoare) + 18 fără cotă → **11**
   pariuri trec de consiliu (3/3, ≥ 78%) → **5 + 1 rezervă** pe lista scurtă → 6 meciuri validate → **2 confirmate, 4 respinse**
   la votul orb → **1 bilet** publicat (3 leguri, dintre care unul respins la vot).
@@ -54,7 +54,7 @@ bune ar fi cifrele granularului. Pariuri pe jucători (marcator, cartonaș pe ju
 
 Numitorul procentelor e 250 (meciurile care au cel puțin un pas salvat); Süper Lig are 11 meciuri în total, 10 cu pași.
 
-Sursa granularului: PredictCamp 211, scores24 (rezervă) 37, lipsă 4. FotMob indisponibil: 37 din 250 (14,8%). Cote reale pe
+Sursa granularului (din 252 de meciuri): PredictCamp 211, scores24 (rezervă) 37, lipsă 4 (din cele 250 cu pași: lipsă 2). FotMob indisponibil: 37 din 250 (14,8%). Cote reale pe
 pașii de cote indisponibile: 38 din 250 (15,2%). FootyStats încercat pe 69 de meciuri (din 20 dec): 60 reușite, 9 „meciul nu
 există în FootyStats”. Lab: 13 meciuri. Surse medii pe rândul 1X2 / Peste 2.5 și acoperirea celorlalte surse, pe ligi:
 
@@ -76,14 +76,14 @@ există în FootyStats”. Lab: 13 meciuri. Surse medii pe rândul 1X2 / Peste 2
 | Eliteserien | 2 | **0%** | **100%** | 100% | 4,5 / 4,0 | 0% | 0% | 100% |
 | Copa del Rey | 14 | 7% | **93%** | 71% | 4,1 / 4,1 | 0% | 0% | 100% |
 | KNVB Beker | 4 | 0% | 100% | 50% | 4,3 / 4,0 | 0% | 0% | 100% |
-| Coupe de France | 15 | 7% | 80% | 47% | 4,5 / 3,2 | 0% | 0% | 100% |
+| Coupe de France | 15 | 7% | 80% | 47% | 4,5 / 3,2 | 0% | 7% | 100% |
 | Taça de Portugal | 5 | 20% | 80% | 40% | 3,8 / 4,2 | 0% | 0% | **40%** |
 | Erovnuli Liga | 1 | 0% | 100% | 0% | 3,0 / 4,0 | 0% | 0% | **0%** |
 
 (Tabelul complet pe cele 34 de ligi e în `data/run-features-1-26.json`; cifrele se reproduc din `run-features-1-26.json`, fără rețea; refacerea din server o face `scripts/runFeatures.js` din plan, nu `data/extract-features.mjs`, care are căi absolute și cere server live.)
 
 Concluzii măsurate: (a) **numele ligii nu prezice datele**: Conference League, Coupe de France și Taça de Portugal au mai
-puține surse decât ligi „secundare” ca Super League Grecia sau NB I; (b) Bet365 acoperă doar LaLiga, Serie A, Premier League, Bundesliga și Liga I (Ligue 1: 3 meciuri, fără Bet365); (c) cupele și
+puține surse decât ligi „secundare” ca Super League Grecia sau NB I; (b) Bet365 acoperă doar LaLiga, Serie A, Premier League, Bundesliga și Liga I (Ligue 1: 3 meciuri, Bet365 pe 2); (c) cupele și
 ligile mici cad pe granularul de rezervă scores24 (necalibrat, n ≈ 19); (d) FotMob lipsește integral pe Azerbaijan și pe 2/3
 din Cipru.
 
@@ -115,7 +115,7 @@ Probe reale pe 14 meciuri din 21 dec (`data/route-probe-2026-12-21.json`):
   (0/3 votanți peste prag); cele 2 confirmate **nu aveau cotă reală** (prag 50%). Constituția (principiul I) spune că
   probabilitatea decide, iar cota informează.
 - La lista scurtă din 21 dec, **Shafa–Qarabag X2** (Azerbaidjan, FotMob 0%) și **Digenis–Omonia Sub 4.5** (Cipru, FotMob 33%)
-  au luat 2 din 5 locuri, iar **Chelsea–Villa Peste 1.5** (Premier League, 6,6 surse, granular calibrat 79,6% pe n=20)
+  au luat 2 din 5 locuri, iar **Chelsea–Villa Peste 1.5** (Premier League, 6,6 surse; observație manuală din `detail.json` local, negit-at: granular calibrat 79,6% pe n=20)
   a ieșit din listă fiindcă „Over 1.5” era deja pe ea (HamKam–Kongsvinger, 85%): regula „aceeași linie cel mult o dată”. Bonusul pentru ligi mari e +2 pp pe o listă de prefixe scrisă de mână.
 
 ---
@@ -174,7 +174,7 @@ motiv de nedisponibilitate, și care rute nu sunt folosite deloc, cu decizia (in
 **Why this priority**: azi 30 din 47 de rute nu sunt apelate din cod în analiză; unele (ml-1x2, batch simulations, totals pe cornere) ar putea
 da o a doua sursă pe piețe care nu pot fi confirmate.
 
-**Independent Test**: registrul listează 47 de rute; fiecare e în exact un grup (apelată din cod / funcție neapelată / fără funcție); un test pică dacă lista de unelte comisă (snapshot) are o rută fără intrare în registru sau invers; snapshot-ul se reîmprospătează explicit din lista API.
+**Independent Test**: registrul listează 77 de intrări (47 de unelte de date + 30 de rute `/bets`); fiecare e în exact un grup (apelată din cod / funcție neapelată / fără funcție); un test pică dacă lista de unelte comisă (snapshot) are o rută fără intrare în registru sau invers; snapshot-ul se reîmprospătează explicit din lista API.
 
 **Acceptance Scenarios**:
 
@@ -235,7 +235,7 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 
 **Date pe ligi**
 - **FR-001**: Sistemul MUST calcula, la fiecare rulare, un **profil de date pe ligă** din rulările anterioare ale serverului: numărul de meciuri, procentul cu granular PredictCamp / rezervă scores24 / lipsă, FotMob, numărul mediu de surse pe 1X2 și Peste 2.5, Bet365, FootyStats, cotă 1X2 reală.
-- **FR-002**: Sistemul MUST atribui fiecărui **meci** o clasă de date (A, B, C, D) dintr-un scor determinist pe sursele prezente pentru **acel** meci, cu profilul ligii ca prior doar când meciul are date puține. Pragurile claselor se ajustează din distribuția măsurată (ex. cvartile pe cele 252 de meciuri) și se scriu într-un fișier de configurare, nu în prompt.
+- **FR-002**: Sistemul MUST atribui fiecărui **meci** o clasă de date (A, B, C, D) dintr-un scor determinist pe sursele prezente pentru **acel** meci, cu profilul ligii ca prior doar când meciul are date puține. Pragurile claselor se ajustează din distribuția măsurată (ex. cuartile pe meciurile cu fișă (250)) și se scriu într-un fișier de configurare, nu în prompt.
 - **FR-003**: Clasa MUST depinde de date, nu de numele competiției. O ligă majoră cu date proaste MUST rămâne sub o ligă secundară cu date bune.
 - **FR-004**: Clasa MUST reordona candidații la lista scurtă: între candidații aflați la cel mult `tier_window_pp` (10 pp, parametru în configurare, justificat de SC-003) de cea mai mare probabilitate, ordinea e clasa (A → D), apoi probabilitatea; în afara ferestrei decide probabilitatea. Clasa MUST ajunge la selecție ca parametru explicit (slug → clasă), nu din numele ligii. Regula MUST înlocui bonusul fix de +2 pp și lista de prefixe „ligi majore”.
 - **FR-005**: Pentru fiecare meci, raportul MUST spune care surse lipsesc și de ce („indisponibilă: <motiv>” sau „lipsă”).
@@ -262,7 +262,7 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 **Combinații**
 - **FR-019**: Tabelele de opțiuni MUST include combinații pe meciuri diferite de 2, 3 și mai multe leguri și combinații pe același meci (rezultat + goluri, rezultat + BTTS, dublă șansă + goluri).
 - **FR-020**: Probabilitatea combinațiilor pe același meci MUST veni din matricea meciului; pe meciuri diferite, din produs, cu mențiunea explicită.
-- **FR-021**: Clientul MUST compune pentru publicare pe server doar bilete ale căror leguri sunt toate confirmate prin validatori și vot orb; restul MUST fi marcate „fără vot orb” și MUST rămâne în tabele. Regulă nouă: la rularea 26 biletul P1 a conținut un leg respins la vot (Trabzonspor 1X, 80 / 82 / 82% față de pragul de 89%), comportament de corectat în `compose-slips`.
+- **FR-021**: (efect: pe rularea 26 rămân 2 pariuri confirmate, deci nu se poate compune niciun builder de 3 leguri, doar o dublă; consecința e acceptată și se rezolvă prin propunerea P3 din `contracts/server-extension.md`) Clientul MUST compune pentru publicare pe server doar bilete ale căror leguri sunt toate confirmate prin validatori și vot orb; restul MUST fi marcate „fără vot orb” și MUST rămâne în tabele. Regulă nouă: la rularea 26 biletul P1 a conținut un leg respins la vot (Trabzonspor 1X, final 81% față de pragul de 89%; voturile 80 / 82 / 82% sunt observație manuală, nesalvată în `data/`), comportament de corectat în `compose-slips`.
 - **FR-022**: Aceeași linie sau același meci MUST putea apărea în bilete diferite; într-un bilet, meciurile MUST fi diferite (cu excepția combinațiilor declarate pe același meci).
 
 **Decizie și constituție**
@@ -284,7 +284,7 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 ### Measurable Outcomes
 
 - **SC-001**: 100% din meciurile unei rulări au clasă de date (A–D) și lista surselor lipsă cu motiv; profilul reproduce tabelul M3 pe rulările 1–26 (aceleași procente, ±1 pp).
-- **SC-002**: Pe rularea 26, toate cele 11 pariuri care au trecut de consiliu apar cu fișă completă, iar confirmate + respinse la vot + eșuate la validare + fără vot orb = 11.
+- **SC-002**: Pe rularea 26 (pâlnia se verifică pe fixture; fișa completă, cu probabilități pe surse și granular, se verifică pe datele live), toate cele 11 pariuri care au trecut de consiliu apar cu fișă completă, iar confirmate + respinse la vot + eșuate la validare + fără vot orb = 11.
 - **SC-003**: Pe rularea 26, Chelsea–Villa Peste 1.5 (clasă așteptată A, verificată la Faza A: scor ≥ Q3 după calibrare) se ordonează înaintea lui Digenis–Omonia Sub 4.5 și Shafa–Qarabag X2 (clase mai mici) la o diferență de șansă sub 10 pp.
 - **SC-004**: Fiecare respingere din raport are un motiv cu cel puțin o cifră (șansă, cotă, prag sau dezacord): 0 respingeri fără cifră.
 - **SC-005**: Registrul acoperă 47 din 47 de unelte de date și 30 din 30 de rute `/bets`, fiecare în exact un grup; un test pică când snapshot-ul comis de unelte sau contractul `/bets` are o rută fără intrare (sau invers).

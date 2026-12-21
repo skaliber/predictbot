@@ -6,7 +6,7 @@ Prerechizit: `export NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bund
 ```bash
 npm test && npm run lint
 ```
-Așteptat: 0 eșecuri; testele noi `dataTier`, `routeRegistry`, `coverageMatrix`, `combos`, `funnel`, `shortlistTier` trec pe fixture.
+Așteptat: 0 eșecuri; testele noi `dataTier`, `routeRegistry`, `coverageMatrix`, `combos`, `funnel`, `dayReport`, `shortlistTier` trec pe fixture.
 
 ## 2. Profilul ligilor și clasele (US1, SC-001)
 ```bash

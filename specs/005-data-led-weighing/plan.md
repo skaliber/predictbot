@@ -84,7 +84,12 @@ config/
 └── market-allowlist.json              # NOU, inițial [] (azi lipsește)
 # `config/` e director nou (nu există în repo; `marketValidation.js` așteaptă `config/market-allowlist.json` și întoarce listă goală fără el)
 
-src/bot/betsCompose.js                  # MODIFICAT: `composeSlips` nu pune în bilet leguri respinse la vot (FR-021; azi P1 conține Trabzonspor 1X)
+src/bot/betsCompose.js                  # MODIFICAT: `composeSlips` nu pune în bilet leguri respinse la vot (FR-021; azi P1 conține Trabzonspor 1X); `composeShortlist` (linia 53) pasează `{ tiers }` la `shortlistCouncil`
+scripts/council.js                      # MODIFICAT: apelul `shortlistCouncil` (linia 127) pasează `{ tiers }`
+scripts/reviewPanel.js                  # MODIFICAT: nu mai importă `isMajorLeague` (liniile 23, 312); `sieveReason` primește clasa, nu `major`
+src/bot/pickReasons.js                  # MODIFICAT: textul „ligă cu date complete (+2pp)” (liniile ~299–304) devine clasa de date + fereastra
+AGENTS.md, CLAUDE.md                    # MODIFICAT (T-doc): fraza „+2pp / majorBonus” (AGENTS.md:361)
+extensions/bets/commands/speckit.bets.shortlist.md  # MODIFICAT (sursa skill-ului); apoi `python3 extensions/bets/build.py --install` regenerează `.claude/skills/speckit-bets-*`; plus `.claude/skills/bets/SKILL.md`
 scripts/bets.js                         # MODIFICAT: `slip-options` apelează dayReport.js; `compose-slips` folosește regula nouă
 src/dataFetcher.js                     # MODIFICAT: se exportă `request` și `orNull` (azi locale), pentru src/routes/sources.js
 
@@ -123,6 +128,7 @@ tests/
 ├── shortlistTier.test.js
 ├── legCards.test.js                   # ACTUALIZAT: clasa, vote_state, threshold_note (FR-008)
 ├── bets.test.js                       # ACTUALIZAT: regresie FR-021 pe `run-26-funnel.json`
+├── pickReasons.test.js                # ACTUALIZAT: `major: true` (linia 86) → clasa de date
 ├── council.test.js                    # ACTUALIZAT (conține și testele `slipOptions`): fără majorBonus, fereastra de 10 pp, fără plafon de afișare, aceeași linie în bilete diferite (FR-022)
 ├── marketSelector.test.js             # ACTUALIZAT: `config/market-allowlist.json` lipsă / gol (FR-018)
 └── fixtures/
@@ -136,11 +142,11 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 
 ## Faze
 
-**Faza A (măsurare, fără schimbare de comportament)** — `dataTier.js` (calibrarea cuartilelor, verificarea că Chelsea ≥ Q3), `coverageMatrix.js`, `routeRegistry.js` + snapshot, `funnel.js` (doar calculul pâlniei din fixture), probe pe 34 de ligi. Rezultat: rapoarte reproductibile, SC-001, SC-005, SC-006.
+**Faza A (măsurare, fără schimbare de comportament)** — `scripts/runFeatures.js` (extrage și `lineup_type`), export `request`/`orNull` din `dataFetcher.js` (necesar probei), `scripts/dataTiers.js`, `scripts/coverage.js`, `scripts/routeRegistry.js` (+ `src/routes/probe.js`), `dataTier.js` (calibrarea cuartilelor, verificarea că Chelsea ≥ Q3), `coverageMatrix.js`, `routeRegistry.js` + snapshot, `funnel.js` (doar calculul pâlniei din fixture), probe pe 34 de ligi. Rezultat: rapoarte reproductibile, SC-001, SC-005, SC-006.
 
-**Faza B (comportament)** — clasa în `shortlistCouncil` și în fișe, tabelele fără plafon, `dayReport.js` (raportul cu pâlnia, SC-002, SC-004 și SC-008), `betsCompose.js` (FR-021), `config/market-allowlist.json`. Rezultat: SC-002, SC-003, SC-004, SC-008 (`shortlistCouncil(picks, { tiers })`, fereastra `tier_window_pp`).
+**Faza B (comportament)** — clasa în `shortlistCouncil` și în fișe (cu `council.js`, `scripts/council.js`, `betsCompose.js`, `scripts/reviewPanel.js`, `pickReasons.js` și T-doc: AGENTS.md / CLAUDE.md / sursa skill-urilor și `build.py --install`), tabelele fără plafon, `dayReport.js` (raportul cu pâlnia, SC-002, SC-004 și SC-008), `betsCompose.js` (FR-021), `config/market-allowlist.json`. Rezultat: SC-002, SC-003, SC-004, SC-008 (`shortlistCouncil(picks, { tiers })`, fereastra `tier_window_pp`).
 
-**Faza C (surse și combinații)** — clienții de rute decise „integrare” în registru, combinațiile din matrice. Rezultat: SC-007; sursele noi doar coboară.
+**Faza C (surse și combinații)** — clienții de rute decise „integrare” în registru (`src/routes/sources.js`), `combos.js` (combinațiile din matrice) și tabelele de combinații din `slipOptions.js` (mutate din B în C, ca să nu apară înaintea `combos.js`). Rezultat: SC-007; sursele noi doar coboară.
 
 **Maparea cerințelor pe module și teste**
 
@@ -153,7 +159,7 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 | FR-011..FR-013 | `routeRegistry.js`, `config/route-registry.json` | `routeRegistry.test.js` |
 | FR-014 | `coverageMatrix.js` (`unused_fields`) | `coverageMatrix.test.js` |
 | FR-015..FR-017 | `coverageMatrix.js`, `scripts/coverage.js` | `coverageMatrix.test.js` |
-| FR-018 | `config/market-allowlist.json`, `marketValidation.js` | `marketSelector.test.js` (existent) + caz fișier lipsă |
+| FR-018 | `config/market-allowlist.json`, `src/bot/marketValidation.js` (MODIFICAT: `loadAllowlist` raportează lipsa fișierului), `dayReport.js` secțiunea 8 | `marketSelector.test.js` (existent) + caz fișier lipsă |
 | FR-019, FR-020 | `combos.js`, `sameMatch.js` | `combos.test.js` (valori analitice) |
 | FR-021 | `betsCompose.js` (`composeSlips`), `scripts/bets.js` | `bets.test.js` (existent, linia 117) + test nou pe fixture: biletul 15 cu Trabzonspor 1X respins nu se mai compune |
 | FR-022 | `combos.js`, `slipOptions.js` | `combos.test.js`, `council.test.js` (slipOptions) |

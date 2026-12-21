@@ -18,6 +18,8 @@ Toate cifrele vin din [data/](data/) (rulările 1–26, 252 de meciuri, 34 de li
 | Presă / absențe verificate (pasul `news`) | 0,5 |
 | Lab sau `ml-1x2` disponibil | 0,5 |
 
+**Derivarea din date** (`dataTier.js` pe `run-features-1-26.json`): `steps.fotmob = ok` se tratează ca lot **oficial** în fixture (fișierul nu are `lineup_type`); în rularea live, `scripts/runFeatures.js` extrage și `lineup_type`, iar `predicted` / `last_xi` valorează 1,0. „Granular calibrat n ≥ 10” se derivă din `sample` (mărimea eșantionului), nu din `granular_n` (lungimea listei).
+
 Maxim 10,0 (3,0 + 2,0 + 1,5 + 1,0 + 1,0 + 0,5 + 0,5 + 0,5; granularul scores24 și lotul FotMob estimat sunt alternative la
 cel calibrat / oficial, nu se adună cu ele). **Pragurile nu sunt fixate în plan.** Valorile absolute ale pragurilor nu pot fi fixate înainte de a rula ponderile pe cele ~250 de meciuri (aproximările făcute în review au dat rezultate diferite pe
 întreg intervalul, deci nu se citează). De aceea clasele se definesc prin **cuartilele** scorurilor celor ~250 de meciuri:
@@ -27,7 +29,7 @@ măsurată: LaLiga, Serie A, Premier League, Bundesliga și Liga I au media pest
 Cipru și Azerbaidjan sub ele. Eliteserien (2 meciuri) e „insuficient măsurat” (R2) și nu intră în ordine.
 
 **Rațiune**: tabelul M3 arată că numărul de surse (3,0–6,4 pe 1X2) și prezența FotMob / Bet365 / granular PredictCamp separă ligile
-mai bine decât numele. Un scor pe meci prinde și cazurile în care o ligă „bună” are un meci slab (Trabzonspor: 4 absenți, lot estimat).
+mai bine decât numele. Un scor pe meci prinde și cazurile în care o ligă „bună” are un meci slab (Trabzonspor, 21 dec: observație manuală din fișa locală — 4 absenți, lot estimat — nesalvată în `data/`).
 
 **Alternative respinse**: (a) listă de ligi majore — exact ce nu vrea utilizatorul; (b) clasă doar pe ligă — nu vede meciul slab dintr-o
 ligă bună; (c) cuartile recalculate zilnic — clasa unui meci s-ar schimba fără ca datele lui să se schimbe.
@@ -49,7 +51,7 @@ clasa meciului vine doar din datele lui (spec, caz limită). **Prior de ligă**:
 de acesta îi ordonează după clasă (A → D), apoi după probabilitate; în afara ferestrei de 10 pp decide probabilitatea. `majorBonus` (+0,02) și `MAJOR_LEAGUE_PREFIXES` se scot.
 Plafoanele pe tip rămân (le impune serverul). Nimeni nu e exclus pe clasă: clasa D coboară în ordine doar cât timp există un candidat A–C în fereastră; fără el, intră.
 
-**Rațiune**: pe 21 dec, Shafa (Azerbaidjan) și Digenis (Cipru) au luat 2 din 5 locuri, iar Chelsea Peste 1.5 a ieșit pe plafonul „Peste”.
+**Rațiune**: pe 21 dec, Shafa (Azerbaidjan) și Digenis (Cipru) au luat 2 din 5 locuri, iar Chelsea Peste 1.5 a ieșit fiindcă „Over 1.5” era deja pe listă (HamKam, 85%; `sameSelection`), nu pe plafonul pe tip.
 Un bonus de 2 pp nu mută nimic când probabilitățile sunt 78–93%.
 
 **Ordinea operațiilor**: ordonarea pe clasă se face **înainte** de regula „aceeași linie cel mult o dată” (`sameSelection`), altfel Chelsea Peste 1.5 (clasa A) rămâne în urma lui HamKam Over 1.5 (85%), care ocupă linia; în fereastra de 10 pp Chelsea trece înainte și ia linia.
