@@ -32,7 +32,7 @@ Așteptat: 13.597 de rânduri (70%) fără a doua sursă, pe familii ca în spec
 ```bash
 # fără rețea, din fixture-ul comis: doar pâlnia (11 = 2 + 4 + 0 + 5), starea votului și motivele respingerii (SC-002, SC-004):
 node scripts/dayReport.js --funnel=tests/fixtures/run-26-funnel.json --markdown
-# clasele (Chelsea ≥ Q3 după calibrarea de la pasul 2), ordinea față de Shafa / Digenis (SC-003) se verifică offline (combinațiile din matrice, SC-007, doar la pasul 6, test analitic): `tiers` se calculează din `tests/fixtures/run-features-sample.json` (conține cele 6 meciuri din 21 dec: Chelsea, Shafa, Digenis, HamKam, Rio Ave, Trabzonspor) și se compară cu `run-26-funnel.json`; cardul complet (SC-002) cere datele live:
+# clasele (Chelsea ≥ Q3 după calibrarea de la pasul 2), ordinea față de Shafa / Digenis (SC-003) se verifică offline cu `node --test tests/dataTier.test.js tests/shortlistTier.test.js` (fixture-ul `tests/fixtures/run-features-sample.json` se creează în Faza A; combinațiile din matrice, SC-007, se verifică doar la pasul 6). `tiers` se calculează din el (conține cele 6 meciuri din 21 dec: Chelsea, Shafa, Digenis, HamKam, Rio Ave, Trabzonspor) și se compară cu `run-26-funnel.json`; cardul complet (SC-002) cere datele live:
 # cere rulare activă (`--run=N` sau `.bets/active-run.json`) și `--external`:
 node scripts/withSecrets.js node scripts/bets.js slip-options --report=.bets/tmp/report.json \
   --external=data/external/scores24-2026-12-21.json --detail=.bets/tmp/detail.json --pipeline=data/pipeline/2026-12-21 --markdown

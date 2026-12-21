@@ -35,7 +35,7 @@ Câmpurile existente (probabilități pe surse, granular, încredere, pro/contra
 | `proposed` | `integrate`\|`ignore`\|null | la `decision: probe`: ce se propune după probe |
 | `method`, `path` | string | |
 | `group` | `used`\|`client_unused`\|`no_client`\|`bets_server` | |
-| `consumer` | string \| null | fișierul principal care o apelează din cod (ceilalți consumatori merg în `notes`); obligatoriu la `used` / `integrate`; `null` la `probe` și `ignore` fără client (o rută `probe` apelată deja din cod, ca `get_match_ml_1x2`, are consumator) |
+| `consumer` | string \| null | fișierul principal care o apelează din cod (în tabelul din `contracts/route-registry.md` celula listează toți consumatorii; la serializare primul e `consumer`, restul `notes`); obligatoriu la `used` / `integrate`; `null` la `probe` și `ignore` fără client (o rută `probe` apelată deja din cod, ca `get_match_ml_1x2`, are consumator) |
 | `notes` | string, opțional | ceilalți consumatori și observații |
 | `decision` | `keep`\|`integrate`\|`probe`\|`ignore` | |
 | `reason` | string | obligatoriu; la `ignore` spune de ce nu schimbă o decizie |

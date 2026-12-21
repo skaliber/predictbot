@@ -129,7 +129,7 @@ tests/
 ├── funnel.test.js
 ├── routesSources.test.js              # clienții din src/routes/sources.js, fără rețea (constituția II)
 ├── routeProbe.test.js                 # probe.js pe route-probe-sample.json, fără rețea
-├── dayReport.test.js                  # SC-004 (0 motive fără șansa în %, regex `\d+(,\d+)?\s?%`), SC-008
+├── dayReport.test.js                  # SC-004 (la vot: cifra din motiv = `final_prob` formatată în %, nu orice „%”; la plafon și șansa celui reținut, `why.retained.prob`; la dezacord între surse / consiliu: cifrele de acord din motiv, ex. „2/3 < 3/3”), SC-008
 ├── shortlistTier.test.js
 ├── legCards.test.js                   # ACTUALIZAT: clasa, vote_state, threshold_note (FR-008)
 ├── bets.test.js                       # ACTUALIZAT: regresie FR-021 pe `run-26-funnel.json`
