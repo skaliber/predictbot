@@ -187,12 +187,23 @@ test('FR-010: nota de încredere nu schimbă șansa și pariul rămâne în tabe
   assert.equal(legCardsMarkdown([c], new Map()).split('\n').filter((l) => /^\| —/.test(l)).length, 1);
 });
 
-test('validationFromHistory: validatorul cu cele mai puține surse; fără validări ⇒ null', async () => {
+test('validationFromHistory pe forma din contract: ultima versiune, validatorul cu cele mai puține surse', async () => {
   const { validationFromHistory } = await import('../src/bot/legCards.js');
+  assert.equal(validationFromHistory({ validations: [] }), null);
   assert.equal(validationFromHistory({}), null);
-  const v = validationFromHistory({ validations: [{ validator: 'v1', sources_checked: ['scores24', 'fotmob', 'news'] }, { validator: 'v2', sources_checked: ['scores24'] }] });
+  const h = { validations: [
+    { version: 1, records: [{ validator: 'v1', attempt: 1, sources_checked: ['news'], data_checks: [] }] },
+    { version: 2, records: [
+      { validator: 'v1', attempt: 1, sources_checked: ['scores24', 'fotmob', 'news'], data_checks: [] },
+      { validator: 'v2', attempt: 1, sources_checked: ['scores24'], data_checks: [] },
+    ] },
+  ] };
+  const v = validationFromHistory(h);
   assert.equal(v.validator, 'v2');
   assert.deepEqual(v.sources_checked, ['scores24']);
+  // și, cap-coadă, cifra ajunge în fișă
+  const [c] = legCards({ legs: [{ slug: 'a', selection: '1', prob: 0.8, odds: 1.2, odds_estimated: false, status: 'x' }], decisions: [{ slug: 'z', selection: '1', verdict: 'confirmed', final_prob: 0.9, ballots: [] }], shortlist: [{ slug: 'a', selection: '1', prob: 0.8 }], validations: { a: v } });
+  assert.match(c.rejection_reason, /1\/9 surse acoperite/);
 });
 
 test('vote_state: half_stake = confirmat; pe listă înainte de orice decizie = în așteptarea votului; final_prob lipsă nu dă „null%”', () => {

@@ -267,3 +267,9 @@ test('tierExtras: pe un detail live bogat, cu config-ul înghețat real, clasa i
   assert.equal(e2.fotmob.ok, false);
   assert.deepEqual(tierExtras({}), {});
 });
+
+test('tierInfoFromDetail fără extras ⇒ null (nu inventăm o clasă D din fișa singură)', async () => {
+  const { tierInfoFromDetail } = await import('../src/bot/dataTier.js');
+  assert.equal(tierInfoFromDetail({ slug: 'a', match: { league: 'X' }, own: { home: 1 } }), null);
+  assert.ok(tierInfoFromDetail({ slug: 'a', match: { league: 'X' }, own: { home: 1 } }, undefined, { news: true }).tier);
+});

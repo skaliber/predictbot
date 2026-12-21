@@ -252,7 +252,8 @@ const commands = {
     const index = new Map(st.matches.map((m) => [m.slug, { home: m.home, away: m.away, league: m.league, kickoff: m.kickoff_at }]));
     // Fișa fiecărui pariu din pool (și al celor care nu pot fi la vot orb): date, motive, încredere.
     const stepsOf = Object.fromEntries(st.matches.map((m) => [m.slug, m.steps ?? {}]));
-    const extrasBySlug = Object.fromEntries(Object.entries(rows).map(([s, r]) => [s, tierExtras({ rows: r, steps: stepsOf[s] ?? {}, external: (json(req('external')).matches ?? {})[s] })]));
+    const extMatches = json(req('external')).matches ?? {};
+    const extrasBySlug = Object.fromEntries(Object.entries(rows).map(([s, r]) => [s, tierExtras({ rows: r, steps: stepsOf[s] ?? {}, external: extMatches[s] })]));
     // Cifra de la validare: doar pentru pariurile de pe listă care n-au primit vot (au picat la validare).
     const voted = new Set((rep.decisions ?? []).map((d) => `${d.slug}|${d.selection}`));
     const validations = {};

@@ -53,31 +53,36 @@ export function confidence({ row = null, verdict = null, cautions = [], prob = n
   const calibrated = Boolean(g?.calibrated) && (g?.n ?? 0) >= 10;
   const rotation = cautions.some((c) => /rota[țt]ie/i.test(c));
   let low = false;
-  if (verdict && verdict !== 'confirmed') { low = true; why.push(`vot orb: ${verdict}`); }
+  if (verdict && verdict !== 'confirmed' && verdict !== 'half_stake') { low = true; why.push(`vot orb: ${verdict}`); }
   if (spread !== null && spread >= 20) { low = true; why.push(`surse în dezacord cu ${Math.round(spread)} pp`); }
   if (n < 2) { low = true; why.push(`doar ${n} sursă`); }
   if (needsGranular && !g) { low = true; why.push('fără granular'); }
   if (rotation) { low = true; why.push('risc de rotație'); }
   if (low) return { level: 'scăzută', why: why.join('; ') };
-  if (verdict === 'confirmed' && (spread === null || spread < 10) && (calibrated || !needsGranular) && n >= 3) {
+  if ((verdict === 'confirmed' || verdict === 'half_stake') && (spread === null || spread < 10) && (calibrated || !needsGranular) && n >= 3) {
     return { level: 'ridicată', why: `vot orb confirmat, ${n} surse, dezacord ${spread === null ? '—' : `${Math.round(spread)} pp`}${needsGranular ? `, granular calibrat n=${g.n}` : ''}` };
   }
   const bits = [];
   if (needsGranular && !calibrated) bits.push(g ? 'granular necalibrat sau n<10' : 'fără granular');
   if (spread !== null && spread >= 10) bits.push(`dezacord ${Math.round(spread)} pp`);
-  if (verdict !== 'confirmed') bits.push('fără vot orb');
+  if (verdict !== 'confirmed' && verdict !== 'half_stake') bits.push('fără vot orb');
   if (prob !== null && prob < 0.8) bits.push('șansă sub 80%');
   return { level: 'medie', why: bits.length ? bits.join('; ') : 'surse în acord, fără confirmare completă' };
 }
 
 /**
- * `history` al unui meci ⇒ `{ sources_checked }` pentru fișa pariului: validatorul cu cele mai puține surse acoperite
- * (el decide „validat”). Forma după contract: `validations[]` cu `validator` și `sources_checked`. Fără așa ceva ⇒ null.
+ * `history` al unui meci ⇒ `{ sources_checked }` pentru fișa pariului. Forma din contract (1.0.5 §7):
+ * `validations: [{ version, records: [{ validator, attempt, sources_checked, data_checks }] }]`.
+ * Se ia ultima versiune cu records; din ea validatorul cu cele mai puține surse acoperite (el decide „validat”).
+ * Acceptă și forma plată `{ validator, sources_checked }` direct în `validations[]`. Fără așa ceva ⇒ null.
  */
 export function validationFromHistory(h) {
-  const list = (h?.validations ?? h?.validation ?? []).filter((v) => Array.isArray(v?.sources_checked));
-  if (!list.length) return null;
-  const worst = list.reduce((a, b) => (coverageGaps(b.sources_checked).length > coverageGaps(a.sources_checked).length ? b : a));
+  const groups = (h?.validations ?? []).filter(Boolean);
+  const versioned = groups.filter((g) => Array.isArray(g.records));
+  const latest = versioned.length ? versioned.reduce((a, b) => ((b.version ?? 0) >= (a.version ?? 0) ? b : a)) : null;
+  const records = [...(latest?.records ?? []), ...groups.filter((g) => !Array.isArray(g.records))].filter((v) => Array.isArray(v?.sources_checked));
+  if (!records.length) return null;
+  const worst = records.reduce((a, b) => (coverageGaps(b.sources_checked).length > coverageGaps(a.sources_checked).length ? b : a));
   return { sources_checked: worst.sources_checked, validator: worst.validator ?? null };
 }
 

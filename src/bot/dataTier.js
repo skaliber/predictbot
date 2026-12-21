@@ -237,6 +237,8 @@ export function tierExtras({ rows = [], steps = {}, external = null } = {}) {
 
 /** Clasa, scorul și numărul de surse prezente ale unui meci din fișa `matchDetail` (pentru motive: „clasa A: 9,5/10, 6 surse”). */
 export function tierInfoFromDetail(detail, config = loadTierConfig(), extras = {}) {
+  // Fișa singură n-are FotMob, presă, cotă, Bet365: fără `extras` clasa ar ieși D cu o cifră falsă ⇒ nu o calculăm.
+  if (!extras || !Object.keys(extras).length) return null;
   const r = matchDataScore(matchInputFromDetail(detail, extras), config);
   return { tier: r.tier, score: r.score, n_sources: r.present.length };
 }

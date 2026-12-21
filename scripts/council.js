@@ -22,11 +22,12 @@ import { councilDossier, mergeCouncil, councilPicks, mergePicks, teamSlug, teamE
 import { getTeam, getTeamTrends, getTeamStats, getBotPredictions, getMl1x2, getMatch } from '../src/dataFetcher.js';
 import { statusExclusions } from '../src/bot/matchStatus.js';
 import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
-import { tiersForMatches } from '../src/bot/dataTier.js';
+import { tiersForMatches, tierExtras } from '../src/bot/dataTier.js';
+import { marketsBody } from '../src/bot/betsPayloads.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
-const usage = 'Folosire: node scripts/council.js (--dossier --detail=… --out=… | --merge [--write] [--markdown]) --report=<betslips.json> --date=YYYY-MM-DD [--external=…] [--detail=<detail.json>, doar la --merge: ordonare pe clasa de date] [--dir=data/external]\n';
+const usage = 'Folosire: node scripts/council.js (--dossier --detail=… --out=… | --merge [--write] [--markdown]) --report=<betslips.json> --date=YYYY-MM-DD [--external=…] [--detail=<detail.json> --pipeline=<dir>, doar la --merge: ordonare pe clasa de date] [--dir=data/external]\n';
 if (typeof args.report !== 'string' || typeof args.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(args.date) || (!args.dossier && !args.merge)) {
   process.stderr.write(usage); process.exit(2);
 }
@@ -125,9 +126,19 @@ if (!args['no-status-check']) {
 }
 const slOpts = Number.isFinite(topN) && topN > 0 ? { top: topN } : {};
 if (typeof args.detail === 'string') {
-  const det = {};
-  for (const f of args.detail.split(',').filter(Boolean)) Object.assign(det, readJson(f, '--detail').matches ?? {});
-  slOpts.tiers = tiersForMatches(det);
+  // Fișa singură n-are FotMob, presă, cotă, Bet365: clasa ar ieși D și ar fi falsă. Fără --pipeline (rânduri + pași) nu ordonăm pe clasă.
+  if (typeof args.pipeline !== 'string') process.stderr.write('council: --detail fără --pipeline: ordonarea pe clasa de date e omisă (doar șansa)\n');
+  else {
+    const det = {};
+    for (const f of args.detail.split(',').filter(Boolean)) Object.assign(det, readJson(f, '--detail').matches ?? {});
+    const extMatches = typeof args.external === 'string' ? readJson(args.external, '--external').matches ?? {} : {};
+    const extras = {};
+    for (const f of readdirSync(args.pipeline).filter((x) => x.endsWith('.json') && x !== 'index.json')) {
+      const r = readJson(path.join(args.pipeline, f), '--pipeline');
+      extras[r.slug] = tierExtras({ rows: marketsBody(r).rows, steps: r.steps ?? {}, external: extMatches[r.slug] });
+    }
+    slOpts.tiers = tiersForMatches(det, undefined, extras);
+  }
 }
 if (args.reserves !== undefined && Number.isInteger(Number(args.reserves)) && Number(args.reserves) >= 0) slOpts.reserves = Number(args.reserves);
 const sl = shortlistCouncil(picks.filter((p) => !excludedBy.has(p.slug)), slOpts);
