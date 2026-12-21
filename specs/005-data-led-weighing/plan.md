@@ -151,7 +151,7 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 
 **Faza B (comportament)** — clasa în `shortlistCouncil` și în fișe (cu `council.js`, `scripts/council.js`, `betsCompose.js`, `scripts/reviewPanel.js`, `pickReasons.js` și T-doc: AGENTS.md / CLAUDE.md / sursa skill-urilor și `build.py --install`), tabelele fără plafon, `dayReport.js` (raportul cu pâlnia, SC-002, SC-004 și SC-008), `betsCompose.js` (FR-021), `scripts/bets.js` (`slip-options` → `src/bot/dayReport.js`; `compose-slips`), `src/bot/legCards.js` (clasa și `vote_state` pe fișă), `scripts/dayReport.js` (CLI), `src/lib/matchInfo.js`, `src/bot/marketValidation.js` și `config/market-allowlist.json` (FR-018). Rezultat: SC-002, SC-003, SC-004, SC-008 (`shortlistCouncil(picks, { tiers })`, fereastra `tier_window_pp`).
 
-**Faza C (surse și combinații)** — clienții de rute decise „integrare” în registru (`src/routes/sources.js`), `combos.js` (combinațiile din matrice) și tabelele de combinații din `slipOptions.js` (mutate din B în C, ca să nu apară înaintea `combos.js`). Rezultat: SC-007; sursele noi doar coboară.
+**Faza C (surse și combinații)** — clienții de rute decise „integrare” în registru (`src/routes/sources.js`), `combos.js` (combinațiile din matrice) și tabelele de combinații din `slipOptions.js` plus secțiunea 7 din `dayReport.js` (mutate din B în C, ca să nu apară înaintea `combos.js`). Rezultat: SC-007; sursele noi doar coboară.
 
 **Maparea cerințelor pe module și teste**
 
@@ -159,18 +159,19 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 |---|---|---|
 | FR-004 | `council.js`, `scripts/council.js`, `scripts/reviewPanel.js`, `pickReasons.js`, `betsCompose.js` | `shortlistTier.test.js`, `council.test.js`, `pickReasons.test.js` |
 | FR-011, FR-012 | `routeRegistry.js`, `src/routes/probe.js`, `src/routes/sources.js` | `routeProbe.test.js` (disponibilitate), `routesSources.test.js` (clienți integrați) |
-| FR-005 (etichete) | `src/lib/matchInfo.js` | `matchInfo.test.js` |
+| Etichete `Ora | Liga | Meci` cu țara (CLAUDE.md „Tabelele prezentate”; SC-008) | `src/lib/matchInfo.js` (`LEAGUE_LABEL` pe toate cele 34 de ligi; `Super League` e ambiguă Elveția/Grecia, deci țara se ia din profilul ligii, nu din numele singur) | `matchInfo.test.js` (se schimbă aserțiunea de la linia 20, care cere azi `Super League` neschimbată) |
 | SC-001 / R11 | `scripts/runFeatures.js` | `dataTier.test.js` (fixture) |
 | FR-011 (client) | `src/dataFetcher.js` (export `request`/`orNull`) | `routesSources.test.js` |
-| FR-001..FR-005 | `dataTier.js`, `scripts/dataTiers.js`, `config/data-tiers.json` | `dataTier.test.js` |
+| FR-001..FR-005 | `dataTier.js`, `scripts/dataTiers.js`, `config/data-tiers.json`; randat în `dayReport.js` (secțiunile 2–3) | `dataTier.test.js`, `dayReport.test.js` |
 | FR-006, FR-008, FR-010, FR-023 | `legCards.js`, `dayReport.js` | `legCards.test.js`, `dayReport.test.js` |
 | FR-007 | `slipOptions.js`, `dayReport.js` | `council.test.js` (slipOptions), `dayReport.test.js` |
 | FR-009 | `funnel.js` | `funnel.test.js` |
+| FR-011..FR-014 (raport) | `dayReport.js` (secțiunea 9) | `dayReport.test.js` |
 | FR-013 | `routeRegistry.js`, `config/route-registry.json` | `routeRegistry.test.js` |
 | FR-014 | `coverageMatrix.js` (`unused_fields`) | `coverageMatrix.test.js` |
-| FR-015..FR-017 | `coverageMatrix.js`, `scripts/coverage.js` | `coverageMatrix.test.js` |
+| FR-015..FR-017 | `coverageMatrix.js`, `scripts/coverage.js`; randat în `dayReport.js` (secțiunea 8) | `coverageMatrix.test.js`, `dayReport.test.js` |
 | FR-018 | `config/market-allowlist.json`, `src/bot/marketValidation.js` (MODIFICAT: `loadAllowlist` raportează lipsa fișierului), `dayReport.js` secțiunea 8 | `marketSelector.test.js` (existent) + caz fișier lipsă |
-| FR-019, FR-020 | `combos.js`, `sameMatch.js` | `combos.test.js` (valori analitice) |
+| FR-019, FR-020 | `combos.js`, `sameMatch.js`; randat în `dayReport.js` (secțiunea 7, extins în Faza C) | `combos.test.js` (valori analitice), `dayReport.test.js` |
 | FR-021 | `betsCompose.js` (`composeSlips`), `scripts/bets.js` | `bets.test.js` (existent, linia 117) + test nou pe fixture: biletul 15 cu Trabzonspor 1X respins nu se mai compune |
 | FR-022 | `combos.js`, `slipOptions.js` | `combos.test.js`, `council.test.js` (slipOptions) |
 | FR-024 | toate; reguli în `src/`, nu în SKILL.md | revizuirea constituției III la PR |

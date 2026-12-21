@@ -21,7 +21,7 @@ Toate cifrele de mai jos sunt **măsurate**, nu presupuse. Metoda și datele bru
 
 ### M1. Ce intră și ce iese din cântărire (serverul, rulările 1–26, 13–21 dec 2026)
 
-- 26 de rulări pe server; **252 de meciuri unice, 34 de ligi** (fișierul `run-features-1-26.json` păstrează ultima rulare a fiecărui meci: 12 valori distincte de `run`, restul rulărilor își au meciurile suprascrise). 250 au matrice de piețe (2 fără: MLS fără date, un meci fără pași).
+- 26 de rulări pe server; **252 de meciuri unice, 34 de ligi** (fișierul `run-features-1-26.json` păstrează ultima rulare a fiecărui meci: 12 valori distincte de `run`, restul rulărilor își au meciurile suprascrise). 250 au matrice de piețe; 2 n-au niciun pas salvat (un meci MLS și Kocaelispor), deci 33 din cele 34 de ligi au meciuri cu pași (MLS e doar fără pași).
 - Matricea evaluează **19.406 de rânduri** (~78 pe meci, 108 selecții distincte). Verdictele:
   `respins` 18.658 (96,1%), `candidat_sigur` 195, `candidat_valoare` 36, `fara_cota` 464, `neevaluat` 53.
   Doar **231 de rânduri (1,2%)** ajung candidați.
@@ -50,7 +50,7 @@ Toate cifrele de mai jos sunt **măsurate**, nu presupuse. Metoda și datele bru
 **13.597 de rânduri (70%)** (goluri pe echipă + cornere + reprize + cartonașe; DNB, cu 7 rânduri, e tratat separat în FR-016) aparțin unor familii care nu au nicio a doua sursă, deci nu pot deveni candidat niciodată, oricât de
 bune ar fi cifrele granularului. Pariuri pe jucători (marcator, cartonaș pe jucător) nu au nicio piesă în matrice.
 
-### M3. Datele pe ligi (250 de meciuri cu pași, din cele 252; 34 de ligi)
+### M3. Datele pe ligi (250 de meciuri cu pași, din cele 252; 33 de ligi cu pași, din cele 34)
 
 Numitorul procentelor e 250 (meciurile care au cel puțin un pas salvat); Süper Lig are 11 meciuri în total, 10 cu pași.
 
@@ -84,7 +84,7 @@ există în FootyStats”. Lab: 13 meciuri. Surse medii pe rândul 1X2 / Peste 2
 
 Concluzii măsurate: (a) **numele ligii nu prezice datele**: Conference League, Coupe de France și Taça de Portugal au mai
 puține surse decât ligi „secundare” ca Super League Grecia sau NB I; (b) Bet365 acoperă doar LaLiga, Serie A, Premier League, Bundesliga și Liga I (Ligue 1: 3 meciuri, Bet365 pe 2); (c) cupele și
-ligile mici cad pe granularul de rezervă scores24 (necalibrat, n ≈ 19); (d) FotMob lipsește integral pe Azerbaijan și pe 2/3
+ligile mici cad pe granularul de rezervă scores24 (necalibrat; n între 8 și 20, mediana 18, pe meciurile măsurate); (d) FotMob lipsește integral pe Azerbaijan și pe 2/3
 din Cipru.
 
 ### M4. Rutele API (47 de unelte PredictCamp; măsurate din cod și din apeluri reale)
@@ -174,7 +174,7 @@ motiv de nedisponibilitate, și care rute nu sunt folosite deloc, cu decizia (in
 **Why this priority**: azi 30 din 47 de rute nu sunt apelate din cod în analiză; unele (batch simulations, totals pe cornere; `ml-1x2` e apelat, dar nu numără ca sursă independentă la ≥ 2 surse) ar putea
 da o a doua sursă pe piețe care nu pot fi confirmate.
 
-**Independent Test**: registrul listează 77 de intrări (47 de unelte de date + 30 de rute `/bets`); fiecare e în exact un grup (apelată din cod / funcție neapelată / fără funcție); un test pică dacă lista de unelte comisă (snapshot) are o rută fără intrare în registru sau invers; snapshot-ul se reîmprospătează explicit din lista API.
+**Independent Test**: registrul listează 77 de intrări (47 de unelte de date + 30 de rute `/bets`); fiecare e în exact un grup (cele 47 de unelte de date: apelată din cod / funcție neapelată / fără funcție; cele 30 de rute ale serverului: grupul `bets_server`); un test pică dacă lista de unelte comisă (snapshot) are o rută fără intrare în registru sau invers; snapshot-ul se reîmprospătează explicit din lista API.
 
 **Acceptance Scenarios**:
 

@@ -25,7 +25,7 @@
 
 ## LegCard (extinde `legCards.js`)
 Câmpurile existente (probabilități pe surse, granular, încredere, pro/contra, cotă, prag, stare vot, motiv) plus `data_tier`, `data_missing[]`, `threshold_note`
-(prag diferit cotă reală vs fără cotă) și `vote_state`: `confirmat` | `respins_la_vot` | `esuat_la_validare` | `fara_vot_orb` (cu `why`: plafon tip, un rând pe meci, rezervă, șansă).
+(prag diferit cotă reală vs fără cotă) și `vote_state`: `confirmat` | `respins_la_vot` | `esuat_la_validare` | `fara_vot_orb` (cu `why`: plafon tip, un rând pe meci, rezervă, șansă; la plafoane `why.retained = {selection, prob}` = pariul reținut în locul lui, derivat din `council_passed` + `shortlist_main`, completat de `legCards.js` / `dayReport.js`; `excluded[].reason` brut din server nu e suficient, nu are cifre).
 
 ## RouteEntry
 | Câmp | Tip | Regulă |
@@ -35,7 +35,7 @@ Câmpurile existente (probabilități pe surse, granular, încredere, pro/contra
 | `proposed` | `integrate`\|`ignore`\|null | la `decision: probe`: ce se propune după probe |
 | `method`, `path` | string | |
 | `group` | `used`\|`client_unused`\|`no_client`\|`bets_server` | |
-| `consumer` | string \| null | fișierul care o apelează din cod; obligatoriu la `used` / `integrate`; `null` la `probe` și `ignore` fără client |
+| `consumer` | string \| null | fișierul care o apelează din cod; obligatoriu la `used` / `integrate`; `null` la `probe` și `ignore` fără client (o rută `probe` apelată deja din cod, ca `get_match_ml_1x2`, are consumator) |
 | `decision` | `keep`\|`integrate`\|`probe`\|`ignore` | |
 | `reason` | string | obligatoriu; la `ignore` spune de ce nu schimbă o decizie |
 | `availability` | `{leagues_tested, ok, unavailable, reasons{}}` \| null | din probe; obligatoriu pentru a trece o rută din `probe` în `integrate` / `ignore` |
