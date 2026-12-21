@@ -3,7 +3,7 @@
  * screening, și propune bilete de 3 legs.
  */
 import { slipValue } from './slipValue.js';
-import { fetchMatchBundle, getUpcomingMatchesWithMeta, getGranularStats, extractOdds } from '../dataFetcher.js';
+import { fetchMatchBundle, getUpcomingMatchesWithMeta, getGranularStats, getMatch, getMatchModels, extractOdds } from '../dataFetcher.js';
 import { runBot } from './botLogic.js';
 import { sieveScore, rankSlate, slipProbability } from './sieve.js';
 import { devig } from '../betting/odds.js';
@@ -375,9 +375,9 @@ export const SLATE_LIMIT = 500;
  * (`listing.truncated`, calculat pe paginarea API-ului, nu pe numărul de după
  * filtrul pe ore).
  */
-export async function analyseSlateReport({ hoursAhead = 48, hoursMin = 2, league, limit = SLATE_LIMIT, personalityId, markets = false } = {}) {
+export async function analyseSlateReport({ hoursAhead = 48, hoursMin = 2, league, limit = SLATE_LIMIT, personalityId, markets = false, slugs = null } = {}) {
   const { matches: raw, meta } = await getUpcomingMatchesWithMeta({ hoursAhead, hoursMin, league, limit });
-  const matches = uniqueBySlug(raw);
+  const matches = slugs ? await matchesForSlugs(slugs, raw) : uniqueBySlug(raw);
   const results = [];
   // Un slate de ~250 de meciuri ține 15–20 de minute (rate limit): progres pe stderr.
   log.info('slate_start', { matches: matches.length });
@@ -391,6 +391,34 @@ export async function analyseSlateReport({ hoursAhead = 48, hoursMin = 2, league
     }
   }
   return { candidates: results, listing: meta };
+}
+
+/**
+ * Meciurile cerute explicit (`--slugs`), în ordinea dată. /matches omite uneori
+ * meciuri pe care /matches/{slug} le are, cu modele cu tot (22 dec 2026: 6 din cele
+ * 9 meciuri ale rulării, cupa Turciei și Azerbaidjan). Cele lipsă se citesc pe slug,
+ * iar `ensemble_prediction` (câmp doar în listă) vine din `/models`, aceeași predicție.
+ */
+export async function matchesForSlugs(slugs, listed, { getMatch: one = getMatch, getMatchModels: models = getMatchModels } = {}) {
+  const by = new Map(listed.map((m) => [m.slug, m]));
+  const out = [];
+  for (const slug of [...new Set(slugs)]) {
+    if (by.has(slug)) { out.push(by.get(slug)); continue; }
+    try {
+      const m = await one(slug);
+      let ensemble = null;
+      try {
+        const e = (await models(slug))?.ensemble;
+        if (e && e.available !== false) ensemble = e.prediction ?? null;
+      } catch (err) { log.warn('models_fetch_failed', { slug, code: err.code ?? null, status: err.status ?? null }); }
+      out.push({ ...m, slug, ensemble_prediction: m?.ensemble_prediction ?? ensemble, from_slug: true });
+    } catch (err) {
+      // Meciul rămâne în raport, cu motivul: analiza eșuează vizibil (NO_ENSEMBLE), nu dispare.
+      log.warn('match_fetch_failed', { slug, code: err.code ?? null, status: err.status ?? null });
+      out.push({ slug, ensemble_prediction: null, from_slug: true });
+    }
+  }
+  return out;
 }
 
 /** Analizează tot slate-ul (doar candidații — forma veche). */

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
  *
  *   node scripts/betslips.js --hours=48 [--hours-min=2] [--league=PL] [--legs=3] [--slips=2]
  *                            [--stake=50] [--min-tier=MODERATE] [--limit=500] [--markdown]
+ *                            [--slugs=a,b]   doar meciurile astea, inclusiv cele pe care /matches nu le listează
  *   node scripts/betslips.js --from=<report.json> --markdown   (raport salvat, fără rulare)
  *
  * Raportul conține și `decisions` (un rând per meci, cu motivul) și `verify_list`
@@ -35,6 +36,7 @@ if (args.help || args.h) {
   // Fără --help, scriptul ar porni o rulare reală pe tot slate-ul (15–20 min).
   process.stdout.write(`node scripts/betslips.js --hours=48 [--hours-min=2] [--league=PL] [--legs=3] [--slips=2]
   [--stake=50] [--min-tier=MODERATE] [--limit=500] [--top=6] [--markets=all] [--markdown]
+  --slugs=a,b    doar meciurile astea (și cele pe care /matches nu le listează, citite pe slug)
   --markets=all  selectorul multi-piață pe fiecare meci (1X2, DC, DNB, AH, goluri, echipe, BTTS, cornere)
 node scripts/betslips.js --from=<report.json> --markdown   (prezintă un raport salvat, fără rulare)
 JSON pe stdout, log-uri și progres pe stderr. Vezi .claude/skills/bets/SKILL.md.\n`);
@@ -58,6 +60,11 @@ if (args.markets !== undefined && args.markets !== 'all') {
   process.exit(2);
 }
 const allMarkets = args.markets === 'all';
+const slugs = typeof args.slugs === 'string' ? args.slugs.split(',').map((x) => x.trim()).filter(Boolean) : null;
+if (args.slugs !== undefined && !slugs?.length) {
+  console.error('--slugs cere cel puțin un slug (ex. --slugs=a,b)');
+  process.exit(2);
+}
 
 // Tabelele încep cu „Ora (RO) | Liga | Meci" (regula din SKILL.md, Pasul 4).
 const cells = (m, slug = null) => `${kickoffRo(m?.kickoff)} | ${mdCell(leagueLabel(m?.league, { slug }))} | ${m?.home && m?.away ? mdCell(`${m.home} – ${m.away}`) : '—'}`;
@@ -168,7 +175,7 @@ function markdown(report) {
 }
 
 async function buildReport() {
-  const { candidates, listing } = await analyseSlateReport({ hoursAhead, hoursMin, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT), markets: allMarkets });
+  const { candidates, listing } = await analyseSlateReport({ hoursAhead, hoursMin, league: args.league, limit: Number(args.limit ?? SLATE_LIMIT), markets: allMarkets, slugs });
   const build = buildSlips(candidates, { legsPerSlip, maxSlips, stake, minTier });
   const sieve = sieveSlate(candidates, { top: Number(args.top ?? 4) });
 

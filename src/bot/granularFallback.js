@@ -302,6 +302,22 @@ export function fallbackGranular(form, { n = 10, minPerTeam = 5 } = {}) {
  *  - startul nu poate fi la mai mult de 36h de al nostru.
  * @returns {{ ok: boolean, reason?: string, form?: object, swapped?: boolean }}
  */
+/**
+ * Același club sub nume prea diferite pentru `nameSimilarity`. Doar perechi verificate pe
+ * rezultate, nu pe asemănare de nume. 22 dec 2026, cupa Turciei: „Adana 1954" (scores24) și
+ * „Adana 01" au aceleași meciuri de cupă (Esenler Erokspor 3–1 pe 2 dec, Kütahyaspor pe 28 oct);
+ * „Anagold 24erzincanspor" = „24 Erzincanspor" (Pendikspor 3–1 pe 2 dec), la noi „Erzincan Refahiyespor".
+ */
+const CLUB_ALIASES = [
+  ['Adana 1954', 'Adana 01'],
+  ['Amed Sportif Faaliyetler', 'Amedspor'],
+  ['Anagold 24erzincanspor', 'Erzincan Refahiyespor'],
+].map((p) => p.map((n) => n.toLowerCase()));
+const sameClub = (a, b) => {
+  const [x, y] = [a, b].map((n) => String(n ?? '').trim().toLowerCase());
+  return CLUB_ALIASES.some(([p, q]) => (x === p && y === q) || (x === q && y === p));
+};
+
 export const FORM_MATCH = { minSim: 0.6, maxHours: 36 };
 export function formForMatch(form, match) {
   if (!form || !match) return { ok: false, reason: 'lipsește extragerea sau meciul' };
@@ -312,8 +328,8 @@ export function formForMatch(form, match) {
   if (form.ok === false) return { ok: false, reason: `extragerea a eșuat: ${form.error ?? (form.warnings ?? []).join('; ')}` };
   const fh = form.home?.name ?? form.home?.slug, fa = form.away?.name ?? form.away?.slug;
   // Comparăm cluburile fără marcajele de lot; lotul se compară separat.
-  const [H, A, OH, OA] = [fh, fa, match.home, match.away].map(squadInfo);
-  const sim = (a, b) => nameSimilarity(a.base, b.base);
+  const [H, A, OH, OA] = [fh, fa, match.home, match.away].map((n) => ({ ...squadInfo(n), raw: n }));
+  const sim = (a, b) => (sameClub(a.raw, b.raw) ? 1 : nameSimilarity(a.base, b.base));
   const straight = Math.min(sim(H, OH), sim(A, OA));
   const crossed = Math.min(sim(H, OA), sim(A, OH));
   const refuse = { ok: false, reason: `echipele nu se potrivesc: scores24 „${fh} – ${fa}" vs „${match.home} – ${match.away}"` };

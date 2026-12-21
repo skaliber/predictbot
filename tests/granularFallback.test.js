@@ -273,3 +273,12 @@ test('fallbackGranular: amicalele ies din eșantion, cu avertisment', () => {
   assert.ok(b.warnings.some((w) => /1 amical, ignorate/.test(w)));
   assert.ok(!b.warnings.some((w) => /neterminate/.test(w)));
 });
+
+test('formForMatch: aliasurile verificate trec, un club doar asemănător nu', () => {
+  const at = '2026-12-22T15:00:00Z';
+  const f = (h, a) => ({ ok: true, home: { name: h }, away: { name: a }, kickoff_utc: at, home_matches: [], away_matches: [] });
+  const m = (home, away) => ({ home, away, kickoff: at });
+  assert.equal(formForMatch(f('Adana 1954', 'Amed Sportif Faaliyetler'), m('Adana 01', 'Amedspor')).ok, true);
+  assert.equal(formForMatch(f('Fenerbahce Istanbul', 'Anagold 24erzincanspor'), m('Fenerbahce', 'Erzincan Refahiyespor')).ok, true);
+  assert.equal(formForMatch(f('Adana Demirspor', 'Amed Sportif Faaliyetler'), m('Adana 01', 'Amedspor')).ok, false);
+});
