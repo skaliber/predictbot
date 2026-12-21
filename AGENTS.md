@@ -358,9 +358,22 @@ rămâne doar pe cote reale. Serverul trebuie să accepte `odds: 0` în shortlis
 **Lista scurtă (max. 6).** Consiliul propune zeci de candidați; la panel și în
 buildere merg doar cei din `shortlist-<data>.json` (`shortlistCouncil`): acord
 3/3, șansă ≥ 78%, un pick pe meci (rezultatul întâi), plafon
-pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele) și +2pp la sortare pentru ligile
-cu date complete. Plus 2 rezerve. Aceeași linie (ex. „Under 4.5") cel mult o
-dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista, explicit.
+pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele). Sortarea e pe **clasa de date** (spec 005):
+`shortlistCouncil(picks, { tiers })` pune întâi clasa (A…D) printre candidații aflați la
+cel mult `tier_window_pp` (10 pp, din `config/data-tiers.json`) de cel mai bun, apoi șansa;
+fără `tiers` ordinea e doar pe șansă. Nu mai există `majorBonus` / `MAJOR_LEAGUE_PREFIXES`:
+nicio ligă nu e „majoră” după nume, doar după datele măsurate. Plus 2 rezerve. Aceeași linie
+(ex. „Under 4.5") cel mult o dată pe listă (`sameSelection`). `reviewPanel --all` ignoră lista,
+explicit. `bets.js push-shortlist|slip-options --detail=<detail.json>` și `council.js --merge
+--detail=` calculează clasele.
+
+**Clasa de date** (`src/bot/dataTier.js`, `config/data-tiers.json`, `scripts/dataTiers.js`,
+spec 005). Fiecare meci primește un scor 0–10 din ce date există efectiv (granular calibrat,
+FotMob oficial, câte surse pe 1X2, cotă reală, Bet365, xG verificat, presă, Lab / ml-1x2) și o
+clasă A/B/C/D după cuartilele înghețate din `config/data-tiers.json` (recalibrare doar cu
+`--calibrate --write --force`). O ligă are clasă doar cu ≥ `min_league_matches` (3) meciuri
+măsurate; altfel „insuficient". Clasa ordonează, nu exclude: un meci D rămâne în tabele cu
+sursele lipsă și motivul.
 
 **Builderele țintesc cota 1.5–1.6, min. 3 leguri pe piețe diferite, cu motive din date** (cerința din 12 dec
 2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.6], minLegsPerBuilder: 3, distinctMarkets: true })` alege combinația de

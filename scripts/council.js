@@ -22,10 +22,11 @@ import { councilDossier, mergeCouncil, councilPicks, mergePicks, teamSlug, teamE
 import { getTeam, getTeamTrends, getTeamStats, getBotPredictions, getMl1x2, getMatch } from '../src/dataFetcher.js';
 import { statusExclusions } from '../src/bot/matchStatus.js';
 import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
+import { tiersForMatches } from '../src/bot/dataTier.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   .map((s) => { const t = s.slice(2); const i = t.indexOf('='); return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)]; }));
-const usage = 'Folosire: node scripts/council.js (--dossier --detail=… --out=… | --merge [--write] [--markdown]) --report=<betslips.json> --date=YYYY-MM-DD [--external=…] [--dir=data/external]\n';
+const usage = 'Folosire: node scripts/council.js (--dossier --detail=… --out=… | --merge [--write] [--markdown]) --report=<betslips.json> --date=YYYY-MM-DD [--external=…] [--detail=<detail.json>, doar la --merge: ordonare pe clasa de date] [--dir=data/external]\n';
 if (typeof args.report !== 'string' || typeof args.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(args.date) || (!args.dossier && !args.merge)) {
   process.stderr.write(usage); process.exit(2);
 }
@@ -123,6 +124,11 @@ if (!args['no-status-check']) {
   for (const [slug, reason] of statusExclusions(want, bySlug)) excludedBy.set(slug, reason);
 }
 const slOpts = Number.isFinite(topN) && topN > 0 ? { top: topN } : {};
+if (typeof args.detail === 'string') {
+  const det = {};
+  for (const f of args.detail.split(',').filter(Boolean)) Object.assign(det, readJson(f, '--detail').matches ?? {});
+  slOpts.tiers = tiersForMatches(det);
+}
 if (args.reserves !== undefined && Number.isInteger(Number(args.reserves)) && Number(args.reserves) >= 0) slOpts.reserves = Number(args.reserves);
 const sl = shortlistCouncil(picks.filter((p) => !excludedBy.has(p.slug)), slOpts);
 for (const [slug, reason] of excludedBy) sl.excluded.unshift({ slug, selection: '*', reason: `scos: ${reason}` });

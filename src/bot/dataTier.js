@@ -221,6 +221,23 @@ export function tierInfoFromDetail(detail, config = loadTierConfig(), extras = {
 }
 
 /** `Map<slug, 'A'|'B'|'C'|'D'>`: interfața cerută de `shortlistCouncil(picks, { tiers })` (R3). */
+/** Fișele zilei ⇒ `[{ slug, league, kickoff, result }]`, intrarea secțiunilor 2–3 din raportul zilei. */
+export function scoreDetails(details, config = loadTierConfig(), extrasBySlug = {}) {
+  const list = Array.isArray(details) ? details : Object.values(details?.matches ?? details ?? {});
+  return list.map((d) => ({ slug: d.slug, league: d.match?.league ?? d.league ?? null, kickoff: d.match?.kickoff_at ?? d.match?.kickoff ?? d.kickoff ?? null, result: matchDataScore(matchInputFromDetail(d, extrasBySlug[d.slug] ?? {}), config) }));
+}
+
+/** Ca `tiersForMatches`, dar cu scorul și sursele lipsă: slug → `{ tier, score, missing[] }` (fișa pariului, FR-006). */
+export function tierDetailsForMatches(details, config = loadTierConfig(), extrasBySlug = {}) {
+  const list = Array.isArray(details) ? details : Object.values(details?.matches ?? details ?? {});
+  const out = new Map();
+  for (const d of list) {
+    const r = matchDataScore(matchInputFromDetail(d, extrasBySlug[d.slug] ?? {}), config);
+    out.set(d.slug, { tier: r.tier, score: r.score, missing: r.missing });
+  }
+  return out;
+}
+
 export function tiersForMatches(details, config = loadTierConfig(), extrasBySlug = {}) {
   const list = Array.isArray(details) ? details : Object.values(details?.matches ?? details ?? {});
   const out = new Map();

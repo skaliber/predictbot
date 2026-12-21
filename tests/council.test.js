@@ -260,3 +260,21 @@ test('slipOptions: toate combinațiile, cu același leg în mai multe bilete și
   for (let n = 1; n <= 5; n += 1) assert.match(md, new RegExp(`### Tabel ${n} `));
   assert.match(md, /\| Ora \(RO\) \| Liga \| Meci \|/);
 });
+
+test('T105/T106 (FR-007, FR-022): Tabelul 2 fără plafon de afișare; un leg în ≤ 3 bilete doar pe tabelele 3–5', async () => {
+  const { slipOptions, optionsParts } = await import('../src/bot/slipOptions.js');
+  const eligible = Array.from({ length: 30 }, (_, i) => ({ slug: `m${i}-vs-z`, selection: 'Over 1.5', prob: 0.8 + (i % 10) / 200, odds: 0, council_support: 3 }));
+  const o = slipOptions({ eligible });
+  assert.equal(o.legs.length, 30);
+  const idx = new Map(eligible.map((p) => [p.slug, { home: p.slug, away: 'Z', league: 'Premier League', kickoff: '2026-12-21T18:00:00Z' }]));
+  const parts = optionsParts({ ...o, published: [] }, idx);
+  assert.equal(parts.all.split('\n').filter((l) => /^\| \w{3} \d\d\.\d\d,/.test(l)).length, 30);
+  for (const table of [o.in_target, o.near, o.doubles]) {
+    const use = new Map();
+    for (const t of table) for (const l of t.legs) use.set(`${l.slug}|${l.selection}`, (use.get(`${l.slug}|${l.selection}`) ?? 0) + 1);
+    assert.ok([...use.values()].every((n) => n <= 3));
+    // aceeași linie în bilete diferite e permisă; într-un bilet meciurile sunt diferite
+    for (const t of table) assert.equal(new Set(t.legs.map((l) => l.slug)).size, t.legs.length);
+  }
+  assert.ok(o.in_target.length + o.near.length + o.doubles.length > 12, 'nu mai există plafonul fix de 12 pe tabel');
+});

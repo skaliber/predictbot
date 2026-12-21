@@ -80,7 +80,7 @@ const best = (list, n, maxUse = 3) => {
  * @param decisions `report.decisions` (verdictul votului orb pe legurile votate)
  * @param published `report.slips` (biletele de pe server)
  */
-export function slipOptions({ eligible, decisions = [], published = [], max = 12 }) {
+export function slipOptions({ eligible, decisions = [], published = [], max = Infinity }) {
   // Piețele nevalidate (AH, DNB, cornere…) pot fi leg sigur, dar nu intră în combinații de valoare; aici sunt informative.
   const legs = optionLegs(eligible, decisions).filter((l) => !l.unvalidated);
   const triples = combos(legs, 3).map(ticket);
@@ -112,8 +112,8 @@ function ticketsTable(tickets, index, prefix) {
   return rows.length ? `${head}\n${rows.join('\n')}` : '_nicio combinație_';
 }
 
-/** Cele cinci tabele, în ordinea în care se prezintă. */
-export function optionsMarkdown(opts, index, cards = null) {
+/** Tabelele separat (raportul zilei le pune în secțiuni diferite): publicate, toate pariurile, buildere, aproape, duble. */
+export function optionsParts(opts, index) {
   const { legs, published, counts } = opts;
   const pubTickets = published.map((s) => ({
     odds: s.total_odds, prob: s.prob, estimated: (s.legs ?? []).some((l) => l.odds_estimated ?? legs.find((x) => x.slug === l.slug && x.selection === l.selection)?.odds_estimated),
@@ -125,20 +125,30 @@ export function optionsMarkdown(opts, index, cards = null) {
     const m = index.get(l.slug);
     return `| ${kickoffRo(m?.kickoff)} | ${mdCell(leagueLabel(m?.league, { slug: l.slug }))} | ${mdCell(m?.home && m?.away ? `${m.home} – ${m.away}` : l.slug)} | ${mdCell(l.selection)} | ${pct(l.prob)} | ${l.odds}${l.odds_estimated ? ' (est.)' : ''} (${l.odds_source ?? '—'}) | ${pct(1 / l.odds)} | ${l.status} |`;
   });
+  return {
+    published: [
+      '### Tabel 1 — Biletele publicate pe server (au trecut de validatori și vot orb)',
+      pubTickets.length ? ticketsTable(pubTickets, index, 'P') : '_serverul n-a publicat niciun bilet_',
+    ].join('\n\n'),
+    all: [
+      `### Tabel 2 — Toate pariurile care au trecut de consiliu (3/3, ≥ 78%): ${counts.legs}`,
+      `| Ora (RO) | Liga | Meci | Pick | Șansă | Cotă (sursă) | Prag (1/cotă) | Status |\n|---|---|---|---|---|---|---|---|\n${allRows.join('\n')}`,
+    ].join('\n\n'),
+    in_target: [`### Tabel 3 — Buildere în ținta 1.5–1.6, 3 leguri pe meciuri diferite (${counts.in_target} combinații, cele mai probabile)`, ticketsTable(opts.in_target, index, 'B')].join('\n\n'),
+    near: [`### Tabel 4 — Aproape de țintă, cota 1.3–1.5 sau 1.6–1.8 (${counts.near} combinații)`, ticketsTable(opts.near, index, 'C')].join('\n\n'),
+    doubles: [`### Tabel 5 — Duble, 2 leguri, cota 1.3–1.6 (${counts.doubles} combinații)`, ticketsTable(opts.doubles, index, 'D')].join('\n\n'),
+    note: '_Șansa unui bilet = produsul șanselor legurilor (meciuri diferite). „est.” = cotă estimată 1/șansă, nu cotă de la casă. Doar biletele din Tabel 1 au trecut prin validatori și vot orb; restul sunt alternative de verificat._',
+  };
+}
+
+/** Cele cinci tabele, în ordinea în care se prezintă. */
+export function optionsMarkdown(opts, index, cards = null) {
+  const p = optionsParts(opts, index);
   return [
-    '### Tabel 1 — Biletele publicate pe server (au trecut de validatori și vot orb)',
-    pubTickets.length ? ticketsTable(pubTickets, index, 'P') : '_serverul n-a publicat niciun bilet_',
-    `### Tabel 2 — Toate pariurile care au trecut de consiliu (3/3, ≥ 78%): ${counts.legs}`,
-    `| Ora (RO) | Liga | Meci | Pick | Șansă | Cotă (sursă) | Prag (1/cotă) | Status |\n|---|---|---|---|---|---|---|---|\n${allRows.join('\n')}`,
+    p.published, p.all,
     ...(cards?.length ? [`### Fișa fiecărui pariu (toate cele ${cards.length}): șansa pe surse, granular, încredere, motive pro și contra, de ce nu e la vot\n\n${legCardsMarkdown(cards, index)}`] : []),
-    `### Tabel 3 — Buildere în ținta 1.5–1.6, 3 leguri pe meciuri diferite (${counts.in_target} combinații, cele mai probabile)`,
-    ticketsTable(opts.in_target, index, 'B'),
-    `### Tabel 4 — Aproape de țintă, cota 1.3–1.5 sau 1.6–1.8 (${counts.near} combinații)`,
-    ticketsTable(opts.near, index, 'C'),
-    `### Tabel 5 — Duble, 2 leguri, cota 1.3–1.6 (${counts.doubles} combinații)`,
-    ticketsTable(opts.doubles, index, 'D'),
-    '_Șansa unui bilet = produsul șanselor legurilor (meciuri diferite). „est.” = cotă estimată 1/șansă, nu cotă de la casă. Doar biletele din Tabel 1 au trecut prin validatori și vot orb; restul sunt alternative de verificat._',
+    p.in_target, p.near, p.doubles, p.note,
   ].join('\n\n');
 }
 
-export default { optionLegs, slipOptions, optionsMarkdown };
+export default { optionLegs, slipOptions, optionsMarkdown, optionsParts };

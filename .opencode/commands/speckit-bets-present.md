@@ -14,7 +14,7 @@ Fără precondiții de server.
 
 ## Ce faci
 
-Dacă `takeovers` nu e gol, spune-o prima, cu loc și motiv. Citește `node scripts/withSecrets.js node scripts/bets.js report` și prezintă **doar** ce e acolo: tabelele `Ora (RO) | Liga | Meci`, motivele, respingerile cu motiv. Apoi rulezi `node scripts/withSecrets.js node scripts/bets.js slip-options --report=.bets/tmp/report.json --external=data/external/scores24-<data>.json --pipeline=data/pipeline/<data> --markdown` și prezinți toate cele 5 tabele (1 biletele votate, 2 toate pariurile eligibile, 3 buildere în ținta 1.5–1.6, 4 aproape de țintă, 5 duble), nu doar lista scurtă; spui care sunt votate și care nu.
+Dacă `takeovers` nu e gol, spune-o prima, cu loc și motiv. Citește `node scripts/withSecrets.js node scripts/bets.js report` și prezintă **doar** ce e acolo: tabelele `Ora (RO) | Liga | Meci`, motivele, respingerile cu motiv. Apoi rulezi `node scripts/withSecrets.js node scripts/bets.js slip-options --report=.bets/tmp/report.json --external=data/external/scores24-<data>.json --pipeline=data/pipeline/<data> --detail=.bets/tmp/detail.json --markdown` (raportul zilei, `src/bot/dayReport.js`; exportul integral e în `data/reports/<data>/`) și prezinți toate secțiunile și cele 5 tabele (1 biletele votate, 2 toate pariurile eligibile, 3 buildere în ținta 1.5–1.6, 4 aproape de țintă, 5 duble), nu doar lista scurtă; spui care sunt votate și care nu.
 
 ## Analiza
 

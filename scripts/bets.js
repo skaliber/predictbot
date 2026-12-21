@@ -14,9 +14,9 @@
  *   push-odds --report=r.json --external=s.json [--manual=odds.json] [--bet365=5dollar.json] [--playerelo=p.json] [--footystats=footystats.json]
  *   push-markets --pipeline=data/pipeline/<data>
  *   (orice push-* primește --slug=S sau --resend, ca să retrimită un pas deja acceptat)
- *   push-shortlist --report=r.json --external=s.json --pipeline=data/pipeline/<data>
+ *   push-shortlist --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json]   cu --detail lista se ordonează și pe clasa de date
  *   compose-slips --detail=d.json --external=s.json --out=slips.json
- *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json] [--markdown] [--out=f.json]   toate opțiunile de bilete, în 5 tabele
+ *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json] [--markdown [--date=YYYY-MM-DD]] [--out=f.json]   toate opțiunile de bilete; --markdown = raportul zilei (secțiunile 0–6, 10) + export în data/reports/<data>/
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
  *   lineup --external=s.json --slug=S [--footystats=f.json] | alert-email --alert=N --check=N --message-id=ID
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result|docs-review> --file=f.json
@@ -38,6 +38,9 @@ import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.
 import { slipOptions, optionsMarkdown } from '../src/bot/slipOptions.js';
 import { legCards } from '../src/bot/legCards.js';
 import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
+import { tierDetailsForMatches, scoreDetails } from '../src/bot/dataTier.js';
+import { dayReport, writeDayExport } from '../src/bot/dayReport.js';
+import { funnel as buildFunnel, funnelInputFromRun } from '../src/bot/funnel.js';
 import { dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
 import { activeState, readRecords, runDir, pushedFile } from '../src/lib/subqStore.js';
 import { executeRerun } from '../src/lib/rerun.js';
@@ -233,7 +236,7 @@ const commands = {
   async 'push-shortlist'() {
     const rounds = (await api.councilPositions(runId())).positions;
     const rows = Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, P.marketsBody(r).rows]));
-    const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {},
+    const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {}, detail: args.detail ? json(args.detail) : null,
       ...(await api.status(runId()).then((s) => ({ active: activeSlugs(s), steps: Object.fromEntries(s.matches.map((m) => [m.slug, m.steps ?? {}])) }))) });
     out({ ...(await api.shortlist(runId(), P.shortlistBody(list))), ...list });
   },
@@ -242,21 +245,38 @@ const commands = {
     const rounds = (await api.councilPositions(runId())).positions;
     const rows = Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, P.marketsBody(r).rows]));
     const st = await api.status(runId());
-    const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {},
+    const list = composeShortlist({ rounds, candidates: candidatesOf(json(req('report'))), rows, externals: json(req('external')).matches ?? {}, detail: args.detail ? json(args.detail) : null,
       active: activeSlugs(st), steps: Object.fromEntries(st.matches.map((m) => [m.slug, m.steps ?? {}])) });
     const rep = await api.report(runId());
     const opts = slipOptions({ eligible: list.eligible, decisions: rep.decisions ?? [], published: rep.slips ?? [] });
     const index = new Map(st.matches.map((m) => [m.slug, { home: m.home, away: m.away, league: m.league, kickoff: m.kickoff_at }]));
     // Fișa fiecărui pariu din pool (și al celor care nu pot fi la vot orb): date, motive, încredere.
     const cards = legCards({ legs: opts.legs, rows: Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, r.markets ?? []])), details: args.detail ? json(args.detail).matches ?? {} : {}, externals: json(req('external')).matches ?? {},
-      decisions: rep.decisions ?? [], eligible: list.eligible, excluded: list.excluded, shortlist: [...list.shortlist, ...list.reserves] });
+      decisions: rep.decisions ?? [], eligible: list.eligible, excluded: list.excluded, shortlist: [...list.shortlist, ...list.reserves],
+      tiers: args.detail ? tierDetailsForMatches(json(args.detail).matches ?? {}) : null });
     if (args.out) writeFileSync(args.out, JSON.stringify({ ...opts, cards }, null, 2));
-    if (args.markdown) process.stdout.write(`${optionsMarkdown(opts, index, cards)}\n`); else out({ ...opts, cards });
+    if (args.markdown) {
+      // Raportul zilei: secțiunile 0–6 și 10 (spec 005); exportul integral rămâne în data/reports/<data>/ (FR-007).
+      const details = args.detail ? json(args.detail).matches ?? {} : {};
+      const scored = scoreDetails(details).map((x) => ({ ...x, league: x.league ?? index.get(x.slug)?.league, kickoff: x.kickoff ?? index.get(x.slug)?.kickoff }));
+      let f = null;
+      try { f = buildFunnel(funnelInputFromRun({ rep, list })); } catch (err) { process.stderr.write(`pâlnie: ${err.message}\n`); }
+      const date = args.date ?? new Date().toISOString().slice(0, 10);
+      const report = dayReport({ date, takeovers: rep.takeovers ?? st.takeovers ?? [], funnel: f, scored, profiles: null, cards, opts, index });
+      const files = writeDayExport(report, { dir: args['report-dir'] ?? path.join('data', 'reports', date) });
+      process.stderr.write(`raport integral: ${files.md}\n`);
+      process.stdout.write(`${report.markdown}\n`);
+    } else out({ ...opts, cards });
   },
   async 'compose-slips'() {
     const body = composeSlips({ report: await api.report(runId()), details: json(req('detail')).matches ?? {}, externals: json(req('external')).matches ?? {}, subq: Object.fromEntries(Object.entries(readRecords(runId())).filter(([, r]) => r.cohort === 'with')) });
-    writeFileSync(req('out'), JSON.stringify(body, null, 2));
-    out(body);
+    // Serverul primește doar `{ slips }` (toate legurile confirmate la vot, FR-021); restul rămâne local, cu motivul.
+    writeFileSync(req('out'), JSON.stringify({ slips: body.slips }, null, 2));
+    mkdirSync('.bets/tmp', { recursive: true });
+    writeFileSync('.bets/tmp/slips-unvoted.json', JSON.stringify(body.unvoted, null, 2));
+    for (const u of body.unvoted) process.stderr.write(`nu se publică: ${u.reason}\n`);
+    if (body.note) process.stderr.write(`${body.note}\n`);
+    out({ slips: body.slips, unvoted: body.unvoted.length, note: body.note });
   },
   async step() {
     const status = req('status');

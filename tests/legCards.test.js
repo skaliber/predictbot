@@ -77,7 +77,112 @@ test('legCardsMarkdown: un rând pe pariu, ordonat după oră, fără | în celu
   const cards = legCards({ legs, rows: { a: [goalsRow()], b: [goalsRow()] } });
   const index = new Map([['a', { home: 'A | x', away: 'B', kickoff: '2026-12-21T10:00:00Z' }], ['b', { home: 'C', away: 'D', kickoff: '2026-12-21T12:00:00Z' }]]);
   const md = legCardsMarkdown(cards, index).split('\n');
-  assert.equal(md.length, 4);
+  assert.equal(md.length, 6); // antet + separator + 2 rânduri + gol + notă
   assert.match(md[2], /A \/ x – B/);
   assert.match(md[3], /C – D/);
+});
+
+// ---- Spec 005, US2 (T088–T091) ----
+import { readFileSync } from 'node:fs';
+const FX = JSON.parse(readFileSync(new URL('./fixtures/run-26-funnel.json', import.meta.url), 'utf8'));
+const find = (list, part, sel) => list.find((x) => x.slug.includes(part) && x.selection === sel);
+const asLeg = (p) => ({ slug: p.slug, selection: p.selection, prob: p.prob, odds: p.odds, odds_estimated: false, status: 'x' });
+const SL = [...FX.shortlist_main, ...FX.shortlist_reserve];
+
+test('T088: fișa are data_tier, data_missing[], threshold_note și vote_state din cele 4 stări', () => {
+  const tiers = new Map([['a', { tier: 'A', missing: [{ source: 'bet365' }, { source: 'fotmob' }] }]]);
+  const mk = (extra) => legCards({ legs: [{ slug: 'a', selection: 'X2', prob: 0.87, odds: 1.07, odds_estimated: false, status: 'x' }], rows: {}, tiers, ...extra })[0];
+  const confirmed = mk({ decisions: [{ slug: 'a', selection: 'X2', verdict: 'confirmed', final_prob: 0.9, ballots: [] }], shortlist: [{ slug: 'a', selection: 'X2' }] });
+  assert.equal(confirmed.vote_state, 'confirmat');
+  assert.equal(confirmed.data_tier, 'A');
+  assert.deepEqual(confirmed.data_missing, ['bet365', 'fotmob']);
+  assert.equal(mk({ decisions: [{ slug: 'a', selection: 'X2', verdict: 'dropped', reason: 'r', final_prob: 0.9, ballots: [] }] }).vote_state, 'respins_la_vot');
+  // pe listă, dar alte pariuri au fost votate și acesta nu: a picat la validare
+  const failed = mk({ decisions: [{ slug: 'z', selection: '1', verdict: 'confirmed', final_prob: 0.9, ballots: [] }], shortlist: [{ slug: 'a', selection: 'X2' }] });
+  assert.equal(failed.vote_state, 'esuat_la_validare');
+  assert.equal(mk({}).vote_state, 'fara_vot_orb');
+  // fără tier pentru meci: null / []
+  const none = legCards({ legs: [{ slug: 'q', selection: 'X2', prob: 0.87, odds: 1.07, odds_estimated: false, status: 'x' }], tiers });
+  assert.equal(none[0].data_tier, null);
+  assert.deepEqual(none[0].data_missing, []);
+});
+
+test('T089: why.retained — aceeași linie ⇒ linia de pe listă; un pick pe meci ⇒ pariul de pe listă cu același slug', () => {
+  const chelsea = find(FX.council_passed, 'chelsea', 'Over 1.5');
+  const rio = find(FX.council_passed, 'rio-ave', 'Over 1.5');
+  const trab = find(FX.council_passed, 'trabzonspor', 'Under 4.5');
+  const cards = legCards({ legs: [chelsea, rio, trab].map(asLeg), eligible: FX.council_passed, excluded: FX.excluded, shortlist: SL });
+  const [c1, c2, c3] = cards;
+  assert.equal(c1.why.retained.selection, 'Over 1.5');
+  assert.match(c1.why.retained.slug, /hamarkameratene|tene-vs-kongsvinger/);
+  assert.equal(c1.why.retained.prob, 0.85);
+  assert.equal(c1.why.rule, 'aceeasi_linie');
+  assert.match(c1.why.text, /80% față de 85%/);
+  assert.equal(c2.why.rule, 'un_pick_pe_meci');
+  assert.equal(c2.why.retained.selection, 'X2');
+  assert.equal(c2.why.retained.prob, 0.843);
+  assert.equal(c3.why.retained.selection, '1X');
+  assert.equal(c3.why.retained.prob, 0.8); // de pe rezervă, șansa din consiliu
+  assert.match(c3.why.text, /85% față de 80%/);
+  for (const c of cards) assert.equal(c.vote_state, 'fara_vot_orb');
+});
+
+test('T090: excluded[] se potrivește prin (slug, selection); fără rând ⇒ cauză necunoscută; plafon pe tip ⇒ prob minimă', () => {
+  const fam = (sel) => find(FX.council_passed, 'famalicao', sel);
+  const [x2, u45] = legCards({ legs: [{ slug: fam('Under 4.5').slug, selection: 'X2', prob: 0.75, odds: 1.2, odds_estimated: false, status: 'x' }, asLeg(fam('Under 4.5'))], eligible: FX.council_passed, excluded: FX.excluded, shortlist: SL });
+  assert.match(x2.why.text, /75% < 78%/);
+  assert.equal(x2.why.rule, 'sub_prag_sansa');
+  assert.equal(x2.why.retained, null);
+  assert.equal(u45.why.rule, 'aceeasi_linie');
+  assert.equal(u45.why.retained.selection, 'Under 4.5');
+  // fără rând potrivit și nepe listă: nu inventăm motivul
+  const [unk] = legCards({ legs: [{ slug: 'nu-exista', selection: 'Over 2.5', prob: 0.8, odds: 1.2, odds_estimated: false, status: 'x' }], excluded: FX.excluded, shortlist: SL });
+  assert.deepEqual(unk.why, { cauză: 'necunoscută' });
+  // plafon pe tip (sintetic): reține pariul de același tip cu prob minimă
+  const list = [{ slug: 's1', selection: '1X', prob: 0.9, class: 'result' }, { slug: 's2', selection: 'X2', prob: 0.81, class: 'result' }, { slug: 's3', selection: '12', prob: 0.85, class: 'result' }, { slug: 's4', selection: 'Over 1.5', prob: 0.99, class: 'over' }];
+  const [cap] = legCards({ legs: [{ slug: 's5', selection: '1', prob: 0.84, odds: 1.2, odds_estimated: false, status: 'x' }], excluded: [{ slug: 's5', selection: '1', reason: 'plafon pe tip „result" atins' }], shortlist: list });
+  assert.equal(cap.why.rule, 'plafon_tip');
+  assert.deepEqual([cap.why.retained.slug, cap.why.retained.prob], ['s2', 0.81]);
+  assert.match(cap.why.text, /84% față de 81%/);
+});
+
+test('T091 (FR-023): cu cotă reală 1,12 ⇒ prag 89% și nota; fără cotă reală ⇒ prag 50% și cota estimată', () => {
+  const real = legCards({ legs: [{ slug: 'a', selection: '1X', prob: 0.8, odds: 1.12, odds_estimated: false, status: 'x' }] })[0];
+  assert.equal(Math.round(real.threshold * 100), 89);
+  assert.equal(real.threshold_note, 'prag diferit: cotă reală vs fără cotă');
+  assert.equal(real.threshold_pct, 89);
+  assert.equal(real.prob_pct, 80);
+  const est = legCards({ legs: [{ slug: 'a', selection: '1X', prob: 0.8, odds: 1.25, odds_estimated: true, status: 'x' }] })[0];
+  assert.equal(est.threshold, 0.5);
+  assert.equal(est.threshold_pct, 50);
+  assert.equal(est.odds_label, '1.25 est.');
+  assert.equal(est.threshold_note, 'prag diferit: cotă reală vs fără cotă');
+  // ambele cifre apar în rândul markdown
+  const md = legCardsMarkdown([real, est], new Map());
+  assert.match(md, /80% \(prag 89%\)/);
+  assert.match(md, /80% \(prag 50%, fără cotă reală\)/);
+  assert.match(md, /1\.25 est\./);
+  assert.match(md, /prag diferit: cotă reală vs fără cotă/);
+});
+
+test('T093: respingerea la vot ia cifrele din decizie; T094: validarea picată poartă cifra surselor', () => {
+  const dropped = FX.decisions.find((d) => d.slug.includes('safa') && d.selection === 'X2');
+  const [c] = legCards({ legs: [{ slug: dropped.slug, selection: 'X2', prob: 0.87, odds: 1.07, odds_estimated: false, status: 'x' }], decisions: FX.decisions, eligible: FX.council_passed, shortlist: SL });
+  assert.equal(c.vote_state, 'respins_la_vot');
+  assert.match(c.rejection_reason, /0\/3 votanți peste pragul cotei \(93%\)/);
+  assert.match(c.rejection_reason, /șansă 90%/); // final_prob, nu eticheta
+  assert.equal(c.votes_supporting, 0);
+  const failed = legCards({ legs: [{ slug: 'v', selection: '1', prob: 0.8, odds: 1.2, odds_estimated: false, status: 'x' }], decisions: [dropped], shortlist: [{ slug: 'v', selection: '1', prob: 0.8 }], validations: { v: { sources_checked: ['scores24', 'fotmob'] } } })[0];
+  assert.equal(failed.vote_state, 'esuat_la_validare');
+  assert.match(failed.rejection_reason, /validare: 2\/9 surse acoperite/);
+  // fără cifre de la server nu inventăm
+  const bare = legCards({ legs: [{ slug: 'v', selection: '1', prob: 0.8, odds: 1.2, odds_estimated: false, status: 'x' }], decisions: [dropped], shortlist: [{ slug: 'v', selection: '1', prob: 0.8 }] })[0];
+  assert.match(bare.rejection_reason, /fără cifre de la server/);
+});
+
+test('FR-010: nota de încredere nu schimbă șansa și pariul rămâne în tabel', () => {
+  const [c] = legCards({ legs: [{ slug: 'a', selection: 'Over 1.5', prob: 0.8, odds: 1.2, odds_estimated: false, status: 'x' }], rows: { a: [goalsRow({ sources_n: 1 })] } });
+  assert.equal(c.confidence.level, 'scăzută');
+  assert.equal(c.prob, 0.8);
+  assert.equal(legCardsMarkdown([c], new Map()).split('\n').filter((l) => /^\| —/.test(l)).length, 1);
 });

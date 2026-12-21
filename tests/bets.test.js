@@ -264,3 +264,43 @@ test('același jucător scris diferit se numără o dată; omonimele de prenume 
   assert.equal(countAbsent(['Dani Carvajal'], ['Daniel Carvajal']), 1);
   assert.equal(countAbsent(['Vinicius Junior'], ['Neymar Junior']), 2);
 });
+
+test('composeShortlist cu detail: la ≤ 10 pp clasa de date ia înainte; fără detail doar șansa (FR-004)', async () => {
+  const { composeShortlist } = await import('../src/bot/betsCompose.js');
+  const { tiersForMatches } = await import('../src/bot/dataTier.js');
+  const rich = { slug: 'rich', match: { league: 'Premier League' }, granular_source: 'predictcamp', granular_sheet: { markets: [{ calibrated: true, n: 30 }] }, ensemble: { prediction: '1' }, own: { home: 60 }, monte_carlo: { home: 60 }, lab: { covered: true, models: [] }, footystats: { available: false, reason: 'admin_scope_only' } };
+  const poor = { slug: 'poor', match: { league: 'Liga X' }, granular_source: null, ensemble: null, own: null, monte_carlo: null, lab: null, footystats: { available: false, reason: 'admin_scope_only' } };
+  const detail = { matches: { rich, poor } };
+  const { loadTierConfig } = await import('../src/bot/dataTier.js');
+  const tierConfig = { ...loadTierConfig(), quartiles: { q1: 1, median: 2, q3: 3 } };
+  const tiers = tiersForMatches(detail.matches, tierConfig);
+  assert.ok('ABCD'.indexOf(tiers.get('rich')) < 'ABCD'.indexOf(tiers.get('poor')), `${tiers.get('rich')} vs ${tiers.get('poor')}`);
+  const mk = (probs) => ['c1', 'c2', 'c3'].flatMap((member) => Object.entries(probs).map(([slug, prob]) => ({ member, slug, picks: [{ selection: '1', prob, argument: 'x' }] })));
+  const base = { candidates: [{ slug: 'rich' }, { slug: 'poor' }], rows: { rich: [], poor: [] }, externals: { rich: {}, poor: {} }, steps: { rich: { scores24: 'ok' }, poor: { scores24: 'ok' } }, active: ['rich', 'poor'], allowlist: [] };
+  const rounds = mk({ rich: 0.8, poor: 0.87 }); // 7 pp
+  assert.deepEqual(composeShortlist({ ...base, rounds }).shortlist.map((p) => p.slug), ['poor', 'rich']);
+  assert.deepEqual(composeShortlist({ ...base, rounds, detail, tierConfig }).shortlist.map((p) => p.slug), ['rich', 'poor']);
+  assert.equal(composeShortlist({ ...base, rounds, detail, tierConfig }).shortlist[0].data_tier, tiers.get('rich'));
+});
+
+test('T107 (FR-021): pe rularea 26 biletul cu Trabzonspor 1X respins la vot nu se mai publică', async () => {
+  const { composeSlips } = await import('../src/bot/betsCompose.js');
+  const { readFileSync: rfs } = await import('node:fs');
+  const fx = JSON.parse(rfs(new URL('./fixtures/run-26-funnel.json', import.meta.url), 'utf8'));
+  const ballots = (d) => [1, 2, 3].map((i) => ({ voter: `a${i}`, prob: d.final_prob, supports: d.verdict === 'confirmed' }));
+  const report = { shortlist: [...fx.shortlist_main, ...fx.shortlist_reserve], decisions: fx.decisions.map((d) => ({ ...d, ballots: ballots(d) })) };
+  const details = Object.fromEntries(fx.decisions.map((d) => [d.slug, { granular_source: 'predictcamp' }]));
+  const out = composeSlips({ report, details, externals: {} });
+  const names = (list) => list.flatMap((s) => s.legs.map((l) => `${l.slug}|${l.selection}`));
+  // nimic publicat nu conține un leg respins la vot
+  const dropped = new Set(fx.decisions.filter((d) => d.verdict === 'dropped').map((d) => `${d.slug}|${d.selection}`));
+  assert.ok(!names(out.slips).some((k) => dropped.has(k)));
+  assert.ok(!out.slips.some((s) => s.kind === 'builder'), 'cu 2 confirmate nu iese builder de 3 leguri');
+  // biletul nepublicabil rămâne local, cu motivul și cifrele (prag 1/cotă)
+  assert.ok(out.unvoted.length >= 1);
+  const trab = out.unvoted.find((u) => u.legs.some((l) => l.slug.includes('trabzonspor') && l.selection === '1X'));
+  assert.ok(trab, 'builderul cu Trabzonspor 1X e nepublicabil');
+  assert.match(trab.reason, /1X \(dropped, 81%, cotă .*, prag \d+%\) nu e confirmat la vot/);
+  assert.match(out.note, /nu se publică \(FR-021\)/);
+  assert.deepEqual(validate(schema('slips'), { slips: out.slips }), []);
+});
