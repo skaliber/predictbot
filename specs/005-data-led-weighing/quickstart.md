@@ -1,0 +1,39 @@
+# Quickstart: validarea feature-ului 005
+
+Prerechizit: `export NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`; cheile prin `node scripts/withSecrets.js`. Testele nu ating rețeaua.
+
+## 1. Teste și lint (constituția II)
+```bash
+npm test && npm run lint
+```
+Așteptat: 0 eșecuri; testele noi `dataTier`, `routeRegistry`, `coverageMatrix`, `combos`, `funnel`, `shortlistTier` trec pe fixture.
+
+## 2. Profilul ligilor și clasele (US1, SC-001)
+```bash
+node scripts/dataTiers.js --features=specs/005-data-led-weighing/data/run-features-1-26.json --markdown
+node scripts/dataTiers.js --features=specs/005-data-led-weighing/data/run-features-1-26.json --calibrate --write   # o singură dată; scrie cuartilele în config/data-tiers.json
+```
+Așteptat (după calibrare pe cuartile, nu pe praguri fixe): scorul mediu al ligilor din top 5 + Liga I e peste cel al Primeira Liga și Süper Lig; scorul mediu al Copa del Rey, Coupe de France, Taça de Portugal și Eliteserien e sub al acestora; Cipru și Azerbaidjan sub Primeira Liga și Süper Lig; procentele reproduc tabelul M3 (±1 pp). Dacă ordinea nu iese, se corectează ponderile din `config/data-tiers.json`, nu testul.
+
+## 3. Registrul de rute (US3, SC-005)
+```bash
+node scripts/routeRegistry.js --check             # exit 1 la rută neclasificată; 47 (15 + 2 + 14 + 16) + 30
+node scripts/withSecrets.js node scripts/routeRegistry.js --probe --max-calls=700 --out=data/reports/2026-12-21/route-probe.json
+```
+Așteptat: 47 de unelte în exact un grup (15 / 2 / 14 / 16), 30 de rute `/bets`; probe pe 34 de ligi pentru cele 19 rute cu decizie `probe`, cu motiv la fiecare indisponibilitate.
+
+## 4. Acoperirea piețelor (US4, SC-006)
+```bash
+node scripts/coverage.js --features=specs/005-data-led-weighing/data/run-features-1-26.json --markdown
+```
+Așteptat: 13.597 de rânduri (70%) fără a doua sursă, pe familii ca în spec (M2).
+
+## 5. Fișe, pâlnie și combinații pe rularea 26 (US2, US5, SC-002, SC-003, SC-007)
+```bash
+node scripts/withSecrets.js node scripts/bets.js slip-options --report=.bets/tmp/report.json \
+  --detail=.bets/tmp/detail.json --pipeline=data/pipeline/2026-12-21 --markdown
+```
+Așteptat: pâlnie cu confirmate + respinse la vot + fără vot orb = 11; Chelsea–Villa Peste 1.5 (clasă A) înaintea lui Digenis Sub 4.5 și Shafa X2 la diferență de șansă sub 10 pp; fiecare respingere cu cifră; combinații pe același meci cu probabilitate din matrice.
+
+## 6. Test analitic (SC-007)
+`tests/combos.test.js`: pe matrice cunoscută, `P(1X ∧ Peste 1.5)` = suma celulelor; diferă de produsul marginalelor cu valoarea calculată de mână.

@@ -89,9 +89,9 @@ din Cipru.
 
 | Grup | Nr. | Rute |
 |---|---|---|
-| **Folosite în flux** | 16 | `list_matches`, `get_match` (+ `get_match_stats` doar la reglare), `get_match_models`, `get_match_context`, `get_match_granular_stats`, `get_match_corner_card_trends`, `get_match_totals`, `get_team`, `get_team_trends`, `get_team_stats`, `list_lab_models`, `get_lab_model_evaluation`, `get_match_lab`, `get_match_data`, `get_match_odds` |
+| **Apelate din cod în flux** | 15 | `list_matches`, `get_match`, `get_match_models`, `get_match_context`, `get_match_granular_stats`, `get_match_corner_card_trends`, `get_match_totals`, `get_team`, `get_team_trends`, `get_team_stats`, `list_lab_models`, `get_lab_model_evaluation`, `get_match_lab`, `get_match_data`, `get_match_odds` |
 | **Doar în dosarul vechi** (`council.js --dossier`), nu în `/speckit-bets-run` | 2 | `get_match_bot_predictions`, `get_match_ml_1x2` (răspunde fără eroare pe 12 din 14 meciuri probate) |
-| **Funcție în client, nicio apelare** | 13 | `list_bots`, `get_lab_model`, `get_team_data`, `get_league`, `get_league_season`, `get_fs_match`, `get_fs_team`, `get_fs_season`, `get_fs_player`, `get_fs_referee`, `get_fs_manager`, `list_fs_leagues`, `list_fs_countries` |
+| **Funcție în client, nicio apelare din cod** | 14 | `get_match_stats` (citită doar de agent prin MCP, la reglare), `list_bots`, `get_lab_model`, `get_team_data`, `get_league`, `get_league_season`, `get_fs_match`, `get_fs_team`, `get_fs_season`, `get_fs_player`, `get_fs_referee`, `get_fs_manager`, `list_fs_leagues`, `list_fs_countries` |
 | **Fără funcție în client** | 16 | `get_match_ai_analyses`, `get_match_batch_simulations`, `explain_bot_prediction`, `simulate_match`, `get_job_status`, `get_match_of_the_day`, `get_post_match_report`, `get_team_players`, `get_team_squad`, `get_team_standings`, `list_team_matches`, `list_lab_backtests`, `get_lab_backtest`, `get_lab_calibration`, `search_news`, `health_check` |
 
 Probe reale pe 14 meciuri din 21 dec (`data/route-probe-2026-12-21.json`):
@@ -150,7 +150,7 @@ granularul (linie, n, calibrat, interval), clasa de date, nota de încredere cu 
 estimată) și pragul 1/cotă, plus motivul pentru care a fost sau nu la vot și, dacă a fost respins, de ce.
 
 **Why this priority**: cererea explicită: toate opțiunile, cu motive și probabilități clare; azi o listă de 6 + 2, cu un rând pe
-meci, lasă 6 din 11 pariuri fără validare și vot.
+meci, lasă 5 din 11 pariuri fără validare și vot.
 
 **Independent Test**: pe rularea 26, raportul listează 11 pariuri, fiecare cu fișa completă; suma pariurilor din toate tabelele
 (votat confirmat + votat respins + fără vot) este 11, niciunul nu dispare.
@@ -169,7 +169,7 @@ meci, lasă 6 din 11 pariuri fără validare și vot.
 Utilizatorul vede un registru cu toate cele 47 de rute: dacă intră în flux, ce alimentează, dacă răspunde pe ligile zilei, cu ce
 motiv de nedisponibilitate, și care rute nu sunt folosite deloc, cu decizia (integrăm / ignorăm, cu motiv).
 
-**Why this priority**: azi 31 din 47 de rute nu alimentează analiza; unele (ml-1x2, batch simulations, totals pe cornere) ar putea
+**Why this priority**: azi 32 din 47 de rute nu sunt apelate din cod în analiză; unele (ml-1x2, batch simulations, totals pe cornere) ar putea
 da o a doua sursă pe piețe care nu pot fi confirmate.
 
 **Independent Test**: registrul listează 47 de rute; fiecare e în exact un grup (folosită / doar vechi / nefolosită cu funcție / fără funcție); un test pică dacă o rută din API nu are intrare.

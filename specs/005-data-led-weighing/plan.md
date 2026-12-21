@@ -1,0 +1,161 @@
+# Plan de implementare: Cântărirea pariurilor pe date măsurate
+
+**Branch**: `claude/jolly-einstein-db6404` (directorul: `specs/005-data-led-weighing`) | **Date**: 2026-12-21 | **Spec**: [spec.md](spec.md)
+
+**Input**: [spec.md](spec.md), baza măsurată din [data/](data/), constituția v1.0.0.
+
+## Summary
+
+Spec-ul cere patru lucruri măsurabile: (1) clasă de date A–D pe meci, decisă din surse și nu din numele ligii;
+(2) toate pariurile care trec de consiliu cântărite și expuse cu fișă, fără plafon de afișare; (3) un registru al
+**tuturor** rutelor API (47 de unelte de date + rutele serverului `/bets`), cu decizie pentru fiecare; (4) matrice de
+acoperire a piețelor și combinații (același meci, 4+ leguri).
+
+Abordarea tehnică: module pure noi în `src/bot/` și `src/lib/` (fără rețea în teste), config în `config/`, scripturi de
+raport în `scripts/`, integrare în `shortlistCouncil` (înlocuiește `majorBonus`) și în `slip-options`. Rutele
+neintegrate trec întâi printr-un **probe măsurat pe 34 de ligi** (task de măsurare), apoi fiecare primește decizie
+înregistrată în registru; nimic nu intră în probabilitate fără dovadă (principiul de prudență: sursele noi doar coboară,
+ca scores24 și FootyStats, până se măsoară pe istoric).
+
+## Technical Context
+
+**Language/Version**: Node.js (ESM), serverul rulează Node 20; testele `node --test tests/*.test.js` (fără glob intern).
+
+**Primary Dependencies**: doar cele existente (`dataFetcher.js`, `marketMatrix.js`, `sameMatch.js`, `legCards.js`, `slipOptions.js`, `council.js`); nicio dependență nouă.
+
+**Storage**: fișiere JSON: `config/data-tiers.json`, `config/route-registry.json`, `config/market-allowlist.json`; rapoarte în `data/reports/<data>/`; istoricul rulărilor vine din serverul `/bets` (`history`), cache local în `.bets/tmp/`.
+
+**Testing**: `node --test`, valori analitice, fixture-uri în `tests/fixtures/` (extrase din `specs/005-data-led-weighing/data/`), fără rețea (constituția II).
+
+**Target Platform**: sandbox + VPS (`/var/www/predictbot`, port 3081), fără Python.
+
+**Project Type**: bibliotecă + CLI (scripturi `node scripts/*.js`).
+
+**Performance Goals**: profilul și matricea de acoperire pe 252 de meciuri în sub 5 s locale; probe-ul de rute pe 34 de ligi (19 rute, ~18 cereri pe ligă, ≈ 610) sub 120 cereri/min (limiter existent), cu `--max-calls=700` și cache.
+
+**Constraints**: contractul serverului `/bets` are prioritate (lista scurtă 6 + 2, un rând pe meci, plafoane pe tip se schimbă doar printr-o anexă de contract și pe server); secretele doar prin `withSecrets.js`; rate limit 120/min pe chei publice, 6.000/min pe admin; PlayerElo 500/lună, 5Dollar 60/oră se respectă.
+
+**Scale/Scope**: 34 de ligi, ~250 de meciuri pe 9 zile, ~78 de rânduri pe meci; registru de 47 de rute de date + 30 de rute `/bets`; probe ≈ 610 de cereri (`--max-calls=700`).
+
+## Constitution Check
+
+| Principiu | Verdict | Cum e respectat |
+|---|---|---|
+| I. Probabilitatea decide, cota informează | **PASS, cu o corectură cerută** | Clasa de date reordonează doar în fereastra de 10 pp față de cea mai mare probabilitate (R3); în afara ei decide probabilitatea; nimeni nu e exclus pe clasă. FR-023 afișează pragul 1/cotă dar nu respinge nimic pe cotă lipsă. Votul orb din server rămâne, iar discrepanța (cote reale mici vs fără cotă) se documentează ca dependență de server. |
+| II. Cod → test → commit → push | PASS | Fiecare modul nou are test cu valori analitice și fixture; `npm test` verde înainte de commit. |
+| III. Reguli în cod, nu în prompt | PASS condiționat | Clasa, registrul, acoperirea și combinațiile sunt module testate. Pragurile claselor sunt cuartile calibrate la Faza A (nu valori fixate acum); gate-ul se închide când `config/data-tiers.json` există cu data calibrării. |
+| IV. Verificare completă, reglare oficială | PASS | Toate pariurile cu fișă și motiv; `verify_list` neatins; reglarea rămâne din `/stats`. |
+| V. Rotația scoate rezultatul | PASS | Combinațiile pe același meci moștenesc rotația (orice piață de rezultat pe echipa rotită iese și din combinații). |
+| VI. Secrete și server partajat | PASS | Probe-ul de rute folosește `withSecrets.js`; nu se scrie nicio cheie în `data/`; nu se ating alte aplicații. |
+
+**Constrângerea suplimentară**: plafonul listei scurte nu poate fi schimbat din client. Plan: anexă de contract propusă
+(`contracts/server-extension.md`), nu cod. Fără ea, pariurile din afara listei rămân „fără vot orb”. Nu e o încălcare.
+
+**Re-evaluare după design**: PASS pe toate; fără intrări în Complexity Tracking.
+
+## Project Structure
+
+### Documentație (acest feature)
+
+```text
+specs/005-data-led-weighing/
+├── spec.md
+├── plan.md
+├── research.md
+├── data-model.md
+├── quickstart.md
+├── checklists/requirements.md
+├── data/                              # baza măsurată (rulări 1–26)
+└── contracts/
+    ├── route-registry.md              # TOATE rutele: 47 de date + 30 /bets, cu decizie
+    ├── route-registry.schema.json     # forma config/route-registry.json
+    ├── data-tier.schema.json          # profil de ligă, clasă de meci, config praguri
+    ├── report-sections.md             # secțiunile raportului zilei și ordinea lor
+    └── server-extension.md            # anexă de contract propusă (limita 6+2, un rând pe meci)
+```
+
+### Cod sursă (rădăcina depozitului)
+
+```text
+config/
+├── data-tiers.json                    # ponderi, praguri A–D, versiune, data calibrării
+├── route-registry.json                # cele 47 + 30 de rute: grup, consumator, decizie
+└── market-allowlist.json              # NOU, inițial [] (azi lipsește)
+# `config/` e director nou (nu există în repo; `marketValidation.js` așteaptă `config/market-allowlist.json` și întoarce listă goală fără el)
+
+src/lib/
+└── routeRegistry.js                   # încarcă registrul, diff față de lista de unelte / contract
+
+src/bot/
+├── dataTier.js                        # leagueProfile(), matchDataScore(), tierOf()
+├── coverageMatrix.js                  # matricea pe familii (M2), sursa propusă, familia „jucători” neacoperită, câmpuri /totals nefolosite (FR-014, FR-017)
+├── dayReport.js                       # raportul zilei: secțiunile din contracts/report-sections.md (SC-008)
+├── combos.js                          # combinații: același meci (matrice) + 2..N leguri
+├── funnel.js                          # pâlnia cu verificarea sumei stărilor
+├── council.js                         # MODIFICAT: shortlistCouncil ordonează după clasă, nu majorBonus
+├── legCards.js                        # MODIFICAT: clasa pe fișă
+└── slipOptions.js                     # MODIFICAT: tabele cu combinații noi, clasă, fără plafon de afișare
+
+src/routes/                            # clienți noi, fiecare doar după decizia din registru
+├── sources.js                         # ml_1x2, batch_simulations, ai_analyses, standings, squad (după probe); folosește `request`, `limiter`, `ApiError`, `orNull` din dataFetcher.js (120 req/min), nu un client nou
+└── probe.js                           # probe pe ligi, scrie data/reports/<data>/route-probe.json
+
+scripts/
+├── dataTiers.js                       # profil + clase + calibrare praguri (--calibrate)
+├── routeRegistry.js                   # verifică registrul (exit 1 la rută neclasificată), --probe
+├── coverage.js                        # matricea de acoperire
+└── runFeatures.js                     # extragerea cifrelor din server (parametrizat, fără căi absolute)
+# raportul zilei NU extinde scripts/report.js (leaderboard acuratețe): iese din `bets.js slip-options --markdown`, care apelează dayReport.js
+
+tests/
+├── dataTier.test.js
+├── routeRegistry.test.js
+├── coverageMatrix.test.js
+├── combos.test.js
+├── funnel.test.js
+├── dayReport.test.js                  # SC-004 (0 respingeri fără cifră), SC-008
+├── shortlistTier.test.js
+├── legCards.test.js                   # ACTUALIZAT: clasa, vote_state, threshold_note (FR-008)
+├── slipOptions.test.js                # ACTUALIZAT: fără plafon de afișare, aceeași linie în bilete diferite (FR-022)
+├── council.test.js                    # ACTUALIZAT: fără majorBonus, fereastra de 10 pp
+└── fixtures/
+    ├── run-features-sample.json       # subset din data/run-features-1-26.json
+    └── route-probe-sample.json
+```
+
+**Structure Decision**: proiect unic (CLI + bibliotecă). Modulele noi urmează convenția existentă (`src/bot/*` logică pură, `src/lib/*`
+infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clienții de rute activate din registru, ca să nu umfle `dataFetcher.js`.
+
+## Faze
+
+**Faza A (măsurare, fără schimbare de comportament)** — `dataTier.js`, `coverageMatrix.js`, `routeRegistry.js`, `funnel.js`, probe pe 34 de ligi. Rezultat: rapoarte reproductibile, SC-001, SC-005, SC-006.
+
+**Faza B (comportament)** — clasa în `shortlistCouncil` și în fișe, tabelele fără plafon, `config/market-allowlist.json`. Rezultat: SC-002, SC-003, SC-004.
+
+**Faza C (surse și combinații)** — clienții de rute decise „integrare” în registru, combinațiile din matrice. Rezultat: SC-007; sursele noi doar coboară.
+
+**Maparea cerințelor pe module și teste**
+
+| Cerință | Modul | Test |
+|---|---|---|
+| FR-001..FR-005 | `dataTier.js`, `scripts/dataTiers.js`, `config/data-tiers.json` | `dataTier.test.js` |
+| FR-006, FR-008, FR-010, FR-023 | `legCards.js`, `dayReport.js` | `legCards.test.js`, `dayReport.test.js` |
+| FR-007 | `slipOptions.js`, `dayReport.js` | `slipOptions.test.js` |
+| FR-009 | `funnel.js` | `funnel.test.js` |
+| FR-011..FR-013 | `routeRegistry.js`, `config/route-registry.json` | `routeRegistry.test.js` |
+| FR-014 | `coverageMatrix.js` (`unused_fields`) | `coverageMatrix.test.js` |
+| FR-015..FR-017 | `coverageMatrix.js`, `scripts/coverage.js` | `coverageMatrix.test.js` |
+| FR-018 | `config/market-allowlist.json`, `marketValidation.js` | `marketValidation` (existent) + caz fișier lipsă |
+| FR-019, FR-020 | `combos.js`, `sameMatch.js` | `combos.test.js` (valori analitice) |
+| FR-021, FR-022 | `combos.js`, `slipOptions.js` | `combos.test.js`, `slipOptions.test.js` |
+| FR-024 | toate; reguli în `src/`, nu în SKILL.md | revizuirea constituției III la PR |
+| SC-001 | `dataTier.js` | `dataTier.test.js` pe fixture (ordine relativă, nu valori absolute) |
+| SC-002, SC-004, SC-008 | `funnel.js`, `dayReport.js` | `funnel.test.js`, `dayReport.test.js` |
+| SC-003 | `council.js` | `shortlistTier.test.js`, `council.test.js` |
+| SC-005 | `routeRegistry.js` | `routeRegistry.test.js` |
+| SC-006 | `coverageMatrix.js` | `coverageMatrix.test.js` |
+| SC-007 | `combos.js` | `combos.test.js` |
+
+**Faza D (server)** — anexa de contract; implementarea pe server e în afara acestui depozit.
+
+Ordinea contează: B depinde de A (clasa), C depinde de decizia din registru (A).
