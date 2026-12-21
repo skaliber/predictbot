@@ -27,3 +27,5 @@ Rulat pe 21 dec 2026, fără rețea, pe fixture-ele din `tests/fixtures/`.
 - Regenerarea `.claude/skills/speckit-bets-*` s-a făcut prin aceleași înlocuiri în copiile instalate, pentru că `specify` nu e instalat în sandbox; sursa e `extensions/bets/build.py`.
 - Clasa live: `tierExtras` (`src/bot/dataTier.js`) aduce din rularea live ce fișa singură n-are (surse pe 1X2, cotă reală, Bet365, FotMob, presă), ca la calibrarea cuartilelor; fără ele un detail bogat iese D (test în `tests/dataTier.test.js`). Căile vechi: `council.js --merge --detail` ordonează pe clasă doar cu `--pipeline=<dir>` (rânduri + pași din record), altfel avertizează și ordonează pe șansă; `reviewPanel.js` omite „clasa …” din motivul sitei când n-are extras (`tierInfoFromDetail` ⇒ null), ca să nu scrie un D fals.
 - `slip-options --markdown` scrie exportul în `data/reports/<data>/`; `--no-export` îl oprește.
+- `lineup_type` necunoscut cu FotMob `ok`: live se socotește estimat (1,0 p), calibrarea a socotit „oficial” (2,0 p); decizie păstrată (prudență), diferența e de cel mult 1 punct.
+- Neacoperit: test end-to-end al ramurii `council.js --merge --detail --pipeline` (piesele au teste separate).

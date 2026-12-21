@@ -214,13 +214,6 @@ export function matchInputFromDetail(detail, extras = {}) {
   };
 }
 
-/**
- * `extras` pentru `matchInputFromDetail` din ce are rularea live, în același fel în care s-au măsurat cuartilele
- * (`scripts/runFeatures.js`): sursele pe 1X2 și cota reală din rândurile matricei, Bet365 din sursele rândurilor,
- * statusurile pașilor de pe server, lotul FotMob din scores24-json. Fără ele fișa singură nu are FotMob, presă,
- * cotă sau Bet365 și clasa iese aproape mereu D.
- * @param {{rows?: object[], steps?: object, external?: object}} a  rows = `marketsBody(record).rows`; steps = `status.matches[].steps`
- */
 /** Pașii dintr-o înregistrare `data/pipeline/<data>/<slug>.json`: `stages: { fotmob: { status } }` ⇒ `{ fotmob: 'ok' }`. */
 export const stepsOfRecord = (record) => Object.fromEntries(Object.entries(record?.stages ?? {}).map(([k, v]) => [k, v?.status]));
 
@@ -233,6 +226,13 @@ const lineupKind = (raw) => {
   return undefined;
 };
 
+/**
+ * `extras` pentru `matchInputFromDetail` din ce are rularea live, în același fel în care s-au măsurat cuartilele
+ * (`scripts/runFeatures.js`): sursele pe 1X2 și cota reală din rândurile matricei, Bet365 din sursele rândurilor,
+ * statusurile pașilor de pe server, lotul FotMob din scores24-json. Fără ele fișa singură nu are FotMob, presă,
+ * cotă sau Bet365 și clasa iese aproape mereu D.
+ * @param {{rows?: object[], steps?: object, external?: object}} a  rows = `marketsBody(record).rows`; steps = `status.matches[].steps`
+ */
 export function tierExtras({ rows = [], steps = {}, external = null } = {}) {
   const one = rows.find((r) => r.selection === '1') ?? null;
   const out = {};
