@@ -14,8 +14,8 @@ $ARGUMENTS
 
 ## Ce faci
 
-Rulează motorul o singură dată, cu fereastra rulării:
-`node scripts/withSecrets.js node scripts/betslips.js --hours=<N> --hours-min=0 --markets=all > .bets/tmp/report.json`
+Rulează motorul o singură dată, cu fereastra și meciurile rulării (`--slugs`: /matches poate omite meciuri pe care serverul le are):
+`node scripts/withSecrets.js node scripts/betslips.js --hours=<N> --hours-min=0 --markets=all --slugs=$(node scripts/withSecrets.js node scripts/bets.js slugs) > .bets/tmp/report.json`
 
 ## Analiza
 
