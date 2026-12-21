@@ -202,3 +202,10 @@ test('T126: secțiunea 9 arată starea zilei din routes-day.json, sau spune că 
   assert.match(md, /health_check ok · list_fs_leagues failed \(HTTP 500\)/);
   assert.match(routesSection(REG, SNAP).md, /nu au fost colectate/);
 });
+
+import { spawnSync } from 'node:child_process';
+test('CLI: ieșirea mare prin pipe nu se trunchiază (process.exitCode, nu process.exit)', () => {
+  const r = spawnSync('sh', ['-c', 'node scripts/dayReport.js --funnel=tests/fixtures/run-26-funnel.json --markdown | cat'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  assert.ok(r.stdout.length > 70000, `doar ${r.stdout.length} caractere`);
+  assert.match(r.stdout, /## 10\. /);
+});

@@ -18,3 +18,6 @@
 - IV verificare completă: toate pariurile au fișă; reglarea rămâne doar din `/matches/{slug}/stats`.
 - V rotația scoate rezultatul și combinațiile (`blockedByRotation`, `matrixCombos`); limită: rotația vine din scores24, nu și din `lineupRisk`.
 - VI fără secrete în repo; nimic pe DosarJust, SEAP, pretbox, PredictCamp; serverul nu e modificat (P1–P4 sunt propunere, comentariu în PR #31).
+
+## T148 (grep)
+Gol pe `src scripts .claude/skills extensions CLAUDE.md AGENTS.md`. Pe `tests` rămân 3 aserțiuni negative („nu mai există”): `pickReasons.test.js`, `shortlistTier.test.js`, `council.test.js`. „ligi majore” din `.claude/skills/bets/SKILL.md` e o notă de backtest, nu o listă de ligi.

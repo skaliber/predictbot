@@ -16,7 +16,7 @@ Verificat pe fixture (`tests/fixtures/run-26-funnel.json`, `src/bot/funnel.js`, 
 ## Constatări pe server (nu sunt propuneri P1–P4, de raportat)
 - `get_post_match_report`: `http_500` pe toate cele 42 de meciuri probate, inclusiv pe meciuri terminate (nu `422`).
 - `search_news`: `http_500` cu `q` valid (1 probă).
-- `get_team_standings`: `http_500` în proba inițială (10/10); de reverificat cu parametrii corecți.
+- `get_team_standings`: `http_500` în proba inițială, dar cu parametrii corecți a răspuns pe 17/17 ligi (registrul, 21 dec 2026); nu se raportează.
 
 ## Propunere
 1. **P1** `POST /shortlist` acceptă lista completă care trece de consiliu (fără plafon pe tip), cu `data_tier` pe fiecare rând; plafonul de rezerve rămâne pentru bilete, nu pentru vot.

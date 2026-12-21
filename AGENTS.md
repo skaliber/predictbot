@@ -375,6 +375,17 @@ clasă A/B/C/D după cuartilele înghețate din `config/data-tiers.json` (recali
 măsurate; altfel „insuficient". Clasa ordonează, nu exclude: un meci D rămâne în tabele cu
 sursele lipsă și motivul.
 
+**Toate opțiunile de bilete** (`src/bot/slipOptions.js`, `bets.js slip-options --markdown`, cerința din 20 dec 2026): lista scurtă (max. 6, plafoane pe tip) dă cu 5 meciuri la vot un singur builder, iar utilizatorul vrea toate variantele. După `slips`, prezentarea are cinci tabele: 1) biletele publicate pe server (validatori + vot orb), 2) toate pariurile care au trecut de consiliu (3/3, ≥78%), 3) buildere în ținta 1.5–1.6, 4) aproape de țintă (1.3–1.5 / 1.6–1.8), 5) duble. Aceeași linie (ex. „Peste 1.5”) și același meci pot apărea în bilete diferite; într-un bilet meciurile sunt diferite, iar un leg apare în cel mult 3 bilete pe tabel. Doar Tabelul 1 e votat; restul sunt marcate „fără vot orb”, nu se trimit serverului, cota estimată e notată „est.”.
+
+**Fișa fiecărui pariu** (`src/bot/legCards.js`, `bets.js slip-options --detail=<detail.json> --markdown`, cerința din 21 dec 2026). Serverul acceptă max. 6 + 2 rezerve și un rând pe meci la lista scurtă, deci doar ele trec prin validatori și vot orb. Restul pariurilor care au trecut de consiliu nu dispar: fiecare primește un rând cu șansa pe surse, granular (n, calibrat, interval), motive pro / contra din date, **nota de încredere** (ridicată / medie / scăzută, cu motiv) și motivul pentru care nu e la vot sau a fost respins (șansă, cotă, prag 1/cotă). Nota descrie, nu schimbă șansa și nu scoate pariul din tabele.
+Fișa (spec 005) adaugă `data_tier`, `data_missing[]`, `vote_state` (`confirmat` / `respins_la_vot` / `esuat_la_validare` /
+`fara_vot_orb`), `threshold_note` și `why.retained` (pariul reținut în locul lui, cu șansa din consiliu: „80% față de 85%").
+FR-023: șansa și pragul apar împreună; cu cotă reală pragul e 1/cotă, fără cotă reală 50% („prag diferit: cotă reală vs fără cotă").
+`bets.js slip-options --markdown` scrie **raportul zilei** (`src/bot/dayReport.js`, secțiunile din
+`specs/005-data-led-weighing/contracts/report-sections.md`) și exportul integral în `data/reports/<data>/`; `scripts/dayReport.js`
+îl reface dintr-un fișier, fără rețea. `compose-slips` publică doar bilete cu toate legurile confirmate la vot (FR-021); restul merg în
+`.bets/tmp/slips-unvoted.json`, cu motivul.
+
 **Builderele țintesc cota 1.5–1.6, min. 3 leguri pe piețe diferite, cu motive din date** (cerința din 12 dec
 2026). `buildSafeBuilders(legs, { targetOdds: [1.5, 1.6], minLegsPerBuilder: 3, distinctMarkets: true })` alege combinația de
 2–3 leguri pe meciuri diferite, cu cota în țintă și cea mai mare șansă (−3pp
