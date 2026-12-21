@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { normalizeMatch, lineupTypeOf, granularNLine, parseRuns } from '../scripts/runFeatures.js';
 
 const history = {
   steps: [
-    { step: 'detail', status: 'ok', payload: { granular_source: 'predictcamp', sheet: { h2h: {}, own: {}, granular: [1, 2], splits: { source: 'predictcamp', sample: { home: 10, away: 10 } } } } },
+    { step: 'detail', status: 'ok', payload: { granular_source: 'predictcamp', sheet: { h2h: {}, own: {}, granular: Array.from({ length: 20 }, (_, i) => i), splits: { source: 'predictcamp', sample: { home: 10, away: 10 } } } } },
     { step: 'fotmob', status: 'ok', payload: { fotmob: { lineup_type: 'lastStarting11' } } },
     { step: 'news', status: 'ok', payload: {} },
   ],
@@ -23,11 +24,23 @@ test('normalizeMatch: forma din run-features-1-26.json, cu n=20 extras', () => {
   assert.deepEqual(r.steps, { detail: 'ok', fotmob: 'ok', news: 'ok' });
   assert.equal(r.sheet_has.h2h, true);
   assert.equal(r.sheet_has.lab, false);
-  assert.equal(r.granular_n, 2);
+  assert.equal(r.granular_n, 20);
   assert.equal(r.real_odds, 1);
   assert.deepEqual(r.src_keys.sort(), ['market', 'model', 'own']);
   assert.deepEqual(r.rows[0].slice(0, 4), ['1', ['own', 'model', 'market'], 'respins', 1]);
   assert.equal(r.granular_n_line, 20);
+});
+
+test('normalizeMatch: aceleași chei ca rândurile din fixture, plus lineup_type și granular_n_line', () => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/run-features-sample.json', import.meta.url), 'utf8'));
+  const withSheet = fixture.find((x) => x.steps?.detail);
+  const keys = Object.keys(normalizeMatch(match, history)).filter((k) => !['lineup_type', 'granular_n_line'].includes(k)).sort();
+  assert.deepEqual(keys, Object.keys(withSheet).filter((k) => !['lineup_type', 'granular_n_line'].includes(k)).sort());
+});
+
+test('granular_n_line se ia din motivul întreg, nu din cel tăiat la 70 de caractere', () => {
+  const long = { ...history, markets: [{ rows: [{ selection: 'Over 1.5', prob_by_source: {}, verdict: 'respins', odds: 1, reason: `${'x'.repeat(90)} granular brut 70% (n=14)`, prob_eval: null }] }] };
+  assert.equal(normalizeMatch(match, long).granular_n_line, 14);
 });
 
 test('lineup_type: official / predicted / last_xi, altfel null', () => {
@@ -41,6 +54,7 @@ test('lineup_type: official / predicted / last_xi, altfel null', () => {
 test('granularNLine: „n=20” ⇒ 20, fără n ⇒ null', () => {
   assert.equal(granularNLine([[0, 0, 0, 0, 'granular 70% (n=20)']]), 20);
   assert.equal(granularNLine([[0, 0, 0, 0, 'EV -3%']]), null);
+  assert.equal(granularNLine([[0, 0, 0, 0, 'H2H (n=30) fără granular']]), null);
 });
 
 test('parseRuns: interval și listă; valoare invalidă aruncă', () => {

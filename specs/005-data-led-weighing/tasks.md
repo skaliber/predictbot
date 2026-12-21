@@ -49,7 +49,7 @@ Orice poveste de mai jos depinde de aceste task-uri. Fără rețea în teste (co
 - [X] T012 Adaugă în `scripts/runFeatures.js` `--help` și exit 2 la argument lipsă, cu mesaj în română
 - [X] T013 Construiește `tests/fixtures/run-features-sample.json`: subset din `specs/005-data-led-weighing/data/run-features-1-26.json` care conține OBLIGATORIU cele 6 meciuri din 21 dec (Chelsea–Aston Villa, Safa–Qarabag, Digenis–Omonia Aradippou, HamKam–Kongsvinger, Rio Ave–Benfica, Trabzonspor–Kocaelispor) plus câte 2 meciuri din fiecare clasă de ligă (mare, mică, cupă, fără date) și un meci fără pas `detail`
 - [X] T014 Scrie `tests/fixtures/README.md` (același fișier ca task-ul care copiază fixture-ul pâlniei; adaugă secțiunea) secțiunea „run-features-sample”: cum s-a extras subsetul (comanda) și de ce are cele 6 meciuri (SC-003)
-- [ ] T015 Commit „feat(fetcher,scripts): export request/orNull, runFeatures, fixture-uri” după `npm test && npm run lint` verzi; `git push -u origin claude/jolly-einstein-db6404` (retry până la 4 ori la eroare de rețea)
+- [X] T015 Commit „feat(fetcher,scripts): export request/orNull, runFeatures, fixture-uri” după `npm test && npm run lint` verzi; `git push -u origin claude/jolly-einstein-db6404` (retry până la 4 ori la eroare de rețea)
 
 ## Phase 3: User Story 1 - Profilul de date pe ligi și clasa fiecărui meci (Priority: P1) 🎯 MVP
 

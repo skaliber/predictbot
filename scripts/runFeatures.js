@@ -24,7 +24,7 @@ const SHEET_KEYS = ['h2h', 'own', 'form', 'cards', 'corners', 'granular', 'handi
 /** 'confirmed' / 'official' ⇒ official; 'predicted' / 'probable' ⇒ predicted; 'last_xi' ⇒ last_xi; altfel null. */
 export function lineupTypeOf(raw) {
   const v = String(raw ?? '').toLowerCase();
-  if (['confirmed', 'official', 'standard', 'simple'].includes(v)) return 'official';
+  if (['confirmed', 'official'].includes(v)) return 'official';
   if (['predicted', 'probable', 'expected'].includes(v)) return 'predicted';
   if (['last_xi', 'laststarting11', 'last_starting_11'].includes(v)) return 'last_xi';
   return null;
@@ -34,8 +34,8 @@ export function lineupTypeOf(raw) {
 export function granularNLine(rows) {
   let best = null;
   for (const r of rows ?? []) {
-    const m = /granular[^|]*?\(n=(\d+)\)|\(n=(\d+)\)/.exec(String(r?.[4] ?? ''));
-    const n = m ? Number(m[1] ?? m[2]) : null;
+    const m = /granular[^|]*?\(n=(\d+)\)/.exec(String(r?.[4] ?? ''));
+    const n = m ? Number(m[1]) : null;
     if (n !== null && (best === null || n > best)) best = n;
   }
   return best;
@@ -69,7 +69,7 @@ export function normalizeMatch(m, h) {
     src_keys: [...new Set(rows.flatMap((r) => Object.keys(r.prob_by_source ?? {})))],
     rows: rowArr,
     lineup_type: lineupTypeOf(fm?.lineup_type),
-    granular_n_line: granularNLine(rowArr),
+    granular_n_line: granularNLine(rows.map((r) => [null, null, null, null, r.reason ?? ''])),
   };
 }
 

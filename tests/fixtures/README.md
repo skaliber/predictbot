@@ -19,3 +19,12 @@ Subset din `specs/005-data-led-weighing/data/run-features-1-26.json`, produs cu 
 21 dec 2026 (Chelsea–Aston Villa, Safa–Qarabag, Digenis–Omonia Aradippou, HamKam–Kongsvinger, Rio Ave–Benfica,
 Trabzonspor–Kocaelispor, toate din rularea 26; HamKam apare cu slug-ul `hamarkameratene`), plus câte 2 meciuri
 din ligi mari, ligi mici, cupe și ligi fără date și un meci fără pasul `detail`.
+Trabzonspor–Kocaelispor are în plus `lineup_type: "last_xi"` (lot estimat), adăugat manual: fișierul istoric nu are câmpul,
+dar observația din 21 dec 2026 (lot estimat, 4 absenți) e cea care îl pune sub media Süper Lig (R1).
+
+Comanda de extragere (reproductibilă din fișierul comis): selecția slug-urilor din 21 dec 2026 (rularea 26) și, pentru
+restul, primele 2 meciuri cu fișă din ligile mari (Serie A), mici (HNL, Ligat HaAl), cupe (Copa del Rey) și fără date
+(Liga MX, Liga II), plus un meci fără pasul `detail`:
+`node -e "const a=require('./specs/005-data-led-weighing/data/run-features-1-26.json'); …filtru pe slug/ligă…"`.
+Subsetul vine din fișierul istoric, deci NU are `lineup_type` și `granular_n_line` (R1): `dataTier` le tratează ca
+`undefined` (lot FotMob ⇒ oficial, granular PredictCamp ⇒ calibrat). Excepție: Trabzonspor–Kocaelispor (vezi mai sus).
