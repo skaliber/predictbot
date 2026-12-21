@@ -164,6 +164,26 @@ test('loadTierConfig: fără fișier folosește DEFAULT_CONFIG (necalibrat); JSO
   assert.throws(() => loadTierConfig(bad));
 });
 
+test('matchInputFromDetail pe un detail din tests/fixtures/match-bundle.json = rândul de referință run-features', () => {
+  const bundle = load('./fixtures/match-bundle.json');
+  const models = bundle.models.data ?? bundle.models;
+  const detail = {
+    slug: bundle.slug, match: { league: 'Scottish Premiership' }, granular_source: null,
+    own: models.poisson ? { home: 1 } : null, ensemble: models.ensemble ? { prediction: models.ensemble.prediction } : null,
+    monte_carlo: models.elitul?.monte_carlo ? { home: 1 } : null, lab: null, footystats: { available: false, reason: 'admin_scope_only' },
+  };
+  const got = matchDataScore(matchInputFromDetail(detail, {}), CFG);
+  // rând de referință în formatul run-features: 3 surse pe 1X2, nimic altceva
+  const ref = matchDataScore({
+    slug: bundle.slug, league: 'Scottish Premiership', steps: { detail: 'ok' }, granular_source: null, sheet_has: {}, lab: null,
+    fs_available: false, fs_reason: 'admin_scope_only', src_keys: [], rows: [['1', ['own', 'ensemble', 'monte_carlo'], 'respins', 0, '', null]],
+  }, CFG);
+  assert.deepEqual(got.present.map((p) => p.source), ref.present.map((p) => p.source));
+  assert.deepEqual(got.present.map((p) => p.source), ['sources_1x2']);
+  assert.equal(got.score, ref.score);
+  assert.deepEqual(got.missing.map((m) => m.source).sort(), ref.missing.map((m) => m.source).sort());
+});
+
 test('matchInputFromDetail pe forma reală matchDetail: n din granular_sheet, lab.covered, fără extras de surse', () => {
   const real = {
     slug: 'a-vs-b-2026-12-21', match: { league: 'X' }, granular_source: 'predictcamp',
