@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   DEFAULT_CONFIG, matchDataScore, leagueProfile, leagueProfiles, tierOf, calibrateQuartiles,
   matchInputFromDetail, tiersForMatches, MAX_WEIGHT_KEYS, loadTierConfig,
@@ -72,19 +74,22 @@ test('„indisponibilă” (cu motiv) față de „lipsă”', () => {
 });
 
 test('leagueProfile: sub 3 meciuri ⇒ „insuficient”; procentele de granular însumează 100', () => {
-  const rows = (lg) => SAMPLE.filter((r) => r.league === lg);
   const one = leagueProfile([full()], CFG);
   assert.equal(one.tier, 'insuficient');
   assert.equal(one.n_matches, 1);
   const eli = ALL.filter((r) => r.league === 'Eliteserien' && r.steps?.detail);
   assert.ok(eli.length < 3);
   assert.equal(leagueProfile(eli, CFG).tier, 'insuficient');
+  // Ligă fără niciun meci cu fișă: nimic măsurat ⇒ null, nu 100% „fără granular”.
+  const empty = leagueProfile(ALL.filter((r) => r.league === 'MLS' && !r.steps?.detail).slice(0, 2), CFG);
+  assert.equal(empty.n_matches, 0);
+  assert.equal(empty.granular_none_pct, null);
+  assert.equal(empty.score_mean, null);
   for (const lg of ['Serie A', 'Premier League', 'Super Lig']) {
     const p = leagueProfile(ALL.filter((r) => r.league === lg), CFG);
     assert.ok(Math.abs(p.granular_pc_pct + p.granular_s24_pct + p.granular_none_pct - 100) < 1e-9, lg);
     assert.notEqual(p.tier, 'insuficient');
   }
-  assert.ok(rows('Premier League').length >= 0);
 });
 
 test('prior de ligă: meci fără fișă ⇒ media ligii; în ligă cu 1 meci ⇒ 0 (D)', () => {
@@ -147,12 +152,36 @@ test('tiersForMatches ⇒ Map<slug, A–D> pentru shortlistCouncil', () => {
   assert.ok(m instanceof Map);
   assert.deepEqual([...m.keys()], ['a', 'b']);
   for (const v of m.values()) assert.ok(['A', 'B', 'C', 'D'].includes(v));
-  assert.ok(m.get('a') <= m.get('b'));
+  assert.equal(m.get('a'), 'C'); // granular PC calibrat n ≥ 10: 3,0 (între Q1 și mediană)
+  assert.equal(m.get('b'), 'D');
 });
 
-test('loadTierConfig: fără fișier folosește DEFAULT_CONFIG (necalibrat)', () => {
+test('loadTierConfig: fără fișier folosește DEFAULT_CONFIG (necalibrat); JSON corupt aruncă', () => {
   const c = loadTierConfig('/nu/exista.json');
   assert.deepEqual(c, DEFAULT_CONFIG);
+  const bad = join(mkdtempSync(join(tmpdir(), 'tier-')), 'x.json');
+  writeFileSync(bad, '{nu e json');
+  assert.throws(() => loadTierConfig(bad));
+});
+
+test('matchInputFromDetail pe forma reală matchDetail: n din granular_sheet, lab.covered, fără extras de surse', () => {
+  const real = {
+    slug: 'a-vs-b-2026-12-21', match: { league: 'X' }, granular_source: 'predictcamp',
+    granular_sheet: { markets: [{ calibrated: true, n: 4 }, { calibrated: true, n: 20 }, { calibrated: false, n: 99 }] },
+    ensemble: { prediction: '1' }, own: { home: 40 }, monte_carlo: { home: 40 }, lab: { covered: true, models: [] },
+    footystats: { available: false, reason: 'admin_scope_only' },
+  };
+  const input = matchInputFromDetail(real, {});
+  assert.equal(input.granular_n_line, 20);
+  assert.equal(input.rows[0][1].length, 3); // own + ensemble + monte_carlo, fără extras.n_sources_1x2
+  const s = matchDataScore(input, CFG);
+  assert.deepEqual(s.present.map((p) => p.source).sort(), ['granular', 'lab_or_ml1x2', 'sources_1x2']);
+  // lot FotMob fără lineup_type pe live ⇒ estimat (1,0), nu oficial
+  const f = matchDataScore(matchInputFromDetail(real, { fotmob: { ok: true } }), CFG);
+  assert.equal(f.present.find((p) => p.source === 'fotmob').weight, 1);
+  // ml-1x2 vine din bundle prin extras
+  const noLab = matchDataScore(matchInputFromDetail({ ...real, lab: null }, { ml_1x2: true }), CFG);
+  assert.ok(noLab.present.some((p) => p.source === 'lab_or_ml1x2'));
 });
 
 // ---- SC-001: tabelul M3 din spec, reprodus din run-features-1-26.json (±1 pp) ----

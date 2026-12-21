@@ -4,7 +4,7 @@
 | Câmp | Tip | Regulă |
 |---|---|---|
 | `league` | string | numele din `league_name` al API-ului; fără slug |
-| `country` | string \| null | pentru afișare (`leagueLabel`) |
+| `country` | — | nu se stochează: afișarea o derivă cu `leagueLabel` din numele ligii |
 | `n_matches` | int | meciuri măsurate; < 3 ⇒ `tier = "insuficient"` |
 | `granular_pc_pct`, `granular_s24_pct`, `granular_none_pct` | 0–100 | suma = 100 |
 | `fotmob_pct`, `bet365_pct`, `footystats_xg_pct`, `odds_1x2_real_pct` | 0–100 | |

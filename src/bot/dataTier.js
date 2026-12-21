@@ -31,11 +31,10 @@ export const MAX_WEIGHT_KEYS = ['granular_pc_calibrated', 'fotmob_official', 'so
 
 /** Config din fișier (cuartile calibrate), altfel `DEFAULT_CONFIG`. */
 export function loadTierConfig(path = CONFIG_PATH) {
-  try {
-    if (!existsSync(path)) return DEFAULT_CONFIG;
-    const c = JSON.parse(readFileSync(path, 'utf8'));
-    return { ...DEFAULT_CONFIG, ...c, weights: { ...DEFAULT_CONFIG.weights, ...c.weights } };
-  } catch { return DEFAULT_CONFIG; }
+  if (!existsSync(path)) return DEFAULT_CONFIG;
+  // JSON corupt: aruncă (config-ul înghețat stricat nu trebuie să facă clasele să dispară tăcut).
+  const c = JSON.parse(readFileSync(path, 'utf8'));
+  return { ...DEFAULT_CONFIG, ...c, weights: { ...DEFAULT_CONFIG.weights, ...c.weights } };
 }
 
 const UNAVAILABLE = new Set(['unavailable', 'failed', 'blocked_budget']);
@@ -150,11 +149,11 @@ export function leagueProfile(rows, config = DEFAULT_CONFIG) {
   const s24 = round(pct(sheet.filter((r) => r.granular_source === 'scores24').length, n));
   const keys = (r) => r.src_keys ?? [];
   const n2 = (r, sel) => ((r.rows ?? []).find((x) => x[0] === sel)?.[1] ?? []).length;
-  const score_mean = round(mean(scores.map((s) => s.score)), 4);
+  const score_mean = n ? round(mean(scores.map((s) => s.score)), 4) : null;
   return {
     league: rows[0]?.league ?? null,
     n_matches: n,
-    granular_pc_pct: pc, granular_s24_pct: s24, granular_none_pct: round(100 - pc - s24),
+    granular_pc_pct: pc, granular_s24_pct: s24, granular_none_pct: n ? round(100 - pc - s24) : null,
     fotmob_pct: round(pct(sheet.filter((r) => r.steps?.fotmob === 'ok').length, n)),
     bet365_pct: round(pct(sheet.filter((r) => keys(r).includes('bet365')).length, n)),
     footystats_xg_pct: round(pct(sheet.filter((r) => keys(r).includes('footystats_xg')).length, n)),
@@ -179,6 +178,13 @@ export function leagueProfiles(rows, config = DEFAULT_CONFIG) {
  * Fișa `matchDetail` ⇒ intrarea lui `matchDataScore`. `extras` aduce ce fișa n-are (lotul FotMob, presa, cotele):
  * `{ fotmob: {ok, lineup_type}, news, odds_1x2_real, bet365, n_sources_1x2 }`. Lipsa lor = sursă lipsă.
  */
+const granularNFromDetail = (d) => {
+  const m = d.granular_sheet?.markets;
+  const list = Array.isArray(m) ? m : Object.values(m ?? {});
+  const ns = list.filter((x) => x && x.calibrated && Number.isFinite(x.n)).map((x) => x.n);
+  return ns.length ? Math.max(...ns) : null;
+};
+
 export function matchInputFromDetail(detail, extras = {}) {
   const fs = detail.footystats ?? {};
   const xgOk = fs.available === true && (fs.prematch?.xg?.verified === true || fs.xg?.verified === true);
@@ -193,11 +199,13 @@ export function matchInputFromDetail(detail, extras = {}) {
       ...(extras.news ? { news: 'ok' } : {}),
       ...(extras.odds_1x2_real !== undefined ? { odds: 'ok' } : {}),
     },
-    granular_source: detail.granular_source ?? null, granular_n_line: detail.granular_n_line ?? null,
-    lineup_type: extras.fotmob?.lineup_type ? ({ confirmed: 'official', official: 'official' }[extras.fotmob.lineup_type] ?? extras.fotmob.lineup_type) : null,
+    granular_source: detail.granular_source ?? null, granular_n_line: detail.granular_n_line ?? granularNFromDetail(detail),
+    // Pe live `lineup_type` lipsă = lot necunoscut: se socotește estimat (1,0), nu oficial (2,0).
+    lineup_type: extras.fotmob?.ok === false ? null : ({ confirmed: 'official', official: 'official' }[extras.fotmob?.lineup_type] ?? extras.fotmob?.lineup_type ?? (extras.fotmob ? 'predicted' : null)),
     fotmob_reason: extras.fotmob?.reason,
-    sheet_has: { lab: Boolean(detail.lab?.available), ml_1x2: Boolean(detail.ml_1x2) },
-    lab: detail.lab ? { available: detail.lab.available ?? null } : null,
+    // `lab` e per meci în fișă (`covered`); ml-1x2 nu e în fișă: vine prin `extras.ml_1x2` (bundle).
+    sheet_has: { lab: Boolean(detail.lab?.covered ?? detail.lab?.available), ml_1x2: Boolean(extras.ml_1x2 ?? detail.ml_1x2) },
+    lab: detail.lab ? { available: Boolean(detail.lab.covered ?? detail.lab.available) } : null,
     fs_available: fs.available ?? null, fs_reason: fs.reason ?? null,
     src_keys: srcKeys,
     rows: [['1', Array.from({ length: n1 }, (_, i) => `s${i}`), 'respins', extras.odds_1x2_real ? 1 : 0, '', null]],

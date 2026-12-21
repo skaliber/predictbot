@@ -76,7 +76,7 @@ Orice poveste de mai jos depinde de aceste task-uri. Fără rețea în teste (co
 - [X] T032 [P] [US1] Verifică și notează în `specs/005-data-led-weighing/checklists/phase-a-us1.md` (SC-001): Chelsea–Aston Villa ≥ Q3 după calibrare, ordinea relativă a mediilor pe ligă și reproducerea tabelului M3 ±1 pp (fixture `run-features-1-26.json`)
 - [X] T033 [US1] În `tests/dataTier.test.js`: test SC-001 pe `specs/005-data-led-weighing/data/run-features-1-26.json`: ordinea mediilor (mari > Primeira/Süper Lig > Cipru/Azerbaidjan; cupele sub Primeira/Süper Lig) **și** procentele din M3 ±1 pp pentru 5 ligi alese
 - [X] T034 [US1] Randează profilul ligilor în `scripts/dataTiers.js --markdown`: tabel `Liga (țara) | Meciuri | Clasă | Granular PC % | scores24 % | FotMob % | Surse 1X2 | Bet365 % | Cotă reală %`; liga cu țara în față prin `leagueLabel` din `src/lib/matchInfo.js` (etichetele complete pe cele 34 de ligi vin din Phase 6; testul US1 nu verifică țara pe cele 15 ligi lipsă, fallback = numele ligii fără slug), niciodată slug
-- [ ] T035 [US1] Commit „feat(dataTier): clasa de date A–D și profilul ligilor” după `npm test && npm run lint` verzi; push pe `claude/jolly-einstein-db6404`
+- [X] T035 [US1] Commit „feat(dataTier): clasa de date A–D și profilul ligilor” după `npm test && npm run lint` verzi; push pe `claude/jolly-einstein-db6404`
 
 ## Phase 4: User Story 3 - Registrul de rute: ce folosim și ce nu (Priority: P2)
 

@@ -7,7 +7,7 @@
  *
  * Fără `--write` doar tipărește. Cuartilele se calculează pe meciurile CU fișă și se îngheață în config.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_CONFIG, loadTierConfig, matchDataScore, leagueProfiles, calibrateQuartiles, hasSheet, CONFIG_PATH,
@@ -17,7 +17,7 @@ import { leagueLabel, mdCell } from '../src/lib/matchInfo.js';
 export const USAGE = `Utilizare: node scripts/dataTiers.js --features=<fișier> [--calibrate [--write]] [--markdown] [--json]
   --features   rânduri run-features (scripts/runFeatures.js sau fișierul comis din specs/005-…/data)
   --calibrate  calculează cuartilele pe meciurile cu fișă
-  --write      cu --calibrate: scrie config/data-tiers.json (valorile se îngheață)
+  --write      cu --calibrate: scrie config/data-tiers.json (valorile se îngheață; refuză dacă există deja cuartile, fără --force)
   --markdown   tabelul profilului ligilor; --json: ieșire JSON`;
 
 /** Config calibrat din rânduri: cuartile + ponderi + fereastra de clasă. */
@@ -52,7 +52,11 @@ function main(argv) {
   if (args.calibrate) {
     config = { ...DEFAULT_CONFIG, ...calibrate(rows) };
     process.stderr.write(`cuartile: ${JSON.stringify(config.quartiles)} pe ${config.n_matches} meciuri\n`);
-    if (args.write) { writeFileSync(CONFIG_PATH, `${JSON.stringify(config, null, 2)}\n`); process.stderr.write(`scris ${fileURLToPath(CONFIG_PATH)}\n`); }
+    if (args.write) {
+      const existing = existsSync(CONFIG_PATH) ? JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) : null;
+      if (existing?.quartiles && !args.force) { process.stderr.write(`Refuz: ${fileURLToPath(CONFIG_PATH)} are deja cuartile înghețate (R1). Folosește --force pentru recalibrare explicită.\n`); return 2; }
+      writeFileSync(CONFIG_PATH, `${JSON.stringify(config, null, 2)}\n`); process.stderr.write(`scris ${fileURLToPath(CONFIG_PATH)}\n`);
+    }
   }
   const profiles = leagueProfiles(rows, config);
   if (args.json) process.stdout.write(`${JSON.stringify({ config, profiles: [...profiles.values()] }, null, 1)}\n`);

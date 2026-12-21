@@ -26,8 +26,18 @@ test('calibrate: cuartile pe meciurile cu fișă, ponderi și fereastra', () => 
 });
 
 test('CLI: fără --features ieșire 2; fără --write nu scrie nimic', () => {
+  const before = readFileSync('config/data-tiers.json', 'utf8');
   assert.equal(spawnSync(process.execPath, ['scripts/dataTiers.js']).status, 2);
   const r = spawnSync(process.execPath, ['scripts/dataTiers.js', `--features=${FEATURES}`, '--calibrate', '--markdown'], { encoding: 'utf8' });
   assert.equal(r.status, 0);
   assert.match(r.stdout, /Liga \(țara\)/);
+  assert.equal(readFileSync('config/data-tiers.json', 'utf8'), before);
+});
+
+test('CLI: --calibrate --write refuză peste cuartile înghețate, fără --force', () => {
+  const before = readFileSync('config/data-tiers.json', 'utf8');
+  const r = spawnSync(process.execPath, ['scripts/dataTiers.js', `--features=${FEATURES}`, '--calibrate', '--write'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /înghețate/);
+  assert.equal(readFileSync('config/data-tiers.json', 'utf8'), before);
 });
