@@ -168,7 +168,7 @@ meci, lasă 5 din 11 pariuri fără validare și vot.
 
 ### User Story 3 - Registrul de rute: ce folosim și ce nu (Priority: P2)
 
-Utilizatorul vede un registru cu toate cele 47 de rute: dacă intră în flux, ce alimentează, dacă răspunde pe ligile zilei, cu ce
+Utilizatorul vede un registru cu toate cele 77 de rute (47 de unelte de date + 30 de rute `/bets`): dacă intră în flux, ce alimentează, dacă răspunde pe ligile zilei, cu ce
 motiv de nedisponibilitate, și care rute nu sunt folosite deloc, cu decizia (integrăm / ignorăm, cu motiv).
 
 **Why this priority**: azi 30 din 47 de rute nu sunt apelate din cod în analiză; unele (ml-1x2, batch simulations, totals pe cornere) ar putea
@@ -274,7 +274,7 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 - **Profil de ligă**: numele ligii, numărul de meciuri măsurate, procente pe surse, surse medii pe 1X2 și Peste 2.5; se reface din rulările serverului.
 - **Clasă de date (A/B/C/D)**: etichetă pe meci, din scorul surselor prezente, cu lista surselor lipsă și motivul.
 - **Fișa pariului**: selecția, probabilitățile pe surse, granularul, clasa, nota de încredere, motivele pro/contra, cota, pragul, starea votului, motivul.
-- **Registrul de rute**: cele 47 de rute, grupul, consumatorul, disponibilitatea pe ligi, decizia.
+- **Registrul de rute**: cele 77 de rute (47 + 30), grupul, consumatorul, disponibilitatea pe ligi, decizia.
 - **Matricea de acoperire a piețelor**: familie → rânduri, surse medii, procent ≥ 2 surse, candidați, sursa posibilă.
 - **Combinație**: set de leguri (pe meciuri diferite sau pe același meci), probabilitate comună, cotă, stare de vot.
 - **Pâlnie**: numerele pe pașii dintre piețele evaluate și biletele publicate.
