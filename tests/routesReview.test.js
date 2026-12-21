@@ -27,13 +27,14 @@ test('predicțiile AI nu intră în fișa trimisă serverului', () => {
 });
 
 test('batch_simulations singură nu intră în rând', () => {
-  const routes = { get_match_batch_simulations: { status: 'ok', data: { consensus: { avg_btts_pct: 40 } } } };
+  const routes = { get_match_batch_simulations: { status: 'ok', data: { status: 'complete', consensus: { avg_btts_pct: 40 } } } };
   const row = evaluateRow('BTTS Yes', { detail: { routes } });
+  assert.equal(row.probs.batch_simulations, 0.4);
   assert.equal(row.prob_eval, null);
   assert.deepEqual(marketsBody({ markets: [row] }).rows[0].prob_by_source, {});
 });
 
-test('clasa de date nu numără sursele lower_only', () => {
+test('clasa de date nu numără batch_simulations', () => {
   const rows = [{ selection: '1', prob_by_source: { model: 0.5, own: 0.5, batch_simulations: 0.4 } }];
   assert.equal(tierExtras({ rows }).n_sources_1x2, 2);
 });

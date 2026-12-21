@@ -7,7 +7,6 @@
  * `scripts/runFeatures.js`); `matchInputFromDetail` o produce din fișa `matchDetail`.
  */
 import { readFileSync, existsSync } from 'node:fs';
-import { LOWER_ONLY_SOURCES } from './marketMatrix.js';
 
 export const CONFIG_PATH = new URL('../../config/data-tiers.json', import.meta.url);
 
@@ -238,7 +237,7 @@ export function tierExtras({ rows = [], steps = {}, external = null } = {}) {
   const one = rows.find((r) => r.selection === '1') ?? null;
   const out = {};
   if (one) {
-    out.n_sources_1x2 = Object.keys(one.prob_by_source ?? {}).filter((k) => !LOWER_ONLY_SOURCES.includes(k)).length;
+    out.n_sources_1x2 = Object.keys(one.prob_by_source ?? {}).filter((k) => k !== 'batch_simulations').length;
     out.odds_1x2_real = one.odds > 1 && Boolean(one.odds_source) && one.odds_source !== 'estimată';
   }
   if (rows.some((r) => 'bet365' in (r.prob_by_source ?? {}))) out.bet365 = true;
