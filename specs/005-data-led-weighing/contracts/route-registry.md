@@ -115,6 +115,6 @@ Rutele 17, 18–20 sunt cele afectate de limita din [server-extension.md](server
 
 1. Cele 47 de unelte din lista API au exact o intrare (A–D); numărul pe grupuri: 17 + 14 + 16.
 2. Cele 30 de rute `/bets` din `contract.md` au intrare (E); o rută nouă din contract fără intrare pică testul.
-3. `integrate` cere `consumer` (există în cod); `probe` cere `proposed` și trece în `integrate` / `ignore` doar cu `availability` completată; rutele fără client au `consumer: null` până în Faza C.
+3. `integrate` cere `consumer` string nenul (existența fișierului se verifică doar pentru consumatorii deja în repo; `src/routes/sources.js` e planificat, cerut abia din Phase 8); numele exportului clientului = camelCase din numele uneltei; `probe` cere `proposed` și trece în `integrate` / `ignore` doar cu `availability` completată; rutele fără client au `consumer: null` până în Faza C.
 4. `ignore` cere un motiv non-gol.
 5. Nicio rută `lower_only` nu numără la „≥ 2 surse” (R9).
