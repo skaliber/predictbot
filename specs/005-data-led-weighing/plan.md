@@ -91,7 +91,10 @@ scripts/reviewPanel.js                  # MODIFICAT: nu mai importă `isMajorLea
 src/bot/pickReasons.js                  # MODIFICAT: textul „ligă cu date complete (+2pp)” (liniile ~299–304) devine clasa de date + fereastra
 AGENTS.md, CLAUDE.md                    # MODIFICAT (T-doc): fraza „+2pp / majorBonus” (AGENTS.md:361)
 extensions/bets/commands/speckit.bets.shortlist.md  # MODIFICAT (sursa skill-ului); apoi `python3 extensions/bets/build.py --install` regenerează `.claude/skills/speckit-bets-*`; plus `.claude/skills/bets/SKILL.md`
-scripts/bets.js                         # MODIFICAT: `slip-options` apelează dayReport.js; `compose-slips` folosește regula nouă
+scripts/bets.js                         # MODIFICAT: `slip-options` apelează dayReport.js; `compose-slips` folosește regula nouă; `open` face pasul 0 `health_check` (API căzut ⇒ oprire)
+scripts/matchDetail.js                  # MODIFICAT: CLI; apelează `src/bot/routeCollect.js` și pune rezultatul în fișă
+src/bot/betsPayloads.js                 # MODIFICAT: `routesSheet` (curățat de proză de piață, plafon 12 KB) pentru `sheet.routes`, ca `footystatsSheet`
+src/bot/marketSelector.js               # MODIFICAT: `get_match_batch_simulations` ca sursă `lower_only` (nu numără la „≥ 2 surse”)
 src/dataFetcher.js                     # MODIFICAT: se exportă `request` și `orNull` (azi locale), pentru src/routes/sources.js
 
 src/lib/
@@ -108,6 +111,7 @@ src/bot/
 ├── legCards.js                        # MODIFICAT: clasa pe fișă
 └── slipOptions.js                     # MODIFICAT: tabele cu combinații noi, clasă, fără plafon de afișare
 
+src/bot/routeCollect.js                 # NOU: `collectMatchRoutes` (per meci) și `collectDayRoutes` (rezultat în data/pipeline/<data>/routes-day.json); sources injectat, fără rețea în teste
 src/routes/                            # clienți noi, fiecare doar după decizia din registru
 ├── sources.js                         # batch_simulations, ai_analyses, standings, squad, … (după probe; `ml_1x2` are deja client); folosește `request`, `limiter`, `ApiError`, `orNull` din dataFetcher.js (120 req/min), nu un client nou
 └── probe.js                           # probe pe ligi, scrie data/reports/<data>/route-probe.json
@@ -128,6 +132,8 @@ tests/
 ├── matchInfo.test.js                  # ACTUALIZAT: etichete de țară pentru toate cele 34 de ligi (FR-001, raport)
 ├── funnel.test.js   # + caz sintetic cu failed_validation > 0
 ├── routesSources.test.js              # clienții din src/routes/sources.js, fără rețea (constituția II)
+├── routeCollect.test.js               # NOU: parametrii rutelor, `no_id`, rutele pe zi
+├── betsPayloads.test.js               # NOU: `routesSheet` (scrub + plafon 12 KB)
 ├── routeProbe.test.js                 # probe.js pe route-probe-sample.json, fără rețea
 ├── dayReport.test.js                  # SC-004 (la vot: cifra din motiv = `final_prob` formatată în %, nu orice „%”; la prag: șansa și pragul; potrivire `excluded[]` prin (`slug`, `selection`); la plafon (inclusiv plafon pe tip, caz sintetic): șansa pariului și `why.retained.prob`; la validare: surse acoperite vs cerute, test sintetic; la dezacord între surse / consiliu: cifrele de acord din motiv, ex. „2/3 < 3/3”), SC-008
 ├── shortlistTier.test.js
