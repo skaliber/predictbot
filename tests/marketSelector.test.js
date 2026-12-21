@@ -4,7 +4,7 @@ import {
   selectionUniverse, familyOf, sideOfSelection, matrixProb, marketProbFor, oddsBook, normalizeSelection,
   selectorInput, selectMarkets, picksFromSelection, SELECTOR, VALUE_ONLY_FLAGS,
 } from '../src/bot/marketSelector.js';
-import { marketOf, marketStatus, isPromoted, valueAllowed } from '../src/bot/marketValidation.js';
+import { marketOf, marketStatus, isPromoted, valueAllowed, loadAllowlist, allowlistStatus } from '../src/bot/marketValidation.js';
 import { scoreMatrix } from '../src/models/poisson.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
@@ -303,4 +303,17 @@ test('review: sigurul și umbra pe aceeași linie — picks păstrează „unval
   assert.equal(p.unvalidated, true);
   assert.match(p.role, /safe/);
   assert.match(r.summary ?? '', /fără piață de-vigată/);
+});
+
+test('allowlist lipsă / gol: nicio piață nu e promovată, UNVALIDATED_MARKET rămâne downgrade, allowlistStatus spune missing', () => {
+  const gone = '/nu/exista/market-allowlist.json';
+  assert.deepEqual(loadAllowlist(gone), []);
+  assert.deepEqual(allowlistStatus(gone), { entries: [], missing: true, path: gone });
+  const real = allowlistStatus();
+  assert.equal(real.missing, false);
+  assert.deepEqual(real.entries, []); // config/market-allowlist.json = [] (FR-018)
+  assert.deepEqual(loadAllowlist(), []);
+  const st = marketStatus('Corners Under 9.5', { allowlist: loadAllowlist(gone) });
+  assert.equal(st.status, 'unvalidated');
+  assert.equal(valueAllowed(st), false);
 });

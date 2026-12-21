@@ -68,6 +68,15 @@ export function loadAllowlist(path = 'config/market-allowlist.json') {
 }
 
 /**
+ * Starea fișierului de allowlist: `missing: true` când nu există (FR-018: lipsa se spune în raport).
+ * Pragul de promovare (n ≥ 200, CLV > 0, ROI > 0) e în `PROMOTION` / `isPromoted`. `loadAllowlist` rămâne neschimbată.
+ */
+export function allowlistStatus(path = 'config/market-allowlist.json') {
+  const missing = !existsSync(path);
+  return { entries: loadAllowlist(path), missing, path };
+}
+
+/**
  * Starea unei selecții: { market, status: 'existing'|'promoted'|'unvalidated'|'unknown', evidence }.
  * O piață nevalidată devine `promoted` doar cu o intrare care trece `isPromoted`
  * (pe piață; `league`, dacă e dat, trebuie să se potrivească).
