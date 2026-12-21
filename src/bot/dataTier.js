@@ -152,6 +152,8 @@ export function leagueProfile(rows, config = DEFAULT_CONFIG) {
   const score_mean = n ? round(mean(scores.map((s) => s.score)), 4) : null;
   return {
     league: rows[0]?.league ?? null,
+    // un slug reprezentativ: doar pentru etichete de țară ambigue (ex. „Super League”), nu se afișează
+    slug_sample: rows.find((r) => r.slug)?.slug ?? null,
     n_matches: n,
     granular_pc_pct: pc, granular_s24_pct: s24, granular_none_pct: n ? round(100 - pc - s24) : null,
     fotmob_pct: round(pct(sheet.filter((r) => r.steps?.fotmob === 'ok').length, n)),
@@ -210,6 +212,12 @@ export function matchInputFromDetail(detail, extras = {}) {
     src_keys: srcKeys,
     rows: [['1', Array.from({ length: n1 }, (_, i) => `s${i}`), 'respins', extras.odds_1x2_real ? 1 : 0, '', null]],
   };
+}
+
+/** Clasa, scorul și numărul de surse prezente ale unui meci din fișa `matchDetail` (pentru motive: „clasa A: 9,5/10, 6 surse”). */
+export function tierInfoFromDetail(detail, config = loadTierConfig(), extras = {}) {
+  const r = matchDataScore(matchInputFromDetail(detail, extras), config);
+  return { tier: r.tier, score: r.score, n_sources: r.present.length };
 }
 
 /** `Map<slug, 'A'|'B'|'C'|'D'>`: interfața cerută de `shortlistCouncil(picks, { tiers })` (R3). */

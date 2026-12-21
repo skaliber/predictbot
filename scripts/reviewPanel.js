@@ -20,7 +20,7 @@ import { breakEvenOdds } from '../src/bot/slipValue.js';
 import { sideOf } from '../src/bot/externalCheck.js';
 import { picksCoverage, explainUnpicked } from '../src/bot/matchPipeline.js';
 import { pickReasons, sieveReason } from '../src/bot/pickReasons.js';
-import { isMajorLeague } from '../src/bot/council.js';
+import { tierInfoFromDetail } from '../src/bot/dataTier.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -309,7 +309,7 @@ const sieve = picks.map((p) => {
   const r = rowByKey.get(k);
   return { slug: p.slug, selection: p.selection, label: p.label, odds: parseFloat(p.odds) || null, prob: p.prob ?? null,
     verdict: r?.verdict ?? null, final_prob: r?.final_prob ?? null, builder: inBuilder.get(k) ?? null,
-    why: sieveReason({ selection: p.selection, detail: detail?.matches?.[p.slug] ?? null, pick: p, external: external[p.slug] ?? null, major: isMajorLeague(p.slug) }) };
+    why: sieveReason({ selection: p.selection, detail: detail?.matches?.[p.slug] ?? null, pick: p, external: external[p.slug] ?? null, dataTier: detail?.matches?.[p.slug] ? tierInfoFromDetail(detail.matches[p.slug]) : null }) };
 });
 
 const out = {

@@ -296,12 +296,12 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
  * De ce a ajuns un meci în sită (lista supusă votului): regulile listei scurte
  * îndeplinite, plus primele 3 motive din date și presa.
  */
-export function sieveReason({ selection, detail = null, pick = null, panel = null, external = null, major = false }) {
+export function sieveReason({ selection, detail = null, pick = null, panel = null, external = null, dataTier = null }) {
   const parts = [];
   if (num(pick?.council_support) !== null) parts.push(`consiliu ${pick.council_support}/3`);
   if (num(pick?.prob) !== null) parts.push(`șansă ${r0(pct100(pick.prob))}%`);
   if (num(pick?.odds) !== null && pick.odds > 1) parts.push(`cotă ${pick.odds}`);
-  if (major) parts.push('ligă cu date complete (+2pp)');
+  if (dataTier?.tier && dataTier.tier !== 'necalibrat') parts.push(`clasa ${dataTier.tier}: ${String(dataTier.score).replace('.', ',')}/10, ${dataTier.n_sources} surse`);
   const { reasons, cautions } = pickReasons({ selection, detail, pick, panel: null, external, max: 10 });
   const data = reasons.filter((r) => !/^consiliu|^cotă reală|^scores24|^lot:|^footystats:/.test(r)).slice(0, 3);
   const fsOne = reasons.find((r) => /^footystats:/.test(r));

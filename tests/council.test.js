@@ -144,13 +144,14 @@ test('shortlistCouncil: cel mult 6, un pick pe meci, rezultatul întâi, plafon 
   assert.ok(r.reserves.length <= 2);
 });
 
-test('shortlistCouncil: la egalitate, liga mare (date complete) trece înainte', async () => {
-  const { shortlistCouncil } = await import('../src/bot/council.js');
+test('shortlistCouncil: fără clase, la egalitate ordinea e după șansă (fără bonus de ligă majoră)', async () => {
+  const { shortlistCouncil, SHORTLIST } = await import('../src/bot/council.js');
+  assert.equal('majorBonus' in SHORTLIST, false);
   const r = shortlistCouncil([
-    { slug: 'liga-ii-a-vs-b', selection: '1X', prob: 0.8, odds: 1.2, council_support: 3 },
     { slug: 'ligue-1-brest-vs-troyes', selection: '1X', prob: 0.8, odds: 1.24, council_support: 3 },
+    { slug: 'liga-ii-a-vs-b', selection: '1X', prob: 0.81, odds: 1.2, council_support: 3 },
   ], { top: 1, reserves: 0 });
-  assert.equal(r.shortlist[0].slug, 'ligue-1-brest-vs-troyes');
+  assert.equal(r.shortlist[0].slug, 'liga-ii-a-vs-b');
 });
 
 import { modelProbs } from '../src/bot/council.js';

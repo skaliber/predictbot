@@ -83,8 +83,10 @@ test('pickReasons: 1X — modele, teren, formă, clasament, H2H; presa și lotul
 });
 
 test('sieveReason: regulile listei scurte, primele motive și presa', () => {
-  const s = sieveReason({ selection: 'Under 4.5', detail: DETAIL, pick: { prob: 0.87, odds: 1.19, council_support: 3 }, major: true });
-  assert.match(s, /^consiliu 3\/3, șansă 87%, cotă 1.19, ligă cu date complete/);
+  const s = sieveReason({ selection: 'Under 4.5', detail: DETAIL, pick: { prob: 0.87, odds: 1.19, council_support: 3 }, dataTier: { tier: 'A', score: 9.5, n_sources: 6 } });
+  assert.match(s, /^consiliu 3\/3, șansă 87%, cotă 1.19, clasa A: 9,5\/10, 6 surse/);
+  assert.doesNotMatch(s, /ligă cu date complete|\+2pp/);
+  assert.doesNotMatch(sieveReason({ selection: 'Under 4.5', detail: DETAIL, pick: { prob: 0.87, council_support: 3 } }), /clasa/);
   assert.match(s, /Poisson propriu/);
   assert.match(s, /presă: necitită$/);
 });
