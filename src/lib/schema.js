@@ -8,7 +8,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function validate(s, v, at = '$') {
   const err = [];
   const bad = (m) => err.push(`${at}: ${m}`);
-  if (s.type && !typeOk(s.type, v)) return [`${at}: trebuie ${s.type}`];
+  if (s.type) {
+    const types = Array.isArray(s.type) ? s.type : [s.type];
+    if (!types.some((t) => typeOk(t, v))) return [`${at}: trebuie ${types.join(' sau ')}`];
+  }
   if ('const' in s && !same(s.const, v)) bad(`trebuie ${JSON.stringify(s.const)}`);
   if (s.enum && !s.enum.some((e) => same(e, v))) bad(`trebuie una din ${s.enum.join(', ')}`);
   if (s.anyOf && !s.anyOf.some((x) => !validate(x, v, at).length)) bad('nu se potrivește cu nicio variantă');

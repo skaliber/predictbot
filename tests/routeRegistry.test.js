@@ -1,0 +1,112 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { validate } from '../src/lib/schema.js';
+import * as fetcher from '../src/dataFetcher.js';
+import {
+  loadRegistry, loadSnapshot, validateRegistry, groupCounts, GROUP_COUNTS, FETCHER_TABLE, extractContractRoutes,
+  CONTRACT_PATH, normPath, registryMarkdown,
+} from '../src/lib/routeRegistry.js';
+
+const registry = loadRegistry();
+const snapshot = loadSnapshot();
+const contractMd = readFileSync(CONTRACT_PATH, 'utf8');
+const contract = extractContractRoutes(contractMd);
+const SCHEMA = JSON.parse(readFileSync(new URL('../specs/005-data-led-weighing/contracts/route-registry.schema.json', import.meta.url), 'utf8'));
+const table = {
+  ...FETCHER_TABLE,
+  ...Object.fromEntries(Object.entries(fetcher.FOOTYSTATS_ROUTES).map(([k, v]) => [k, { fn: v.fn.name, path: v.path }])),
+};
+const run = (reg = registry, snap = snapshot, sources = null) => validateRegistry(reg, snap, table, contract, sources);
+
+test('registrul are 77 de intrări: 47 de unelte (17 / 14 / 16) + 30 de rute /bets', () => {
+  assert.equal(registry.routes.length, 77);
+  assert.deepEqual(groupCounts(registry), GROUP_COUNTS);
+  assert.deepEqual(GROUP_COUNTS, { used: 17, client_unused: 14, no_client: 16, bets_server: 30 });
+  assert.equal(snapshot.tools.length, 47);
+  assert.equal(new Set(registry.routes.map((r) => r.id)).size, 77);
+});
+
+test('JSON-ul respectă contracts/route-registry.schema.json', () => {
+  assert.deepEqual(validate(SCHEMA, registry), []);
+});
+
+test('19 rute provin din probe: 15 propuse integrate, 4 ignore (A 1 + C 7 + D 11)', () => {
+  const p = registry.routes.filter((r) => r.proposed != null);
+  assert.equal(p.length, 19);
+  assert.equal(p.filter((r) => r.proposed === 'integrate').length, 15);
+  assert.equal(p.filter((r) => r.proposed === 'ignore').length, 4);
+  assert.deepEqual(['used', 'client_unused', 'no_client'].map((g) => p.filter((r) => r.group === g).length), [1, 7, 11]);
+  for (const r of p) assert.ok(['probe', 'integrate', 'ignore'].includes(r.decision), r.id);
+});
+
+test('registrul comis e valid (fără rute neclasificate, dispărute sau fără consumator)', () => {
+  const v = run();
+  assert.deepEqual(v, { ok: true, unclassified: [], missing: [], noConsumer: [], duplicates: [], pathMismatch: [], clientMissing: [], betsUnclassified: [], betsMissing: [] });
+});
+
+test('pică când snapshot-ul are o unealtă fără intrare în registru, cu numele rutei', () => {
+  const v = run(registry, { ...snapshot, tools: [...snapshot.tools, 'get_unealta_noua'] });
+  assert.equal(v.ok, false);
+  assert.deepEqual(v.unclassified, ['get_unealta_noua']);
+});
+
+test('pică când registrul are o unealtă dispărută din snapshot (și când se scoate o intrare)', () => {
+  const v = run(registry, { ...snapshot, tools: snapshot.tools.filter((t) => t !== 'get_match_totals') });
+  assert.deepEqual(v.missing, ['get_match_totals']);
+  const w = run({ ...registry, routes: registry.routes.filter((r) => r.id !== 'get_match_totals') });
+  assert.deepEqual(w.unclassified, ['get_match_totals']);
+  assert.equal(w.ok, false);
+});
+
+test('consumator: integrate / used fără consumator pică; probe / ignore fără client trec cu null', () => {
+  const strip = (id, consumer) => ({ ...registry, routes: registry.routes.map((r) => (r.id === id ? { ...r, consumer } : r)) });
+  assert.deepEqual(run(strip('get_match_data', null)).noConsumer, ['get_match_data']); // used
+  assert.deepEqual(run(strip('get_match_bot_predictions', '')).noConsumer, ['get_match_bot_predictions']); // integrate
+  assert.deepEqual(run(strip('get_match_data', 'src/nu/exista.js')).noConsumer, ['get_match_data']);
+  const planned = registry.routes.filter((r) => r.consumer === 'src/routes/sources.js').map((r) => r.id);
+  assert.ok(planned.length === 9);
+  assert.deepEqual(run().noConsumer, []); // excepția pentru fișierul planificat (până în Phase 8)
+  assert.deepEqual(run(registry, snapshot, []).clientMissing.sort(), [...planned].sort()); // sources.js există, dar nu exportă clientul
+  assert.deepEqual(run(registry, snapshot, ['getLeague']).clientMissing.includes('get_league'), false);
+  const nul = registry.routes.filter((r) => r.decision === 'probe' && r.group === 'no_client');
+  assert.ok(nul.length > 0 && nul.every((r) => r.consumer === null));
+});
+
+test('path_verified: calea se potrivește cu FOOTYSTATS_ROUTES / FETCHER_TABLE (placeholdere normalizate)', () => {
+  assert.equal(normPath('/fs/matches/{fsMatchId}'), normPath('/fs/matches/{id}'));
+  for (const r of registry.routes.filter((x) => x.path_verified && x.group !== 'bets_server')) {
+    const t = table[r.id];
+    assert.ok(t, r.id);
+    assert.equal(normPath(t.path), normPath(r.path), r.id);
+    assert.equal(typeof fetcher[t.fn], 'function', `${r.id}: ${t.fn} nu e export al dataFetcher.js`);
+  }
+  for (const r of registry.routes.filter((x) => !x.path_verified)) assert.equal(r.group === 'no_client' || r.group === 'bets_server', true, r.id);
+  const bad = { ...registry, routes: registry.routes.map((r) => (r.id === 'get_team' ? { ...r, path: '/echipe/{slug}' } : r)) };
+  assert.equal(run(bad).pathMismatch.length, 1);
+});
+
+test('contract /bets: extragere + 30 de rute, cu cele 29 de metode din betsApi.js', () => {
+  assert.equal(contract.length, 30);
+  assert.ok(contract.includes('POST /runs/{id}/matches/{slug}/steps/{step}'));
+  assert.ok(contract.includes('POST /runs/{id}/matches/{slug}/resolutions')); // din proză, adăugată explicit
+  assert.ok(!contract.includes('POST /docs'));
+  const bets = registry.routes.filter((r) => r.group === 'bets_server');
+  assert.equal(bets.length, 30);
+  assert.ok(bets.every((r) => r.id.startsWith('bets:')));
+  const api = readFileSync(new URL('../src/lib/betsApi.js', import.meta.url), 'utf8');
+  const methods = [...api.matchAll(/^\s{4}(\w+): /gm)].map((m) => m[1]);
+  assert.equal(methods.length, 29);
+  const noMethod = bets.filter((r) => r.consumer === null);
+  assert.deepEqual(noMethod.map((r) => r.id), ['bets:GET /runs?date=']);
+  const v = run({ ...registry, routes: registry.routes.filter((r) => r.id !== 'bets:POST /runs/{id}/close') });
+  assert.deepEqual(v.betsUnclassified, ['POST /runs/{id}/close']);
+});
+
+test('rol: nicio rută lower_only nu e consumator-sursă independentă (R9)', () => {
+  for (const r of registry.routes) if (r.source_role === 'lower_only') assert.notEqual(r.decision, 'keep', r.id);
+});
+
+test('registryMarkdown: o linie pe rută', () => {
+  assert.equal(registryMarkdown(registry).trim().split('\n').length, 79);
+});

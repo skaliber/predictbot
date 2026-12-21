@@ -1,0 +1,419 @@
+{
+  "measured_at": "2026-12-21",
+  "leagues_tested": 11,
+  "calls": 135,
+  "stopped": null,
+  "routes": {
+    "get_match_ml_1x2": {
+      "id": "get_match_ml_1x2",
+      "leagues_tested": 11,
+      "ok": 11,
+      "unavailable": 0,
+      "not_probed": 0,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "Cypriot First Division": "ok",
+        "Super Lig": "ok",
+        "Eliteserien": "ok",
+        "Liga I": "ok",
+        "Primeira Liga": "ok",
+        "LaLiga": "ok",
+        "Premier League": "ok",
+        "Super League Greece": "ok",
+        "First Division A": "ok",
+        "Championship": "ok",
+        "Scottish Premiership": "ok"
+      },
+      "latency_ms_mean": 203
+    },
+    "get_team_data": {
+      "id": "get_team_data",
+      "leagues_tested": 10,
+      "ok": 10,
+      "unavailable": 0,
+      "not_probed": 1,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "Cypriot First Division": "ok",
+        "Super Lig": "ok",
+        "Eliteserien": "no_id",
+        "Liga I": "ok",
+        "Primeira Liga": "ok",
+        "LaLiga": "ok",
+        "Premier League": "ok",
+        "Super League Greece": "ok",
+        "First Division A": "ok",
+        "Championship": "ok",
+        "Scottish Premiership": "ok"
+      },
+      "latency_ms_mean": 760
+    },
+    "get_league": {
+      "id": "get_league",
+      "leagues_tested": 10,
+      "ok": 10,
+      "unavailable": 0,
+      "not_probed": 1,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "Cypriot First Division": "ok",
+        "Super Lig": "ok",
+        "Eliteserien": "no_id",
+        "Liga I": "ok",
+        "Primeira Liga": "ok",
+        "LaLiga": "ok",
+        "Premier League": "ok",
+        "Super League Greece": "ok",
+        "First Division A": "ok",
+        "Championship": "ok",
+        "Scottish Premiership": "ok"
+      },
+      "latency_ms_mean": 169
+    },
+    "get_league_season": {
+      "id": "get_league_season",
+      "leagues_tested": 10,
+      "ok": 10,
+      "unavailable": 0,
+      "not_probed": 1,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "Cypriot First Division": "ok",
+        "Super Lig": "ok",
+        "Eliteserien": "no_id",
+        "Liga I": "ok",
+        "Primeira Liga": "ok",
+        "LaLiga": "ok",
+        "Premier League": "ok",
+        "Super League Greece": "ok",
+        "First Division A": "ok",
+        "Championship": "ok",
+        "Scottish Premiership": "ok"
+      },
+      "latency_ms_mean": 206
+    },
+    "get_fs_season": {
+      "id": "get_fs_season",
+      "leagues_tested": 10,
+      "ok": 10,
+      "unavailable": 0,
+      "not_probed": 1,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "Cypriot First Division": "ok",
+        "Super Lig": "ok",
+        "Eliteserien": "no_id",
+        "Liga I": "ok",
+        "Primeira Liga": "ok",
+        "LaLiga": "ok",
+        "Premier League": "ok",
+        "Super League Greece": "ok",
+        "First Division A": "ok",
+        "Championship": "ok",
+        "Scottish Premiership": "ok"
+      },
+      "latency_ms_mean": 254
+    },
+    "get_fs_player": {
+      "id": "get_fs_player",
+      "leagues_tested": 0,
+      "ok": 0,
+      "unavailable": 0,
+      "not_probed": 11,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "Cypriot First Division": "no_id",
+        "Super Lig": "no_id",
+        "Eliteserien": "no_id",
+        "Liga I": "no_id",
+        "Primeira Liga": "no_id",
+        "LaLiga": "no_id",
+        "Premier League": "no_id",
+        "Super League Greece": "no_id",
+        "First Division A": "no_id",
+        "Championship": "no_id",
+        "Scottish Premiership": "no_id"
+      },
+      "latency_ms_mean": null
+    },
+    "get_fs_referee": {
+      "id": "get_fs_referee",
+      "leagues_tested": 5,
+      "ok": 5,
+      "unavailable": 0,
+      "not_probed": 6,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "Cypriot First Division": "ok",
+        "Super Lig": "ok",
+        "Eliteserien": "no_id",
+        "Liga I": "no_id",
+        "Primeira Liga": "ok",
+        "LaLiga": "ok",
+        "Premier League": "ok",
+        "Super League Greece": "no_id",
+        "First Division A": "no_id",
+        "Championship": "no_id",
+        "Scottish Premiership": "no_id"
+      },
+      "latency_ms_mean": 175
+    },
+    "list_fs_leagues": {
+      "id": "list_fs_leagues",
+      "leagues_tested": 1,
+      "ok": 1,
+      "unavailable": 0,
+      "not_probed": 0,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "(global)": "ok"
+      },
+      "latency_ms_mean": 422
+    },
+    "get_lab_backtest": {
+      "id": "get_lab_backtest",
+      "leagues_tested": 10,
+      "ok": 0,
+      "unavailable": 10,
+      "not_probed": 1,
+      "partial": 0,
+      "reasons": {
+        "validation_pending": 10
+      },
+      "per_league": {
+        "Cypriot First Division": "validation_pending",
+        "Super Lig": "validation_pending",
+        "Eliteserien": "no_id",
+        "Liga I": "validation_pending",
+        "Primeira Liga": "validation_pending",
+        "LaLiga": "validation_pending",
+        "Premier League": "validation_pending",
+        "Super League Greece": "validation_pending",
+        "First Division A": "validation_pending",
+        "Championship": "validation_pending",
+        "Scottish Premiership": "validation_pending"
+      },
+      "latency_ms_mean": 169
+    },
+    "list_lab_backtests": {
+      "id": "list_lab_backtests",
+      "leagues_tested": 1,
+      "ok": 0,
+      "unavailable": 1,
+      "not_probed": 0,
+      "partial": 0,
+      "reasons": {
+        "validation_pending": 1
+      },
+      "per_league": {
+        "(global)": "validation_pending"
+      },
+      "latency_ms_mean": 183
+    },
+    "get_match_ai_analyses": {
+      "id": "get_match_ai_analyses",
+      "leagues_tested": 11,
+      "ok": 7,
+      "unavailable": 4,
+      "not_probed": 0,
+      "partial": 0,
+      "reasons": {
+        "not_found": 4
+      },
+      "per_league": {
+        "Cypriot First Division": "ok",
+        "Super Lig": "ok",
+        "Eliteserien": "ok",
+        "Liga I": "ok",
+        "Primeira Liga": "ok",
+        "LaLiga": "ok",
+        "Premier League": "ok",
+        "Super League Greece": "not_found",
+        "First Division A": "not_found",
+        "Championship": "not_found",
+        "Scottish Premiership": "not_found"
+      },
+      "latency_ms_mean": 161
+    },
+    "get_match_batch_simulations": {
+      "id": "get_match_batch_simulations",
+      "leagues_tested": 11,
+      "ok": 11,
+      "unavailable": 0,
+      "not_probed": 0,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "Cypriot First Division": "ok",
+        "Super Lig": "ok",
+        "Eliteserien": "ok",
+        "Liga I": "ok",
+        "Primeira Liga": "ok",
+        "LaLiga": "ok",
+        "Premier League": "ok",
+        "Super League Greece": "ok",
+        "First Division A": "ok",
+        "Championship": "ok",
+        "Scottish Premiership": "ok"
+      },
+      "latency_ms_mean": 169
+    },
+    "get_post_match_report": {
+      "id": "get_post_match_report",
+      "leagues_tested": 11,
+      "ok": 0,
+      "unavailable": 11,
+      "not_probed": 0,
+      "partial": 0,
+      "reasons": {
+        "http_500": 11
+      },
+      "per_league": {
+        "Cypriot First Division": "http_500",
+        "Super Lig": "http_500",
+        "Eliteserien": "http_500",
+        "Liga I": "http_500",
+        "Primeira Liga": "http_500",
+        "LaLiga": "http_500",
+        "Premier League": "http_500",
+        "Super League Greece": "http_500",
+        "First Division A": "http_500",
+        "Championship": "http_500",
+        "Scottish Premiership": "http_500"
+      },
+      "latency_ms_mean": 5069
+    },
+    "get_team_players": {
+      "id": "get_team_players",
+      "leagues_tested": 10,
+      "ok": 10,
+      "unavailable": 0,
+      "not_probed": 1,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "Cypriot First Division": "ok",
+        "Super Lig": "ok",
+        "Eliteserien": "no_id",
+        "Liga I": "ok",
+        "Primeira Liga": "ok",
+        "LaLiga": "ok",
+        "Premier League": "ok",
+        "Super League Greece": "ok",
+        "First Division A": "ok",
+        "Championship": "ok",
+        "Scottish Premiership": "ok"
+      },
+      "latency_ms_mean": 273
+    },
+    "get_team_squad": {
+      "id": "get_team_squad",
+      "leagues_tested": 10,
+      "ok": 10,
+      "unavailable": 0,
+      "not_probed": 1,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "Cypriot First Division": "ok",
+        "Super Lig": "ok",
+        "Eliteserien": "no_id",
+        "Liga I": "ok",
+        "Primeira Liga": "ok",
+        "LaLiga": "ok",
+        "Premier League": "ok",
+        "Super League Greece": "ok",
+        "First Division A": "ok",
+        "Championship": "ok",
+        "Scottish Premiership": "ok"
+      },
+      "latency_ms_mean": 202
+    },
+    "get_team_standings": {
+      "id": "get_team_standings",
+      "leagues_tested": 10,
+      "ok": 0,
+      "unavailable": 10,
+      "not_probed": 1,
+      "partial": 0,
+      "reasons": {
+        "http_500": 10
+      },
+      "per_league": {
+        "Cypriot First Division": "http_500",
+        "Super Lig": "http_500",
+        "Eliteserien": "no_id",
+        "Liga I": "http_500",
+        "Primeira Liga": "http_500",
+        "LaLiga": "http_500",
+        "Premier League": "http_500",
+        "Super League Greece": "http_500",
+        "First Division A": "http_500",
+        "Championship": "http_500",
+        "Scottish Premiership": "http_500"
+      },
+      "latency_ms_mean": 2309
+    },
+    "list_team_matches": {
+      "id": "list_team_matches",
+      "leagues_tested": 10,
+      "ok": 0,
+      "unavailable": 10,
+      "not_probed": 1,
+      "partial": 0,
+      "reasons": {
+        "BAD_REQUEST": 10
+      },
+      "per_league": {
+        "Cypriot First Division": "BAD_REQUEST",
+        "Super Lig": "BAD_REQUEST",
+        "Eliteserien": "no_id",
+        "Liga I": "BAD_REQUEST",
+        "Primeira Liga": "BAD_REQUEST",
+        "LaLiga": "BAD_REQUEST",
+        "Premier League": "BAD_REQUEST",
+        "Super League Greece": "BAD_REQUEST",
+        "First Division A": "BAD_REQUEST",
+        "Championship": "BAD_REQUEST",
+        "Scottish Premiership": "BAD_REQUEST"
+      },
+      "latency_ms_mean": 394
+    },
+    "search_news": {
+      "id": "search_news",
+      "leagues_tested": 1,
+      "ok": 0,
+      "unavailable": 1,
+      "not_probed": 0,
+      "partial": 0,
+      "reasons": {
+        "http_500": 1
+      },
+      "per_league": {
+        "(global)": "http_500"
+      },
+      "latency_ms_mean": 2373
+    },
+    "health_check": {
+      "id": "health_check",
+      "leagues_tested": 1,
+      "ok": 1,
+      "unavailable": 0,
+      "not_probed": 0,
+      "partial": 0,
+      "reasons": {},
+      "per_league": {
+        "(global)": "ok"
+      },
+      "latency_ms_mean": 359
+    }
+  }
+}
