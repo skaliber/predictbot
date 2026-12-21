@@ -32,5 +32,5 @@
 ## Notes
 
 - Validat într-o singură iterare.
-- Pragurile exacte ale claselor A–D se stabilesc la `/speckit-plan` din distribuția măsurată.
+- Pragurile exacte ale claselor A–D se calibrează în Faza A (cuartile ale scorurilor măsurate), nu în plan.
 - Plafonul listei scurtă (6+2, un rând pe meci) e al serverului: cere anexă de contract; până atunci cântărirea completă e în client.

@@ -31,17 +31,17 @@ ca scores24 și FootyStats, până se măsoară pe istoric).
 
 **Project Type**: bibliotecă + CLI (scripturi `node scripts/*.js`).
 
-**Performance Goals**: profilul și matricea de acoperire pe 252 de meciuri în sub 5 s locale; probe-ul de rute pe 34 de ligi (19 rute, ~18 cereri pe ligă, ≈ 610) sub 120 cereri/min (limiter existent), cu `--max-calls=700` și cache.
+**Performance Goals**: profilul și matricea de acoperire pe 252 de meciuri în sub 5 s locale; probe-ul de rute pe 34 de ligi (19 rute, ~18 cereri pe ligă + 1 pe `/matches/{slug}/data` pentru id-uri, ≈ 650) sub 120 cereri/min (limiter existent), cu `--max-calls=700` și cache.
 
 **Constraints**: contractul serverului `/bets` are prioritate (lista scurtă 6 + 2, un rând pe meci, plafoane pe tip se schimbă doar printr-o anexă de contract și pe server); secretele doar prin `withSecrets.js`; rate limit 120/min pe chei publice, 6.000/min pe admin; PlayerElo 500/lună, 5Dollar 60/oră se respectă.
 
-**Scale/Scope**: 34 de ligi, ~250 de meciuri pe 9 zile, ~78 de rânduri pe meci; registru de 47 de rute de date + 30 de rute `/bets`; probe ≈ 610 de cereri (`--max-calls=700`).
+**Scale/Scope**: 34 de ligi, ~250 de meciuri pe 9 zile, ~78 de rânduri pe meci; registru de 47 de rute de date + 30 de rute `/bets`; probe ≈ 650 de cereri (`--max-calls=700`).
 
 ## Constitution Check
 
 | Principiu | Verdict | Cum e respectat |
 |---|---|---|
-| I. Probabilitatea decide, cota informează | **PASS, cu o corectură cerută** | Clasa de date reordonează doar în fereastra de 10 pp față de cea mai mare probabilitate (R3); în afara ei decide probabilitatea; nimeni nu e exclus pe clasă. FR-023 afișează pragul 1/cotă dar nu respinge nimic pe cotă lipsă. Votul orb din server rămâne, iar discrepanța (cote reale mici vs fără cotă) se documentează ca dependență de server. |
+| I. Probabilitatea decide, cota informează | **PASS cu excepție justificată** | Excepție: în fereastra de 10 pp față de cea mai mare probabilitate, clasa de date poate trece înaintea probabilității (ex. Chelsea Peste 1.5, ≥ 78% în consiliu, granular 79,6%, înaintea lui Shafa X2, 87% în consiliu). Justificare: cererea explicită a utilizatorului din 21 dec 2026 (ligile cu date au prioritate) și faptul că probabilitatea e minimul surselor, deci una de 88% pe 2 surse cântărește mai puțin decât 80% pe 6. În afara ferestrei decide probabilitatea; nimeni nu e exclus pe clasă. Se documentează în CLAUDE.md (task T-doc mai jos) și în descrierea PR-ului, conform guvernanței. FR-023 afișează pragul 1/cotă dar nu respinge nimic pe cotă lipsă. Votul orb din server rămâne, iar discrepanța (cote reale mici vs fără cotă) se documentează ca dependență de server. |
 | II. Cod → test → commit → push | PASS | Fiecare modul nou are test cu valori analitice și fixture; `npm test` verde înainte de commit. |
 | III. Reguli în cod, nu în prompt | PASS condiționat | Clasa, registrul, acoperirea și combinațiile sunt module testate. Pragurile claselor sunt cuartile calibrate la Faza A (nu valori fixate acum); gate-ul se închide când `config/data-tiers.json` există cu data calibrării. |
 | IV. Verificare completă, reglare oficială | PASS | Toate pariurile cu fișă și motiv; `verify_list` neatins; reglarea rămâne din `/stats`. |
@@ -69,7 +69,7 @@ specs/005-data-led-weighing/
 └── contracts/
     ├── route-registry.md              # TOATE rutele: 47 de date + 30 /bets, cu decizie
     ├── route-registry.schema.json     # forma config/route-registry.json
-    ├── data-tier.schema.json          # profil de ligă, clasă de meci, config praguri
+    ├── data-tier.schema.json          # profil de ligă, clasă de meci, config cuartile + tier_window_pp
     ├── report-sections.md             # secțiunile raportului zilei și ordinea lor
     └── server-extension.md            # anexă de contract propusă (limita 6+2, un rând pe meci)
 ```
@@ -83,6 +83,8 @@ config/
 ├── api-tools.snapshot.json            # lista comisă a celor 47 de unelte (sursa de adevăr a testului)
 └── market-allowlist.json              # NOU, inițial [] (azi lipsește)
 # `config/` e director nou (nu există în repo; `marketValidation.js` așteaptă `config/market-allowlist.json` și întoarce listă goală fără el)
+
+src/dataFetcher.js                     # MODIFICAT: se exportă `request` și `orNull` (azi locale), pentru src/routes/sources.js
 
 src/lib/
 └── routeRegistry.js                   # încarcă registrul, diff față de lista de unelte / contract
@@ -98,10 +100,11 @@ src/bot/
 └── slipOptions.js                     # MODIFICAT: tabele cu combinații noi, clasă, fără plafon de afișare
 
 src/routes/                            # clienți noi, fiecare doar după decizia din registru
-├── sources.js                         # ml_1x2, batch_simulations, ai_analyses, standings, squad (după probe); folosește `request`, `limiter`, `ApiError`, `orNull` din dataFetcher.js (120 req/min), nu un client nou
+├── sources.js                         # batch_simulations, ai_analyses, standings, squad, … (după probe; `ml_1x2` are deja client); folosește `request`, `limiter`, `ApiError`, `orNull` din dataFetcher.js (120 req/min), nu un client nou
 └── probe.js                           # probe pe ligi, scrie data/reports/<data>/route-probe.json
 
 scripts/
+├── dayReport.js                       # CLI subțire: --funnel=<fixture> --markdown; folosit și de bets.js slip-options
 ├── dataTiers.js                       # profil + clase + calibrare praguri (--calibrate)
 ├── routeRegistry.js                   # verifică registrul (exit 1 la rută neclasificată), --probe
 ├── coverage.js                        # matricea de acoperire
@@ -121,6 +124,7 @@ tests/
 ├── marketSelector.test.js             # ACTUALIZAT: `config/market-allowlist.json` lipsă / gol (FR-018)
 └── fixtures/
     ├── run-features-sample.json       # subset din data/run-features-1-26.json
+    ├── run-26-funnel.json             # COMIS (11 pariuri, lista scurtă 5+1, voturi, bilet): baza SC-002..SC-004; copie în specs/…/data/
     └── route-probe-sample.json
 ```
 
@@ -156,6 +160,8 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 | SC-005 | `routeRegistry.js`, `config/api-tools.snapshot.json` | `routeRegistry.test.js` |
 | SC-006 | `coverageMatrix.js` | `coverageMatrix.test.js` |
 | SC-007 | `combos.js` | `combos.test.js` |
+
+**Task de documentare (T-doc)**: la Faza B se actualizează `CLAUDE.md` (secțiunea „Lista scurtă”: `majorBonus +2pp` → fereastra `tier_window_pp`, clasa de date, `shortlistCouncil(picks, { tiers })`) și skill-urile `/bets` / `speckit-bets-shortlist`, ca principiul I și guvernanța cer.
 
 **Faza D (server)** — anexa de contract; implementarea pe server e în afara acestui depozit.
 

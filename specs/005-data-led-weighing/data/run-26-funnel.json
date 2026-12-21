@@ -1,0 +1,273 @@
+{
+ "run": 26,
+ "date": "2026-12-21",
+ "note": "Fixture comis din rularea 26 (server /bets), fara date personale; baza pentru funnel/SC-002..SC-004",
+ "council_passed": [
+  {
+   "slug": "azerbaijan-premier-league-safa-vs-qarabag-fk-2026-12-21",
+   "selection": "X2",
+   "prob": 0.87,
+   "odds": 1.07,
+   "odds_source": "scores24:🎯 Safe bet",
+   "class": "result"
+  },
+  {
+   "slug": "cypriot-first-division-eny-digenis-ipsonas-vs-omonia-aradippou-2026-12-21",
+   "selection": "Under 4.5",
+   "prob": 0.87,
+   "odds": 1.05,
+   "odds_source": "footystats:1xbet",
+   "class": "under"
+  },
+  {
+   "slug": "cypriot-first-division-olympiakos-nicosia-vs-pafos-fc-2026-12-21",
+   "selection": "Under 4.5",
+   "prob": 0.86,
+   "odds": 1.08,
+   "odds_source": "footystats:1xbet",
+   "class": "under"
+  },
+  {
+   "slug": "eliteserien-hamarkameratene-vs-kongsvinger-2026-12-21",
+   "selection": "Over 1.5",
+   "prob": 0.85,
+   "odds": 1.18,
+   "odds_source": "estimată",
+   "class": "over"
+  },
+  {
+   "slug": "liga-i-cs-universitatea-craiova-vs-otelul-galati-2026-12-21",
+   "selection": "1X",
+   "prob": 0.88,
+   "odds": 1.03,
+   "odds_source": "scores24",
+   "class": "result"
+  },
+  {
+   "slug": "premier-league-chelsea-vs-aston-villa-2026-12-21",
+   "selection": "Over 1.5",
+   "prob": 0.8,
+   "odds": 1.17,
+   "odds_source": "footystats:BetVictor",
+   "class": "over"
+  },
+  {
+   "slug": "primeira-liga-famalicao-vs-fc-porto-2026-12-21",
+   "selection": "Under 4.5",
+   "prob": 0.82,
+   "odds": 1.14,
+   "odds_source": "footystats:Pinnacle",
+   "class": "under"
+  },
+  {
+   "slug": "primeira-liga-rio-ave-vs-benfica-2026-12-21",
+   "selection": "X2",
+   "prob": 0.843,
+   "odds": 1.19,
+   "odds_source": "estimată",
+   "class": "result"
+  },
+  {
+   "slug": "primeira-liga-rio-ave-vs-benfica-2026-12-21",
+   "selection": "Over 1.5",
+   "prob": 0.78,
+   "odds": 1.06,
+   "odds_source": "footystats:1xbet",
+   "class": "over"
+  },
+  {
+   "slug": "super-lig-trabzonspor-vs-kocaelispor-2026-12-21",
+   "selection": "Under 4.5",
+   "prob": 0.85,
+   "odds": 1.2,
+   "odds_source": "scores24:🎯 Safe bet",
+   "class": "under"
+  },
+  {
+   "slug": "super-lig-trabzonspor-vs-kocaelispor-2026-12-21",
+   "selection": "1X",
+   "prob": 0.8,
+   "odds": 1.12,
+   "odds_source": "scores24",
+   "class": "result"
+  }
+ ],
+ "shortlist_main": [
+  {
+   "slug": "liga-i-cs-universitatea-craiova-vs-otelul-galati-2026-12-21",
+   "selection": "1X",
+   "prob": 0.88,
+   "odds": 1.03,
+   "odds_source": "scores24",
+   "class": "result"
+  },
+  {
+   "slug": "azerbaijan-premier-league-safa-vs-qarabag-fk-2026-12-21",
+   "selection": "X2",
+   "prob": 0.87,
+   "odds": 1.07,
+   "odds_source": "scores24:🎯 Safe bet",
+   "class": "result"
+  },
+  {
+   "slug": "cypriot-first-division-eny-digenis-ipsonas-vs-omonia-aradippou-2026-12-21",
+   "selection": "Under 4.5",
+   "prob": 0.87,
+   "odds": 1.05,
+   "odds_source": "footystats:1xbet",
+   "class": "under"
+  },
+  {
+   "slug": "primeira-liga-rio-ave-vs-benfica-2026-12-21",
+   "selection": "X2",
+   "prob": 0.843,
+   "odds": 1.19,
+   "odds_source": "estimată",
+   "class": "result"
+  },
+  {
+   "slug": "eliteserien-hamarkameratene-vs-kongsvinger-2026-12-21",
+   "selection": "Over 1.5",
+   "prob": 0.85,
+   "odds": 1.18,
+   "odds_source": "estimată",
+   "class": "over"
+  }
+ ],
+ "shortlist_reserve": [
+  {
+   "slug": "super-lig-trabzonspor-vs-kocaelispor-2026-12-21",
+   "selection": "1X",
+   "prob": 0.8,
+   "odds": 1.12,
+   "odds_source": "scores24",
+   "class": "result"
+  }
+ ],
+ "excluded": [
+  {
+   "slug": "azerbaijan-premier-league-safa-vs-qarabag-fk-2026-12-21",
+   "selection": "Home Under 1.5",
+   "reason": "consiliu 2/3 < 3/3"
+  },
+  {
+   "slug": "laliga-athletic-bilbao-vs-real-betis-2026-12-21",
+   "selection": "Over 1.5",
+   "reason": "șansă 75% < 78%"
+  },
+  {
+   "slug": "primeira-liga-famalicao-vs-fc-porto-2026-12-21",
+   "selection": "X2",
+   "reason": "șansă 75% < 78%"
+  },
+  {
+   "slug": "primeira-liga-rio-ave-vs-benfica-2026-12-21",
+   "selection": "Over 1.5",
+   "reason": "un pick pe meci: rămâne X2"
+  },
+  {
+   "slug": "cypriot-first-division-olympiakos-nicosia-vs-pafos-fc-2026-12-21",
+   "selection": "Under 4.5",
+   "reason": "„Under 4.5\" e deja pe listă (max. 1)"
+  },
+  {
+   "slug": "primeira-liga-famalicao-vs-fc-porto-2026-12-21",
+   "selection": "Under 4.5",
+   "reason": "„Under 4.5\" e deja pe listă (max. 1)"
+  },
+  {
+   "slug": "premier-league-chelsea-vs-aston-villa-2026-12-21",
+   "selection": "Over 1.5",
+   "reason": "„Over 1.5\" e deja pe listă (max. 1)"
+  },
+  {
+   "slug": "super-lig-trabzonspor-vs-kocaelispor-2026-12-21",
+   "selection": "Under 4.5",
+   "reason": "un pick pe meci: rămâne 1X"
+  }
+ ],
+ "decisions": [
+  {
+   "slug": "liga-i-cs-universitatea-craiova-vs-otelul-galati-2026-12-21",
+   "selection": "1X",
+   "verdict": "dropped",
+   "reason": "0/3 votanți peste pragul cotei (97%)",
+   "final_prob": 0.905,
+   "ev": -0.068,
+   "votes_supporting": 0
+  },
+  {
+   "slug": "azerbaijan-premier-league-safa-vs-qarabag-fk-2026-12-21",
+   "selection": "X2",
+   "verdict": "dropped",
+   "reason": "0/3 votanți peste pragul cotei (93%)",
+   "final_prob": 0.9,
+   "ev": -0.037,
+   "votes_supporting": 0
+  },
+  {
+   "slug": "cypriot-first-division-eny-digenis-ipsonas-vs-omonia-aradippou-2026-12-21",
+   "selection": "Under 4.5",
+   "verdict": "dropped",
+   "reason": "0/3 votanți peste pragul cotei (95%)",
+   "final_prob": 0.89,
+   "ev": -0.065,
+   "votes_supporting": 0
+  },
+  {
+   "slug": "primeira-liga-rio-ave-vs-benfica-2026-12-21",
+   "selection": "X2",
+   "verdict": "confirmed",
+   "reason": "3/3 votanți peste pragul cotei (50%, fără cotă)",
+   "final_prob": 0.905,
+   "ev": null,
+   "votes_supporting": 3
+  },
+  {
+   "slug": "eliteserien-hamarkameratene-vs-kongsvinger-2026-12-21",
+   "selection": "Over 1.5",
+   "verdict": "confirmed",
+   "reason": "3/3 votanți peste pragul cotei (50%, fără cotă)",
+   "final_prob": 0.845,
+   "ev": null,
+   "votes_supporting": 3
+  },
+  {
+   "slug": "super-lig-trabzonspor-vs-kocaelispor-2026-12-21",
+   "selection": "1X",
+   "verdict": "dropped",
+   "reason": "0/3 votanți peste pragul cotei (89%)",
+   "final_prob": 0.81,
+   "ev": -0.093,
+   "votes_supporting": 0
+  }
+ ],
+ "slips": [
+  {
+   "id": 15,
+   "kind": "builder",
+   "total_odds": 1.45,
+   "prob": 0.6194,
+   "legs": [
+    {
+     "slug": "primeira-liga-rio-ave-vs-benfica-2026-12-21",
+     "selection": "X2",
+     "odds": 1.1,
+     "prob": 0.905
+    },
+    {
+     "slug": "eliteserien-hamarkameratene-vs-kongsvinger-2026-12-21",
+     "selection": "Over 1.5",
+     "odds": 1.18,
+     "prob": 0.845
+    },
+    {
+     "slug": "super-lig-trabzonspor-vs-kocaelispor-2026-12-21",
+     "selection": "1X",
+     "odds": 1.12,
+     "prob": 0.81
+    }
+   ]
+  }
+ ]
+}

@@ -11,8 +11,8 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 |---|---|---|---|---|
 | `list_matches` | `GET /matches` | `dataFetcher.listMatches*` | keep | limit 50 / 500 admin |
 | `get_match` | `GET /matches/{slug}` | `getMatch`, `extractOdds` | keep | `market_odds` doar cheie admin |
-| `get_match_bot_predictions` | `GET /matches/{slug}/bots` | `fetchMatchBundle` (`DEFAULT_INCLUDE`, apelat din `betslips.js:143`) | integrate (afișare) | boții derivă din aceleași modele: nu sunt independenți (R9); apar pe fișă, nu în probabilitate |
-| `get_match_ml_1x2` | `GET /matches/{slug}/ml-1x2` | `fetchMatchBundle`; intră deja în probabilitate prin `botLogic.js` (`mlSource`) | probe | a răspuns 12/14 în probă, inclusiv în afara celor 5 ligi (CLAUDE.md: 404 în rest); se măsoară pe 34 de ligi dacă poate număra ca sursă independentă pe 1X2 în matrice; fără client nou |
+| `get_match_bot_predictions` | `GET /matches/{slug}/bots` | `fetchMatchBundle` (`DEFAULT_INCLUDE`, apelat din `betslips.js:143`) | integrate (afișare; `source_role`: info) | boții derivă din aceleași modele: nu sunt independenți (R9); apar pe fișă, nu în probabilitate |
+| `get_match_ml_1x2` | `GET /matches/{slug}/ml-1x2` | `fetchMatchBundle`; intră deja în probabilitate prin `botLogic.js` (`mlSource`) | probe (propus: integrate) | a răspuns 12/14 în probă, inclusiv în afara celor 5 ligi (CLAUDE.md: 404 în rest); se măsoară pe 34 de ligi dacă poate număra ca sursă independentă pe 1X2 în matrice; fără client nou |
 | `get_match_models` | `GET /matches/{slug}/models` | `fetchMatchBundle` | keep | doar înainte de start |
 | `get_match_context` | `GET /matches/{slug}/context` | `fetchMatchBundle` | keep | H2H, formă |
 | `get_match_granular_stats` | `GET /matches/{slug}/granular-stats` | `matchDetail`, `granularSheet` | keep | sursa granularului; clasa A depinde de ea |
@@ -34,14 +34,14 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 | `get_match_stats` | `GET /matches/{slug}/stats` | keep | info | `getMatchStats` (`dataFetcher.js:221`) nu e apelată din `src/` sau `scripts/`; agentul o citește prin MCP la reglare (constituția IV). Rămâne sursa oficială; se adaugă consumator în cod doar dacă `settle` o cere |
 | `list_bots` | `GET /bots` | ignore | — | catalog; nu schimbă nicio probabilitate |
 | `get_lab_model` | `GET /lab/models/{id}` | ignore | — | hiperparametri; `evaluation` ajunge pentru afirmația „mai bun decât piața” |
-| `get_team_data` | `GET /teams/{slug}/data` | probe | lower_only | date FootyStats pe echipă; util când meciul n-are `/matches/{slug}/data` |
-| `get_league` | `GET /leagues/{id}` | probe | info | acoperirea ligii (profil de ligă, FR-001) |
-| `get_league_season` | `GET /leagues/{id}/seasons/{fsSeasonId}` | probe | info | tabelă sezon pentru Q5 de context când granularul n-are `table` |
+| `get_team_data` | `GET /teams/{slug}/data` | probe (propus: ignore) | lower_only | date FootyStats pe echipă; util când meciul n-are `/matches/{slug}/data` |
+| `get_league` | `GET /leagues/{id}` | probe (propus: integrate) | info | acoperirea ligii (profil de ligă, FR-001) |
+| `get_league_season` | `GET /leagues/{id}/seasons/{fsSeasonId}` | probe (propus: integrate) | info | tabelă sezon pentru Q5 de context când granularul n-are `table` |
 | `get_fs_match` | `GET /fs/matches/{id}` | ignore | — | dublează `/matches/{slug}/data`; fără cheie internă de meci |
 | `get_fs_team` | `GET /fs/teams/{id}` | ignore | — | dublează `/teams/{slug}/data` |
-| `get_fs_season` | `GET /fs/seasons/{id}` | probe | info | medii pe sezon pentru ligile fără granular PC |
-| `get_fs_player` | `GET /fs/players/{id}` | probe | info | singura cale spre piețe pe jucători (neacoperite azi) |
-| `get_fs_referee` | `GET /fs/referees/{id}` | probe | lower_only | arbitru → cartonașe (familie cu 2.305 rânduri fără a doua sursă) |
+| `get_fs_season` | `GET /fs/seasons/{id}` | probe (propus: ignore) | info | medii pe sezon pentru ligile fără granular PC |
+| `get_fs_player` | `GET /fs/players/{id}` | probe (propus: ignore) | info | singura cale spre piețe pe jucători (neacoperite azi) |
+| `get_fs_referee` | `GET /fs/referees/{id}` | probe (propus: integrate) | lower_only | arbitru → cartonașe (familie cu 2.305 rânduri fără a doua sursă) |
 | `get_fs_manager` | `GET /fs/managers/{id}` | ignore | — | nicio piață nu depinde de antrenor |
 | `list_fs_leagues` | `GET /fs/leagues` | probe (propus: integrate) | info | tabela de corespondență ligă → id FS pentru profil (înlocuiește `LAB_LEAGUE_NAMES` manual unde se poate) |
 | `list_fs_countries` | `GET /fs/countries` | ignore | — | doar etichete de țară; `leagueLabel` le are deja |
@@ -51,19 +51,19 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 | Unealtă | Cale | Decizie | Rol | Motiv / ce se măsoară |
 |---|---|---|---|---|
 | `get_lab_calibration` | `GET /lab/calibration/{id}` *(din CLAUDE.md, tabelul Lab)* | ignore | — | lab rămâne informativ, `evaluation` ajunge |
-| `get_lab_backtest` | `GET /lab/backtests/{leagueId}/result` *(din CLAUDE.md, tabelul Lab)* | probe | info | poate valida o piață pe ligă (alimentează `market-allowlist`, doar citire) |
-| `list_lab_backtests` | `GET /lab/backtests` *(din CLAUDE.md, tabelul Lab)* | probe | info | idem |
+| `get_lab_backtest` | `GET /lab/backtests/{leagueId}/result` *(din CLAUDE.md, tabelul Lab)* | probe (propus: integrate) | info | poate valida o piață pe ligă (alimentează `market-allowlist`, doar citire) |
+| `list_lab_backtests` | `GET /lab/backtests` *(din CLAUDE.md, tabelul Lab)* | probe (propus: integrate) | info | idem |
 | `get_match_ai_analyses` | `GET /matches/{slug}/ai-analyses` *(presupusă)* | probe (propus: integrate) | info | text + scor propus; apare pe fișă, fără probabilitate |
-| `get_match_batch_simulations` | `GET /matches/{slug}/batch-simulations` *(presupusă)* | probe → `lower_only` | goluri, BTTS, 1X2 | consens din 10 rulări (`avg_btts_pct`, `avg_over25_pct`); aceleași modele ⇒ nu numără ca sursă independentă |
+| `get_match_batch_simulations` | `GET /matches/{slug}/batch-simulations` *(presupusă)* | probe → `lower_only` (propus: integrate) | goluri, BTTS, 1X2 | consens din 10 rulări (`avg_btts_pct`, `avg_over25_pct`); aceleași modele ⇒ nu numără ca sursă independentă |
 | `explain_bot_prediction` | `GET /bots/{id}/explain` *(presupusă)* | ignore | — | explicația unui bot; nu intră în decizie |
 | `simulate_match` | `POST /simulate` *(presupusă)* | ignore | — | scenariu „ce-ar fi”, asincron; nu e dată despre meciul real |
 | `get_job_status` | `GET /jobs/{id}` *(presupusă)* | ignore | — | doar pentru `simulate_match` |
 | `get_match_of_the_day` | `GET /match-of-the-day` *(presupusă)* | ignore | — | alegere editorială, nu dată |
-| `get_post_match_report` | `GET /matches/{slug}/post-match-report` *(presupusă)* | probe | info | verificare încrucișată la reglare (rezultatul oficial rămâne `/stats`, constituția IV) |
-| `get_team_players` | `GET /teams/{slug}/players` *(presupusă)* | probe | info | absențe/lot când FotMob lipsește (Azerbaidjan 0%, Cipru 33%) |
-| `get_team_squad` | `GET /teams/{slug}/squad` *(presupusă)* | probe | info | idem; baza pentru piețe pe jucători |
+| `get_post_match_report` | `GET /matches/{slug}/post-match-report` *(presupusă)* | probe (propus: ignore) | info | verificare încrucișată la reglare (rezultatul oficial rămâne `/stats`, constituția IV) |
+| `get_team_players` | `GET /teams/{slug}/players` *(presupusă)* | probe (propus: integrate) | info | absențe/lot când FotMob lipsește (Azerbaidjan 0%, Cipru 33%) |
+| `get_team_squad` | `GET /teams/{slug}/squad` *(presupusă)* | probe (propus: integrate) | info | idem; baza pentru piețe pe jucători |
 | `get_team_standings` | `GET /leagues/{id}/standings` *(presupusă)* | probe (propus: integrate) | info | Q5 din contextul obligatoriu; azi se ia de mână |
-| `list_team_matches` | `GET /teams/{slug}/matches` *(presupusă)* | probe | info | zile de pauză / meciul următor când `/teams/{slug}` dă 404 |
+| `list_team_matches` | `GET /teams/{slug}/matches` *(presupusă)* | probe (propus: integrate) | info | zile de pauză / meciul următor când `/teams/{slug}` dă 404 |
 | `search_news` | `GET /news/search` *(presupusă)* | probe (propus: integrate) | info | candidații pentru pasul `news`; sursa rămâne deschisă de agent (`source_url`) |
 | `health_check` | `GET /health` *(presupusă)* | probe (propus: integrate) | — | pasul 0: API căzut ⇒ oprire (regula „API-ul nu răspunde: te oprești”) |
 

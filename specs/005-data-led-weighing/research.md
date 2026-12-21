@@ -19,12 +19,12 @@ Toate cifrele vin din [data/](data/) (rulările 1–26, 252 de meciuri, 34 de li
 | Lab sau `ml-1x2` disponibil | 0,5 |
 
 Maxim 10,0 (3,0 + 2,0 + 1,5 + 1,0 + 1,0 + 0,5 + 0,5 + 0,5; granularul scores24 și lotul FotMob estimat sunt alternative la
-cel calibrat / oficial, nu se adună cu ele). **Pragurile nu sunt fixate în plan.** O simulare grosieră pe `data/run-features-1-26.json` arată că top-5 + Liga I
-ies în jur de 6,9–7,2, deci pragurile 8 / 6 / 4 ar muta aproape tot în B. De aceea clasele se definesc prin **cuartilele** scorurilor celor ~250 de meciuri:
+cel calibrat / oficial, nu se adună cu ele). **Pragurile nu sunt fixate în plan.** Valorile absolute ale pragurilor nu pot fi fixate înainte de a rula ponderile pe cele ~250 de meciuri (aproximările făcute în review au dat rezultate diferite pe
+întreg intervalul, deci nu se citează). De aceea clasele se definesc prin **cuartilele** scorurilor celor ~250 de meciuri:
 A ≥ Q3, B ≥ mediană, C ≥ Q1, D sub Q1. Se calculează o singură dată (`scripts/dataTiers.js --calibrate`), se scriu în `config/data-tiers.json` cu data și numărul de
 meciuri și se înghețe (se recalculează doar la cerere, ca clasa unui meci să nu se schimbe între rulări). Acceptarea nu depinde de o valoare absolută, ci de ordinea
-măsurată: top-5 + Liga I în A sau B (media peste ligile cu cupe și fallback), cupele (Copa del Rey, Coupe de France, Taça) cu media sub Primeira Liga și Süper Lig,
-Cipru și Azerbaidjan sub ele.
+măsurată: top-5 + Liga I în A sau B (media peste ligile cu cupe și fallback), cupele cu ≥ 3 meciuri (Copa del Rey, Coupe de France, Taça de Portugal, KNVB Beker) cu media sub Primeira Liga și Süper Lig,
+Cipru și Azerbaidjan sub ele. Eliteserien (2 meciuri) e „insuficient măsurat” (R2) și nu intră în ordine.
 
 **Rațiune**: tabelul M3 arată că numărul de surse (3,0–6,4 pe 1X2) și prezența FotMob / Bet365 / granular PredictCamp separă ligile
 mai bine decât numele. Un scor pe meci prinde și cazurile în care o ligă „bună” are un meci slab (Trabzonspor: 4 absenți, lot estimat).
@@ -107,7 +107,7 @@ o unealtă din lista API nu are intrare, o intrare nu mai există, sau o rută `
 `get_match_ml_1x2`, `get_match_ai_analyses`, `get_match_batch_simulations`, `get_post_match_report`, `get_team_data`, `get_team_players`, `get_team_squad`, `list_team_matches`,
 `get_team_standings`, `get_league`, `get_league_season`, `get_fs_season`, `get_fs_player`, `get_fs_referee`, `list_fs_leagues`, `get_lab_backtest`, `list_lab_backtests`, `search_news`, `health_check`
 (`health_check` o dată, nu pe ligă). Identificatorii cerați (`fsSeasonId`, `fsPlayerId`, `fsRefereeId`, `league_id`) se iau din `list_fs_leagues`, `/matches/{slug}/data` și `get_league`; fără id obținut,
-rezultatul e `not_probed: no_id`, nu eșec. Buget: ~18 cereri pe ligă × 34 ≈ 610, deci `--max-calls=700`, cache pe disc, oprire la 429; scrie `available`, `reason` (404, `calibration_gate`, `not_computed`, `admin_scope_only`), `latency`.
+rezultatul e `not_probed: no_id`, nu eșec. Buget: ~18 cereri pe ligă + 1 pentru `/matches/{slug}/data` (id-uri FS) × 34 ≈ 650, deci `--max-calls=700`, cache pe disc, oprire la 429; scrie `available`, `reason` (404, `calibration_gate`, `not_computed`, `admin_scope_only`), `latency`.
 Decizia finală `integrate` / `ignore` se ia după probe, cu cifre în registru.
 
 **Rațiune**: 14 meciuri nu acoperă 34 de ligi; nu se integrează ce n-a fost măsurat.

@@ -131,7 +131,7 @@ prioritatea vine dintr-o listă de nume și un bonus de 2 pp.
 
 **Independent Test**: se rulează profilul pe cele 252 de meciuri din rulările 1–26 și se compară clasele cu tabelul M3. Se verifică
 că scorul mediu al ligilor LaLiga, Serie A, Premier League, Bundesliga și Liga I e peste cel al Primeira Liga și Süper Lig, care e peste cel al
-Eliteserien, Copa del Rey, Coupe de France și Taça de Portugal; Cipru și Azerbaidjan sub Primeira Liga și Süper Lig. Clasele A–D sunt cuartile ale scorurilor
+Copa del Rey, Coupe de France, Taça de Portugal și KNVB Beker (ligi cu ≥ 3 meciuri; Eliteserien, cu 2 meciuri, rămâne „insuficient măsurat”); Cipru și Azerbaidjan sub Primeira Liga și Süper Lig. Clasele A–D sunt cuartile ale scorurilor
 măsurate (Q3 / mediană / Q1), calibrate o dată; criteriul de acceptare e ordinea relativă a mediilor pe ligă, nu valori absolute.
 
 **Acceptance Scenarios**:
@@ -157,7 +157,7 @@ meci, lasă 5 din 11 pariuri fără validare și vot.
 
 **Acceptance Scenarios**:
 
-1. **Given** 11 pariuri care au trecut de consiliu, **When** raportul se generează, **Then** fiecare apare cu fișă, și un total pe stări arată 11 = confirmate + respinse la vot + fără vot orb.
+1. **Given** 11 pariuri care au trecut de consiliu, **When** raportul se generează, **Then** fiecare apare cu fișă, și un total pe stări arată 11 = confirmate + respinse la vot + eșuate la validare + fără vot orb.
 2. **Given** un pariu scos de plafonul serverului (ex. Chelsea–Villa Peste 1.5), **When** se afișează, **Then** apare cu motivul exact al plafonului și cu nota de încredere din datele lui, nu cu „fără vot orb” simplu.
 3. **Given** un pariu respins de votul orb, **When** se afișează, **Then** motivul conține șansa finală, cota, pragul 1/cotă și numărul de votanți peste prag.
 4. **Given** nicio ligă din clasa A și multe din D, **When** se ordonează, **Then** ordinea e clasa, apoi probabilitatea; nicio listă nu e tăiată la un număr fix, iar tabelele lungi se pot pagina sau exporta.
@@ -260,7 +260,7 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 **Combinații**
 - **FR-019**: Tabelele de opțiuni MUST include combinații pe meciuri diferite de 2, 3 și mai multe leguri și combinații pe același meci (rezultat + goluri, rezultat + BTTS, dublă șansă + goluri).
 - **FR-020**: Probabilitatea combinațiilor pe același meci MUST veni din matricea meciului; pe meciuri diferite, din produs, cu mențiunea explicită.
-- **FR-021**: Doar biletele ale căror leguri sunt toate confirmate prin validatori și vot orb MUST fi publicate pe server; restul MUST fi marcate „fără vot orb” și MUST rămâne în tabele.
+- **FR-021**: Clientul MUST compune pentru publicare pe server doar bilete ale căror leguri sunt toate confirmate prin validatori și vot orb; restul MUST fi marcate „fără vot orb” și MUST rămâne în tabele. Regulă nouă: la rularea 26 biletul P1 a conținut un leg respins la vot (Trabzonspor 1X, 80 / 82 / 82% față de pragul de 89%), comportament de corectat în `compose-slips`.
 - **FR-022**: Aceeași linie sau același meci MUST putea apărea în bilete diferite; într-un bilet, meciurile MUST fi diferite (cu excepția combinațiilor declarate pe același meci).
 
 **Decizie și constituție**
@@ -294,7 +294,7 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 
 - Serverul PredictCamp /bets nu aparține acestui depozit; plafonul listei scurte (6 + 2, un rând pe meci) și regula votului se schimbă doar prin anexă de contract și modificare pe server (constituția, constrângeri). Până atunci, cântărirea tuturor pariurilor se face în client și e marcată „fără vot orb”.
 - Clasa de date se bazează pe prezența și calitatea surselor, nu pe rezultatele pariurilor; nu e o evaluare a calibrării unei ligi.
-- Pragurile claselor se stabilesc din distribuția măsurată la planificare și se păstrează în configurare; se recalculează când se adaugă rulări.
+- Pragurile claselor (cuartile ale scorurilor măsurate) se calibrează o singură dată în Faza A a implementării, nu în plan, se păstrează în configurare și se recalculează doar la cerere.
 - Rutele „fără funcție în client” au nevoie de un client și de un test de contract înainte să intre în flux; decizia de integrare e un pas de planificare, nu de specificare.
 - Un model propriu derivat din λ-urile meciului poate da o a doua sursă pentru golurile pe echipă și reprize; pentru cornere și cartonașe, parametrii nu sunt calibrați, deci rămân „informativ”.
 - Datele brute din `data/` provin din API-ul serverului la 21 dec 2026 și din istoricul rulărilor 1–26; ele se regenerează cu scripturile din același director.
