@@ -47,7 +47,7 @@ Câmpurile existente (probabilități pe surse, granular, încredere, pro/contra
 (`confirmabil` | `informativ_fara_confirmare` | `neacoperit`); familia „jucători” apare mereu cu `neacoperit` (FR-017). Plus `unused_fields[]` pe `/totals` (corners, sot, handicap) când nu intră în nicio piață (FR-014).
 
 ## Funnel
-`evaluated`, `candidates`, `council_passed`, `shortlist_main`, `shortlist_reserve`, `validated`, `confirmed`, `rejected_at_vote`, `failed_validation`, `no_blind_vote`, `published_slips`;
+`evaluated`, `candidates` (obiect `{sigur, valoare, fara_cota}` copiat din fixture; pe rularea 26: 12 / 2 / 18), `council_passed`, `shortlist_main`, `shortlist_reserve`, `validated`, `confirmed`, `rejected_at_vote`, `failed_validation`, `no_blind_vote`, `published_slips`;
 derivare din fixture (`run-26-funnel.json`): `validated` = nr. `decisions`; `confirmed` / `rejected_at_vote` = `decisions[].verdict` `confirmed` / `dropped`; `failed_validation` = (`shortlist_main` + `shortlist_reserve`) − `decisions`; `no_blind_vote` = `council_passed` − (`shortlist_main` + `shortlist_reserve`); `published_slips` = lungimea `slips`.
 invariant: `council_passed = confirmed + rejected_at_vote + failed_validation + no_blind_vote` (un pariu pe listă care pică la validare nu primește vot; unul din afara listei e `no_blind_vote`).
 
