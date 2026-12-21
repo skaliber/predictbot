@@ -77,6 +77,7 @@ for (const c of all) {
     sheet: d.granular_sheet ? { source: d.granular_sheet.source, goals_usable: Boolean(d.goals_usable ?? ['predictcamp', 'scores24'].includes(d.granular_source)), markets: d.granular_sheet.markets } : base.sheet,
     cornersInput: d.corners_input ?? base.corners,
     market1x2: base.market1x2, form: base.form, singleSource: base.single_source, crossLeague: base.cross_league,
+    routes: d.routes ?? null,
   }) : { ...base };
   // Blocul FootyStats: din fișă (matchDetail --footystats=) sau direct din fișierul FootyStats; cotele doar din fișier.
   const fsEntry = fsAll[c.slug] ?? null;

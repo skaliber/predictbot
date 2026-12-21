@@ -43,6 +43,8 @@ import { dayReport, writeDayExport } from '../src/bot/dayReport.js';
 import { funnel as buildFunnel, funnelInputFromRun } from '../src/bot/funnel.js';
 import { dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
 import { activeState, readRecords, runDir, pushedFile } from '../src/lib/subqStore.js';
+import { preflightHealth } from '../src/bot/routeCollect.js';
+import * as routeSources from '../src/routes/sources.js';
 import { executeRerun } from '../src/lib/rerun.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -125,6 +127,9 @@ const commands = {
       open_tasks: now.current.tasks.filter((t) => !t.done).length, tasks: now.current.tasks.length });
   },
   async open() {
+    // Pasul 0 (spec 005, health_check = integrate): API-ul nu răspunde ⇒ oprire, fără variantă locală.
+    const pre = await preflightHealth(routeSources);
+    if (!pre.ok) throw new Error(pre.message);
     // Fără interval cerut: următoarele 48 de ore (ca /bets).
     const from = typeof args.from === 'string' ? args.from : new Date().toISOString();
     const to = typeof args.to === 'string' ? args.to : new Date(Date.parse(from) + 48 * 3600e3).toISOString();

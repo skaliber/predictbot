@@ -18,7 +18,7 @@ const table = {
   ...FETCHER_TABLE,
   ...Object.fromEntries(Object.entries(fetcher.FOOTYSTATS_ROUTES).map(([k, v]) => [k, { fn: v.fn.name, path: v.path }])),
 };
-const run = (reg = registry, snap = snapshot, sources = null) => validateRegistry(reg, snap, table, contract, sources);
+const run = (reg = registry, snap = snapshot, sources = null, opts) => validateRegistry(reg, snap, table, contract, sources, opts);
 
 test('registrul are 77 de intrări: 47 de unelte (17 / 14 / 16) + 30 de rute /bets', () => {
   assert.equal(registry.routes.length, 77);
@@ -67,7 +67,8 @@ test('consumator: integrate / used fără consumator pică; probe / ignore făr�
   assert.deepEqual(run(strip('get_match_data', 'src/nu/exista.js')).noConsumer, ['get_match_data']);
   const planned = registry.routes.filter((r) => r.consumer === 'src/routes/sources.js').map((r) => r.id);
   assert.ok(planned.length === 11);
-  assert.deepEqual(run().noConsumer, []); // excepția pentru fișierul planificat (până în Phase 8)
+  assert.deepEqual(run().noConsumer, []); // src/routes/sources.js există pe disc: nu mai e nevoie de excepție
+  assert.deepEqual(run(registry, snapshot, null, { exists: () => false }).noConsumer.includes('get_league'), true); // fișier lipsă ⇒ pică
   assert.deepEqual(run(registry, snapshot, []).clientMissing.sort(), [...planned].sort()); // sources.js există, dar nu exportă clientul
   assert.deepEqual(run(registry, snapshot, ['getLeague']).clientMissing.includes('get_league'), false);
   const nul = registry.routes.filter((r) => ['probe', 'ignore'].includes(r.decision) && r.group === 'no_client');
@@ -129,4 +130,26 @@ test('registryMarkdown: rândul unei rute are consumator, decizie și disponibil
   assert.match(line, /integrate/);
   assert.match(line, /src\/routes\/sources\.js/);
   assert.match(line, /18\/18/);
+});
+
+// ---- T137 (Faza 8): clienții din src/routes/sources.js ----
+import * as realSources from '../src/routes/sources.js';
+const NEW_CLIENTS = registry.routes.filter((r) => r.decision === 'integrate' && r.consumer === 'src/routes/sources.js' && !['get_league', 'get_league_season', 'list_fs_leagues', 'get_fs_referee'].includes(r.id));
+
+test('T137: fiecare rută integrate fără fetcher are client exportat din sources.js (camelCase)', () => {
+  const exp = Object.keys(realSources);
+  assert.equal(run(registry, snapshot, exp).clientMissing.length, 0);
+  assert.ok(NEW_CLIENTS.length >= 7);
+  for (const r of NEW_CLIENTS) {
+    const name = r.id.split('_').map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w)).join('');
+    assert.equal(typeof realSources[name], 'function', `${r.id} ⇒ ${name}`);
+    assert.deepEqual(run(registry, snapshot, exp.filter((e) => e !== name)).clientMissing, [r.id]);
+  }
+});
+
+test('T137: pică și când lipsește unul din cele 4 re-exporturi C', () => {
+  const exp = Object.keys(realSources);
+  for (const [id, n] of [['get_league', 'getLeague'], ['get_league_season', 'getLeagueSeason'], ['list_fs_leagues', 'listFsLeagues'], ['get_fs_referee', 'getFsReferee']]) {
+    assert.deepEqual(run(registry, snapshot, exp.filter((e) => e !== n)).clientMissing, [id]);
+  }
 });

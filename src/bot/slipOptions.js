@@ -12,6 +12,7 @@
  */
 import { kickoffRo, leagueLabel, mdCell } from '../lib/matchInfo.js';
 import { legCardsMarkdown } from './legCards.js';
+import { matrixCombos, multiCombos, limitPool } from './combos.js';
 
 const r = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 const pct = (x) => `${Math.round(x * 100)}%`;
@@ -80,7 +81,12 @@ const best = (list, n, maxUse = 3) => {
  * @param decisions `report.decisions` (verdictul votului orb pe legurile votate)
  * @param published `report.slips` (biletele de pe server)
  */
-export function slipOptions({ eligible, decisions = [], published = [], max = Infinity }) {
+/**
+ * @param matrices  slug → `{ matrix, picks }`: matricea de scoruri a meciului și selecțiile lui (combinații pe același meci)
+ * @param tiers     Map|object slug → clasa de date (ordonează combinațiile la șansă comparabilă)
+ * @param rotations slug → `{ heavy, changes }` / `risk` din fișa meciului (rotația scoate combinația)
+ */
+export function slipOptions({ eligible, decisions = [], published = [], max = Infinity, matrices = {}, tiers = null, rotations = {} }) {
   // Piețele nevalidate (AH, DNB, cornere…) pot fi leg sigur, dar nu intră în combinații de valoare; aici sunt informative.
   const legs = optionLegs(eligible, decisions).filter((l) => !l.unvalidated);
   const triples = combos(legs, 3).map(ticket);
@@ -92,6 +98,16 @@ export function slipOptions({ eligible, decisions = [], published = [], max = In
     legs, published,
     counts: { legs: legs.length, triples: triples.length, in_target: inTarget.length, near: near.length, doubles: dbl.length },
     in_target: best(inTarget, max), near: best(near, max), doubles: best(dbl, max),
+    combos: {
+      // FR-020: șansa din matrice + nota de corelație; cotă estimată, nu se trimit serverului
+      same_match: Object.entries(matrices).flatMap(([slug, m]) => matrixCombos(m.matrix, m.picks ?? [], { slug })).sort((a, b) => b.prob - a.prob),
+      // FR-019: 4–5 leguri pe meciuri diferite, șansa din produs; 2–3 leguri sunt în tabelele 3–5
+      multi: multiCombos(legs.map((l) => ({
+        ...l, vote_state: l.status === 'votat: confirmat' ? 'confirmat' : 'fara_vot_orb',
+        data_tier: (tiers instanceof Map ? tiers.get(l.slug) : tiers?.[l.slug]) ?? null,
+        rotation: rotations[l.slug]?.rotation ?? rotations[l.slug] ?? null, risk: rotations[l.slug]?.risk ?? null,
+      })), { minLegs: 4, maxLegs: 5 }),
+    },
   };
 }
 
@@ -111,6 +127,12 @@ function ticketsTable(tickets, index, prefix) {
   });
   return rows.length ? `${head}\n${rows.join('\n')}` : '_nicio combinație_';
 }
+
+/** Combinațiile `multi` ⇒ forma de bilet a tabelelor (statusul legului: votat / fără vot orb). */
+const multiTickets = (list) => list.map((c) => ({
+  odds: c.odds, prob: c.prob, estimated: c.estimated,
+  legs: c.legs.map((l) => ({ ...l, status: l.vote_state === 'confirmat' ? 'votat: confirmat' : 'fără vot orb' })),
+}));
 
 /** Tabelele separat (raportul zilei le pune în secțiuni diferite): publicate, toate pariurile, buildere, aproape, duble. */
 export function optionsParts(opts, index) {
@@ -137,6 +159,17 @@ export function optionsParts(opts, index) {
     in_target: [`### Tabel 3 — Buildere în ținta 1.5–1.6, 3 leguri pe meciuri diferite (${counts.in_target} combinații, cele mai probabile)`, ticketsTable(opts.in_target, index, 'B')].join('\n\n'),
     near: [`### Tabel 4 — Aproape de țintă, cota 1.3–1.5 sau 1.6–1.8 (${counts.near} combinații)`, ticketsTable(opts.near, index, 'C')].join('\n\n'),
     doubles: [`### Tabel 5 — Duble, 2 leguri, cota 1.3–1.6 (${counts.doubles} combinații)`, ticketsTable(opts.doubles, index, 'D')].join('\n\n'),
+    same_match: [
+      `### Combinații pe același meci (${opts.combos?.same_match?.length ?? 0} combinații, șansa din matrice)`,
+      opts.combos?.same_match?.length ? `| Ora (RO) | Liga | Meci | Combinație | Șansă (din matrice) | Cotă | Corelație | Stare |\n|---|---|---|---|---|---|---|---|\n${opts.combos.same_match.map((c) => {
+        const m = index.get(c.legs[0].slug);
+        return `| ${kickoffRo(m?.kickoff)} | ${mdCell(leagueLabel(m?.league, { slug: c.legs[0].slug }))} | ${mdCell(m?.home && m?.away ? `${m.home} – ${m.away}` : c.legs[0].slug)} | ${mdCell(c.legs.map((l) => l.selection).join(' + '))} | ${pct(c.prob)} | ${c.odds} (est.) | ${mdCell(c.correlation_note)} | fără vot orb |`;
+      }).join('\n')}` : '_nicio combinație pe același meci_',
+    ].join('\n\n'),
+    multi: [
+      `### Bilete de 4–5 leguri pe meciuri diferite (${opts.combos?.multi?.length ?? 0} combinații, șansă din produs)`,
+      ticketsTable(multiTickets(opts.combos?.multi ?? []), index, 'M'),
+    ].join('\n\n'),
     note: '_Șansa unui bilet = produsul șanselor legurilor (meciuri diferite). „est.” = cotă estimată 1/șansă, nu cotă de la casă. Doar biletele din Tabel 1 au trecut prin validatori și vot orb; restul sunt alternative de verificat._',
   };
 }

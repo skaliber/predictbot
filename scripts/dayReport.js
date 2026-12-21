@@ -17,6 +17,9 @@ import { funnel } from '../src/bot/funnel.js';
 import { legCards } from '../src/bot/legCards.js';
 import { slipOptions } from '../src/bot/slipOptions.js';
 import { loadTierConfig, matchDataScore, leagueProfiles, hasSheet } from '../src/bot/dataTier.js';
+import { combosSection, coverageSection, routesSection } from '../src/bot/dayReportExtra.js';
+import { allowlistStatus } from '../src/bot/marketValidation.js';
+import { loadRegistry, loadSnapshot } from '../src/lib/routeRegistry.js';
 import { slugName } from '../src/lib/matchInfo.js';
 
 export const USAGE = 'Utilizare: node scripts/dayReport.js --funnel=<fișier> [--features=<fișier>] [--date=YYYY-MM-DD] [--markdown] [--out=<dir>]';
@@ -40,7 +43,8 @@ export function run(argv) {
   const scored = rows.map((r) => ({ slug: r.slug, league: r.league, kickoff: r.kickoff, result: matchDataScore(r, cfg) }));
   const opts = slipOptions({ eligible: fx.council_passed ?? [], decisions: fx.decisions ?? [], published: fx.slips ?? [] });
   const cards = legCards({ legs: opts.legs, eligible: fx.council_passed ?? [], excluded: fx.excluded ?? [], shortlist: [...(fx.shortlist_main ?? []), ...(fx.shortlist_reserve ?? [])], decisions: fx.decisions ?? [] });
-  const report = dayReport({ date, funnel: f, scored, profiles: rows.length ? leagueProfiles(rows, cfg) : null, cards, opts, index });
+  const report = dayReport({ date, funnel: f, scored, profiles: rows.length ? leagueProfiles(rows, cfg) : null, cards, opts, index,
+    extra: [combosSection(opts, index), coverageSection(rows, allowlistStatus()), routesSection(loadRegistry(), loadSnapshot(), { leagues: [...new Set(rows.map((r) => r.league).filter(Boolean))] })] });
   if (typeof args.out === 'string') { const files = writeDayExport(report, { dir: path.resolve(args.out), date }); process.stderr.write(`scris ${files.md} și ${files.cards}\n`); }
   if (args.markdown || typeof args.out !== 'string') process.stdout.write(`${report.markdown}\n`);
   return 0;

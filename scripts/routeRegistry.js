@@ -18,7 +18,7 @@ import {
 export const USAGE = `Utilizare: node scripts/routeRegistry.js --check | --markdown | --snapshot --tools=<fișier> [--write] | --probe [--max-calls=700] [--out=<fișier>] [--write]`;
 
 async function sourcesExports(path) {
-  if (!path || !existsSync(path)) return null;
+  if (!path || !existsSync(path)) return [];  // fișier lipsă = niciun client exportat ⇒ `--check` pică
   const mod = await import(new URL(path, `file://${process.cwd()}/`).href);
   return Object.keys(mod);
 }

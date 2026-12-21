@@ -278,3 +278,24 @@ test('T105/T106 (FR-007, FR-022): Tabelul 2 fără plafon de afișare; un leg î
   }
   assert.ok(o.in_target.length + o.near.length + o.doubles.length > 12, 'nu mai există plafonul fix de 12 pe tabel');
 });
+
+test('T124 (FR-019, FR-020): tabelele de combinații — șansă din produs / din matrice + nota de corelație, „fără vot orb”, „est.”, fără plafon', async () => {
+  const { slipOptions, optionsParts } = await import('../src/bot/slipOptions.js');
+  const eligible = Array.from({ length: 8 }, (_, i) => ({ slug: `m${i}-vs-z`, selection: 'Over 1.5', prob: 0.8 + i / 100, odds: i === 0 ? 1.2 : 0, council_support: 3 }));
+  const M = [[0.10, 0.10, 0.05], [0.15, 0.20, 0.10], [0.10, 0.10, 0.10]];
+  const o = slipOptions({ eligible, decisions: [{ slug: 'm0-vs-z', selection: 'Over 1.5', verdict: 'confirmed' }], matrices: { 'm0-vs-z': { matrix: M, picks: ['1X', 'Over 1.5', 'BTTS Yes'] } }, tiers: new Map([['m1-vs-z', 'D']]) });
+  assert.ok(o.combos.same_match.length >= 2);
+  assert.ok(o.combos.multi.length >= 10, 'bilete de 4–5 leguri, fără plafon de 12');
+  assert.ok(o.combos.multi.every((c) => c.legs.length >= 4));
+  const idx = new Map(eligible.map((p) => [p.slug, { home: p.slug, away: 'Z', league: 'Premier League', kickoff: '2026-12-21T18:00:00Z' }]));
+  const parts = optionsParts({ ...o, published: [] }, idx);
+  assert.match(parts.same_match, /din matrice/);
+  assert.match(parts.same_match, /\+1,3 pp/);
+  assert.match(parts.same_match, /fără vot orb/);
+  assert.match(parts.same_match, /est\./);
+  assert.match(parts.multi, /șansă din produs/);
+  assert.match(parts.multi, /fără vot orb/);
+  assert.match(parts.multi, /est\./);
+  assert.equal(parts.multi.split('\n').filter((l) => /^\| \S+ \d\d\.\d\d,|^\| — /.test(l)).length >= o.combos.multi.length, true);
+  assert.equal(o.combos.multi.every((c) => c.publishable === false || c.legs.every((l) => l.vote_state === 'confirmat')), true);
+});

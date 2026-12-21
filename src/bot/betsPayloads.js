@@ -27,11 +27,38 @@ export function detailStep(d, agentId = 'detail', teams) {
   if (!d || d.error) return step(agentId, 'failed', { reason: d?.error ?? 'meciul lipsește din matchDetail' });
   const src = ['predictcamp', 'scores24'].includes(d.granular_source) ? d.granular_source : 'missing';
   // Fișa ajunge în dosarul consiliului și al votanților orbi: fără pick-ul nostru și verdictul pe el.
-  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, footystats_check: _fc, footystats: fs, ...sheet } = d;
+  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, footystats_check: _fc, footystats: fs, routes: rt, ...sheet } = d;
   // FootyStats (spec 004): blocul fără cote, curățat de proză de piață și cu plafon de mărime. Doar în `sheet`:
   // `payload.teams` are `additionalProperties: false`.
   if (fs !== undefined) sheet.footystats = footystatsSheet(fs);
+  // Rutele integrate (spec 005): fără proză de piață, fără chei `market*`, cu plafon.
+  if (rt !== undefined) sheet.routes = routesSheet(rt);
   return step(agentId, 'ok', { payload: { granular_source: src, sheet, ...(teams ? { teams: scrubMarketText(teams) } : {}) } });
+}
+
+export const ROUTES_MAX_BYTES = 12 * 1024;
+// Cele mai mari răspunsuri (loturi, meciuri) se scot primele când blocul depășește plafonul; scoaterea se marchează, nu e tăcută.
+const ROUTES_DROP_ORDER = ['list_team_matches', 'get_team_players', 'get_team_squad', 'get_team_standings', 'get_match_ai_analyses', 'get_league_season'];
+const dropMarketKeys = (v) => {
+  if (Array.isArray(v)) return v.map(dropMarketKeys);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !/^market/i.test(k)).map(([k, x]) => [k, dropMarketKeys(x)]));
+  return v;
+};
+/**
+ * Blocul `routes` al fișei (`collectMatchRoutes(...).routes`): proza de piață din `search_news`, `get_match_ai_analyses` și
+ * `get_match_batch_simulations` iese ca la `scrubMarketText`, cheile `market*` dispar, iar peste 12 KB se scot răspunsurile
+ * cele mai mari (marcate `truncated: true`, cu `dropped[]`).
+ */
+export function routesSheet(routes) {
+  const clean = dropMarketKeys(scrubMarketText(routes ?? {}));
+  const size = () => Buffer.byteLength(JSON.stringify(clean));
+  const dropped = [];
+  for (const id of ROUTES_DROP_ORDER) {
+    if (size() <= ROUTES_MAX_BYTES) break;
+    if (clean[id] && clean[id].status === 'ok') { clean[id] = { status: 'ok', truncated: true, reason: 'peste plafonul de 12 KB al blocului' }; dropped.push(id); }
+  }
+  if (size() > ROUTES_MAX_BYTES) throw new Error(`blocul routes are ${size()} B (plafon ${ROUTES_MAX_BYTES}) chiar după ce s-au scos ${dropped.join(', ') || 'nimic'}: scurtează-l în src/bot/routeCollect.js`);
+  return dropped.length ? { ...clean, dropped } : clean;
 }
 
 export const FOOTYSTATS_MAX_BYTES = 12 * 1024;

@@ -28,6 +28,13 @@ export function sourceProbs(row) {
   return parts.join(' · ');
 }
 
+/** Rolul fiecărei surse din rând (R9): `lower_only` doar coboară, `info` doar se afișează; restul confirmă (`confirms`). */
+const LOWER_ONLY = new Set(['footystats_xg', 'footystats_potentials', 'batch_simulations', 'own_lambda', 'granular_raw']);
+export function sourceRoles(row) {
+  const probs = row?.probs ?? row?.prob_by_source ?? {};
+  return Object.fromEntries(Object.keys(probs).map((k) => [k, LOWER_ONLY.has(k) ? 'lower_only' : 'confirms']));
+}
+
 /** Granularul pariului: linia, n, calibrat și intervalul. */
 export function granularText(row) {
   const g = row?.granular;
@@ -170,7 +177,7 @@ export function legCards({ legs, rows = {}, details = {}, externals = {}, decisi
       threshold, threshold_pct: pct(threshold), prob_pct: pct(l.prob), threshold_note: THRESHOLD_NOTE, status: l.status,
       data_tier: t?.tier ?? null, data_missing: (t?.missing ?? []).map((m) => m.source ?? m),
       vote_state, votes_supporting: d?.votes_supporting ?? null, why,
-      source_probs: sourceProbs(row), prob_eval: row?.prob_eval ?? null, granular: row && !GRANULAR_FAMILIES.has(row.family) ? 'nu se aplică (rezultat)' : granularText(row),
+      source_probs: sourceProbs(row), source_role: sourceRoles(row), prob_eval: row?.prob_eval ?? null, granular: row && !GRANULAR_FAMILIES.has(row.family) ? 'nu se aplică (rezultat)' : granularText(row),
       confidence: conf, reasons, cautions,
       not_voted_reason: notVoted, rejection_reason: rejection,
     };

@@ -146,3 +146,52 @@ test('secțiunea 0 pune preluările de loc primele; 10 spune limitele serverului
   assert.match(s10, /1\/cotă/);
   assert.match(s10, new RegExp(`${f.no_blind_vote} fără vot orb`));
 });
+
+// ---- T126 (Faza 8): secțiunile 7–9 ----
+import { combosSection, coverageSection, routesSection } from '../src/bot/dayReportExtra.js';
+import { coverageSummary, coverageMatrix as coverageMatrixOf } from '../src/bot/coverageMatrix.js';
+
+const REG = load('../config/route-registry.json');
+const SNAP = load('../config/api-tools.snapshot.json');
+const ALL_RUNS = load('../specs/005-data-led-weighing/data/run-features-1-26.json');
+const withExtra = (over = {}) => build({ extra: [combosSection(opts, index), coverageSection(ALL_RUNS, { missing: false, entries: [], path: 'config/market-allowlist.json' }), routesSection(REG, SNAP, { leagues: ['Premier League'] })], ...over });
+
+test('T126: ordinea completă 0–10, cu titlurile din contract', () => {
+  const r = withExtra();
+  const heads = [...r.markdown.matchAll(/^## (\d+)\. (.+)$/gm)].map((m) => Number(m[1]));
+  assert.deepEqual(heads, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  for (const n of heads) assert.ok(r.markdown.includes(`## ${n}. ${SECTION_TITLES[n]}`));
+});
+
+test('T126: secțiunea 8 reproduce M2 (19.406 rânduri, 13.597 fără a doua sursă) și spune „informativ, fără confirmare”', () => {
+  const md = coverageSection(ALL_RUNS, { missing: false, entries: [], path: 'p' }).md;
+  assert.deepEqual(coverageSummary(coverageMatrixOf(ALL_RUNS)), { total_rows: 19406, no_second_source_rows: 13597, pct_no_second_source: 70, sigur: 195, valoare: 36, candidates: 231 });
+  assert.match(md, /informativ, fără confirmare/);
+  assert.match(md, /Goluri pe echipă/);
+});
+
+test('T126/FR-018: lipsa allowlist-ului se spune în secțiunea 8', () => {
+  const md = coverageSection(ALL_RUNS, { missing: true, entries: [], path: 'config/market-allowlist.json' }).md;
+  assert.match(md, /lipsește/);
+  assert.match(md, /config\/market-allowlist\.json/);
+});
+
+test('T126/FR-013: ruta nouă neclasificată e semnalată, iar registrul curent n-are niciuna', () => {
+  assert.match(routesSection(REG, SNAP).md, /nicio rută neclasificată/);
+  const md = routesSection(REG, { ...SNAP, tools: [...SNAP.tools, 'get_new_route'] }).md;
+  assert.match(md, /neclasificate/);
+  assert.match(md, /get_new_route/);
+});
+
+test('T126: secțiunea 9 numără grupurile și arată indisponibilitatea pe ligi, ignoratele cu motiv', () => {
+  const md = routesSection(REG, SNAP, { leagues: ['Premier League'] }).md;
+  assert.match(md, /\| folosite \| 17 \|/);
+  assert.match(md, /get_match_ml_1x2.*4\/18 ligi indisponibile/);
+  assert.match(md, /Neintegrate/);
+});
+
+test('T126: secțiunea 7 arată combinațiile pe același meci și cele de 4–5 leguri', () => {
+  const md = combosSection(opts, index).md;
+  assert.match(md, /Combinații pe același meci/);
+  assert.match(md, /Bilete de 4–5 leguri/);
+});

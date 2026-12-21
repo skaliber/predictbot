@@ -14,6 +14,7 @@
  */
 
 import { footystatsReasons } from './footystatsCheck.js';
+import { refereeCaution } from './routeSources.js';
 import { countAbsent } from '../lib/playerNames.js';
 import { classifyExternalPick, relation } from './externalCheck.js';
 
@@ -282,6 +283,10 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
     pro.push(...f.reasons);
     con.push(...f.cautions);
   }
+
+  // Arbitrul (`get_fs_referee`, rol `info`): doar avertisment pe cartonașe, nu motiv pro și nu schimbă șansa.
+  const ref = refereeCaution(selection, m?.routes);
+  if (ref) con.push(ref);
 
   // Presa, lotul și FootyStats au loc rezervat: altfel modelele (primele în listă) le-ar tăia la 10.
   const isPress = (r) => /^scores24|^lot:/.test(r);

@@ -11,6 +11,7 @@ export const REGISTRY_PATH = join(ROOT, 'config/route-registry.json');
 export const SNAPSHOT_PATH = join(ROOT, 'config/api-tools.snapshot.json');
 export const CONTRACT_PATH = join(ROOT, 'specs/001-bets-pipeline/contracts/contract.md');
 /** Consumator planificat (Phase 8): singura excepție de la verificarea existenței fișierului. */
+/** Consumatorul rutelor fără fetcher în dataFetcher.js; fișierul există pe disc (spec 005, Faza 8), deci nu mai e excepție de existență. */
 export const PLANNED_CONSUMER = 'src/routes/sources.js';
 export const GROUP_COUNTS = { used: 17, client_unused: 14, no_client: 16, bets_server: 30 };
 
@@ -89,7 +90,7 @@ export function validateRegistry(registry, snapshot, table = {}, contract = null
   for (const r of routes) {
     if (r.decision === 'integrate' || r.group === 'used') {
       if (typeof r.consumer !== 'string' || !r.consumer) noConsumer.push(r.id);
-      else if (r.consumer !== PLANNED_CONSUMER && !exists(r.consumer)) noConsumer.push(r.id);
+      else if (!exists(r.consumer)) noConsumer.push(r.id);
       else if (r.consumer === PLANNED_CONSUMER && sourcesExports && !sourcesExports.includes(table[r.id]?.fn ?? camel(r.id))) clientMissing.push(r.id);
     }
     if (r.path_verified && r.group !== 'bets_server' && table[r.id]) {

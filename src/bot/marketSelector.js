@@ -37,6 +37,7 @@ import { sheetKey, CHECK } from './granularSheet.js';
 import { marketStatus, valueAllowed } from './marketValidation.js';
 import { flag, THRESHOLDS } from './screening.js';
 import { fsProbs, footystatsFlags } from './footystatsCheck.js';
+import { batchProb, ownLambdaProb } from './routeSources.js';
 
 export const SELECTOR = Object.freeze({
   minSafe: 0.80,      // același prag ca buildSafeBuilders
@@ -225,9 +226,10 @@ export function formFlag(summary, side) {
  * @param {number[]} [a.market1x2]                     cotele 1X2
  * @param {{home, away}} [a.form]                      formSummary pe echipe
  */
-export function selectorInput({ slug, match = null, dc = null, own = null, sheet = null, cornersInput = null, market1x2 = null, form = null, singleSource = false, crossLeague = false, footystats = null } = {}) {
+export function selectorInput({ slug, match = null, dc = null, own = null, sheet = null, cornersInput = null, market1x2 = null, form = null, singleSource = false, crossLeague = false, footystats = null, routes = null } = {}) {
   return {
     slug, match,
+    routes: routes ?? null,
     footystats: footystats && footystats.available !== false ? footystats : null,
     dc: dc && dc.lambda_home > 0 && dc.lambda_away > 0
       ? { lambda_home: dc.lambda_home, lambda_away: dc.lambda_away, rho: Number.isFinite(dc.rho) ? dc.rho : -0.03, fallback: { home: Boolean(dc.data_sufficiency?.homeIsFallback), away: Boolean(dc.data_sufficiency?.awayIsFallback) } }
@@ -280,6 +282,15 @@ export function evaluateSelection(sel, ctx) {
   // și nu numără la „≥ 2 surse": sursa nu e măsurată pe istoric, ca scores24.
   if (!isCorners(sel)) {
     for (const [name, p] of Object.entries(fsProbs(sel, input.footystats))) add(name, p, false, { lower_only: true });
+  }
+
+  // Rutele integrate (spec 005): batch-simulations (aceleași modele ⇒ nu e sursă independentă) și modelul propriu din λ pe echipă
+  // coboară probabilitatea, dar nu confirmă și nu numără la „≥ 2 surse”.
+  if (!isCorners(sel)) {
+    const bp = batchProb(sel, input.routes);
+    if (bp !== null) add('batch_simulations', bp, false, { lower_only: true, source_role: 'lower_only' });
+    const lp = ownLambdaProb(sel, input.dc);
+    if (lp !== null) add('own_lambda', lp, false, { lower_only: true, source_role: 'lower_only' });
   }
 
   // Regulile de excludere.

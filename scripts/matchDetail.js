@@ -31,8 +31,12 @@
  * modele active în /lab/models, probabilitățile 1X2 pe fiecare model, separat,
  * cu `notice`-ul PredictCamp. Informație, nu sursă de pick: nu intră în
  * minimul surselor, în EV sau în miză. `--no-lab` îl sare.
+ * `--no-routes` sare rutele integrate din registru (`routes` în fișă: batch-simulations, ai-analyses, ligă, sezon, arbitru, loturi, clasament).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { getMatchData } from '../src/dataFetcher.js';
+import * as routeSources from '../src/routes/sources.js';
+import { collectMatchRoutes } from '../src/bot/routeCollect.js';
 import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals, getLabModels, getMatchLab, getLabModelEvaluation } from '../src/dataFetcher.js';
 import { createLabClient, labMarkdown, unmappedLeagues } from '../src/bot/labCheck.js';
 import { favourite, detailSlugs } from '../src/bot/decisions.js';
@@ -189,6 +193,11 @@ for (const [i, slug] of slugs.entries()) {
     out.matches[slug].footystats = e?.ok ? e.block : { available: false, reason: e?.reason ?? 'meciul nu e în fișierul FootyStats' };
     // Verdictul pe pick-ul motorului rămâne local (ca granular_check): fișa orbă nu vede pick-ul nostru.
     out.matches[slug].footystats_check = e?.ok && c.pick ? footystatsFlags(c.pick.selection, c.pick.prob_pct / 100, e.block) : [];
+  }
+  // Rutele integrate din registru (spec 005, FR-011): `--no-routes` le oprește; fiecare cădere se notează în fișă, nu oprește meciul.
+  if (!args['no-routes']) {
+    const matchData = await safe(() => getMatchData(slug));
+    out.matches[slug].routes = (await collectMatchRoutes({ sources: routeSources, slug, matchData: data(matchData) })).routes;
   }
   if (lab) {
     // Lab e opțional și experimental: clientul nu aruncă; o ligă fără model nu costă nicio cerere.
