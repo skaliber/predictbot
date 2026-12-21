@@ -80,6 +80,7 @@ specs/005-data-led-weighing/
 config/
 ├── data-tiers.json                    # ponderi, praguri A–D, versiune, data calibrării
 ├── route-registry.json                # cele 47 + 30 de rute: grup, consumator, decizie
+├── api-tools.snapshot.json            # lista comisă a celor 47 de unelte (sursa de adevăr a testului)
 └── market-allowlist.json              # NOU, inițial [] (azi lipsește)
 # `config/` e director nou (nu există în repo; `marketValidation.js` așteaptă `config/market-allowlist.json` și întoarce listă goală fără el)
 
@@ -116,8 +117,8 @@ tests/
 ├── dayReport.test.js                  # SC-004 (0 respingeri fără cifră), SC-008
 ├── shortlistTier.test.js
 ├── legCards.test.js                   # ACTUALIZAT: clasa, vote_state, threshold_note (FR-008)
-├── slipOptions.test.js                # ACTUALIZAT: fără plafon de afișare, aceeași linie în bilete diferite (FR-022)
-├── council.test.js                    # ACTUALIZAT: fără majorBonus, fereastra de 10 pp
+├── council.test.js                    # ACTUALIZAT (conține și testele `slipOptions`): fără majorBonus, fereastra de 10 pp, fără plafon de afișare, aceeași linie în bilete diferite (FR-022)
+├── marketSelector.test.js             # ACTUALIZAT: `config/market-allowlist.json` lipsă / gol (FR-018)
 └── fixtures/
     ├── run-features-sample.json       # subset din data/run-features-1-26.json
     └── route-probe-sample.json
@@ -130,7 +131,7 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 
 **Faza A (măsurare, fără schimbare de comportament)** — `dataTier.js`, `coverageMatrix.js`, `routeRegistry.js`, `funnel.js`, probe pe 34 de ligi. Rezultat: rapoarte reproductibile, SC-001, SC-005, SC-006.
 
-**Faza B (comportament)** — clasa în `shortlistCouncil` și în fișe, tabelele fără plafon, `config/market-allowlist.json`. Rezultat: SC-002, SC-003, SC-004.
+**Faza B (comportament)** — clasa în `shortlistCouncil` și în fișe, tabelele fără plafon, `config/market-allowlist.json`. Rezultat: SC-002, SC-003, SC-004 (`shortlistCouncil(picks, { tiers })`, fereastra `tier_window_pp`).
 
 **Faza C (surse și combinații)** — clienții de rute decise „integrare” în registru, combinațiile din matrice. Rezultat: SC-007; sursele noi doar coboară.
 
@@ -140,19 +141,19 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 |---|---|---|
 | FR-001..FR-005 | `dataTier.js`, `scripts/dataTiers.js`, `config/data-tiers.json` | `dataTier.test.js` |
 | FR-006, FR-008, FR-010, FR-023 | `legCards.js`, `dayReport.js` | `legCards.test.js`, `dayReport.test.js` |
-| FR-007 | `slipOptions.js`, `dayReport.js` | `slipOptions.test.js` |
+| FR-007 | `slipOptions.js`, `dayReport.js` | `council.test.js` (slipOptions), `dayReport.test.js` |
 | FR-009 | `funnel.js` | `funnel.test.js` |
 | FR-011..FR-013 | `routeRegistry.js`, `config/route-registry.json` | `routeRegistry.test.js` |
 | FR-014 | `coverageMatrix.js` (`unused_fields`) | `coverageMatrix.test.js` |
 | FR-015..FR-017 | `coverageMatrix.js`, `scripts/coverage.js` | `coverageMatrix.test.js` |
-| FR-018 | `config/market-allowlist.json`, `marketValidation.js` | `marketValidation` (existent) + caz fișier lipsă |
+| FR-018 | `config/market-allowlist.json`, `marketValidation.js` | `marketSelector.test.js` (existent) + caz fișier lipsă |
 | FR-019, FR-020 | `combos.js`, `sameMatch.js` | `combos.test.js` (valori analitice) |
-| FR-021, FR-022 | `combos.js`, `slipOptions.js` | `combos.test.js`, `slipOptions.test.js` |
+| FR-021, FR-022 | `combos.js`, `slipOptions.js` | `combos.test.js`, `council.test.js` (slipOptions) |
 | FR-024 | toate; reguli în `src/`, nu în SKILL.md | revizuirea constituției III la PR |
-| SC-001 | `dataTier.js` | `dataTier.test.js` pe fixture (ordine relativă, nu valori absolute) |
+| SC-001 | `dataTier.js` | `dataTier.test.js` pe fixture: ordinea relativă a mediilor pe ligă **și** reproducerea tabelului M3 ±1 pp |
 | SC-002, SC-004, SC-008 | `funnel.js`, `dayReport.js` | `funnel.test.js`, `dayReport.test.js` |
 | SC-003 | `council.js` | `shortlistTier.test.js`, `council.test.js` |
-| SC-005 | `routeRegistry.js` | `routeRegistry.test.js` |
+| SC-005 | `routeRegistry.js`, `config/api-tools.snapshot.json` | `routeRegistry.test.js` |
 | SC-006 | `coverageMatrix.js` | `coverageMatrix.test.js` |
 | SC-007 | `combos.js` | `combos.test.js` |
 

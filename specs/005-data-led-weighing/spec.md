@@ -47,7 +47,7 @@ Toate cifrele de mai jos sunt **măsurate**, nu presupuse. Metoda și datele bru
 | BTTS | 2 | 500 | 4,36 | 99% | 51% | 0 | 3 |
 | DNB | 2 | 7 | 0,00 | 0% | 100% | 0 | 0 |
 
-**13.597 de rânduri (70%)** aparțin unor familii care nu au nicio a doua sursă, deci nu pot deveni candidat niciodată, oricât de
+**13.597 de rânduri (70%)** (goluri pe echipă + cornere + reprize + cartonașe; DNB, cu 7 rânduri, e tratat separat în FR-016) aparțin unor familii care nu au nicio a doua sursă, deci nu pot deveni candidat niciodată, oricât de
 bune ar fi cifrele granularului. Pariuri pe jucători (marcator, cartonaș pe jucător) nu au nicio piesă în matrice.
 
 ### M3. Datele pe ligi (252 de meciuri, 34 de ligi)
@@ -89,8 +89,7 @@ din Cipru.
 
 | Grup | Nr. | Rute |
 |---|---|---|
-| **Apelate din cod în flux** | 15 | `list_matches`, `get_match`, `get_match_models`, `get_match_context`, `get_match_granular_stats`, `get_match_corner_card_trends`, `get_match_totals`, `get_team`, `get_team_trends`, `get_team_stats`, `list_lab_models`, `get_lab_model_evaluation`, `get_match_lab`, `get_match_data`, `get_match_odds` |
-| **Doar în dosarul vechi** (`council.js --dossier`), nu în `/speckit-bets-run` | 2 | `get_match_bot_predictions`, `get_match_ml_1x2` (răspunde fără eroare pe 12 din 14 meciuri probate) |
+| **Apelate din cod în flux** | 17 | `list_matches`, `get_match`, `get_match_bot_predictions`, `get_match_ml_1x2` (prin `fetchMatchBundle`, `DEFAULT_INCLUDE`), `get_match_models`, `get_match_context`, `get_match_granular_stats`, `get_match_corner_card_trends`, `get_match_totals`, `get_team`, `get_team_trends`, `get_team_stats`, `list_lab_models`, `get_lab_model_evaluation`, `get_match_lab`, `get_match_data`, `get_match_odds` |
 | **Funcție în client, nicio apelare din cod** | 14 | `get_match_stats` (citită doar de agent prin MCP, la reglare), `list_bots`, `get_lab_model`, `get_team_data`, `get_league`, `get_league_season`, `get_fs_match`, `get_fs_team`, `get_fs_season`, `get_fs_player`, `get_fs_referee`, `get_fs_manager`, `list_fs_leagues`, `list_fs_countries` |
 | **Fără funcție în client** | 16 | `get_match_ai_analyses`, `get_match_batch_simulations`, `explain_bot_prediction`, `simulate_match`, `get_job_status`, `get_match_of_the_day`, `get_post_match_report`, `get_team_players`, `get_team_squad`, `get_team_standings`, `list_team_matches`, `list_lab_backtests`, `get_lab_backtest`, `get_lab_calibration`, `search_news`, `health_check` |
 
@@ -131,8 +130,9 @@ iar clasa decide prioritatea. O ligă „mare” cu date proaste cade sub o lig�
 prioritatea vine dintr-o listă de nume și un bonus de 2 pp.
 
 **Independent Test**: se rulează profilul pe cele 252 de meciuri din rulările 1–26 și se compară clasele cu tabelul M3. Se verifică
-că LaLiga, Serie A, Premier League, Bundesliga și Liga I sunt în clasa A, iar Eliteserien, Copa del Rey, Coupe de France și
-Taça de Portugal în clasa D; Cipru și Azerbaidjan sub Primeira Liga și Süper Lig.
+că scorul mediu al ligilor LaLiga, Serie A, Premier League, Bundesliga și Liga I e peste cel al Primeira Liga și Süper Lig, care e peste cel al
+Eliteserien, Copa del Rey, Coupe de France și Taça de Portugal; Cipru și Azerbaidjan sub Primeira Liga și Süper Lig. Clasele A–D sunt cuartile ale scorurilor
+măsurate (Q3 / mediană / Q1), calibrate o dată; criteriul de acceptare e ordinea relativă a mediilor pe ligă, nu valori absolute.
 
 **Acceptance Scenarios**:
 
@@ -153,7 +153,7 @@ estimată) și pragul 1/cotă, plus motivul pentru care a fost sau nu la vot și
 meci, lasă 5 din 11 pariuri fără validare și vot.
 
 **Independent Test**: pe rularea 26, raportul listează 11 pariuri, fiecare cu fișa completă; suma pariurilor din toate tabelele
-(votat confirmat + votat respins + fără vot) este 11, niciunul nu dispare.
+(confirmat + respins la vot + eșuat la validare + fără vot orb) este 11, niciunul nu dispare.
 
 **Acceptance Scenarios**:
 
@@ -169,10 +169,10 @@ meci, lasă 5 din 11 pariuri fără validare și vot.
 Utilizatorul vede un registru cu toate cele 47 de rute: dacă intră în flux, ce alimentează, dacă răspunde pe ligile zilei, cu ce
 motiv de nedisponibilitate, și care rute nu sunt folosite deloc, cu decizia (integrăm / ignorăm, cu motiv).
 
-**Why this priority**: azi 32 din 47 de rute nu sunt apelate din cod în analiză; unele (ml-1x2, batch simulations, totals pe cornere) ar putea
+**Why this priority**: azi 30 din 47 de rute nu sunt apelate din cod în analiză; unele (ml-1x2, batch simulations, totals pe cornere) ar putea
 da o a doua sursă pe piețe care nu pot fi confirmate.
 
-**Independent Test**: registrul listează 47 de rute; fiecare e în exact un grup (folosită / doar vechi / nefolosită cu funcție / fără funcție); un test pică dacă o rută din API nu are intrare.
+**Independent Test**: registrul listează 47 de rute; fiecare e în exact un grup (apelată din cod / funcție neapelată / fără funcție); un test pică dacă lista de unelte comisă (snapshot) are o rută fără intrare în registru sau invers; snapshot-ul se reîmprospătează explicit din lista API.
 
 **Acceptance Scenarios**:
 
@@ -235,18 +235,18 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 - **FR-001**: Sistemul MUST calcula, la fiecare rulare, un **profil de date pe ligă** din rulările anterioare ale serverului: numărul de meciuri, procentul cu granular PredictCamp / rezervă scores24 / lipsă, FotMob, numărul mediu de surse pe 1X2 și Peste 2.5, Bet365, FootyStats, cotă 1X2 reală.
 - **FR-002**: Sistemul MUST atribui fiecărui **meci** o clasă de date (A, B, C, D) dintr-un scor determinist pe sursele prezente pentru **acel** meci, cu profilul ligii ca prior doar când meciul are date puține. Pragurile claselor se ajustează din distribuția măsurată (ex. cvartile pe cele 252 de meciuri) și se scriu într-un fișier de configurare, nu în prompt.
 - **FR-003**: Clasa MUST depinde de date, nu de numele competiției. O ligă majoră cu date proaste MUST rămâne sub o ligă secundară cu date bune.
-- **FR-004**: Clasa MUST ordona prioritatea (clasă întâi, apoi probabilitate) și MUST înlocui bonusul fix de +2 pp și lista de prefixe „ligi majore”.
+- **FR-004**: Clasa MUST reordona candidații la lista scurtă: între candidații aflați la cel mult `tier_window_pp` (10 pp, parametru în configurare, justificat de SC-003) de cea mai mare probabilitate, ordinea e clasa (A → D), apoi probabilitatea; în afara ferestrei decide probabilitatea. Clasa MUST ajunge la selecție ca parametru explicit (slug → clasă), nu din numele ligii. Regula MUST înlocui bonusul fix de +2 pp și lista de prefixe „ligi majore”.
 - **FR-005**: Pentru fiecare meci, raportul MUST spune care surse lipsesc și de ce („indisponibilă: <motiv>” sau „lipsă”).
 
 **Expunerea tuturor opțiunilor**
 - **FR-006**: Toate pariurile care trec de consiliu MUST apărea într-o **fișă a pariului**: probabilitatea pe fiecare sursă și minimul, granularul (n, calibrat, interval), clasa meciului, nota de încredere cu motiv, motive pro / contra din date, cota reală sau estimată, pragul 1/cotă, starea votului și motivul.
-- **FR-007**: Nicio listă de afișare MUST NOT fi tăiată la un număr fix; tabelele lungi MUST fi paginate sau exportabile integral. Limitele serverului (lista scurtă 6 + 2, un rând pe meci) MUST fi afișate ca limite ale votului, nu ca limite ale cântăririi.
+- **FR-007**: Nicio listă de afișare MUST NOT fi tăiată la un număr fix; tabelele lungi MUST fi paginate sau exportabile integral. Plafonul „un leg în cel mult 3 bilete” rămâne regulă de acoperire doar pe tabelele de bilete 3–5, nu taie fișele, Tabelul 2 și exportul integral. Limitele serverului (lista scurtă 6 + 2, un rând pe meci) MUST fi afișate ca limite ale votului, nu ca limite ale cântăririi.
 - **FR-008**: Fiecare respingere MUST avea motiv cu cifre: regula, șansa, cota, pragul, sursele în dezacord.
 - **FR-009**: Raportul MUST arăta pâlnia pe pași cu numere (piețe evaluate → candidați → trecuți de consiliu → listă scurtă → validate → confirmate → bilete) și MUST verifica că suma stărilor egală cu totalul.
 - **FR-010**: Nota de încredere MUST descrie, nu schimba probabilitatea și nu scoate un pariu din tabele.
 
 **Rute**
-- **FR-011**: Sistemul MUST ține un **registru al rutelor** cu cele 47 de unelte PredictCamp: grupul (folosită în flux / doar în dosarul vechi / funcție fără apelare / fără funcție), consumatorul, disponibilitatea pe ligile zilei și motivul când nu răspunde.
+- **FR-011**: Sistemul MUST ține un **registru al rutelor** cu cele 47 de unelte PredictCamp: grupul (apelată din cod / funcție fără apelare / fără funcție), consumatorul, disponibilitatea pe ligile zilei și motivul când nu răspunde.
 - **FR-012**: Pentru fiecare rută nefolosită, registrul MUST păstra o decizie: integrare (cu piața sau sursa pe care o alimentează) sau ignorare (cu motiv).
 - **FR-013**: O rută nouă din API MUST apărea ca „neclasificată” și MUST fi semnalată în raport.
 - **FR-014**: Rutele deja apelate (`/totals`, `/corner-card-trends`, `/lab`) MUST fi verificate pe câmpurile care nu ajung în nicio piață (corners / sot din `/totals`, handicap, `awards_points`); ce nu se folosește MUST fi listat.
@@ -282,7 +282,7 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 ### Measurable Outcomes
 
 - **SC-001**: 100% din meciurile unei rulări au clasă de date (A–D) și lista surselor lipsă cu motiv; profilul reproduce tabelul M3 pe rulările 1–26 (aceleași procente, ±1 pp).
-- **SC-002**: Pe rularea 26, toate cele 11 pariuri care au trecut de consiliu apar cu fișă completă, iar confirmate + respinse la vot + fără vot orb = 11.
+- **SC-002**: Pe rularea 26, toate cele 11 pariuri care au trecut de consiliu apar cu fișă completă, iar confirmate + respinse la vot + eșuate la validare + fără vot orb = 11.
 - **SC-003**: Pe rularea 26, Chelsea–Villa Peste 1.5 (clasa A) se ordonează înaintea lui Digenis–Omonia Sub 4.5 și Shafa–Qarabag X2 (clase mai mici) la o diferență de șansă sub 10 pp.
 - **SC-004**: Fiecare respingere din raport are un motiv cu cel puțin o cifră (șansă, cotă, prag sau dezacord): 0 respingeri fără cifră.
 - **SC-005**: Registrul acoperă 47 din 47 de rute, fiecare în exact un grup, iar un test pică la o rută nouă neclasificată.

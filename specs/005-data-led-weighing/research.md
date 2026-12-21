@@ -35,11 +35,15 @@ ligă bună; (c) cuartile recalculate zilnic — clasa unui meci s-ar schimba f�
 ## R2. Profilul de ligă și ligile cu puține meciuri
 
 **Decizie**: profilul = medii ale scorurilor meciurilor măsurate, doar cu ≥ 3 meciuri; sub 3, clasa ligii e „insuficient măsurat” și
-clasa meciului vine doar din datele lui (spec, caz limită). Profilul e prior doar când meciul n-are fișă completă.
+clasa meciului vine doar din datele lui (spec, caz limită). **Prior de ligă**: se aplică doar când meciul n-are pasul `detail` (fără fișă) și liga are ≥ 3 meciuri măsurate:
+`score = media ligii`, `league_prior_used = true`. Fără fișă și fără profil ⇒ `score = 0` (D) cu `missing` care spune de ce. Cuartilele se calculează **doar pe meciurile cu fișă**
+(`league_prior_used = false`), ca priorul să nu se hrănească din sine. Caz de test: meci fără `detail` într-o ligă cu 10 meciuri ⇒ scor = media ligii; într-o ligă cu 1 meci ⇒ D.
 
 **Rațiune**: ligile cu 1–2 meciuri (Erovnuli, MLS) nu susțin o medie.
 
 ## R3. Cum ordonează clasa lista scurtă
+
+**Interfață**: `shortlistCouncil(picks, { tiers })` primește `tiers` = `Map<slug, 'A'|'B'|'C'|'D'>` calculat de `dataTier.js` din `detail`; fără `tiers` comportamentul e ordinea după probabilitate (fără `majorBonus`). Fereastra e `tier_window_pp` în `config/data-tiers.json`, valoare 10 din SC-003 (Chelsea Peste 1.5 înaintea lui Digenis/Shafa la diferență sub 10 pp); se poate recalibra, e un parametru, nu o constantă din cod.
 
 **Decizie**: `shortlistCouncil` (candidații sunt deja ≥ 78% și 3/3) ia pe fiecare loc candidatul cu cea mai mare probabilitate, dar între candidații aflați la **cel mult 10 pp**
 de acesta îi ordonează după clasă (A → D), apoi după probabilitate; în afara ferestrei de 10 pp decide probabilitatea. `majorBonus` (+0,02) și `MAJOR_LEAGUE_PREFIXES` se scot.
@@ -66,7 +70,7 @@ meci, plafoane pe clasă de date.
 | Reprize (2.988) | derivat din λ cu fracția de goluri pe repriză a ligii (granular `halves`) | nevalidat, informativ |
 | Cornere (3.486) | `/totals` corners când `calibration_gate` trece; altfel modelul NB existent | `/totals` 0/14 azi → rămâne informativ |
 | Cartonașe (2.305) | `corner-card-trends` + arbitrul din `fs/referees` (probe) | informativ; probă de acoperire pe arbitri |
-| DNB (7) | dutching din 1X2 (există) | fără problemă de a doua sursă, doar volum mic |
+| DNB (7) | dutching din 1X2 (există); rândurile din matrice au 0 surse (0% cu ≥ 2) | informativ; nu intră în 13.597 (volum de 7 rânduri), dar rămâne în FR-016 |
 | Jucători (marcator, cartonaș) | `fs/players`, `team_players` | neacoperit; listat, nu evaluat |
 
 **Decizie**: nicio familie nouă nu devine „sigur” sau „valoare” fără intrare în `config/market-allowlist.json` (n ≥ 200, CLV > 0, ROI > 0).
@@ -78,7 +82,7 @@ Până atunci se afișează cu probabilitatea granularului și intervalul, marca
 
 **Decizie**: `combos.js` enumeră (a) combinații pe același meci din matrice (reutilizează `jointProb` din `sameMatch.js`: 1X + Peste 1.5, 1 + BTTS,
 dublă șansă + goluri), cu șansă comună din matrice și nota de corelație (`joint − produs`); (b) bilete pe meciuri diferite de 2, 3, 4, 5 leguri,
-cu șansa produs. Fără plafon de afișare; plafonul de 3 apariții pe leg la tabel (regula existentă) rămâne ca regulă de acoperire, nu de tăiere.
+cu șansa produs. Fără plafon de afișare pe fișe, Tabelul 2 și export; plafonul de 3 apariții pe leg se aplică doar tabelelor de bilete 3–5 (regulă de acoperire, declarată în FR-007).
 Doar biletele cu toate legurile confirmate la vot se publică pe server; restul „fără vot orb”.
 
 **Rațiune**: azi `same_match[]` e calculat și aruncat; produsul subestimează corelațiile pozitive.
@@ -86,14 +90,14 @@ Doar biletele cu toate legurile confirmate la vot se publică pe server; restul 
 ## R7. Registrul de rute
 
 **Decizie**: `config/route-registry.json` cu **47 de rute de date + 30 de rute `/bets`** (vezi [contracts/route-registry.md](contracts/route-registry.md)).
-Grupurile: 15 apelate din cod, 2 doar în dosarul vechi, 14 cu funcție dar neapelate din cod (inclusiv `get_match_stats`, citită doar de agent prin MCP la reglare), 16 fără funcție.
-Fiecare intrare: `id`, `method`, `path`, `path_verified` (adevărat doar unde există dovadă în repo: `dataFetcher.js`, OpenAPI 004, contract), `group` (`used` / `old_council_only` /
+Grupurile: 17 apelate din cod (inclusiv `get_match_bot_predictions` și `get_match_ml_1x2`, cerute de `fetchMatchBundle` prin `DEFAULT_INCLUDE`, apelat din `betslips.js:143`), 14 cu funcție dar neapelate din cod (inclusiv `get_match_stats`, citită doar de agent prin MCP la reglare), 16 fără funcție.
+Fiecare intrare: `id`, `method`, `path`, `path_verified` (adevărat doar unde există dovadă în repo: `dataFetcher.js`, OpenAPI 004, contract), `group` (`used` /
 `client_unused` / `no_client` / `bets_server`), `consumer`, `decision` (`keep` / `integrate` / `probe` / `ignore`), `proposed` (la `probe`: `integrate` / `ignore`),
 `reason`, `availability` (din probe). O rută fără client are `consumer: null` și decizie `probe`: devine `integrate` (cu consumator) doar în Faza C, după probe. Căile cu
 `path_verified: false` nu intră în nicio comparație de test până la probe. `scripts/routeRegistry.js` pică (exit 1) când:
 o unealtă din lista API nu are intrare, o intrare nu mai există, sau o rută `integrate` nu are consumator.
 
-**Sursa listei**: lista de unelte MCP PredictCamp (47) și `contract.md` (`/bets`). Un test compară registrul cu `FOOTYSTATS_ROUTES` și cu fetcherele exportate din `dataFetcher.js`.
+**Sursa de adevăr**: nu există în repo o listă citibilă din cod a celor 47 de unelte (singurul OpenAPI e FS, spec 004). Se comite un snapshot, `config/api-tools.snapshot.json` (47 de nume, data luării, sursa: lista de unelte MCP PredictCamp), iar testul compară registrul cu snapshot-ul, cu `FOOTYSTATS_ROUTES`, cu fetcherele exportate din `dataFetcher.js` și cu rutele din `contract.md`. `routeRegistry.js --snapshot` îl reface din lista de unelte furnizată de agent (`--tools=<fișier>`), explicit, nu automat. SC-005 = „registrul = snapshot”: o unealtă nouă apare întâi în snapshot (pas manual vizibil în PR), apoi testul cere intrare.
 
 **Alternative respinse**: registru doar în documentație — nu pică când apare o rută nouă (constituția III).
 

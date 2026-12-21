@@ -5,17 +5,19 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 `decision`: **keep** = rămâne cum e; **integrate** = devine sursă/consumator nou; **probe** = se măsoară pe 34 de ligi înainte să se decidă; **ignore** = nu schimbă nicio decizie (motiv scris).
 `role`: cum intră în probabilitate (`independent`, `lower_only`, `info`).
 
-## A. Rute de date apelate din cod în flux (15)
+## A. Rute de date apelate din cod în flux (17)
 
 | Unealtă | Cale | Consumator | Decizie | Notă |
 |---|---|---|---|---|
 | `list_matches` | `GET /matches` | `dataFetcher.listMatches*` | keep | limit 50 / 500 admin |
 | `get_match` | `GET /matches/{slug}` | `getMatch`, `extractOdds` | keep | `market_odds` doar cheie admin |
+| `get_match_bot_predictions` | `GET /matches/{slug}/bots` | `fetchMatchBundle` (`DEFAULT_INCLUDE`, apelat din `betslips.js:143`) | integrate (afișare) | boții derivă din aceleași modele: nu sunt independenți (R9); apar pe fișă, nu în probabilitate |
+| `get_match_ml_1x2` | `GET /matches/{slug}/ml-1x2` | `fetchMatchBundle`; intră deja în probabilitate prin `botLogic.js` (`mlSource`) | probe | a răspuns 12/14 în probă, inclusiv în afara celor 5 ligi (CLAUDE.md: 404 în rest); se măsoară pe 34 de ligi dacă poate număra ca sursă independentă pe 1X2 în matrice; fără client nou |
 | `get_match_models` | `GET /matches/{slug}/models` | `fetchMatchBundle` | keep | doar înainte de start |
 | `get_match_context` | `GET /matches/{slug}/context` | `fetchMatchBundle` | keep | H2H, formă |
 | `get_match_granular_stats` | `GET /matches/{slug}/granular-stats` | `matchDetail`, `granularSheet` | keep | sursa granularului; clasa A depinde de ea |
 | `get_match_corner_card_trends` | `GET /matches/{slug}/corner-card-trends` | `matchDetail` | keep | `eligible: false` în multe ligi |
-| `get_match_totals` | `GET /matches/{slug}/totals` | `getMatchTotals` | keep + extins | corners / sot / handicap citite și raportate chiar când `calibration_gate` (R5, FR-014) |
+| `get_match_totals` | `GET /matches/{slug}/totals` | `getMatchTotals` | keep | extins în raport: corners / sot / handicap citite și raportate chiar când `calibration_gate` (R5, FR-014) |
 | `get_team` | `GET /teams/{slug}` | `teamData` | keep | |
 | `get_team_trends` | `GET /teams/{slug}/trends` | `teamData` | keep | |
 | `get_team_stats` | `GET /teams/{slug}/stats` | `teamData` | keep | `period=last10` |
@@ -24,13 +26,6 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 | `get_match_lab` | `GET /matches/{slug}/lab` | `getMatchLab` | keep | |
 | `get_match_data` | `GET /matches/{slug}/data` | `footystats` | keep | `admin_scope_only` fără scope |
 | `get_match_odds` | `GET /matches/{slug}/odds` | `footystats` | keep | cote pe case |
-
-## B. Doar în dosarul vechi al consiliului (2)
-
-| Unealtă | Cale | Consumator | Decizie | Rol | Motiv |
-|---|---|---|---|---|---|
-| `get_match_bot_predictions` | `GET /matches/{slug}/bots` | `council.js --dossier` | **integrate** (afișare) | info | boții derivă din aceleași modele: nu sunt independenți (R9); apar pe fișă, nu în probabilitate |
-| `get_match_ml_1x2` | `GET /matches/{slug}/ml-1x2` | `council.js --dossier` | **probe** → posibil `independent` | pe 1X2 | a răspuns 12/14 în probă, inclusiv în afara celor 5 ligi (CLAUDE.md: 404 în rest); se măsoară pe 34 de ligi și se compară cu rezultatul real pe rulările 1–26 înainte să numere ca sursă |
 
 ## C. Funcție în client, fără nicio apelare din cod (14)
 
@@ -55,9 +50,9 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 
 | Unealtă | Cale | Decizie | Rol | Motiv / ce se măsoară |
 |---|---|---|---|---|
-| `get_lab_calibration` | `GET /lab/calibration/{id}` *(presupusă)* | ignore | — | lab rămâne informativ, `evaluation` ajunge |
-| `get_lab_backtest` | `GET /lab/backtests/{leagueId}/result` *(presupusă)* | probe | info | poate valida o piață pe ligă (alimentează `market-allowlist`, doar citire) |
-| `list_lab_backtests` | `GET /lab/backtests` *(presupusă)* | probe | info | idem |
+| `get_lab_calibration` | `GET /lab/calibration/{id}` *(din CLAUDE.md, tabelul Lab)* | ignore | — | lab rămâne informativ, `evaluation` ajunge |
+| `get_lab_backtest` | `GET /lab/backtests/{leagueId}/result` *(din CLAUDE.md, tabelul Lab)* | probe | info | poate valida o piață pe ligă (alimentează `market-allowlist`, doar citire) |
+| `list_lab_backtests` | `GET /lab/backtests` *(din CLAUDE.md, tabelul Lab)* | probe | info | idem |
 | `get_match_ai_analyses` | `GET /matches/{slug}/ai-analyses` *(presupusă)* | probe (propus: integrate) | info | text + scor propus; apare pe fișă, fără probabilitate |
 | `get_match_batch_simulations` | `GET /matches/{slug}/batch-simulations` *(presupusă)* | probe → `lower_only` | goluri, BTTS, 1X2 | consens din 10 rulări (`avg_btts_pct`, `avg_over25_pct`); aceleași modele ⇒ nu numără ca sursă independentă |
 | `explain_bot_prediction` | `GET /bots/{id}/explain` *(presupusă)* | ignore | — | explicația unui bot; nu intră în decizie |
@@ -73,7 +68,7 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 | `health_check` | `GET /health` *(presupusă)* | probe (propus: integrate) | — | pasul 0: API căzut ⇒ oprire (regula „API-ul nu răspunde: te oprești”) |
 
 > Căile marcate *(presupusă)* (grupul D) nu au dovadă în repo (singurul OpenAPI e cel din spec 004, doar FS). Se confirmă la prima rulare a lui `scripts/routeRegistry.js --probe`
-> și se corectează în `config/route-registry.json` (`path_verified`). Numele uneltei e cheia stabilă; testul nu compară căile neverificate.
+> și se corectează în `config/route-registry.json` (`path_verified`). Numele uneltei e cheia stabilă; testul nu compară căile neverificate; căile din tabelul Lab al CLAUDE.md sunt documentate, dar fără client.
 
 ## E. Rutele serverului `/bets` (30)
 
@@ -116,7 +111,7 @@ Rutele 17, 18–20 sunt cele afectate de limita din [server-extension.md](server
 
 ## Reguli de verificare (test `routeRegistry.test.js`)
 
-1. Cele 47 de unelte din lista API au exact o intrare (A–D); numărul pe grupuri: 15 + 2 + 14 + 16.
+1. Cele 47 de unelte din lista API au exact o intrare (A–D); numărul pe grupuri: 17 + 14 + 16.
 2. Cele 30 de rute `/bets` din `contract.md` au intrare (E); o rută nouă din contract fără intrare pică testul.
 3. `integrate` cere `consumer` (există în cod); `probe` cere `proposed` și trece în `integrate` / `ignore` doar cu `availability` completată; rutele fără client au `consumer: null` până în Faza C.
 4. `ignore` cere un motiv non-gol.

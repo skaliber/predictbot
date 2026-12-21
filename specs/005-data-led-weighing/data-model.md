@@ -34,7 +34,7 @@ Câmpurile existente (probabilități pe surse, granular, încredere, pro/contra
 | `path_verified` | bool | adevărat doar cu dovadă în repo (`dataFetcher.js`, OpenAPI 004, contract); la `false` calea nu se compară în test |
 | `proposed` | `integrate`\|`ignore`\|null | la `decision: probe`: ce se propune după probe |
 | `method`, `path` | string | |
-| `group` | `used`\|`old_council_only`\|`client_unused`\|`no_client`\|`bets_server` | |
+| `group` | `used`\|`client_unused`\|`no_client`\|`bets_server` | |
 | `consumer` | string \| null | fișierul care o apelează din cod; obligatoriu la `used` / `integrate`; `null` la `probe` și `ignore` fără client |
 | `decision` | `keep`\|`integrate`\|`probe`\|`ignore` | |
 | `reason` | string | obligatoriu; la `ignore` spune de ce nu schimbă o decizie |

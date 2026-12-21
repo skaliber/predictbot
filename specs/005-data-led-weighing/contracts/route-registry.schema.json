@@ -18,7 +18,7 @@
           "path": { "type": "string" },
           "path_verified": { "type": "boolean" },
           "proposed": { "enum": ["integrate", "ignore", null] },
-          "group": { "enum": ["used", "old_council_only", "client_unused", "no_client", "bets_server"] },
+          "group": { "enum": ["used", "client_unused", "no_client", "bets_server"] },
           "consumer": { "type": ["string", "null"] },
           "decision": { "enum": ["keep", "integrate", "probe", "ignore"] },
           "reason": { "type": "string", "minLength": 1 },
@@ -36,7 +36,7 @@
         },
         "allOf": [
           { "if": { "properties": { "decision": { "const": "integrate" } } }, "then": { "required": ["consumer", "source_role"], "properties": { "consumer": { "type": "string" } } } },
-          { "if": { "properties": { "decision": { "const": "probe" } } }, "then": { "required": ["proposed"] } }
+          { "if": { "properties": { "decision": { "const": "probe" } } }, "then": { "required": ["proposed"], "properties": { "proposed": { "enum": ["integrate", "ignore"] } } } }
         ]
       }
     }
