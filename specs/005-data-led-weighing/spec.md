@@ -171,7 +171,7 @@ meci, lasă 5 din 11 pariuri fără validare și vot.
 Utilizatorul vede un registru cu toate cele 77 de rute (47 de unelte de date + 30 de rute `/bets`): dacă intră în flux, ce alimentează, dacă răspunde pe ligile zilei, cu ce
 motiv de nedisponibilitate, și care rute nu sunt folosite deloc, cu decizia (integrăm / ignorăm, cu motiv).
 
-**Why this priority**: azi 30 din 47 de rute nu sunt apelate din cod în analiză; unele (ml-1x2, batch simulations, totals pe cornere) ar putea
+**Why this priority**: azi 30 din 47 de rute nu sunt apelate din cod în analiză; unele (batch simulations, totals pe cornere; `ml-1x2` e apelat, dar nu numără ca sursă independentă la ≥ 2 surse) ar putea
 da o a doua sursă pe piețe care nu pot fi confirmate.
 
 **Independent Test**: registrul listează 77 de intrări (47 de unelte de date + 30 de rute `/bets`); fiecare e în exact un grup (apelată din cod / funcție neapelată / fără funcție); un test pică dacă lista de unelte comisă (snapshot) are o rută fără intrare în registru sau invers; snapshot-ul se reîmprospătează explicit din lista API.
@@ -251,7 +251,7 @@ Utilizatorul vede combinații pe meciuri diferite (2, 3 și mai multe leguri) ș
 - **FR-011**: Sistemul MUST ține un **registru al rutelor** cu cele 47 de unelte de date PredictCamp **și cele 30 de rute ale serverului `/bets`** (77 de intrări): grupul (apelată din cod / funcție fără apelare / fără funcție), consumatorul, disponibilitatea pe ligile zilei și motivul când nu răspunde.
 - **FR-012**: Pentru fiecare rută nefolosită, registrul MUST păstra o decizie: integrare (cu piața sau sursa pe care o alimentează) sau ignorare (cu motiv).
 - **FR-013**: O rută nouă din API MUST apărea ca „neclasificată” și MUST fi semnalată în raport.
-- **FR-014**: Rutele deja apelate (`/totals`, `/corner-card-trends`, `/lab`) MUST fi verificate pe câmpurile care nu ajung în nicio piață (corners / sot din `/totals`, handicap, `awards_points`); ce nu se folosește MUST fi listat.
+- **FR-014**: Rutele deja apelate (`/totals`, `/corner-card-trends`, `/lab`) MUST fi verificate pe câmpurile care nu ajung în nicio piață (corners / sot din `/totals`, handicap); ce nu se folosește MUST fi listat.
 
 **Piețe**
 - **FR-015**: Sistemul MUST produce o **matrice de acoperire** pe familii (ca în M2): rânduri, surse medii, procent cu ≥ 2 surse, cotă reală, candidați; MUST marca familiile fără a doua sursă drept „informativ, fără confirmare”.

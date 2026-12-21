@@ -155,11 +155,13 @@ infrastructură, `scripts/*` CLI subțire). `src/routes/` e nou doar pentru clie
 
 | Cerință | Modul | Test |
 |---|---|---|
+| FR-004 | `council.js`, `scripts/council.js`, `scripts/reviewPanel.js`, `pickReasons.js`, `betsCompose.js` | `shortlistTier.test.js`, `council.test.js`, `pickReasons.test.js` |
+| FR-011, FR-012 | `routeRegistry.js`, `src/routes/probe.js`, `src/routes/sources.js` | `routeProbe.test.js` (disponibilitate), `routesSources.test.js` (clienți integrați) |
 | FR-001..FR-005 | `dataTier.js`, `scripts/dataTiers.js`, `config/data-tiers.json` | `dataTier.test.js` |
 | FR-006, FR-008, FR-010, FR-023 | `legCards.js`, `dayReport.js` | `legCards.test.js`, `dayReport.test.js` |
 | FR-007 | `slipOptions.js`, `dayReport.js` | `council.test.js` (slipOptions), `dayReport.test.js` |
 | FR-009 | `funnel.js` | `funnel.test.js` |
-| FR-011..FR-013 | `routeRegistry.js`, `config/route-registry.json` | `routeRegistry.test.js` |
+| FR-013 | `routeRegistry.js`, `config/route-registry.json` | `routeRegistry.test.js` |
 | FR-014 | `coverageMatrix.js` (`unused_fields`) | `coverageMatrix.test.js` |
 | FR-015..FR-017 | `coverageMatrix.js`, `scripts/coverage.js` | `coverageMatrix.test.js` |
 | FR-018 | `config/market-allowlist.json`, `src/bot/marketValidation.js` (MODIFICAT: `loadAllowlist` raportează lipsa fișierului), `dayReport.js` secțiunea 8 | `marketSelector.test.js` (existent) + caz fișier lipsă |

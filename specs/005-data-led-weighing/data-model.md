@@ -43,7 +43,7 @@ Câmpurile existente (probabilități pe surse, granular, încredere, pro/contra
 
 ## CoverageRow
 `family`, `distinct_selections`, `rows`, `mean_sources`, `pct_ge2_sources`, `pct_real_odds`, `sigur`, `valoare`, `proposed_source`, `status`
-(`confirmabil` | `informativ_fara_confirmare` | `neacoperit`); familia „jucători” apare mereu cu `neacoperit` (FR-017). Plus `unused_fields[]` pe `/totals` (corners, sot, handicap, `awards_points`) când nu intră în nicio piață (FR-014).
+(`confirmabil` | `informativ_fara_confirmare` | `neacoperit`); familia „jucători” apare mereu cu `neacoperit` (FR-017). Plus `unused_fields[]` pe `/totals` (corners, sot, handicap) când nu intră în nicio piață (FR-014).
 
 ## Funnel
 `evaluated`, `candidates`, `council_passed`, `shortlist_main`, `shortlist_reserve`, `validated`, `confirmed`, `rejected_at_vote`, `failed_validation`, `no_blind_vote`, `published_slips`;

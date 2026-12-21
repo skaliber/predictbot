@@ -16,7 +16,7 @@ Baza: `https://predictcamp.ro/api/public/v1`. Sursa listei: cele 47 de unelte de
 | `get_match_models` | `GET /matches/{slug}/models` | `src/dataFetcher.js` (`fetchMatchBundle`), din `src/bot/betslips.js:143` | keep | doar înainte de start |
 | `get_match_context` | `GET /matches/{slug}/context` | `src/dataFetcher.js` (`fetchMatchBundle`), din `src/bot/betslips.js:143` | keep | H2H, formă |
 | `get_match_granular_stats` | `GET /matches/{slug}/granular-stats` | `scripts/matchDetail.js`, `src/bot/betslips.js:136,148` (`src/bot/granularSheet.js` doar parsează răspunsul) | keep | sursa granularului; clasa A depinde de ea |
-| `get_match_corner_card_trends` | `GET /matches/{slug}/corner-card-trends` | `scripts/matchDetail.js` | keep | `eligible: true` 14/14 în proba din 21 dec; `false` posibil pe alte ligi (CLAUDE.md) |
+| `get_match_corner_card_trends` | `GET /matches/{slug}/corner-card-trends` | `scripts/matchDetail.js:184`; `src/dataFetcher.js` (`fetchMatchBundle`, `DEFAULT_INCLUDE`) din `src/bot/betslips.js:143` | keep | `eligible: true` 14/14 în proba din 21 dec; `false` posibil pe alte ligi (CLAUDE.md) |
 | `get_match_totals` | `GET /matches/{slug}/totals` | `scripts/matchDetail.js` (`getMatchTotals`) | keep | extins în raport: corners / sot / handicap citite și raportate chiar când `calibration_gate` (R5, FR-014) |
 | `get_team` | `GET /teams/{slug}` | `scripts/bets.js:208`, `scripts/subq.js:57` (prin `src/bot/teamData.js`, wrapper cu funcții injectate) | keep | |
 | `get_team_trends` | `GET /teams/{slug}/trends` | `scripts/bets.js:208`, `scripts/subq.js:57` (prin `src/bot/teamData.js`) | keep | |
