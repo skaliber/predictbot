@@ -304,3 +304,26 @@ test('T107 (FR-021): pe rularea 26 biletul cu Trabzonspor 1X respins la vot nu s
   assert.match(out.note, /nu se publică \(FR-021\)/);
   assert.deepEqual(validate(schema('slips'), { slips: out.slips }), []);
 });
+
+test('composeSlips: peste 10 motive disponibile, legul rămâne în schema `slips` și păstrează contextul pe goluri', async () => {
+  const { composeSlips } = await import('../src/bot/betsCompose.js');
+  const line = { freq_pct: 90, home_pct: 90, away_pct: 90, league_pct: 80, n: 40, calibrated: true };
+  const detail = {
+    granular_source: 'predictcamp', match: { home: 'A', away: 'B' }, own: { over15: 90, over25: 80 }, monte_carlo: { over25: 70 },
+    totals_goals: { expected: { total: 3.4, home: 2, away: 1.4 }, lines: { 1.5: 90 } },
+    granular_safe: [{ selection: 'Over 1.5', freq_pct: 90, ci_low: 80, n: 40, calibrated: true }],
+    granular_sheet: { home_at_home: { avg_goals: 3.4, scored_per_match: 2.1, conceded_per_match: 1.2, sample_size: 10 },
+      away_away: { avg_goals: 3.2, scored_per_match: 1.5, conceded_per_match: 1.8, sample_size: 10 }, markets: { 'Over 1.5': line } },
+    h2h: { n: 5, avg_goals: 3, last: ['2025-01 A 2-1 B', '2025-01 A 2-2 B', '2024-01 A 3-1 B', '2024-01 A 2-0 B'] },
+    form: { home: 'W2-1 W3-0 D1-1 W2-0 L1-2', away: 'W2-1 W3-0 D1-1 W2-0 L1-2' },
+  };
+  const pick = { slug: 's', selection: 'Over 1.5', prob: 0.85, odds: 1.3, council_support: 3, odds_source: 'x' };
+  const panel = { slug: 's', selection: 'Over 1.5', verdict: 'confirmed', final_prob: 0.85, ballots: [{ prob: 0.85 }, { prob: 0.86 }, { prob: 0.87 }] };
+  const all = pickReasons({ selection: 'Over 1.5', detail, pick, panel: { votes: panel.ballots, final_prob: 0.85, verdict: 'confirmed' }, external: null, max: 50 }).reasons;
+  assert.ok(all.length >= 10, `fixture-ul dă doar ${all.length} motive`);
+  const { slips } = composeSlips({ report: { shortlist: [pick], decisions: [panel] }, details: { s: detail }, externals: {} });
+  assert.equal(slips.length, 1);
+  assert.equal(slips[0].legs[0].reasons.length, 10);
+  assert.match(slips[0].legs[0].reasons.at(-1), /^context goluri: /);
+  check('slips', { slips });
+});
