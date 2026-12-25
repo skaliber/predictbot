@@ -11,12 +11,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { createFakeServer } from './fakeServer.js';
 import { flatten } from '../../src/lib/evidence.js';
+import { buildersFile } from '../../src/bot/matchBuilders.js';
 
 const repo = path.resolve(new URL('../..', import.meta.url).pathname);
 const exec = promisify(execFile);
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
 const report = JSON.parse(fs.readFileSync(args.report));
 const detail = JSON.parse(fs.readFileSync(args.detail));
+const bf = buildersFile(args.detail);
+const builders = fs.existsSync(bf) ? JSON.parse(fs.readFileSync(bf)) : null;
 const all = [...report.candidates, ...report.excluded];
 const DATE = all[0].match.kickoff.slice(0, 10);
 const AT = new Date().toISOString();
@@ -68,6 +71,7 @@ async function play(name, sc) {
   const { ext, odds } = world(sc);
   const rep = write('report.json', report);
   const det = write('detail.json', detail);
+  if (builders) write('detail-builders.json', builders);
   const ex = write(`ext/scores24-${DATE}.json`, { matches: ext, fetched_at: AT });
   const od = write(`ext/odds-${DATE}.json`, odds);
   const kick = all.map((c) => c.match.kickoff).sort();
@@ -147,7 +151,8 @@ async function play(name, sc) {
 
   const slugs = list.map((p) => p.slug);
   if (sc.postpone && slugs.length) {
-    const m = sim.runs[0].matches.find((x) => x.slug === slugs.shift());
+    const late = slugs.shift(); // o singură dată: în predicat ar goli lista la fiecare meci comparat
+    const m = sim.runs[0].matches.find((x) => x.slug === late);
     m.ruled_out = 'POSTPONED';
     notes.push(`amânat după lista scurtă: ${m.slug.split('-vs-')[0].slice(-18)}`);
   }
@@ -234,7 +239,7 @@ async function play(name, sc) {
   const own = day.stdout?.split('## 11. ')[1] ?? '';
   if (day.code) errors.push(`slip-options → ${(day.stderr || '').split('\n')[0]}`);
   notes.push(`secțiunea 11: ${own.match(/\*\*\d+ buildere\.\*\*/)?.[0] ?? 'fără buildere în fișă'}`);
-  const versions = new Set(Object.values(detail.matches).map((d) => d.builder?.model_version).filter(Boolean));
+  const versions = new Set(Object.values(builders?.matches ?? {}).map((b) => b.model_version).filter(Boolean));
   if ([...versions].some((v) => JSON.stringify(sim.trace).includes(v))) errors.push('builderul PredictCamp a ajuns la server');
   if (rp.takeovers.length) notes.push(`preluări în raport: ${rp.takeovers.map((t) => `${t.seat} (${t.reason})`).join(', ')}`);
   notes.push(`next după publicare: ${[...new Set((await nx()).map((t) => t.step))].join(',') || 'gol'}`);
@@ -316,6 +321,7 @@ for (const [k, sc] of Object.entries(SCENARIOS)) {
   for (const n of r.notes) console.log(`  ${n}`);
   for (const e of r.errors) console.log(`  ✖ ${e}`);
   if (r.more) console.log(`  … încă ${r.more}`);
+  if (r.errors.length) process.exitCode = 1;
   if (r.errors.length) for (const l of r.refusals) console.log(`    · ${l}`);
 }
-process.exit(0);
+process.exit();

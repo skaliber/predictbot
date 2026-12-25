@@ -3,7 +3,7 @@
  *
  * Un builder e O SINGURĂ sursă, iar probabilitatea lui amestecă piața (ponderea e în `rules.marketWeight`, ~0,79) cu modelele
  * PredictCamp. De aceea: nu intră în `prob_eval`, nu numără la „≥ 2 surse", nu promovează un pick și nu ajunge la consiliu,
- * votanți sau SubQ (`detailStep` îl scoate din fișa trimisă). Șansa combinată e cea din API, niciodată produsul legurilor.
+ * votanți sau SubQ: stă în fișierul lui (`detail-builders.json`), nu în `detail.json`, a cărui cale o primesc și rolurile oarbe. Șansa combinată e cea din API, niciodată produsul legurilor.
  *
  * Funcții pure; `sources` e injectat, deci testele nu ating rețeaua.
  */
@@ -25,7 +25,7 @@ const REASONS = {
   MATCH_NOT_FOUND: 'meciul nu există pe PredictCamp',
   NO_DATA_SOURCE: 'meciul n-are sursă de date',
   FIXTURE_NOT_PLAYABLE: 'meciul nu se joacă la ora anunțată (anulat / amânat)',
-  not_collected: 'necolectat (fișa meciului lipsește)',
+  not_collected: 'necolectat',
   format: 'răspuns cu formă necunoscută',
 };
 export const reasonText = (code) => REASONS[code] ?? String(code);
@@ -78,12 +78,16 @@ export function normalizeBuilder(item) {
   };
 }
 
+/** Blocul unei erori: un cod cunoscut e o stare a platformei (`unavailable`); restul e o cădere a citirii (`failed`). */
+export function errorBlock(err) {
+  // `code` numeric vine de la DOMException (timeout = 20), nu din API.
+  const code = typeof err?.code === 'string' ? err.code
+    : ['AbortError', 'TimeoutError'].includes(err?.name) ? 'timp de răspuns depășit'
+      : err?.status ? `HTTP ${err.status}` : err?.message ?? 'eroare';
+  return unavailable(code, REASONS[code] ? 'unavailable' : 'failed');
+}
 async function call(fn) {
-  try { return { ok: true, data: await fn() }; } catch (err) {
-    const code = err?.code ?? (err?.status ? `HTTP ${err.status}` : err?.message ?? 'eroare');
-    // Un cod cunoscut e o stare a platformei; restul e o cădere a citirii.
-    return { ok: false, code, block: unavailable(code, REASONS[code] ? 'unavailable' : 'failed') };
-  }
+  try { return { ok: true, data: await fn() }; } catch (err) { return { ok: false, block: errorBlock(err) }; }
 }
 
 const figures = (f) => ({ n: num(f?.builders) ?? 0, stated: pct(f?.stated_probability), observed: pct(f?.observed_probability) });
@@ -95,6 +99,7 @@ export function normalizeModel(r) {
 
 /**
  * Un apel `/builders` pe zi + unul pentru model; `/matches/{slug}/builder` doar pe meciurile nelistate, ca să aibă motivul.
+ * După prima cădere (`failed`) restul meciurilor nelistate primesc aceeași stare fără apel: cu timeout-uri, 30 de apeluri ar ține ~23 de minute.
  * Nicio cădere nu aruncă: fiecare meci primește un builder sau `{ status, reason }`.
  * @param {object} a.sources  `{ listBuilders, getMatchBuilder, getBuilderModel }`
  * @param {{slug:string, kickoff:string|null}[]} a.matches
@@ -104,20 +109,24 @@ export async function collectBuilders({ sources, matches, now = new Date() }) {
   const bySlug = {};
   const model = normalizeModel(await call(() => sources.getBuilderModel()));
   const byDay = new Map();
+  let down = null;
   for (const m of matches) { const d = bucharestDay(m.kickoff); byDay.set(d, [...(byDay.get(d) ?? []), m]); }
-  for (const [date, ms] of byDay) {
+  // Zilele cunoscute întâi: o listă căzută oprește și apelurile pentru meciurile fără oră.
+  for (const [date, ms] of [...byDay].sort(([a], [b]) => (a === null) - (b === null))) {
     let listed = new Map();
     if (date) {
       const res = await call(() => sources.listBuilders({ date }));
       const block = !res.ok ? res.block : Array.isArray(res.data?.builders) ? null : unavailable('format', 'failed');
       // Lista a căzut sau builderele sunt oprite: aceeași stare pe toată ziua, fără un apel pe meci.
-      if (block) { for (const m of ms) bySlug[m.slug] = { ...block, collected_at }; continue; }
+      if (block) { down = block; for (const m of ms) bySlug[m.slug] = { ...block, collected_at }; continue; }
       listed = new Map(res.data.builders.map((b) => [b?.match?.slug, b]));
     }
     for (const m of ms) {
       let item = listed.get(m.slug);
+      if (!item && down) { bySlug[m.slug] = { ...down, collected_at }; continue; }
       if (!item) {
         const res = await call(() => sources.getMatchBuilder(m.slug));
+        if (!res.ok && (res.block.status === 'failed' || res.block.code === 'BUILDERS_OFF')) down = res.block;
         if (!res.ok) { bySlug[m.slug] = { ...res.block, collected_at }; continue; }
         item = res.data;
       }
@@ -127,11 +136,14 @@ export async function collectBuilders({ sources, matches, now = new Date() }) {
   return { model, collected_at, matches: bySlug };
 }
 
-/** Pune builderele în ieșirea matchDetail (`{ matches }`), pe loc. */
+/** Fișierul builderelor de lângă fișă: `detail.json` → `detail-builders.json`. */
+export const buildersFile = (detailFile) => detailFile.replace(/(\.json)?$/, '-builders.json');
+
+/** Fișa cu builderele lângă fiecare meci, doar în memorie: `detail` rămâne neatins. */
 export function attachBuilders(detail, collected) {
-  detail.builders = { model: collected.model, collected_at: collected.collected_at };
-  for (const [slug, b] of Object.entries(collected.matches)) if (detail.matches[slug]) detail.matches[slug].builder = b;
-  return detail;
+  if (!collected?.matches) return detail;
+  return { ...detail, builders: { model: collected.model, collected_at: collected.collected_at },
+    matches: Object.fromEntries(Object.entries(detail.matches ?? {}).map(([slug, d]) => [slug, collected.matches[slug] ? { ...d, builder: collected.matches[slug] } : d])) };
 }
 
 /** Cota corectă estimată (1/p) și EV la prețul de referință; EV null fără preț. */
@@ -166,7 +178,7 @@ export function validationText(model) {
 
 /**
  * Secțiunea 11 a raportului zilei. Builderele nu sunt bilete: nu au trecut prin consiliu, validatori sau vot.
- * @param {object} a.detail      ieșirea matchDetail (`{ matches, builders }`)
+ * @param {object} a.detail      `attachBuilders(fișa, fișierul builderelor)`
  * @param {object} [a.records]   slug → înregistrarea din pipeline (`markets[]`); fără ea rândul se evaluează din fișă
  * @param {object} [a.externals] slug → scores24 (rotația)
  * @param {object[]} [a.decisions] deciziile votului orb
@@ -225,4 +237,4 @@ export function buildersSection({ detail, records = {}, externals = {}, decision
   return { n: 11, md: out.join('\n\n') };
 }
 
-export default { collectBuilders, attachBuilders, normalizeBuilder, normalizeModel, selectionOf, bucharestDay, valueOf, compareLeg, validationText, buildersSection, reasonText };
+export default { collectBuilders, attachBuilders, buildersFile, errorBlock, normalizeBuilder, normalizeModel, selectionOf, bucharestDay, valueOf, compareLeg, validationText, buildersSection, reasonText };

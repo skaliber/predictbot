@@ -150,7 +150,7 @@ FS = {
 
 # Builderele PredictCamp (spec 006): doar unde intră, unde ies și unde se reglează.
 BUILDERS = {
- "detail": "`matchDetail` ia și builderele PredictCamp (`matches[slug].builder`, cu motiv când lipsesc). Rămân locale: serverul, consiliul, votanții și SubQ nu le primesc și nu le ceri tu acolo.",
+ "detail": "`matchDetail` ia și builderele PredictCamp, în `detail-builders.json`, separat de `detail.json` (cu motiv când lipsesc). Rămân locale: nu dai calea fișierului consiliului, validatorilor sau votanților, iar serverul și SubQ nu îl primesc.",
  "slips": "Builderele PredictCamp nu intră în bilete și nu completează un bilet scurt: nu au trecut prin vot.",
  "present": "Secțiunea 11 (builderele PredictCamp) se arată întreagă, după bilete și separat de ele: cu EV-ul negativ, cu „nevalidat încă” și cu meciurile fără builder. Nu le numi recomandări și nu socoti „de acord” drept confirmare. Dacă fișa e veche, recitește-le întâi: `%s scripts/builders.js collect --detail=%s/detail.json`." % (W, T),
  "settle": "Builderele PredictCamp se reglează separat, local: `%s scripts/builders.js settle`. Arată declarat față de observat, cu mărimea eșantionului; diferențele față de `builder.result` se raportează." % W,

@@ -1229,7 +1229,9 @@ din `REQUIRED_SOURCES`:
 5DollarFootballAPI și PlayerElo se citesc din cache, nu se cer din nou: au cote
 de cereri mici. Apoi validatorul compară cu `data/external/*-<data>.json` (fără
 `picks-`, `review-` și `vote-`: validatorul nu vede pick-urile, alți validatori
-sau voturile) și cu `detail.json` și scrie `review-<data>-v<N>.json`:
+sau voturile) și cu blocul `ours` din dosarul lui
+(`bets.js dossier --role=validator`), nu cu `detail.json`, și scrie
+`review-<data>-v<N>.json`:
 
 ```json
 { "validator": "v1",

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as B from '../src/bot/matchBuilders.js';
@@ -179,7 +179,7 @@ test('secțiunea 11: rânduri cronologice, EV negativ la vedere, versiune, făr�
   assert.match(s.md, /builder_v3-early-7a6f0bd8 — \*\*nevalidat încă\*\*/);
   assert.match(s.md, /ponderea 0\.79/);
   assert.match(s.md, /prețuri prea vechi \(1\): A – B/);
-  assert.match(s.md, /necolectat \(fișa meciului lipsește\) \(1\)/);
+  assert.match(s.md, /necolectat \(1\)/);
   assert.match(s.md, /EV pozitiv: 0 din 3/);
   assert.doesNotMatch(s.md, /-vs-/);
 });
@@ -206,43 +206,46 @@ test('raportul zilei primește secțiunea 11 după limitele serverului', () => {
 });
 
 /** matchDetail real pe un API fals local: `/builders*` din fixture, restul 404. */
-async function runDetail(handlers, extra = []) {
+async function runDetail(handlers, extra = [], onRequest = () => {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'bld-'));
   const hits = [];
   const server = http.createServer((req, res) => {
     const p = new URL(req.url, 'http://x').pathname;
     const key = Object.keys(handlers).find((k) => p.endsWith(k));
     if (/builder/.test(p)) hits.push(p);
+    onRequest(dir, p);
     const [code, body] = key ? handlers[key] : [404, { error: 'nf', code: 'NOT_FOUND' }];
     res.writeHead(code, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const dir = mkdtempSync(join(tmpdir(), 'bld-'));
   const report = join(dir, 'report.json');
   writeFileSync(report, JSON.stringify({ candidates: [{ slug: SLUG, match: { home: 'Club Brugge KV', away: 'Sporting Charleroi', league: 'First Division A', kickoff: '2099-12-26T12:30:00Z' } }], excluded: [] }));
   try {
     const run = await new Promise((resolve) => execFile(process.execPath, [fileURLToPath(new URL('../scripts/matchDetail.js', import.meta.url)), `--report=${report}`, '--all', `--out=${join(dir, 'detail.json')}`, `--builders-dir=${join(dir, 'store')}`, ...extra],
       { cwd: dir, env: { ...process.env, PREDICTCAMP_API_BASE_URL: `http://127.0.0.1:${server.address().port}`, PREDICT_KEY: 'test', API_RETRIES: '0' }, timeout: 20000 },
       (err, stdout, stderr) => resolve({ code: err?.code ?? 0, stderr })));
-    return { ...run, hits, out: JSON.parse(readFileSync(join(dir, 'detail.json'), 'utf8')), stored: existsSync(join(dir, 'store')) };
+    const file = (f) => (existsSync(join(dir, f)) ? JSON.parse(readFileSync(join(dir, f), 'utf8')) : null);
+    return { ...run, hits, out: file('detail.json'), builders: file('detail-builders.json'), stored: existsSync(join(dir, 'store')) };
   } finally { server.close(); }
 }
 
-test('matchDetail pune builderul în fișă și îl păstrează; oprit sau `--no-routes`, fișa iese la fel', async () => {
+test('R4: matchDetail scrie builderele în fișierul lor, nu în detail.json; oprit sau `--no-routes`, fișa iese la fel', async () => {
   const later = clone(BRUGGE); later.match.kickoff = '2099-12-26T12:30:00Z';
   const on = await runDetail({ '/builders/model': [200, FX.model], '/builders': [200, { ...FX.list, builders: [later] }] });
   assert.equal(on.code, 0, on.stderr);
-  assert.equal(on.out.matches[SLUG].builder.joint, 0.5);
-  assert.equal(on.out.builders.model.version, FX.model.model_version);
+  assert.equal(on.builders.matches[SLUG].joint, 0.5);
+  assert.equal(on.builders.model.version, FX.model.model_version);
   assert.equal(on.stored, true);
+  assert.ok(!JSON.stringify(on.out).includes('builder'), 'validatorii și votanții primesc calea lui detail.json');
   const OFF = [404, { error: 'off', code: 'BUILDERS_OFF' }];
   const off = await runDetail({ '/builders/model': OFF, '/builders': OFF });
   assert.equal(off.code, on.code);
-  assert.equal(off.out.matches[SLUG].builder.code, 'BUILDERS_OFF');
+  assert.equal(off.builders.matches[SLUG].code, 'BUILDERS_OFF');
   assert.equal(off.stored, false);
   const none = await runDetail({}, ['--no-routes']);
   assert.deepEqual(none.hits, []);
-  assert.equal('builder' in none.out.matches[SLUG], false);
+  assert.equal(none.builders, null);
 });
 
 // ---- Reglarea ----
@@ -287,10 +290,11 @@ test('settle + raport: rata observată, diferența raportată și nenumărată, 
   const list = clone(FX.list);
   list.builders[0].builder.result = 'won';
   list.builders[1].builder.result = 'won'; // oficial: pierdut ⇒ diferență
+  const getMatch = async (slug) => ({ slug, match_date: FX.list.builders.find((b) => b.match.slug === slug).match.kickoff });
   const byslug = { [SLUG]: stats(1, 1), [KORTRIJK.match.slug]: stats(0, 1), [KILMARNOCK.match.slug]: stats(1, 0) };
-  const sources = { listBuilders: async () => list, getMatchStats: async (s) => byslug[s] };
+  const sources = { getMatch, getMatchBuilder: fail(404, 'NO_DATA_SOURCE'), listBuilders: async () => list, getMatchStats: async (s) => byslug[s] };
   assert.equal((await R.settleBuilders({ sources, root, now: NOW })).checked, 0, 'înainte de start nu se reglează');
-  assert.deepEqual(await R.settleBuilders({ sources, root, now: new Date('2026-12-26T19:00:00Z') }), { checked: 2, errors: [] }, 'Kilmarnock a început la 17:45Z: încă în joc');
+  assert.deepEqual(await R.settleBuilders({ sources, root, now: new Date('2026-12-26T19:00:00Z') }), { checked: 2, errors: [], notes: [] }, 'Kilmarnock a început la 17:45Z: încă în joc');
   const NEXT = new Date('2026-12-27T10:00:00Z');
   await R.settleBuilders({ sources, root, now: NEXT });
   const s = R.summarizeBuilders(R.readStore(root));
@@ -304,12 +308,12 @@ test('settle + raport: rata observată, diferența raportată și nenumărată, 
   assert.match(md, /⚠ KV Kortrijk|⚠ Kortrijk/);
   assert.match(md, /Eșantion mic/);
   // Verdictul complet (Brugge) nu se recitește; celelalte da. O cădere de rețea nu le strică.
-  const down = { listBuilders: fail(500), getMatchStats: async () => { throw new ApiError('x', { status: 503 }); } };
+  const down = { getMatch, getMatchBuilder: fail(500), listBuilders: fail(500), getMatchStats: async () => { throw new ApiError('x', { status: 503 }); } };
   const again = await R.settleBuilders({ sources: down, root, now: NEXT });
   assert.equal(again.checked, 2);
-  assert.equal(again.errors.length, 3);
+  assert.equal(again.errors.length, 2, 'fără statistică nu se mai citește lista');
   assert.deepEqual(R.summarizeBuilders(R.readStore(root)).states, s.states);
-  assert.match(R.resultsMarkdown(R.summarizeBuilders([])), /0 buildere arătate/);
+  assert.match(R.resultsMarkdown(R.summarizeBuilders([])), /0 buildere reținute/);
 });
 
 test('builder schimbat după ce l-am arătat: verdictul PredictCamp e despre altă pereche, nu se compară', () => {
@@ -317,4 +321,137 @@ test('builder schimbat după ce l-am arătat: verdictul PredictCamp e despre alt
   assert.deepEqual(R.platformResult(rowOf(BRUGGE), other), { state: 'changed' });
   assert.deepEqual(R.platformResult(rowOf(BRUGGE), BRUGGE), { state: 'pending' });
   assert.deepEqual(R.platformResult(rowOf(BRUGGE), undefined), { state: 'missing' });
+});
+
+// ---- Review 1 ----
+const NEXT = new Date('2026-12-27T10:00:00Z');
+const root0 = () => mkdtempSync(join(tmpdir(), 'bld-'));
+/** Un magazin cu builderele date și surse pentru reglare; `over` schimbă o sursă. */
+async function store(items = [KORTRIJK]) {
+  const root = root0();
+  const detail = detailOf(await collect());
+  detail.matches = Object.fromEntries(items.map((b) => [b.match.slug, detail.matches[b.match.slug]]));
+  R.saveBuilders(detail, { root, now: NOW });
+  return { root, detail };
+}
+const kickoffOf = (slug) => FX.list.builders.find((b) => b.match.slug === slug)?.match.kickoff;
+const src = (over = {}) => ({ getMatch: async (slug) => ({ slug, match_date: kickoffOf(slug) }), getMatchStats: async () => stats(0, 1),
+  listBuilders: async () => ({ builders: [] }), getMatchBuilder: async () => { throw new ApiError('x', { status: 404, code: 'NO_DATA_SOURCE' }); }, ...over });
+const throws = (status, code) => async () => { throw new ApiError('x', { status, code }); };
+const won = (item) => { const x = clone(item); x.builder.result = 'won'; return x; };
+const states = (root) => R.summarizeBuilders(R.readStore(root)).states;
+
+test('R1: prima citire căzută pe meci oprește restul apelurilor; o listă căzută nu dă apeluri pe meci, nici pentru meciurile fără oră', async () => {
+  const many = Array.from({ length: 30 }, (_, i) => ({ slug: `m${i}`, kickoff: matches[0].kickoff }));
+  const timeout = () => { throw new DOMException('This operation was aborted', 'AbortError'); };
+  const a = mk({ getMatchBuilder: timeout });
+  const r = await B.collectBuilders({ sources: a.sources, matches: many, now: NOW });
+  assert.equal(a.calls.filter((c) => c[0] === 'getMatchBuilder').length, 1);
+  assert.ok(many.every((m) => r.matches[m.slug].status === 'failed'));
+  const b = mk({ listBuilders: fail(503), getMatchBuilder: timeout });
+  await B.collectBuilders({ sources: b.sources, matches: [...many, { slug: 'fara-ora', kickoff: null }], now: NOW });
+  assert.equal(b.calls.filter((c) => c[0] === 'getMatchBuilder').length, 0);
+  // Un motiv clar nu oprește nimic: fiecare meci își primește motivul.
+  const c = mk({ getMatchBuilder: fail(404, 'NO_DATA_SOURCE') });
+  await B.collectBuilders({ sources: c.sources, matches: many, now: NOW });
+  assert.equal(c.calls.filter((x) => x[0] === 'getMatchBuilder').length, 30);
+});
+
+test('R1: detail.json e pe disc înainte de primul apel pentru buildere', async () => {
+  let seen = null;
+  const run = await runDetail({ '/builders/model': [200, FX.model], '/builders': [200, FX.list] }, [], (dir, p) => { if (/builder/.test(p) && seen === null) seen = existsSync(join(dir, 'detail.json')); });
+  assert.equal(run.code, 0, run.stderr);
+  assert.equal(seen, true);
+});
+
+test('R2: lista /builders căzută la o reglare ulterioară nu șterge verdictul PredictCamp', async () => {
+  const { root } = await store();
+  await R.settleBuilders({ root, now: NEXT, sources: src({ listBuilders: async () => ({ builders: [won(KORTRIJK)] }) }) });
+  assert.deepEqual(states(root), { discrepancy: 1 });
+  const r = await R.settleBuilders({ root, now: NEXT, sources: src({ listBuilders: throws(503), getMatchBuilder: throws(503) }) });
+  assert.deepEqual(states(root), { discrepancy: 1 });
+  assert.equal(r.errors.length, 1);
+});
+
+test('R3: meci mutat cu peste o oră: nerezolvat definitiv, „reprogramat”, chiar dacă s-a jucat', async () => {
+  const { root } = await store();
+  let calls = 0;
+  const moved = src({ getMatch: async (slug) => { calls += 1; return { slug: slug.replace('12-26', '01-05'), match_date: '2027-01-05T17:00:00Z' }; }, getMatchStats: async () => stats(1, 0) });
+  for (const now of [NEXT, new Date('2027-01-06T10:00:00Z')]) await R.settleBuilders({ root, now, sources: moved });
+  assert.deepEqual(states(root), { unresolved: 1 });
+  assert.equal(R.readStore(root)[0].settlement.official.reason, 'reprogramat');
+  assert.equal(calls, 1, 'definitiv: nu se mai citește');
+});
+
+test('R3: ora curentă necunoscută (cădere, 404 sau fără dată): rămâne în așteptare; o întârziere sub o oră se reglează', async () => {
+  for (const getMatch of [throws(503), throws(404, 'NOT_FOUND'), async (slug) => ({ slug })]) {
+    const { root } = await store();
+    await R.settleBuilders({ root, now: NEXT, sources: src({ getMatch }) });
+    assert.deepEqual(states(root), { pending: 1 });
+  }
+  const { root } = await store();
+  await R.settleBuilders({ root, now: NEXT, sources: src({ getMatch: async (slug) => ({ slug, match_date: new Date(Date.parse(KORTRIJK.match.kickoff) + 40 * 60000).toISOString() }) }) });
+  assert.deepEqual(states(root), { lost: 1 });
+});
+
+test('R3: statistica necitibilă lasă meciul în așteptare; după 3 căderi la rând reglarea se oprește', async () => {
+  const { root } = await store(FX.list.builders);
+  const copy = JSON.parse(readFileSync(join(root, `${SLUG}.json`), 'utf8'));
+  for (const slug of ['z1', 'z2']) writeFileSync(join(root, `${slug}.json`), JSON.stringify({ ...copy, slug }));
+  let n = 0;
+  const r = await R.settleBuilders({ root, now: NEXT, sources: src({ getMatch: async (slug) => ({ slug, match_date: kickoffOf(slug) ?? copy.kickoff }), getMatchStats: async () => { n += 1; throw new ApiError('x', { status: 503 }); } }) });
+  assert.deepEqual(states(root), { pending: 5 });
+  assert.equal(n, 3);
+  assert.match(r.errors.at(-1), /mă opresc/);
+});
+
+test('R5: builderul care lipsește din lista zilei (max. 100) se citește pe meci, cu oprire la prima cădere', async () => {
+  const { root } = await store();
+  const asked = [];
+  await R.settleBuilders({ root, now: NEXT, sources: src({ getMatchBuilder: async (slug) => { asked.push(slug); return won(KORTRIJK); } }) });
+  assert.deepEqual(asked, [KORTRIJK.match.slug]);
+  assert.deepEqual(states(root), { discrepancy: 1 });
+  const all = await store(FX.list.builders);
+  let n = 0;
+  await R.settleBuilders({ root: all.root, now: NEXT, sources: src({ getMatchBuilder: async () => { n += 1; throw new ApiError('x', { status: 503 }); } }) });
+  assert.equal(n, 1);
+});
+
+test('R6: builder retras înainte de start: marcat, nereglat; o citire căzută sau buildere oprite nu retrag nimic; o pereche nouă îl readuce', async () => {
+  const { root, detail } = await store();
+  const slug = KORTRIJK.match.slug;
+  const good = detail.matches[slug].builder;
+  const save = (builder, now = NOW) => { detail.matches[slug].builder = builder; R.saveBuilders(detail, { root, now }); };
+  save({ status: 'failed', code: 'HTTP 503', reason: 'HTTP 503' });
+  save({ status: 'unavailable', code: 'BUILDERS_OFF', reason: 'oprite' });
+  save({ status: 'unavailable', code: 'stale_prices', reason: 'prețuri prea vechi' }, AFTER);
+  assert.deepEqual(states(root), { pending: 1 });
+  save({ status: 'unavailable', code: 'stale_prices', reason: 'prețuri prea vechi' });
+  assert.deepEqual(states(root), { withdrawn: 1 });
+  assert.equal((await R.settleBuilders({ root, now: NEXT, sources: src() })).checked, 0);
+  assert.match(R.resultsMarkdown(R.summarizeBuilders(R.readStore(root))), /1 retrase/);
+  save(good);
+  assert.deepEqual(states(root), { pending: 1 });
+});
+
+test('R7: un fișier stricat e sărit cu avertisment, nu rescris și nu oprește reglarea; scrierea nu lasă fișiere temporare', async () => {
+  const { root, detail } = await store(FX.list.builders.slice(0, 2));
+  const bad = join(root, `${SLUG}.json`);
+  writeFileSync(bad, '{"slug":');
+  writeFileSync(join(root, 'gol.json'), 'null');
+  const warned = [];
+  assert.equal(R.readStore(root, (m) => warned.push(m)).length, 1);
+  assert.equal(warned.length, 2);
+  assert.equal(R.saveBuilders(detail, { root, now: NOW, warn: () => {} }), 1);
+  assert.equal(readFileSync(bad, 'utf8'), '{"slug":');
+  const r = await R.settleBuilders({ root, now: NEXT, sources: src(), warn: () => {} });
+  assert.equal(r.checked, 1);
+  assert.deepEqual(readdirSync(root).filter((f) => !f.endsWith('.json')), []);
+});
+
+test('R8: timeout-ul se citește ca timeout, nu „20”; ordinea legurilor nu face un builder „schimbat”', async () => {
+  const r = await collect({ listBuilders: () => { throw new DOMException('This operation was aborted', 'AbortError'); } });
+  assert.match(r.matches[SLUG].reason, /timp/);
+  const x = won(BRUGGE); x.builder.selections.reverse();
+  assert.deepEqual(R.platformResult(rowOf(BRUGGE), x), { state: 'graded', result: 'won' });
 });

@@ -25,7 +25,7 @@ Pe fiecare meci: sursa granularului, forma pe teren, `own` (probabilitățile no
 
 `footystats` din fișă: xG pre-meci (doar `verified: true` intră în calcule), PPG, potențiale, formă 5/6/10 (venue = terenul echipei), lot estimativ. E informație pre-meci, **fără cote**; lotul estimativ e XI-ul din ultimul meci (`estimated: true`), nu echipa oficială.
 
-`matchDetail` ia și builderele PredictCamp (`matches[slug].builder`, cu motiv când lipsesc). Rămân locale: serverul, consiliul, votanții și SubQ nu le primesc și nu le ceri tu acolo.
+`matchDetail` ia și builderele PredictCamp, în `detail-builders.json`, separat de `detail.json` (cu motiv când lipsesc). Rămân locale: nu dai calea fișierului consiliului, validatorilor sau votanților, iar serverul și SubQ nu îl primesc.
 
 ## Rulări cu SubQ
 

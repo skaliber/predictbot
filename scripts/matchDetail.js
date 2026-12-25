@@ -33,10 +33,10 @@
  * minimul surselor, în EV sau în miză. `--no-lab` îl sare.
  * `--date=YYYY-MM-DD` dă ziua pentru routes-day.json (implicit azi, UTC). `--no-routes` sare rutele integrate din registru (`routes` în fișă: batch-simulations, ai-analyses, ligă, sezon, arbitru, loturi, clasament) și builderele PredictCamp.
  *
- * `builder` (spec 006, src/bot/matchBuilders.js): perechea PredictCamp a meciului sau motivul pentru care lipsește; doar local, nu pleacă în fișa
- * trimisă serverului. Ultima citire dinainte de start rămâne în data/builders/ (`--builders-dir=` o mută), pentru reglare.
+ * `<out>-builders.json` (spec 006, src/bot/matchBuilders.js): perechea PredictCamp a fiecărui meci sau motivul pentru care lipsește; separat de
+ * fișă, pe care o primesc și rolurile oarbe. Ultima citire dinainte de start rămâne în data/builders/ (`--builders-dir=` o mută), pentru reglare.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { getMatchData, listBuilders, getMatchBuilder, getBuilderModel } from '../src/dataFetcher.js';
 import * as routeSources from '../src/routes/sources.js';
 import { collectMatchRoutes, collectDayRoutes } from '../src/bot/routeCollect.js';
@@ -50,7 +50,8 @@ import { fallbackGranular, formForMatch } from '../src/bot/granularFallback.js';
 import { cornerInput } from '../src/models/corners.js';
 import { kickoffRo, leagueLabel, mdCell, slugName } from '../src/lib/matchInfo.js';
 import { footystatsFlags } from '../src/bot/footystatsCheck.js';
-import { attachBuilders, collectBuilders } from '../src/bot/matchBuilders.js';
+import { attachBuilders, buildersFile, collectBuilders } from '../src/bot/matchBuilders.js';
+import { writeJsonAtomic } from '../src/lib/atomicWrite.js';
 import { saveBuilders } from '../src/bot/builderResults.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
@@ -223,15 +224,18 @@ if (!args['no-routes']) {
   const day = typeof args.date === 'string' ? args.date : new Date().toISOString().slice(0, 10);
   try { await collectDayRoutes({ sources: routeSources, date: day }); } catch (err) { process.stderr.write(`routes-day: ${err.message}\n`); }
 }
-// Builderele PredictCamp (spec 006): un apel pe zi, plus motivul pe meciurile fără builder. Nicio cădere nu oprește fișa.
+if (args.out) writeJsonAtomic(args.out, out);
+
+// Builderele PredictCamp (spec 006), după ce fișa e pe disc: nicio cădere sau oprire aici nu o pierde. Fișier separat, nu în fișă.
+if (args.out) rmSync(buildersFile(args.out), { force: true }); // cele vechi nu rămân lângă o fișă nouă
 if (!args['no-routes']) {
   try {
     const matches = Object.entries(out.matches).filter(([, d]) => !d.error).map(([slug, d]) => ({ slug, kickoff: d.match?.kickoff ?? null }));
-    attachBuilders(out, await collectBuilders({ sources: { listBuilders, getMatchBuilder, getBuilderModel }, matches }));
-    saveBuilders(out, typeof args['builders-dir'] === 'string' ? { root: args['builders-dir'] } : {});
+    const collected = await collectBuilders({ sources: { listBuilders, getMatchBuilder, getBuilderModel }, matches });
+    if (args.out) writeJsonAtomic(buildersFile(args.out), collected);
+    saveBuilders(attachBuilders(out, collected), typeof args['builders-dir'] === 'string' ? { root: args['builders-dir'] } : {});
   } catch (err) { process.stderr.write(`buildere: ${err.message}\n`); }
 }
-if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2));
 
 if (args.markdown) {
   // Ora (RO) și liga în față, la fiecare rând: utilizatorul caută meciul la casă după ele.

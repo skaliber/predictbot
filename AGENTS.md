@@ -430,15 +430,16 @@ dă ≥ 55%: posibil `team_id` duplicat.
 
 ## Builderele PredictCamp (spec 006)
 
-`matchDetail.js` pune pe fiecare meci `builder`: perechea PredictCamp (două selecții, șansă combinată, preț de referință) sau motivul pentru care lipsește
-(`src/bot/matchBuilders.js`; un apel `/builders` pe zi). E **o singură sursă**, în care piața are cea mai mare pondere: nu numără la „≥ 2 surse", nu e vot, nu
-intră în bilete, iar `detailStep` îl scoate din fișa trimisă, deci consiliul, votanții și SubQ nu îl văd. Apare doar în **secțiunea 11** din raportul zilei, cu
+`matchDetail.js` scrie, după fișă, `<detail>-builders.json`: pe fiecare meci perechea PredictCamp (două selecții, șansă combinată, preț de referință) sau
+motivul pentru care lipsește (`src/bot/matchBuilders.js`; un apel `/builders` pe zi, iar prima cădere oprește apelurile pe meci). E **o singură sursă**, în care piața are cea mai mare pondere: nu numără la „≥ 2 surse", nu e vot, nu
+intră în bilete și nu stă în `detail.json`, a cărui cale o primesc și rolurile oarbe: consiliul, validatorii, votanții și SubQ nu îl văd. Apare doar în **secțiunea 11** din raportul zilei, cu
 EV-ul la prețul de referință (și când e negativ), cu „nevalidat încă" cât timp testul final al modelului are 0 buildere și cu legurile comparate cu matricea
 noastră („de acord" nu e o confirmare independentă). Șansa combinată e cea din API, niciodată produsul legurilor. Nu confunda aceste perechi cu builderele
 noastre 1.5–1.6 din `slip-options`.
 
 Ultima citire dinainte de start rămâne în `data/builders/` (local); `scripts/builders.js settle` o reglează din statistica oficială, iar `report` arată
 rata observată față de cea declarată. Un verdict diferit de `builder.result` se raportează și nu se numără.
+Un meci mutat cu peste o oră rămâne nerezolvat („reprogramat"), iar un builder retras înainte de start nu se reglează. O citire căzută nu schimbă nimic din ce e scris.
 
 ## Selector multi-piață (`--markets=all`)
 
