@@ -28,7 +28,8 @@ export function detailStep(d, agentId = 'detail', teams) {
   if (!d || d.error) return step(agentId, 'failed', { reason: d?.error ?? 'meciul lipsește din matchDetail' });
   const src = ['predictcamp', 'scores24'].includes(d.granular_source) ? d.granular_source : 'missing';
   // Fișa ajunge în dosarul consiliului și al votanților orbi: fără pick-ul nostru și verdictul pe el.
-  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, footystats_check: _fc, footystats: fs, routes: rt, ...sheet } = d;
+  // `builder` (spec 006) rămâne local: șansele lui vin în mare parte din cote, deci ar aduce piața în dosarul orb.
+  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, footystats_check: _fc, footystats: fs, routes: rt, builder: _b, ...sheet } = d;
   // FootyStats (spec 004): blocul fără cote, curățat de proză de piață și cu plafon de mărime. Doar în `sheet`:
   // `payload.teams` are `additionalProperties: false`.
   if (fs !== undefined) sheet.footystats = footystatsSheet(fs);

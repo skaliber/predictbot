@@ -229,6 +229,13 @@ async function play(name, sc) {
   await cli(['post', 'slips', `--file=${path.join(tmp, 'slips.json')}`]);
   rp = (await cli(['report'])).json;
   notes.push(`bilete: ${rp.slips.map((s) => `${s.kind} ${s.legs.length} leg @${s.total_odds} p=${s.prob.toFixed(2)}`).join('; ') || 'ZERO'}`);
+  // Builderele PredictCamp (spec 006): în secțiunea 11 a raportului, niciodată în ce pleacă la server sau în dosare.
+  const day = await sh('bets.js', ['slip-options', `--report=${rep}`, `--external=${ex}`, `--pipeline=${pdir}`, `--detail=${det}`, '--markdown', '--no-export', `--date=${DATE}`]);
+  const own = day.stdout?.split('## 11. ')[1] ?? '';
+  if (day.code) errors.push(`slip-options → ${(day.stderr || '').split('\n')[0]}`);
+  notes.push(`secțiunea 11: ${own.match(/\*\*\d+ buildere\.\*\*/)?.[0] ?? 'fără buildere în fișă'}`);
+  const versions = new Set(Object.values(detail.matches).map((d) => d.builder?.model_version).filter(Boolean));
+  if ([...versions].some((v) => JSON.stringify(sim.trace).includes(v))) errors.push('builderul PredictCamp a ajuns la server');
   if (rp.takeovers.length) notes.push(`preluări în raport: ${rp.takeovers.map((t) => `${t.seat} (${t.reason})`).join(', ')}`);
   notes.push(`next după publicare: ${[...new Set((await nx()).map((t) => t.step))].join(',') || 'gol'}`);
 

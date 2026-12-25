@@ -1,0 +1,253 @@
+{
+ "note": "Răspunsuri reale /builders?date=2026-12-26 și /builders/model, citite la 25 dec 2026 cu cheie admin, scurtate (3 meciuri, o alternativă, 2 reguli).",
+ "list": {
+  "date": "2026-12-26",
+  "competition": null,
+  "count": 3,
+  "builders": [
+   {
+    "match": {
+     "slug": "first-division-a-club-brugge-vs-sporting-charleroi-2026-12-26",
+     "home": "Club Brugge KV",
+     "away": "Sporting Charleroi",
+     "competition": "First Division A",
+     "kickoff": "2026-12-26T12:30:00.000Z"
+    },
+    "available": true,
+    "detailed_reason": null,
+    "builder": {
+     "selections": [
+      {
+       "market": "goals_total",
+       "selection": "over",
+       "line": 1.5,
+       "label": "Goluri – Peste 1.5",
+       "probability": 84,
+       "model_expects": 3.3,
+       "price": 1.07,
+       "price_checked_at": "2026-12-25T08:05:00.168Z"
+      },
+      {
+       "market": "corners_total",
+       "selection": "under",
+       "line": 11.5,
+       "label": "Cornere – Sub 11.5",
+       "probability": 59,
+       "model_expects": 10.9,
+       "price": 1.5,
+       "price_checked_at": "2026-12-25T08:05:00.168Z"
+      }
+     ],
+     "combined_probability": 50,
+     "cautious": false,
+     "model_version": "builder_v3-early-7a6f0bd8",
+     "published_at": "2026-12-25T06:07:00.945Z",
+     "frozen": false,
+     "result": null,
+     "reference_price": 1.6,
+     "reference_price_note": "Prețul unui Bet Builder la o casă este de regulă mai mic decât produsul cotelor.",
+     "bookmakers": [],
+     "product_probability": 50,
+     "alternatives": [
+      {
+       "selections": [
+        {
+         "market": "goals_total",
+         "selection": "over",
+         "line": 1.5,
+         "label": "Goluri – Peste 1.5",
+         "probability": 84,
+         "model_expects": 3.3,
+         "price": 1.07,
+         "price_checked_at": "2026-12-25T08:05:00.168Z"
+        },
+        {
+         "market": "corners_total",
+         "selection": "over",
+         "line": 9.5,
+         "label": "Cornere – Peste 9.5",
+         "probability": 63,
+         "model_expects": 10.9,
+         "price": 1.55,
+         "price_checked_at": "2026-12-25T08:05:00.168Z"
+        }
+       ],
+       "combined_probability": 52,
+       "reference_price": 1.66
+      }
+     ]
+    }
+   },
+   {
+    "match": {
+     "slug": "first-division-a-kortrijk-vs-cercle-brugge-2026-12-26",
+     "home": "Kortrijk",
+     "away": "Cercle Brugge",
+     "competition": "First Division A",
+     "kickoff": "2026-12-26T15:00:00.000Z"
+    },
+    "available": true,
+    "detailed_reason": null,
+    "builder": {
+     "selections": [
+      {
+       "market": "double_chance",
+       "selection": "1X",
+       "line": null,
+       "label": "Șansă dublă – 1X",
+       "probability": 60,
+       "model_expects": null,
+       "price": 1.4,
+       "price_checked_at": "2026-12-25T08:05:00.168Z"
+      },
+      {
+       "market": "goals_total",
+       "selection": "under",
+       "line": 4.5,
+       "label": "Goluri – Sub 4.5",
+       "probability": 79,
+       "model_expects": 3.1,
+       "price": 1.15,
+       "price_checked_at": "2026-12-25T08:05:00.168Z"
+      }
+     ],
+     "combined_probability": 49,
+     "cautious": true,
+     "model_version": "builder_v3-early-7a6f0bd8",
+     "published_at": "2026-12-24T19:17:58.412Z",
+     "frozen": false,
+     "result": null,
+     "reference_price": 1.61,
+     "reference_price_note": "Prețul unui Bet Builder la o casă este de regulă mai mic decât produsul cotelor.",
+     "bookmakers": [],
+     "product_probability": 48,
+     "alternatives": [
+      {
+       "selections": [
+        {
+         "market": "goals_total",
+         "selection": "under",
+         "line": 4.5,
+         "label": "Goluri – Sub 4.5",
+         "probability": 79,
+         "model_expects": 3.1,
+         "price": 1.15,
+         "price_checked_at": "2026-12-25T08:05:00.168Z"
+        },
+        {
+         "market": "corners_total",
+         "selection": "over",
+         "line": 8.5,
+         "label": "Cornere – Peste 8.5",
+         "probability": 67,
+         "model_expects": 10.2,
+         "price": 1.44,
+         "price_checked_at": "2026-12-25T08:05:00.168Z"
+        }
+       ],
+       "combined_probability": 53,
+       "reference_price": 1.66
+      }
+     ]
+    }
+   },
+   {
+    "match": {
+     "slug": "scottish-premiership-kilmarnock-vs-rangers-2026-12-26",
+     "home": "Kilmarnock",
+     "away": "Rangers",
+     "competition": "Scottish Premiership",
+     "kickoff": "2026-12-26T17:45:00.000Z"
+    },
+    "available": true,
+    "detailed_reason": null,
+    "builder": {
+     "selections": [
+      {
+       "market": "double_chance",
+       "selection": "12",
+       "line": null,
+       "label": "Șansă dublă – 12",
+       "probability": 82,
+       "model_expects": null,
+       "price": 1.14,
+       "price_checked_at": "2026-12-25T08:05:00.168Z"
+      },
+      {
+       "market": "goals_total",
+       "selection": "over",
+       "line": 2.5,
+       "label": "Goluri – Peste 2.5",
+       "probability": 63,
+       "model_expects": 3.3,
+       "price": 1.44,
+       "price_checked_at": "2026-12-25T08:05:00.168Z"
+      }
+     ],
+     "combined_probability": 57,
+     "cautious": true,
+     "model_version": "builder_v3-early-7a6f0bd8",
+     "published_at": "2026-12-25T06:07:00.945Z",
+     "frozen": false,
+     "result": null,
+     "reference_price": 1.64,
+     "reference_price_note": "Prețul unui Bet Builder la o casă este de regulă mai mic decât produsul cotelor.",
+     "bookmakers": [],
+     "product_probability": 52,
+     "alternatives": [
+      {
+       "selections": [
+        {
+         "market": "goals_total",
+         "selection": "under",
+         "line": 4.5,
+         "label": "Goluri – Sub 4.5",
+         "probability": 77,
+         "model_expects": 3.3,
+         "price": 1.3,
+         "price_checked_at": "2026-12-25T08:05:00.168Z"
+        },
+        {
+         "market": "corners_total",
+         "selection": "over",
+         "line": 8.5,
+         "label": "Cornere – Peste 8.5",
+         "probability": 73,
+         "model_expects": 10.8,
+         "price": 1.25,
+         "price_checked_at": "2026-12-25T08:05:00.168Z"
+        }
+       ],
+       "combined_probability": 56,
+       "reference_price": 1.63
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "model": {
+  "model_version": "builder_v3-early-7a6f0bd8",
+  "activated_at": "2026-12-24T19:17:55.852Z",
+  "backtest": {
+   "period": "held_out",
+   "builders": 0,
+   "stated_probability": null,
+   "observed_probability": null,
+   "periods": [],
+   "leagues": [],
+   "pair_types": []
+  },
+  "live": {
+   "builders": 0,
+   "stated_probability": null,
+   "observed_probability": null,
+   "pair_types": []
+  },
+  "rules": {
+   "recipe": "builder_v3",
+   "marketWeight": 0.791
+  },
+  "failed_checks": []
+ }
+}

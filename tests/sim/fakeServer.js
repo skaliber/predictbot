@@ -220,6 +220,7 @@ export function createFakeServer(fixtures) {
 
   function handle(method, url, body, secret) {
     const u = new URL(url, 'http://x');
+    if (u.pathname.endsWith('/v1/health')) return { status: 'ok' }; // `bets.js open` verifică API-ul întâi (spec 005)
     const p = u.pathname.replace(/^\/api\/public\/v1\/bets/, '').split('/').filter(Boolean);
     const q = Object.fromEntries(u.searchParams);
     if (p[0] === 'runs' && p.length === 1) {

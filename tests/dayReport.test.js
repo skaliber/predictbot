@@ -185,7 +185,7 @@ test('T126/FR-013: ruta nouă neclasificată e semnalată, iar registrul curent 
 
 test('T126: secțiunea 9 numără grupurile și arată indisponibilitatea pe ligi, ignoratele cu motiv', () => {
   const md = routesSection(REG, SNAP, { leagues: ['Premier League'] }).md;
-  assert.match(md, /\| folosite \| 17 \|/);
+  assert.match(md, /\| folosite \| 20 \|/);
   assert.match(md, /get_match_ml_1x2.*4\/18 ligi indisponibile/);
   assert.match(md, /Neintegrate/);
 });

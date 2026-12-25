@@ -1169,6 +1169,8 @@ gândite și exploatate". `council --merge --write` scrie și
 `shortlist-<data>.json` (`shortlistCouncil` în `src/bot/council.js`, testat):
 acord 3/3, șansă ≥ 78%, un pick pe meci (rezultatul întâi),
 plafon pe tip (3 rezultat / 2 Sub / 2 Peste / 1 altele), plus 2 rezerve.
+Ordinea în fereastra de 10 pp o dă clasa de date a meciului (regula e în cod:
+`shortlistCouncil` + `src/bot/dataTier.js`, spec 005; aici doar o interpretezi).
 Aceeași linie (ex. „Under 4.5") intră **o singură dată** pe listă și rezerve
 (`sameSelection: 1`; rezultatele pe echipe diferite nu se numără). Cerința din
 12 dec 2026: „se fac alegeri slabe, tot Sub 4.5 peste tot".
@@ -1491,6 +1493,9 @@ recomandat fără prag un bilet de trei favoriți. Calculat la fel, simplul la
 
 Un pick fără niciun motiv în tabel nu se prezintă ca recomandare: rulează
 `reviewPanel` cu `--detail`, ca motivele să aibă din ce se scrie.
+
+**Builderele PredictCamp** (secțiunea 11 din raportul zilei, spec 006) se arată
+separat, după bilete: o singură sursă, nevotate, cu EV-ul lor și când e negativ.
 
 **Întâi sita** (tabelul `sieve.play`, șansele de bilet `slip2`/`slip3`, lista
 „lasă"). Abia apoi, dacă e relevant, biletele din `slips`.

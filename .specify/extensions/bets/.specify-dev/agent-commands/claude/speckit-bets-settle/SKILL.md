@@ -25,6 +25,8 @@ Rezultat doar din statistica oficială PredictCamp (`settleCount`). Meci ne-FINI
 
 Numai statistica oficială; diferența față de alte surse se raportează.
 
+Builderele PredictCamp se reglează separat, local: `node scripts/withSecrets.js node scripts/builders.js settle`. Arată declarat față de observat, cu mărimea eșantionului; diferențele față de `builder.result` se raportează.
+
 ## Rulări cu SubQ
 
 Rulare cu SubQ: după rezultate rulezi `node scripts/withSecrets.js node scripts/subq.js report` și îl prezinți, cu mărimea eșantionului.

@@ -10,6 +10,7 @@ data/external/
 data/pipeline/
 data/routes/
 data/subq/
+data/builders/
 
 # rularea activă /speckit-bets-run
 .bets/

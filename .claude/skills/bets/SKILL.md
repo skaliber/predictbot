@@ -1494,6 +1494,9 @@ recomandat fără prag un bilet de trei favoriți. Calculat la fel, simplul la
 Un pick fără niciun motiv în tabel nu se prezintă ca recomandare: rulează
 `reviewPanel` cu `--detail`, ca motivele să aibă din ce se scrie.
 
+**Builderele PredictCamp** (secțiunea 11 din raportul zilei, spec 006) se arată
+separat, după bilete: o singură sursă, nevotate, cu EV-ul lor și când e negativ.
+
 **Întâi sita** (tabelul `sieve.play`, șansele de bilet `slip2`/`slip3`, lista
 „lasă"). Abia apoi, dacă e relevant, biletele din `slips`.
 
