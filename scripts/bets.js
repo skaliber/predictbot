@@ -16,7 +16,7 @@
  *   (orice push-* primește --slug=S sau --resend, ca să retrimită un pas deja acceptat)
  *   push-shortlist --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json]   cu --detail lista se ordonează și pe clasa de date
  *   compose-slips --detail=d.json --external=s.json --out=slips.json
- *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json] [--markdown [--date=YYYY-MM-DD] [--no-export]] [--out=f.json]   toate opțiunile de bilete; --markdown = raportul zilei (secțiunile 0–6, 10) + export în data/reports/<data>/
+ *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json] [--builders=d-builders.json, implicit lângă --detail] [--markdown [--date=YYYY-MM-DD] [--no-export]] [--out=f.json]   toate opțiunile de bilete; --markdown = raportul zilei (secțiunile 0–11) + export în data/reports/<data>/
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
  *   lineup --external=s.json --slug=S [--footystats=f.json] | alert-email --alert=N --check=N --message-id=ID
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result|docs-review> --file=f.json
@@ -47,6 +47,7 @@ import { preflightHealth } from '../src/bot/routeCollect.js';
 import * as routeSources from '../src/routes/sources.js';
 import { matricesFor, rotationsFor, coverageRowsFromRecords } from '../src/bot/comboInputs.js';
 import { combosSection, coverageSection, routesSection } from '../src/bot/dayReportExtra.js';
+import { attachBuilders, buildersFile, buildersSection } from '../src/bot/matchBuilders.js';
 import { allowlistStatus } from '../src/bot/marketValidation.js';
 import { loadRegistry, loadSnapshot } from '../src/lib/routeRegistry.js';
 import { executeRerun } from '../src/lib/rerun.js';
@@ -290,9 +291,12 @@ const commands = {
       try { f = buildFunnel(funnelInputFromRun({ rep, list })); } catch (err) { process.stderr.write(`pâlnie: ${err.message}\n`); }
       const date = args.date ?? new Date().toISOString().slice(0, 10);
       const dayFile = path.join('data', 'routes', date, 'routes-day.json');
+      // Builderele (spec 006) stau lângă fișă, în `<detail>-builders.json`; lipsa lor se spune în secțiunea 11.
+      const builders = () => { const bf = args.builders ?? (args.detail && buildersFile(args.detail)); if (!bf || !existsSync(bf)) return null; try { return json(bf); } catch (err) { process.stderr.write(`buildere: ${err.message}\n`); return null; } };
       const build = (shown) => dayReport({ date, takeovers: rep.takeovers ?? st.takeovers ?? [], funnel: f, scored, profiles: null, cards, opts, index,
         extra: [combosSection(opts, index, shown), coverageSection(coverageRowsFromRecords(records()), allowlistStatus()),
-          routesSection(loadRegistry(), loadSnapshot(), { leagues: [...new Set(st.matches.map((m) => m.league).filter(Boolean))], routesDay: existsSync(dayFile) ? json(dayFile) : null })] });
+          routesSection(loadRegistry(), loadSnapshot(), { leagues: [...new Set(st.matches.map((m) => m.league).filter(Boolean))], routesDay: existsSync(dayFile) ? json(dayFile) : null }),
+          buildersSection({ detail: attachBuilders({ matches: Object.fromEntries([...index.keys()].map((s) => [s, details[s] ?? {}])) }, builders()), records: records(), externals: extMatches, decisions: rep.decisions ?? [], active: activeSlugs(st), index })] });
       // Fără export n-ar mai exista lista integrală nicăieri: atunci ecranul rămâne neplafonat.
       if (!args['no-export']) { const files = writeDayExport(build(), { dir: args['report-dir'] ?? path.join('data', 'reports', date) }); process.stderr.write(`raport integral: ${files.md}\n`); }
       process.stdout.write(`${build(args['no-export'] ? undefined : { multiShown: MULTI_SHOWN }).markdown}\n`);

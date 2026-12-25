@@ -1,6 +1,6 @@
 /**
  * Raportul zilei (spec 005, `contracts/report-sections.md`): UN document, secțiunile în ordine fixă.
- * Faza 7 acoperă secțiunile 0–6 și 10; 7–9 (combinații, acoperirea piețelor, rute) se adaugă prin `extra`.
+ * Faza 7 acoperă secțiunile 0–6 și 10; 7–9 (combinații, acoperirea piețelor, rute) și 11 (builderele PredictCamp, spec 006) se adaugă prin `extra`.
  *
  * Funcții pure, fără rețea. Intrările vin din motor / pâlnie / fișele pariurilor; nicio cifră nu se inventează.
  * Orice tabel cu meciuri începe cu `Ora (RO) | Liga | Meci`, cronologic, fără slug-uri (`matchInfo.js`).
@@ -26,6 +26,7 @@ export const SECTION_TITLES = {
   8: 'Acoperirea piețelor',
   9: 'Rute',
   10: 'Limite ale serverului',
+  11: 'Builderele PredictCamp (informativ, nevotate)',
 };
 
 const SOURCE_LABEL = {
@@ -105,7 +106,7 @@ function limitsSection(funnel) {
  * @param {object[]} [a.cards]   `legCards(...)`
  * @param {object} [a.opts]      `slipOptions(...)`
  * @param {Map} a.index          slug → { home, away, league, kickoff }
- * @param {object[]} [a.extra]   `[{ n, md }]` pentru secțiunile 7–9 (Faza 8)
+ * @param {object[]} [a.extra]   `[{ n, md }]` pentru secțiunile 7–9 (Faza 8) și 11 (spec 006)
  */
 export function dayReport({ date, takeovers = [], funnel, scored = [], profiles = null, cards = [], opts = null, index = new Map(), extra = [] }) {
   const parts = opts ? optionsParts(opts, index) : null;
@@ -117,7 +118,7 @@ export function dayReport({ date, takeovers = [], funnel, scored = [], profiles 
     { n: 4, md: cards.length ? `${cards.length} pariuri au trecut de consiliu; fiecare are un rând, fără plafon de afișare.\n\n${legCardsMarkdown(cards, index)}` : '_niciun pariu nu a trecut de consiliu_' },
     { n: 5, md: parts ? parts.published : '_fără bilete_' },
     { n: 6, md: parts ? [parts.in_target, parts.near, parts.doubles, parts.note].join('\n\n') : '_fără combinații_' },
-    ...extra.filter((e) => e.n >= 7 && e.n <= 9),
+    ...extra.filter((e) => (e.n >= 7 && e.n <= 9) || e.n === 11),
     { n: 10, md: limitsSection(funnel) },
   ].sort((a, b) => a.n - b.n);
   const markdown = [`# Raportul zilei ${date}`, ...sections.map((s) => `## ${s.n}. ${SECTION_TITLES[s.n]}\n\n${s.md}`)].join('\n\n');

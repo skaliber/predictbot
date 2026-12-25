@@ -1,6 +1,6 @@
 {
   "taken_at": "2026-12-21",
-  "source": "lista de unelte MCP PredictCamp",
+  "source": "lista de unelte MCP PredictCamp; 25 dec 2026: adăugate doar cele 3 unelte builder (spec 006)",
   "tools": [
     "list_matches",
     "get_match",
@@ -48,6 +48,9 @@
     "get_team_standings",
     "list_team_matches",
     "search_news",
-    "health_check"
+    "health_check",
+    "list_builders",
+    "get_match_builder",
+    "get_builder_model"
   ]
 }

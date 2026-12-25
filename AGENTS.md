@@ -416,7 +416,7 @@ dă ≥ 55%: posibil `team_id` duplicat.
 
 ## Registru de rute, acoperire, combinații (spec 005)
 
-- **Registrul de rute** (`config/route-registry.json`, 77 de intrări: 47 de unelte de date + 30 de rute `/bets`; `config/api-tools.snapshot.json` = lista API comisă). Fiecare rută are grup, decizie
+- **Registrul de rute** (`config/route-registry.json`, 80 de intrări: 50 de unelte de date + 30 de rute `/bets`; `config/api-tools.snapshot.json` = lista API comisă). Fiecare rută are grup, decizie
   (`keep` / `integrate` / `probe` / `ignore`, cu motiv), `consumer` și `source_role` (`lower_only` doar coboară, `info` doar se afișează). `node scripts/routeRegistry.js --check` pică la rută neclasificată,
   dispărută, fără consumator sau fără client exportat din `src/routes/sources.js`; `--probe` măsoară disponibilitatea pe ligi (cache pe disc, plafon de cereri). Rută nouă în API = rând nou aici, nu în cod.
 - **Clienți și colectare** (`src/routes/sources.js`, `src/bot/routeCollect.js`): doar rutele `integrate` fără fetcher în `dataFetcher.js`. `matchDetail.js` colectează per meci (`detail.routes`, ~5 cereri; `--no-routes` le oprește; rutele pe echipă `get_team_players` / `get_team_squad` / `get_team_standings` / `list_team_matches` nu se mai colectează din 21 dec 2026, iar `routesSheet` comprimă arbitrul și sezonul ligii ca toate rutele să încapă în 12 KB)
@@ -427,6 +427,19 @@ dă ≥ 55%: posibil `team_id` duplicat.
 - **Combinații** (`src/bot/combos.js`, `src/bot/comboInputs.js`): pe același meci șansa vine din matricea DC (nu din produs), cu nota de corelație; 4–5 leguri pe meciuri diferite au șansa din produs. Rotația masivă (scores24) sau riscul `high`
   scoate combinația. Cota e estimată (`est.`), nu se trimit serverului. Dacă pool-ul e prea mare se combină cele mai probabile leguri și tabelul spune câte din câte.
 - **Propuneri pentru server** (P1–P4) sunt în `specs/005-data-led-weighing/contracts/server-extension.md`: propunere, nu implementare.
+
+## Builderele PredictCamp (spec 006)
+
+`matchDetail.js` scrie, după fișă, `<detail>-builders.json`: pe fiecare meci perechea PredictCamp (două selecții, șansă combinată, preț de referință) sau
+motivul pentru care lipsește (`src/bot/matchBuilders.js`; un apel `/builders` pe zi, iar prima cădere oprește apelurile pe meci). E **o singură sursă**, în care piața are cea mai mare pondere: nu numără la „≥ 2 surse", nu e vot, nu
+intră în bilete și nu stă în `detail.json`, a cărui cale o primesc și rolurile oarbe: consiliul, validatorii, votanții și SubQ nu îl văd. Apare doar în **secțiunea 11** din raportul zilei, cu
+EV-ul la prețul de referință (și când e negativ), cu „nevalidat încă" cât timp testul final al modelului are 0 buildere și cu legurile comparate cu matricea
+noastră („de acord" nu e o confirmare independentă). Șansa combinată e cea din API, niciodată produsul legurilor. Nu confunda aceste perechi cu builderele
+noastre 1.5–1.6 din `slip-options`.
+
+Ultima citire dinainte de start rămâne în `data/builders/` (local); `scripts/builders.js settle` o reglează din statistica oficială, iar `report` arată
+rata observată față de cea declarată. Un verdict diferit de `builder.result` se raportează și nu se numără.
+Un meci mutat cu peste o oră rămâne nerezolvat („reprogramat"), iar un builder retras înainte de start nu se reglează. O citire căzută nu schimbă nimic din ce e scris.
 
 ## Selector multi-piață (`--markets=all`)
 
@@ -503,6 +516,9 @@ node scripts/dataTiers.js --features=f.json --markdown   # clasa de date pe meci
 node scripts/routeRegistry.js --check              # registrul de rute vs lista API și clienții
 node scripts/coverage.js --features=f.json --markdown  # acoperirea pe familii de piețe
 node scripts/dayReport.js --funnel=<fișier> --markdown # raportul zilei, offline
+node scripts/withSecrets.js node scripts/builders.js collect --detail=<detail.json>  # recitește builderele PredictCamp înainte de start
+node scripts/builders.js show --detail=<detail.json> [--pipeline=data/pipeline/<data>]   # secțiunea 11, fără rețea
+node scripts/withSecrets.js node scripts/builders.js settle   # reglarea builderelor; `report` = declarat față de observat
 npm run backtest -- --refit --limit=200            # walk-forward Dixon-Coles
 npm run serve                                      # HTTP API pe PORT (3081)
 ./scripts/deploy.sh                                # deploy pe 62.171.157.32

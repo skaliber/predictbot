@@ -27,6 +27,8 @@ Zero bilete e un rezultat valid. Utilizatorul vrea **toate opțiunile de bilete*
 
 Verifică pe fiecare leg că motivele sunt cifre din date și că `cautions` spune ce e împotrivă, inclusiv expunerea dublă. Pe un leg de goluri verifică `context goluri` (pro) și cautions `linie extremă` / `context goluri contradicts`: dacă linia e extremă, spui care e linia strânsă susținută de context.
 
+Builderele PredictCamp nu intră în bilete și nu completează un bilet scurt: nu au trecut prin vot.
+
 ## Rulări cu SubQ
 
 Rulare cu SubQ: `compose-slips` adaugă la `cautions` un leg unde SubQ diferă ≥15pp de șansa noastră. Le citești și le prezinți; nu le ștergi și nu schimbi șansa.

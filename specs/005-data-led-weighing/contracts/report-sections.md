@@ -16,5 +16,6 @@ Un singur document (`bets.js slip-options --markdown`, care apelează `src/bot/d
 | 8 | Acoperirea piețelor | matricea pe familii, „informativ, fără confirmare”; lipsa lui `config/market-allowlist.json` (FR-018) | FR-015..FR-018 |
 | 9 | Rute | registrul: folosite / neintegrate / indisponibile pe ligile zilei | FR-011..FR-014 |
 | 10 | Limite ale serverului | 6 + 2, un rând pe meci, prag 1/cotă; ce rămâne „fără vot orb” | R4, R10 |
+| 11 | Builderele PredictCamp | perechea fiecărui meci sau motivul lipsei, preț de referință, 1/p, EV, comparația legurilor; informativ, nevotat | spec 006 |
 
 Tabelele lungi (4, 7) se paginează în chat și se exportă întregi în `data/reports/<data>/`; nicio listă nu se taie la un număr fix.

@@ -12,7 +12,7 @@ export const SNAPSHOT_PATH = join(ROOT, 'config/api-tools.snapshot.json');
 export const CONTRACT_PATH = join(ROOT, 'specs/001-bets-pipeline/contracts/contract.md');
 /** Consumatorul rutelor `integrate` fără fetcher în dataFetcher.js (fișierul există; `--check` cere clienții exportați). */
 export const PLANNED_CONSUMER = 'src/routes/sources.js';
-export const GROUP_COUNTS = { used: 17, client_unused: 14, no_client: 16, bets_server: 30 };
+export const GROUP_COUNTS = { used: 20, client_unused: 14, no_client: 16, bets_server: 30 };
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 export const loadRegistry = (p = REGISTRY_PATH) => readJson(p);
@@ -38,6 +38,9 @@ export const FETCHER_TABLE = {
   get_lab_model_evaluation: { fn: 'getLabModelEvaluation', path: '/lab/models/{id}/evaluation' },
   get_match_lab: { fn: 'getMatchLab', path: '/matches/{slug}/lab' },
   list_bots: { fn: 'listBots', path: '/bots' },
+  list_builders: { fn: 'listBuilders', path: '/builders' },
+  get_match_builder: { fn: 'getMatchBuilder', path: '/matches/{slug}/builder' },
+  get_builder_model: { fn: 'getBuilderModel', path: '/builders/model' },
 };
 
 export const normPath = (p) => String(p).replace(/\{[^}]*\}/g, '{}');

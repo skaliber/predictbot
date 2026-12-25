@@ -1229,7 +1229,9 @@ din `REQUIRED_SOURCES`:
 5DollarFootballAPI și PlayerElo se citesc din cache, nu se cer din nou: au cote
 de cereri mici. Apoi validatorul compară cu `data/external/*-<data>.json` (fără
 `picks-`, `review-` și `vote-`: validatorul nu vede pick-urile, alți validatori
-sau voturile) și cu `detail.json` și scrie `review-<data>-v<N>.json`:
+sau voturile) și cu blocul `ours` din dosarul lui
+(`bets.js dossier --role=validator`), nu cu `detail.json`, și scrie
+`review-<data>-v<N>.json`:
 
 ```json
 { "validator": "v1",
@@ -1493,6 +1495,9 @@ recomandat fără prag un bilet de trei favoriți. Calculat la fel, simplul la
 
 Un pick fără niciun motiv în tabel nu se prezintă ca recomandare: rulează
 `reviewPanel` cu `--detail`, ca motivele să aibă din ce se scrie.
+
+**Builderele PredictCamp** (secțiunea 11 din raportul zilei, spec 006) se arată
+separat, după bilete: o singură sursă, nevotate, cu EV-ul lor și când e negativ.
 
 **Întâi sita** (tabelul `sieve.play`, șansele de bilet `slip2`/`slip3`, lista
 „lasă"). Abia apoi, dacă e relevant, biletele din `slips`.

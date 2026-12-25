@@ -86,8 +86,9 @@ export function composeSlips({ report, details, externals, subq = {} }) {
     const panel = { votes: d.ballots, final_prob: d.final_prob, verdict: d.verdict };
     // Cota e informativă: fără cotă reală, una estimată 1/prob din șansa finală, marcată pe leg.
     const o = withOdds(s.odds_estimated ? { prob: d.final_prob } : { ...s, prob: d.final_prob });
-    const why = pickReasons({ selection: d.selection, detail, pick: s, panel, external: ext });
     const gc = isGoals(d.selection) ? goalsContext(d.selection, detail) : null;
+    // Schema `slips` primește max. 10 motive pe leg: contextul pe goluri are locul lui, altfel ar fi al 11-lea și ar pica tot pachetul.
+    const why = pickReasons({ selection: d.selection, detail, pick: s, panel, external: ext, max: gc?.verdict === 'supports' ? 9 : 10 });
     const reasons = [...why.reasons, ...(gc?.verdict === 'supports' ? [`context goluri: ${gc.sources.length} surse susțin ${d.selection} (${gc.sources.map((x) => `${x.name} ${x.pct}%`).join(', ')})`] : [])];
     const cautions = [...why.cautions, ...subqCautions(subq[d.slug], d.selection, d.final_prob), ...goalsCautions(gc, detail)];
     legs.push({ slug: d.slug, selection: d.selection, odds: o.odds, odds_estimated: o.odds_estimated, prob: d.final_prob, verdict: d.verdict,
