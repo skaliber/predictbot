@@ -78,6 +78,7 @@ import { teamSlug, teamEvolution, botsSummary } from '../src/bot/council.js';
 
 test('teamSlug: diacritice și semne scoase', () => {
   assert.equal(teamSlug('Málaga CF'), 'malaga-cf');
+  assert.equal(teamSlug('St.Truiden'), 'sttruiden');
   assert.equal(teamSlug('Borussia Mönchengladbach'), 'borussia-monchengladbach');
   assert.equal(teamSlug('Brighton & Hove Albion'), 'brighton-and-hove-albion');
 });
