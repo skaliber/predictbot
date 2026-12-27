@@ -405,3 +405,19 @@ test('analyseMatch cu markets pe un meci fără ensemble: exclus pentru motor, d
   const plain = await withFetch(() => analyseMatch({ ...listing, ensemble_prediction: null }, { simulations: 500 }), fakeApi());
   assert.equal(plain.market_selection, undefined);
 });
+
+test('matchesForSlugs: meciul nelistat vine pe slug, cu ensemble din /models; eșecul rămâne vizibil', async () => {
+  const { matchesForSlugs } = await import('../src/bot/betslips.js');
+  const asked = [];
+  const deps = {
+    getMatch: async (s) => { asked.push(s); if (s === 'rupt') throw new Error('503'); return { slug: s, home_team: 'H', league_name: 'L' }; },
+    getMatchModels: async (s) => {
+      if (s === 'c') throw new Error('422');
+      return { ensemble: s === 'b' ? { available: true, prediction: '1' } : { available: false, reason: 'insufficient_data' } };
+    },
+  };
+  const listed = [{ slug: 'a', ensemble_prediction: 'X' }, { slug: 'alt', ensemble_prediction: '2' }];
+  const out = await matchesForSlugs(['b', 'a', 'fara', 'c', 'rupt', 'b'], listed, deps);
+  assert.deepEqual(out.map((m) => [m.slug, m.ensemble_prediction]), [['b', '1'], ['a', 'X'], ['fara', null], ['c', null], ['rupt', null]]);
+  assert.ok(!asked.includes('a'), 'meciul din listă nu se cere din nou');
+});
