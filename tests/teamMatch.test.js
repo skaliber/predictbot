@@ -22,6 +22,15 @@ test('nameSimilarity recunoaște aceeași echipă sub nume diferite', () => {
   assert.ok(nameSimilarity('Nottingham Forest FC', "Nott'm Forest") >= 0.5, 'prefixul „nott"');
 });
 
+test('nameSimilarity: Sporting Lisbon / Sporting CP = Sporting Clube de Portugal', () => {
+  assert.equal(nameSimilarity('Sporting Lisbon', 'Sporting Clube de Portugal'), 1);
+  assert.equal(nameSimilarity('Sporting CP', 'Sporting Clube de Portugal'), 1);
+  assert.equal(nameSimilarity('Sporting Lisboa', 'Sporting Clube de Portugal'), 1);
+  // alte „Sporting" nu se confundă cu Lisabona
+  assert.ok(nameSimilarity('Sporting Braga', 'Sporting Clube de Portugal') < 0.5);
+  assert.ok(nameSimilarity('Sporting Gijon', 'Sporting Lisbon') < 0.5);
+});
+
 test('nameSimilarity distinge echipe diferite', () => {
   assert.ok(nameSimilarity('Arsenal FC', 'Chelsea FC') < 0.5);
   assert.ok(nameSimilarity('FC Rapid Bucuresti', 'FCSB') < 0.5);
