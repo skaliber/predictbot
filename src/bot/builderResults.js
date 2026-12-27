@@ -19,6 +19,9 @@ const DAY = 86400000;
 export const DAYS_BACK = 60;
 /** Sub atâtea buildere reglate, rata observată nu spune nimic (două abateri standard la p ≈ 0,5 înseamnă ~10 pp). */
 export const MIN_SAMPLE = 100;
+/** Cartonașe, ca site-ul (spec 189): se citesc la cel puțin 24 h după start; fără număr la 72 h, builderul e anulat. */
+const CARDS_READ_AFTER = DAY;
+const CARDS_VOID_AFTER = 3 * DAY;
 
 const stderr = (m) => process.stderr.write(`${m}\n`);
 
@@ -69,10 +72,13 @@ export function saveBuilders(detail, { root = BUILDERS_ROOT, now = new Date(), w
 /** Verdictul unui leg din răspunsul `/matches/{slug}/stats`. */
 export function gradeLeg(selection, stats) {
   const [h, a] = [stats?.score_home, stats?.score_away];
-  const total = /^(Corners )?(Over|Under) (\d+(?:\.\d+)?)$/.exec(selection ?? '');
+  const total = /^(Corners |Cards )?(Over|Under) (\d+(?:\.\d+)?)$/.exec(selection ?? '');
   if (total) {
-    const [x, y] = total[1] ? [stats?.stats?.corners_home, stats?.stats?.corners_away] : [h, a];
-    return settleCount({ official: Number.isInteger(x) && Number.isInteger(y) ? x + y : null, line: Number(total[3]), side: total[2] });
+    const s = stats?.stats ?? {};
+    // Cartonașe = galbene + roșii; al doilea galben vine în `/stats` o singură dată, ca roșu (verificat 27 dec 2026).
+    const counts = total[1] === 'Cards ' ? [s.yellow_cards_home, s.yellow_cards_away, s.red_cards_home, s.red_cards_away]
+      : total[1] ? [s.corners_home, s.corners_away] : [h, a];
+    return settleCount({ official: counts.every(Number.isInteger) ? counts.reduce((x, y) => x + y) : null, line: Number(total[3]), side: total[2] });
   }
   const wins = outcomeSet(selection);
   if (!wins) return { verdict: 'unresolved', reason: 'piață necunoscută' };
@@ -80,8 +86,25 @@ export function gradeLeg(selection, stats) {
   return { verdict: wins(h, a) ? 'won' : 'lost', reason: `oficial ${h}-${a}` };
 }
 
-/** `{ verdict: won|lost|unresolved, legs, reason }`. Prelungirile nu se reglează: scorul nu mai e cel de la 90 de minute. */
-export function gradeBuilder(row, stats) {
+const hasCards = (row) => row.legs.some((l) => l.selection?.startsWith('Cards '));
+const voided = (reason) => ({ verdict: 'void', reason, legs: [] });
+/** Pe un builder cu cartonașe, ce a rămas nerezolvat la 72 h de la start se închide anulat. */
+const expireCards = (row, result, now) => (hasCards(row) && result.verdict === 'unresolved' && now.getTime() - Date.parse(row.kickoff) >= CARDS_VOID_AFTER
+  ? voided(`fără număr după 72 h: ${result.reason}`) : result);
+
+/**
+ * `{ verdict: won|lost|void|unresolved, legs, reason }`. Prelungirile nu se reglează: scorul nu mai e cel de la 90 de minute.
+ * `void` apare doar pe builderele cu cartonașe, după regulile site-ului.
+ */
+export function gradeBuilder(row, stats, now = new Date()) {
+  if (hasCards(row)) {
+    if (['EXTRA_TIME', 'PENALTY_SHOOTOUT'].includes(stats?.match_duration)) return voided('prelungiri');
+    if (now.getTime() - Date.parse(row.kickoff) < CARDS_READ_AFTER) return { verdict: 'unresolved', reason: 'cartonașele se citesc la 24 h după start', legs: [] };
+  }
+  return expireCards(row, gradeRegular(row, stats), now);
+}
+
+function gradeRegular(row, stats) {
   const block = settleBlock(stats?.status);
   if (block) return { verdict: 'unresolved', reason: block.reason, legs: [] };
   if (stats.match_duration !== 'REGULAR') return { verdict: 'unresolved', reason: `durata meciului: ${stats.match_duration ?? 'necunoscută'}, nu avem scorul la 90 de minute`, legs: [] };
@@ -100,7 +123,7 @@ export function platformResult(row, item) {
   return b.result ? { state: 'graded', result: b.result } : { state: 'pending' };
 }
 
-/** `won` / `lost` / `unresolved` / `discrepancy` (cele două verdicte diferă) / `pending` / `withdrawn`. */
+/** `won` / `lost` / `void` / `unresolved` / `discrepancy` (cele două verdicte diferă) / `pending` / `withdrawn`. */
 export function outcomeOf(row) {
   if (row.withdrawn) return 'withdrawn';
   const s = row.settlement;
@@ -175,21 +198,21 @@ export async function settleBuilders({ sources, root = BUILDERS_ROOT, now = new 
     if (!Number.isFinite(kickoff)) { notes.push(`${row.slug}: ora curentă lipsește, rămâne în așteptare`); continue; }
     if (Math.abs(kickoff - Date.parse(row.kickoff)) > MOVED_MS) { save({ verdict: 'unresolved', reason: 'reprogramat', legs: [] }, kept, true); continue; }
     const slug = match.slug ?? row.slug;
-    try { official = gradeBuilder(row, await sources.getMatchStats(slug)); } catch (err) {
+    try { official = gradeBuilder(row, await sources.getMatchStats(slug), now); } catch (err) {
       // 422 STATS_NOT_AVAILABLE: anulat, amânat sau neînceput. Restul e o cădere: rândul rămâne cum era.
       if (err?.status !== 422) { fails += 1; errors.push(`/stats ${slug}: ${errorBlock(err).reason}`); continue; }
-      official = { verdict: 'unresolved', reason: `/stats: ${errorBlock(err).reason}`, legs: [] };
+      official = expireCards(row, { verdict: 'unresolved', reason: `/stats: ${errorBlock(err).reason}`, legs: [] }, now);
     }
     fails = 0;
     const read = await platformOf(row, slug);
     // Necitit sau dispărut între timp: verdictul PredictCamp deja văzut rămâne, altfel o diferență ar redeveni rezultat numărat.
-    save(official, read && (read.state !== 'missing' || kept.state === 'missing') ? read : kept);
+    save(official, read && (read.state !== 'missing' || kept.state === 'missing') ? read : kept, official.verdict === 'void');
   }
   return { checked: due.length, errors, notes };
 }
 
 const mean = (xs) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null);
-const FAMILY = (s) => (/^Corners /.test(s ?? '') ? 'cornere' : /^(Over|Under) /.test(s ?? '') ? 'goluri' : /^BTTS /.test(s ?? '') ? 'ambele marchează' : 'rezultat');
+const FAMILY = (s) => (/^Corners /.test(s ?? '') ? 'cornere' : /^Cards /.test(s ?? '') ? 'cartonașe' : /^(Over|Under) /.test(s ?? '') ? 'goluri' : /^BTTS /.test(s ?? '') ? 'ambele marchează' : 'rezultat');
 
 function figures(rows) {
   const won = (r) => (outcomeOf(r) === 'won' ? 1 : 0);
@@ -218,7 +241,7 @@ export function summarizeBuilders(rows) {
 const p1 = (x) => (x === null ? '—' : `${(x * 100).toFixed(1)}%`);
 export function resultsMarkdown(s) {
   const st = (k) => s.states[k] ?? 0;
-  const out = [`### Builderele PredictCamp: declarat față de observat\n\n${s.total} buildere reținute: ${s.all.n} reglate, ${st('pending')} în așteptare, ${st('unresolved')} nerezolvate, ${st('withdrawn')} retrase înainte de start, ${st('discrepancy')} cu verdicte diferite (nu se numără).`];
+  const out = [`### Builderele PredictCamp: declarat față de observat\n\n${s.total} buildere reținute: ${s.all.n} reglate, ${st('pending')} în așteptare, ${st('unresolved')} nerezolvate, ${st('withdrawn')} retrase înainte de start, ${st('void') ? `${st('void')} anulate, ` : ''}${st('discrepancy')} cu verdicte diferite (nu se numără).`];
   if (s.all.n) {
     const row = (name, f) => `| ${name} | ${f.n} | ${p1(f.stated)} | ${p1(f.observed)} | ${f.brier.toFixed(3)} | ${f.priced ? `${p1(f.return_at_reference)} (n=${f.priced})` : '—'} |`;
     out.push(['| Grup | Reglate | Șansă declarată | Observat | Brier | Randament la prețul de referință |', '|---|---|---|---|---|---|', row('Toate', s.all),
