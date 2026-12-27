@@ -14,8 +14,14 @@ export async function teamsOf(match, { getTeam, getTeamTrends, getTeamStats }, c
   const side = async (name) => {
     const slug = teamSlug(name);
     if (!slug) return null;
-    if (!cache.has(slug)) cache.set(slug, load(slug).catch((err) => { cache.delete(slug); throw err; }));
-    const data = await cache.get(slug);
+    const fetchSlug = (sl) => {
+      if (!cache.has(sl)) cache.set(sl, load(sl).catch((err) => { cache.delete(sl); throw err; }));
+      return cache.get(sl);
+    };
+    let data = await fetchSlug(slug);
+    // „Brighton & Hove Albion FC" → brighton-and-hove-albion-fc dă 404; PredictCamp îl are fără „and"
+    // (brighton-hove-albion-fc). O a doua încercare, doar după un 404.
+    if (!data && /-and-/.test(slug)) data = await fetchSlug(slug.replace(/-and-/g, '-'));
     const ev = data ? teamEvolution(data, match.kickoff_at) : null;
     if (!ev || !fixtures) return ev;
     // Meciul următor și miza lui (rotație): din programul zilelor următoare, o cerere pe rulare.
