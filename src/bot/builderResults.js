@@ -206,7 +206,9 @@ export async function settleBuilders({ sources, root = BUILDERS_ROOT, now = new 
     fails = 0;
     const read = await platformOf(row, slug);
     // Necitit sau dispărut între timp: verdictul PredictCamp deja văzut rămâne, altfel o diferență ar redeveni rezultat numărat.
-    save(official, read && (read.state !== 'missing' || kept.state === 'missing') ? read : kept, official.verdict === 'void');
+    const platform = read && (read.state !== 'missing' || kept.state === 'missing') ? read : kept;
+    // Ca la câștigat / pierdut: anulat e definitiv abia când PredictCamp spune la fel (sau a schimbat builderul); un verdict venit târziu se compară.
+    save(official, platform, official.verdict === 'void' && (platform.state === 'changed' || (platform.state === 'graded' && platform.result === 'void')));
   }
   return { checked: due.length, errors, notes };
 }

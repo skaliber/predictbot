@@ -513,7 +513,8 @@ test('cartonașe: fără număr după 72 h builderul se închide anulat și nu s
   for (const getMatchStats of [async () => cards(null, null), throws(422, 'STATS_NOT_AVAILABLE')]) {
     const root = root0();
     writeFileSync(join(root, `${SLUG}.json`), JSON.stringify(rowOf(cardsItem())));
-    const sources = src({ getMatchStats });
+    const item = cardsItem(); item.builder.result = 'void';
+    const sources = src({ getMatchStats, listBuilders: async () => ({ builders: [item] }) });
     await R.settleBuilders({ root, now: LATE, sources });
     assert.deepEqual(states(root), { unresolved: 1 });
     await R.settleBuilders({ root, now: OVER72, sources });
@@ -524,6 +525,26 @@ test('cartonașe: fără număr după 72 h builderul se închide anulat și nu s
     assert.match(R.resultsMarkdown(s), /1 anulate/);
   }
 });
+
+test('cartonașe: anulat fără verdict PredictCamp se recitește; un verdict diferit venit târziu e raportat, apoi îndreptat', async () => {
+  const root = root0();
+  writeFileSync(join(root, `${SLUG}.json`), JSON.stringify(rowOf(cardsItem())));
+  const item = (result) => { const x = cardsItem(); if (result) x.builder.result = result; return x; };
+  const run = async (now, listBuilders) => { const r = await R.settleBuilders({ root, now, sources: src({ getMatchStats: async () => cards(null, null), listBuilders }) }); return [r.checked, states(root)]; };
+  assert.deepEqual(await run(OVER72, throws(503, 'X')), [1, { void: 1 }]);
+  assert.deepEqual(await run(OVER72, async () => ({ builders: [item(null)] })), [1, { void: 1 }]);
+  assert.deepEqual(await run(OVER72, async () => ({ builders: [item('won')] })), [1, { discrepancy: 1 }]);
+  assert.deepEqual(await run(OVER72, async () => ({ builders: [item('void')] })), [1, { void: 1 }]);
+  assert.equal((await run(OVER72, async () => ({ builders: [item('void')] })))[0], 0);
+});
+
+test('cartonașe: limita e exact 72 h de la start', () => {
+  const row = rowOf(cardsItem());
+  const at = (h) => R.gradeBuilder(row, cards(null, null), new Date(Date.parse(row.kickoff) + h * 3600000)).verdict;
+  assert.deepEqual([at(71.9), at(72)], ['unresolved', 'void']);
+});
+
+test('arbitru schimbat: motivul are text', () => assert.match(B.reasonText('referee_changed'), /arbitrul s-a schimbat/));
 
 test('cartonașe: tipul de pereche și randamentul (fără preț nu intră)', () => {
   const settled = { ...rowOf(cardsItem()), settlement: { official: { verdict: 'won' }, platform: { state: 'pending' } } };

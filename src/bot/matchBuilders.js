@@ -20,6 +20,7 @@ const REASONS = {
   stale_prices: 'prețuri prea vechi',
   no_valid_leg: 'nicio selecție nu trece de regulile modelului',
   no_valid_pair: 'nicio pereche nu trece de regulile modelului',
+  referee_changed: 'arbitrul s-a schimbat, perechea cu cartonașe se recalculează',
   outside_window: 'prea departe de start',
   BUILDERS_OFF: 'builderele sunt oprite pe PredictCamp',
   MATCH_NOT_FOUND: 'meciul nu există pe PredictCamp',
