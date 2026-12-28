@@ -89,10 +89,10 @@ export function councilDossier(d, e = null, extra = {}) {
   });
 }
 
-/** Slug PredictCamp al echipei din nume („Málaga CF" → malaga-cf). */
+/** Slug PredictCamp al echipei din nume („Málaga CF" → malaga-cf); punctul se scoate, nu devine cratimă („St.Truiden" → sttruiden). */
 export function teamSlug(name) {
   return String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    .replace(/&/g, 'and').replace(/\./g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
 const DAY = 86400000;
