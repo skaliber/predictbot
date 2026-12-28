@@ -13,3 +13,4 @@
 - [x] T011 review 1: 8 constatări reparate, plus max. 10 motive pe leg (`betsCompose.js`)
 - [ ] T011b review 2, merge, deploy
 - [ ] T012 prima reglare reală după meciurile din 26 dec 2026: `builders.js settle`, apoi `report`
+- [x] T013 (PredictCamp spec 189, T042) goluri + cartonașe: nume, textul ponderii, reglare din `/stats`, `void` (FR-009 – FR-011)

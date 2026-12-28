@@ -38,3 +38,12 @@ fără să slăbească nicio poartă.
 - **Crawlerul** (`botPredictCrawler.js`) și **serverul HTTP**: crawlerul scrie predicțiile personalităților, iar builderul nu e o personalitate și nu votează;
   API-ul păstrează 60 de zile, deci nu se pierde istoric.
 - **Contractul serverului /bets**: neschimbat; nimic despre buildere nu pleacă la server. Vezi [`contracts/server-proposal.md`](contracts/server-proposal.md).
+
+## Goluri + cartonașe (PredictCamp spec 189)
+
+- **FR-009** `cards_total` se numește `Cards Over|Under N` (în matrice: sursele de cartonașe pe care le avem, altfel `neevaluat`). Perechea n-are preț: fără preț de
+  referință, EV sau randament. Ponderea pieței din secțiunea 11 nu se aplică jumătății de cartonașe și textul o spune.
+- **FR-010** Total cartonașe = galbene + roșii din `/matches/{slug}/stats`, toate patru cifrele prezente; al doilea galben numărat o dată, ca roșu
+  (verificat pe Getafe – Levante, 20 dec 2026: evenimente 4 și 3+1, `/stats` galbene 4-3, roșii 0-1).
+- **FR-011** Ca site-ul: citit la cel puțin 24 h după start; prelungiri = `void`; fără număr la 72 h de la start = `void`, definitiv. `void` nu intră în
+  rata observată; un verdict PredictCamp diferit se raportează ca diferență. Builderele fără cartonașe se reglează ca înainte.

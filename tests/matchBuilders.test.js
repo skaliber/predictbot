@@ -65,13 +65,13 @@ test('piețele API → vocabularul nostru; piața, partea sau linia necunoscută
   const s = (market, selection, line = null) => B.selectionOf({ market, selection, line });
   assert.deepEqual([s('goals_total', 'under', 4.5), s('corners_total', 'over', 8.5), s('double_chance', '12'), s('btts', 'no'), s('result', 'home'), s('result', 'draw'), s('result', 'away')],
     ['Under 4.5', 'Corners Over 8.5', '12', 'BTTS No', '1', 'X', '2']);
-  assert.deepEqual([s('cards_total', 'over', 3.5), s('goals_total', 'yes', 2.5), s('goals_total', 'over'), s('double_chance', '2X'), s('btts', 'over')], [null, null, null, null, null]);
+  assert.deepEqual([s('shots_total', 'over', 3.5), s('goals_total', 'yes', 2.5), s('goals_total', 'over'), s('double_chance', '2X'), s('btts', 'over')], [null, null, null, null, null]);
 });
 
 test('ordinea legurilor nu contează; piața necunoscută se arată cu eticheta ei, neevaluată', () => {
   const sw = clone(BRUGGE); sw.builder.selections.reverse();
   assert.deepEqual(B.normalizeBuilder(sw).legs.map((l) => l.selection), ['Corners Under 11.5', 'Over 1.5']);
-  const x = clone(BRUGGE); Object.assign(x.builder.selections[1], { market: 'cards_total', label: 'Cartonașe – Peste 3.5' });
+  const x = clone(BRUGGE); Object.assign(x.builder.selections[1], { market: 'shots_total', label: 'Șuturi – Peste 3.5' });
   const b = B.normalizeBuilder(x);
   assert.equal(b.status, 'ok');
   assert.deepEqual(B.compareLeg(b.legs[1], null), { status: 'neevaluat', note: 'piață necunoscută' });
@@ -454,4 +454,101 @@ test('R8: timeout-ul se citește ca timeout, nu „20”; ordinea legurilor nu f
   assert.match(r.matches[SLUG].reason, /timp/);
   const x = won(BRUGGE); x.builder.selections.reverse();
   assert.deepEqual(R.platformResult(rowOf(BRUGGE), x), { state: 'graded', result: 'won' });
+});
+
+// ---- Goluri + cartonașe (PredictCamp spec 189) ----
+/** Brugge: Over 1.5 + Cards Under 5.5, cum îl dă API-ul pe perechea goals_cards (fără preț). */
+const cardsItem = () => {
+  const x = clone(BRUGGE);
+  Object.assign(x.builder.selections[1], { market: 'cards_total', selection: 'under', line: 5.5, label: 'Cartonașe – Sub 5.5', price: null, price_checked_at: null, depends_on_referee: true });
+  for (const k of ['reference_price', 'reference_price_note']) delete x.builder[k];
+  return x;
+};
+const cards = (yh, ya, rh = 0, ra = 0, over = {}) => ({ ...stats(1, 1), stats: { yellow_cards_home: yh, yellow_cards_away: ya, red_cards_home: rh, red_cards_away: ra }, ...over });
+const LATE = new Date('2026-12-28T12:00:00Z'); // ~48 h după start
+const OVER72 = new Date('2026-12-30T12:00:00Z');
+
+test('cartonașe: selecția are nume în text; fără preț nu apar EV, preț de referință sau randament', () => {
+  assert.equal(B.selectionOf({ market: 'cards_total', selection: 'under', line: 5.5 }), 'Cards Under 5.5');
+  const b = B.normalizeBuilder(cardsItem());
+  assert.deepEqual(b.legs.map((l) => [l.selection, l.price]), [['Over 1.5', 1.07], ['Cards Under 5.5', null]]);
+  assert.equal(B.valueOf(b).ev_pct, null);
+  const md = B.buildersSection({ detail: { matches: { [SLUG]: { match: { home: 'A', away: 'B' }, builder: { ...b, collected_at: NOW.toISOString() } } } } }).md;
+  assert.match(md, /Cartonașe – Sub 5\.5/);
+  assert.match(md, /\| 50% \| — \| 2 \| — \(fără preț\) \|/);
+});
+
+test('secțiunea 11: ponderea pieței nu e pretinsă pentru jumătatea de cartonașe', () => {
+  const model = B.normalizeModel({ ok: true, data: FX.model });
+  const md = (item) => B.buildersSection({ detail: { builders: { model }, matches: { [SLUG]: { match: {}, builder: { ...B.normalizeBuilder(item), collected_at: NOW.toISOString() } } } } }).md;
+  assert.match(md(cardsItem()), /ponderea 0\.79 doar pe selecțiile cu preț; cartonașele nu au preț de piață/);
+  assert.doesNotMatch(md(BRUGGE), /cartonașele nu au preț/);
+});
+
+test('cartonașe: galbene + roșii din /stats; al doilea galben numărat o dată (cifre reale, Getafe – Levante, 20 dec 2026)', () => {
+  // Evenimente: 4 galbene gazdă; oaspeți 3 galbene + 1 al doilea galben. /stats: Y 4-3, R 0-1 = 8, ca site-ul.
+  const real = cards(4, 3, 0, 1);
+  assert.equal(R.gradeLeg('Cards Over 7.5', real).verdict, 'won');
+  assert.equal(R.gradeLeg('Cards Over 8.5', real).verdict, 'lost');
+  const row = rowOf(cardsItem());
+  assert.equal(R.gradeBuilder(row, cards(2, 3), LATE).verdict, 'won'); // 5 < 5,5
+  assert.equal(R.gradeBuilder(row, cards(3, 3), LATE).verdict, 'lost');
+});
+
+test('cartonașe: număr lipsă sau citit prea devreme rămâne deschis; prelungiri = anulat; după 72 h fără număr = anulat', () => {
+  const row = rowOf(cardsItem());
+  const g = (s, now) => R.gradeBuilder(row, s, now).verdict;
+  assert.equal(g(cards(2, 3, null, 0), LATE), 'unresolved');
+  assert.equal(g(cards(2, 3), new Date('2026-12-26T16:00:00Z')), 'unresolved', 'site-ul citește cartonașele la cel puțin 24 h după start');
+  assert.equal(g(cards(2, 3, 0, 0, { match_duration: 'EXTRA_TIME' }), new Date('2026-12-26T16:00:00Z')), 'void');
+  assert.equal(g(cards(null, null), OVER72), 'void');
+  assert.equal(g(cards(2, 3, 0, 0, { match_duration: null }), OVER72), 'void');
+  assert.equal(g(cards(2, 3), OVER72), 'won', 'un număr care se poate decide se decide și după 72 h');
+  // Celelalte buildere: neschimbat.
+  assert.equal(R.gradeBuilder(rowOf(BRUGGE), stats(1, 1, null, 4), OVER72).verdict, 'unresolved');
+  assert.equal(R.gradeBuilder(rowOf(BRUGGE), stats(2, 1, 5, 4, { match_duration: 'EXTRA_TIME' }), OVER72).verdict, 'unresolved');
+});
+
+test('cartonașe: fără număr după 72 h builderul se închide anulat și nu se mai recitește', async () => {
+  for (const getMatchStats of [async () => cards(null, null), throws(422, 'STATS_NOT_AVAILABLE')]) {
+    const root = root0();
+    writeFileSync(join(root, `${SLUG}.json`), JSON.stringify(rowOf(cardsItem())));
+    const item = cardsItem(); item.builder.result = 'void';
+    const sources = src({ getMatchStats, listBuilders: async () => ({ builders: [item] }) });
+    await R.settleBuilders({ root, now: LATE, sources });
+    assert.deepEqual(states(root), { unresolved: 1 });
+    await R.settleBuilders({ root, now: OVER72, sources });
+    assert.deepEqual(states(root), { void: 1 });
+    assert.equal((await R.settleBuilders({ root, now: OVER72, sources })).checked, 0);
+    const s = R.summarizeBuilders(R.readStore(root));
+    assert.equal(s.all.n, 0);
+    assert.match(R.resultsMarkdown(s), /1 anulate/);
+  }
+});
+
+test('cartonașe: anulat fără verdict PredictCamp se recitește; un verdict diferit venit târziu e raportat, apoi îndreptat', async () => {
+  const root = root0();
+  writeFileSync(join(root, `${SLUG}.json`), JSON.stringify(rowOf(cardsItem())));
+  const item = (result) => { const x = cardsItem(); if (result) x.builder.result = result; return x; };
+  const run = async (now, listBuilders) => { const r = await R.settleBuilders({ root, now, sources: src({ getMatchStats: async () => cards(null, null), listBuilders }) }); return [r.checked, states(root)]; };
+  assert.deepEqual(await run(OVER72, throws(503, 'X')), [1, { void: 1 }]);
+  assert.deepEqual(await run(OVER72, async () => ({ builders: [item(null)] })), [1, { void: 1 }]);
+  assert.deepEqual(await run(OVER72, async () => ({ builders: [item('won')] })), [1, { discrepancy: 1 }]);
+  assert.deepEqual(await run(OVER72, async () => ({ builders: [item('void')] })), [1, { void: 1 }]);
+  assert.equal((await run(OVER72, async () => ({ builders: [item('void')] })))[0], 0);
+});
+
+test('cartonașe: limita e exact 72 h de la start', () => {
+  const row = rowOf(cardsItem());
+  const at = (h) => R.gradeBuilder(row, cards(null, null), new Date(Date.parse(row.kickoff) + h * 3600000)).verdict;
+  assert.deepEqual([at(71.9), at(72)], ['unresolved', 'void']);
+});
+
+test('arbitru schimbat: motivul are text', () => assert.match(B.reasonText('referee_changed'), /arbitrul s-a schimbat/));
+
+test('cartonașe: tipul de pereche și randamentul (fără preț nu intră)', () => {
+  const settled = { ...rowOf(cardsItem()), settlement: { official: { verdict: 'won' }, platform: { state: 'pending' } } };
+  const s = R.summarizeBuilders([settled]);
+  assert.deepEqual(Object.keys(s.by_pair), ['cartonașe + goluri']);
+  assert.deepEqual([s.all.priced, s.all.return_at_reference], [0, null]);
 });

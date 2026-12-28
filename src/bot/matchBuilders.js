@@ -2,7 +2,7 @@
  * Builderele PredictCamp (spec 006): perechea de selecții pe meci dată de `/builders`, colectată în fișă și arătată separat.
  *
  * Un builder e O SINGURĂ sursă, iar probabilitatea lui amestecă piața (ponderea e în `rules.marketWeight`, ~0,79) cu modelele
- * PredictCamp. De aceea: nu intră în `prob_eval`, nu numără la „≥ 2 surse", nu promovează un pick și nu ajunge la consiliu,
+ * PredictCamp (jumătatea de cartonașe nu are preț de piață). De aceea: nu intră în `prob_eval`, nu numără la „≥ 2 surse", nu promovează un pick și nu ajunge la consiliu,
  * votanți sau SubQ: stă în fișierul lui (`detail-builders.json`), nu în `detail.json`, a cărui cale o primesc și rolurile oarbe. Șansa combinată e cea din API, niciodată produsul legurilor.
  *
  * Funcții pure; `sources` e injectat, deci testele nu ating rețeaua.
@@ -20,6 +20,7 @@ const REASONS = {
   stale_prices: 'prețuri prea vechi',
   no_valid_leg: 'nicio selecție nu trece de regulile modelului',
   no_valid_pair: 'nicio pereche nu trece de regulile modelului',
+  referee_changed: 'arbitrul s-a schimbat, perechea cu cartonașe se recalculează',
   outside_window: 'prea departe de start',
   BUILDERS_OFF: 'builderele sunt oprite pe PredictCamp',
   MATCH_NOT_FOUND: 'meciul nu există pe PredictCamp',
@@ -50,6 +51,7 @@ export function selectionOf({ market, selection, line } = {}) {
   switch (market) {
     case 'goals_total': return total;
     case 'corners_total': return total && `Corners ${total}`;
+    case 'cards_total': return total && `Cards ${total}`;
     case 'double_chance': return ['1X', 'X2', '12'].includes(s) ? s : null;
     case 'btts': return { yes: 'BTTS Yes', no: 'BTTS No' }[s] ?? null;
     case 'result': return { home: '1', draw: 'X', away: '2' }[s] ?? null;
@@ -216,13 +218,15 @@ export function buildersSection({ detail, records = {}, externals = {}, decision
     return `| ${mdCell(kickoffRo(m.kickoff))} | ${mdCell(leagueLabel(m.league, { slug }))} | ${mdCell(name(slug))} | ${b.legs.map(cell).join(' | ')} | ${p0(b.joint)} | ${b.reference_price ?? '—'} | ${v.fair_price} | ${v.ev_pct === null ? '— (fără preț)' : `${v.ev_pct > 0 ? '+' : ''}${v.ev_pct}%`} | ${mdCell(notes.join('; ') || '—')} |`;
   });
   const model = detail.builders?.model;
+  // Cartonașele n-au preț de piață (spec 189): ponderea din `rules` nu e a lor.
+  const noCardsPrice = rows.some(([, d]) => d.builder.legs.some((l) => l.selection?.startsWith('Cards '))) ? ' doar pe selecțiile cu preț; cartonașele nu au preț de piață' : '';
   const versions = [...new Set(rows.map(([, d]) => d.builder.model_version).filter(Boolean))];
   const read = all.map(([, d]) => d.builder.collected_at).filter(Boolean).sort()[0];
   const without = new Map();
   for (const [slug, d] of all.filter(([, x]) => x.builder.status !== 'ok').sort(([a], [b]) => t(a) - t(b))) without.set(d.builder.reason, [...(without.get(d.builder.reason) ?? []), name(slug)]);
   const out = [
     `_Model ${versions.join(', ') || model?.version || 'necunoscut'} — ${validationText(model)}. Citit ${kickoffRo(read)}._`,
-    `_O singură sursă${model?.market_weight ? `, în care piața are ponderea ${r2(model.market_weight)}` : ', amestecată cu piața'}: nu numără ca vot sau confirmare, nu a trecut prin consiliu, validatori sau vot orb și nu intră în biletele de mai sus. „De acord” înseamnă doar o diferență sub ${MATRIX.spreadPp} pp față de șansa noastră prudentă (minimul surselor), nu o confirmare independentă: și matricea noastră citește totalurile PredictCamp._`,
+    `_O singură sursă${model?.market_weight ? `, în care piața are ponderea ${r2(model.market_weight)}` : ', amestecată cu piața'}${noCardsPrice}: nu numără ca vot sau confirmare, nu a trecut prin consiliu, validatori sau vot orb și nu intră în biletele de mai sus. „De acord” înseamnă doar o diferență sub ${MATRIX.spreadPp} pp față de șansa noastră prudentă (minimul surselor), nu o confirmare independentă: și matricea noastră citește totalurile PredictCamp._`,
   ];
   if (lines.length) {
     out.push(`| Ora (RO) | Liga | Meci | Selecția 1 | Selecția 2 | Șansă combinată | Preț de referință | Cotă corectă est. (1/p) | EV la prețul de referință | Observații |\n|---|---|---|---|---|---|---|---|---|---|\n${lines.join('\n')}`);
