@@ -4,6 +4,7 @@
  * Vocea diferă per personalitate (`personality.voice`).
  */
 import { formStats } from './personalities.js';
+import { labFlags } from './labCheck.js';
 
 const VOICE_OPENERS = {
   analytic: 'Am comparat modelele înainte să decid.',
@@ -68,6 +69,17 @@ export function buildReasoning({ analysis, pick, personality, context, reasonNoB
       '(antrenat fără cote de bookmaker)'
     );
   }
+  if (d.lab?.anchored?.probs) {
+    const p = d.lab.anchored.probs;
+    const f = (x) => (Math.round(x * 1000) / 10).toString();
+    const w = analysis.model_weights?.lab;
+    bullets.push(
+      `Lab ProphitBet, ancorat la cotă (experimental, mediana a ${d.lab.anchored.n}): 1 ${f(p['1'])}% / X ${f(p.X)}% / 2 ${f(p['2'])}% ` +
+      `(la nivelul pieței, fără avantaj sigur${w ? `; pondere ${Math.round(w * 100)}%` : '; nefolosit de acest bot'})`
+    );
+  }
+  // Independentele: doar când se despart de piață pe selecția aleasă.
+  if (pick) for (const x of labFlags(pick.selection, d.lab)) bullets.push(x.message);
   if (d.trends) {
     // corners / cards pot lipsi independent (linie lipsă la o echipă).
     const part = (t, name) => (t ? `${name} ${t.avg.toFixed(1)} vs linia ${t.line} (${t.side})` : null);

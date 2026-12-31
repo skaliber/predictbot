@@ -27,10 +27,10 @@
  * rulează din nou cu `--scores24-form=<fișier>`: fișa se face din ele, cu
  * `granular_source: "scores24"` (brut, necalibrat).
  *
- * `lab` (ProphitBet Lab, EXPERIMENTAL, src/bot/labCheck.js): doar pe ligile cu
- * modele active în /lab/models, probabilitățile 1X2 pe fiecare model, separat,
- * cu `notice`-ul PredictCamp. Informație, nu sursă de pick: nu intră în
- * minimul surselor, în EV sau în miză. `--no-lab` îl sare.
+ * Laboratorul ProphitBet (EXPERIMENTAL, spec 008, src/bot/labCheck.js), doar pe ligile cu modele afișate:
+ *  - `<out>-lab.json`: blocul întreg, cu mediana ancorată la cotă (sursa `market_lab` din matrice și selector). Separat de fișă, a cărei
+ *    cale o primesc și rolurile oarbe;
+ *  - `lab` în fișă: doar modelele fără cotă, fără nicio comparație cu piața. `--no-lab` le sare pe amândouă.
  * `--date=YYYY-MM-DD` dă ziua pentru routes-day.json (implicit azi, UTC). `--no-routes` sare rutele integrate din registru (`routes` în fișă: batch-simulations, ai-analyses, ligă, sezon, arbitru, loturi, clasament) și builderele PredictCamp.
  *
  * `<out>-builders.json` (spec 006, src/bot/matchBuilders.js): perechea PredictCamp a fiecărui meci sau motivul pentru care lipsește; separat de
@@ -40,8 +40,8 @@ import { readFileSync, rmSync } from 'node:fs';
 import { getMatchData, listBuilders, getMatchBuilder, getBuilderModel } from '../src/dataFetcher.js';
 import * as routeSources from '../src/routes/sources.js';
 import { collectMatchRoutes, collectDayRoutes } from '../src/bot/routeCollect.js';
-import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals, getLabModels, getMatchLab, getLabModelEvaluation } from '../src/dataFetcher.js';
-import { createLabClient, labMarkdown, unmappedLeagues } from '../src/bot/labCheck.js';
+import { getMatchModels, getMatchContext, getGranularStats, getCornerCardTrends, getMatchTotals, getLabModels, getLabLeagues, getMatchLab } from '../src/dataFetcher.js';
+import { blindLab, createLabClient, labFile, labMarkdown } from '../src/bot/labCheck.js';
 import { favourite, detailSlugs } from '../src/bot/decisions.js';
 import { splitLambdas, ownMarkets, ownGap, isCrossLeague } from '../src/bot/ownEstimate.js';
 import { granularFreq } from '../src/bot/screening.js';
@@ -178,10 +178,10 @@ function crossLeagueGap(g, league) {
 }
 
 const out = { generated_at: new Date().toISOString(), matches: {} };
-const lab = args['no-lab'] ? null : createLabClient({ fetchModels: getLabModels, fetchMatchLab: getMatchLab, fetchEvaluation: getLabModelEvaluation });
-const labEvals = {};
-// Instantaneul /lab/models de la începutul rulării: rezumatul din JSON nu se schimbă la mijloc.
-const labModels = lab ? await lab.models() : null;
+const lab = args['no-lab'] ? null : createLabClient({ fetchModels: getLabModels, fetchLeagues: getLabLeagues, fetchMatchLab: getMatchLab });
+const labFull = {};
+// Instantaneul de la începutul rulării: rezumatul din JSON nu se schimbă la mijloc.
+const labFeed = lab ? await lab.feed() : null;
 for (const [i, slug] of slugs.entries()) {
   process.stderr.write(`matchDetail: ${i + 1}/${slugs.length} ${slug}\n`);
   const c = all.find((x) => x.slug === slug);
@@ -208,15 +208,12 @@ for (const [i, slug] of slugs.entries()) {
   if (lab) {
     // Lab e opțional și experimental: clientul nu aruncă; o ligă fără model nu costă nicio cerere.
     const l = await lab.forMatch(slug, c.match);
-    if (l.covered) {
-      for (const m of l.models) labEvals[m.model_id] ??= await lab.evaluation(m.model_id);
-      out.matches[slug].lab = { ...l, models: l.models.map((m) => ({ ...m, evaluation: labEvals[m.model_id] ?? null })) };
-    }
+    labFull[slug] = l;
+    out.matches[slug].lab = blindLab(l);
   }
 }
 if (lab) {
-  const ms = labModels;
-  out.lab = { available: ms.available, reason: ms.reason, notice: ms.notice, active_models: ms.models.length, unmapped_leagues: unmappedLeagues(ms.models) };
+  out.lab = { available: labFeed.available, reason: labFeed.reason, notice: labFeed.notice, active_models: labFeed.models.length };
 }
 out.granular_needs_fallback = Object.values(out.matches).filter((d) => d.granular_needs_fallback).map((d) => d.slug);
 // Rutele zilei (health_check, ligile FootyStats): o dată pe rulare, în data/routes/<data>/routes-day.json (citit de raportul zilei).
@@ -224,7 +221,11 @@ if (!args['no-routes']) {
   const day = typeof args.date === 'string' ? args.date : new Date().toISOString().slice(0, 10);
   try { await collectDayRoutes({ sources: routeSources, date: day }); } catch (err) { process.stderr.write(`routes-day: ${err.message}\n`); }
 }
-if (args.out) writeJsonAtomic(args.out, out);
+if (args.out) {
+  rmSync(labFile(args.out), { force: true }); // cel vechi nu rămâne lângă o fișă nouă
+  writeJsonAtomic(args.out, out);
+  if (lab) writeJsonAtomic(labFile(args.out), { generated_at: out.generated_at, matches: labFull });
+}
 
 // Builderele PredictCamp (spec 006), după ce fișa e pe disc: nicio cădere sau oprire aici nu o pierde. Fișier separat, nu în fișă.
 if (args.out) rmSync(buildersFile(args.out), { force: true }); // cele vechi nu rămân lângă o fișă nouă
@@ -333,18 +334,20 @@ if (args.markdown) {
     }
     L.push('', '_FootyStats e informație pre-meci, doar prudență (coboară, nu promovează). Lotul estimat = XI-ul din ultimul meci, nu echipa oficială._');
   }
-  // Lab (experimental): un bloc per meci din ligile acoperite, cronologic.
-  const labRows = rows.filter(([, d]) => d.lab?.covered);
+  // Lab (experimental): un bloc per meci cu modele, cronologic; restul se numără, cu motivul.
+  const labRows = rows.filter(([slug]) => labFull[slug]?.available);
   if (labRows.length) {
     L.push('', '### Lab (experimental) — ProphitBet, doar 1X2', '',
-      '_Modele de laborator separate de PredictCamp (Pick / ansamblu / boți). Probabilități calibrate pe fiecare model, nu recomandări; nu intră în calculul pick-urilor._');
+      '_Modele comune pe 26 de ligi, separate de PredictCamp (Pick / ansamblu / boți). Cele ancorate la cotă sunt la nivelul pieței: sursa `market_lab`, care lângă piață doar coboară. Cele fără cotă sunt doar semnal. Nu sunt recomandări._');
     for (const [slug, d] of labRows) {
       L.push('', `**${kickoffRo(d.match?.kickoff)} · ${mdCell(leagueLabel(d.match?.league, { slug: d.slug }))} · ${nameOf(slug, d)}**`, '');
-      L.push(labMarkdown(d.lab, Object.fromEntries(d.lab.models.map((m) => [m.model_id, m.evaluation]))));
+      L.push(labMarkdown(labFull[slug]));
     }
   }
   if (out.lab && !out.lab.available) L.push('', `_Lab (experimental): /lab/models indisponibil (${mdCell(out.lab.reason)}) — nu există date Lab în această rulare._`);
-  if (out.lab?.unmapped_leagues?.length) L.push('', `_Lab: ligile ${out.lab.unmapped_leagues.join(', ')} au modele active, dar nu știm cum se numesc în /matches (adaugă-le în LAB_LEAGUE_NAMES, src/bot/labCheck.js)._`);
+  const noLab = Object.entries(rows.filter(([slug]) => out.lab?.available && labFull[slug] && !labFull[slug].available)
+    .reduce((t, [slug]) => { const k = labFull[slug].reason; t[k] = (t[k] ?? 0) + 1; return t; }, {}));
+  if (noLab.length) L.push('', `_Lab, meciuri fără date: ${noLab.map(([k, n]) => `${mdCell(k)} ×${n}`).join(', ')}._`);
   process.stdout.write(`${L.join('\n')}\n`);
 } else if (!args.out) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
 const vals = Object.values(out.matches);

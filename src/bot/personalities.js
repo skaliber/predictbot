@@ -4,6 +4,10 @@
  *   2. ajustarea probabilităților pe baza contextului (`adjust`),
  *   3. politica de selecție a pieței + vocea din reasoning (`policy`, `voice`).
  *
+ * `lab` = mediana modelelor ProphitBet ancorate la cotă (spec 008): la nivelul pieței, deci trage amestecul spre piață și
+ * micșorează edge-ul, nu îl creează. Pondere mică, nemăsurată pe istoric; fără laborator dispare prin re-normalizare.
+ * Matematicianul rămâne Dixon-Coles pur.
+ *
  * Diferențierea e reală: două personalități pe același meci pot alege piețe diferite.
  */
 
@@ -32,7 +36,7 @@ export const personalities = {
     id: 'ai-analyst',
     name: 'AI Analyst',
     tagline: 'Compară toate modelele înainte să decidă și explică de ce.',
-    weights: { dixonColes: 0.35, elo: 0.25, poisson: 0.15, predictcamp: 0.1, ml: 0.15 },
+    weights: { dixonColes: 0.35, elo: 0.25, poisson: 0.15, predictcamp: 0.1, ml: 0.15, lab: 0.15 },
     policy: { markets: ['1x2', 'over_under', 'btts'], minEdgePct: 3, minConfidence: 52, kellyFraction: 0.25 },
     voice: 'analytic',
     adjust: (probs) => probs,
@@ -42,7 +46,7 @@ export const personalities = {
     id: 'statisticianul',
     name: 'Statisticianul',
     tagline: 'Conservator. Crede în medii pe sezon, nu în povești.',
-    weights: { poisson: 0.45, dixonColes: 0.3, predictcamp: 0.15, elo: 0.1 },
+    weights: { poisson: 0.45, dixonColes: 0.3, predictcamp: 0.15, elo: 0.1, lab: 0.15 },
     policy: { markets: ['1x2', 'over_under'], minEdgePct: 4, minConfidence: 58, kellyFraction: 0.15, avoidDraw: true },
     voice: 'sober',
     adjust: (probs) => shift1x2(probs, { draw: 0.01 }), // ușor pro-egal: regresie la medie
@@ -52,7 +56,7 @@ export const personalities = {
     id: 'forma-zilei',
     name: 'Forma Zilei',
     tagline: 'Momentum. Ultimele 5 meciuri bat clasamentul.',
-    weights: { elo: 0.4, dixonColes: 0.3, poisson: 0.2, predictcamp: 0.1 },
+    weights: { elo: 0.4, dixonColes: 0.3, poisson: 0.2, predictcamp: 0.1, lab: 0.1 },
     policy: { markets: ['1x2', 'over_under', 'btts'], minEdgePct: 2, minConfidence: 50, kellyFraction: 0.2 },
     voice: 'energetic',
     adjust: (probs, ctx) => {
@@ -68,7 +72,7 @@ export const personalities = {
     id: 'istoricul',
     name: 'Istoricul',
     tagline: 'Obsedat de H2H. Ce s-a întâmplat de 10 ori se repetă.',
-    weights: { dixonColes: 0.35, poisson: 0.25, elo: 0.2, predictcamp: 0.2 },
+    weights: { dixonColes: 0.35, poisson: 0.25, elo: 0.2, predictcamp: 0.2, lab: 0.1 },
     policy: { markets: ['1x2', 'over_under'], minEdgePct: 3, minConfidence: 54, kellyFraction: 0.2 },
     voice: 'historic',
     adjust: (probs, ctx) => {
@@ -104,7 +108,7 @@ export const personalities = {
     id: 'value-hunter',
     name: 'Value Hunter',
     tagline: 'Nu pariază pe rezultat, pariază pe preț greșit.',
-    weights: { dixonColes: 0.3, elo: 0.2, poisson: 0.15, predictcamp: 0.15, ml: 0.2 },
+    weights: { dixonColes: 0.3, elo: 0.2, poisson: 0.15, predictcamp: 0.15, ml: 0.2, lab: 0.15 },
     // Nu are prag de încredere: contează doar edge-ul vs piață.
     policy: { markets: ['1x2', 'over_under', 'btts'], minEdgePct: 5, minConfidence: 0, kellyFraction: 0.3, requireOdds: true, rankBy: 'edge' },
     voice: 'value',
@@ -115,7 +119,7 @@ export const personalities = {
     id: 'underdog-lover',
     name: 'Underdog Lover',
     tagline: 'Contrarian. Caută cozile din Monte Carlo pe care piața le ignoră.',
-    weights: { dixonColes: 0.4, poisson: 0.3, elo: 0.15, predictcamp: 0.15 },
+    weights: { dixonColes: 0.4, poisson: 0.3, elo: 0.15, predictcamp: 0.15, lab: 0.1 },
     policy: { markets: ['1x2', 'btts'], minEdgePct: 4, minConfidence: 0, kellyFraction: 0.15, rankBy: 'edge', preferUnderdog: true },
     voice: 'contrarian',
     adjust: (probs) => {

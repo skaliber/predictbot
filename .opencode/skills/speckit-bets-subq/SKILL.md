@@ -26,6 +26,8 @@ Rulează-l **în fundal** (`run_in_background`): la ferestre mari trece de 10 mi
 
 SubQ primește și `/detail/sheet/footystats/…` (fără cote), ca restul fișei.
 
+SubQ primește din laborator doar `/detail/sheet/lab` (modelele fără cotă), niciodată `detail-lab.json`.
+
 ## Trimite
 
 ```bash

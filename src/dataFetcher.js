@@ -14,11 +14,12 @@
  *   GET /bots                             — catalogul de boți
  *   13 rute FootyStats (spec 004, contract 173): /matches/{slug}/data|odds, /teams/{slug}/data, /leagues/*, /fs/*
  *   GET /builders, /builders/model, /matches/{slug}/builder — builderele PredictCamp (spec 006, src/bot/matchBuilders.js)
- *   GET /lab/models, /matches/{slug}/lab  — ProphitBet Lab, experimental (src/bot/labCheck.js)
+ *   GET /lab/models, /lab/leagues, /matches/{slug}/lab — modelele comune ProphitBet, experimentale (src/bot/labCheck.js)
  */
 import config from './config.js';
 import log from './lib/log.js';
 import { RateLimiter, sleep } from './lib/rateLimiter.js';
+import { createLabClient } from './bot/labCheck.js';
 
 /** Un singur limiter pentru tot procesul — API-ul numără per cheie, nu per apel. */
 export const limiter = new RateLimiter({
@@ -36,7 +37,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(path, { base, query, headers = {}, retries = config.api.retries } = {}) {
+export async function request(path, { base, query, headers = {}, retries = config.api.retries, timeoutMs = config.api.timeoutMs } = {}) {
   const baseUrl = base ?? config.api.baseUrl;
   const url = new URL(baseUrl + path);
   for (const [k, v] of Object.entries(query ?? {})) {
@@ -47,7 +48,7 @@ export async function request(path, { base, query, headers = {}, retries = confi
   for (let attempt = 0; attempt <= retries; attempt++) {
     await limiter.acquire();
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), config.api.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
         signal: controller.signal,
@@ -242,13 +243,21 @@ export async function getTeamStats(slug, period = 'last10') {
 
 /* ---------- ProphitBet Lab (experimental) — vezi src/bot/labCheck.js ---------- */
 
-/** Modelele de laborator publicate (lista se schimbă singură: nu o hardcoda). */
+/** Laboratorul e opțional și vine după restul bundle-ului: nu are voie să țină meciul în loc (spec 008). */
+const LAB_REQUEST = { retries: 1, timeoutMs: 5000 };
+
+/** Modelele de laborator publicate, cu rol și stare pe ligă (lista se schimbă singură: nu o hardcoda). */
 export async function getLabModels() {
-  return request('/lab/models', { query: { locale: config.api.locale } });
+  return request('/lab/models', { ...LAB_REQUEST, query: { locale: config.api.locale } });
 }
 
 export async function getLabModel(id) {
   return request(`/lab/models/${encodeURIComponent(id)}`, { query: { locale: config.api.locale } });
+}
+
+/** Ligile laboratorului: pregătire (A / B / C), câte modele se arată. De aici vine legătura nume → id. */
+export async function getLabLeagues() {
+  return request('/lab/leagues', { ...LAB_REQUEST, query: { locale: config.api.locale } });
 }
 
 /** Performanța pe meciuri decontate: Δ log loss față de piață / ML 1X2 / ansamblu. */
@@ -256,9 +265,9 @@ export async function getLabModelEvaluation(id) {
   return request(`/lab/models/${encodeURIComponent(id)}/evaluation`, { query: { locale: config.api.locale } });
 }
 
-/** Ultima predicție dinainte de start a fiecărui model activ; `frozen` după start. */
+/** Ultima predicție dinainte de start a fiecărui model afișat pe liga meciului; `frozen` după start. */
 export async function getMatchLab(slug) {
-  return request(`/matches/${encodeURIComponent(slug)}/lab`, { query: { locale: config.api.locale } });
+  return request(`/matches/${encodeURIComponent(slug)}/lab`, { ...LAB_REQUEST, query: { locale: config.api.locale } });
 }
 
 /* ---------- Buildere pe meci (spec 006) ---------- */
@@ -352,7 +361,11 @@ const OPTIONAL_SOURCES = {
   corner_card_trends: getCornerCardTrends,
 };
 
-export const DEFAULT_INCLUDE = ['context', 'bot_predictions', 'ml_1x2', 'corner_card_trends', 'match'];
+// Laboratorul (spec 008) are nevoie de liga meciului și de listele zilei: modelele suspendate sau ascunse pe ligă ies, iar o ligă
+// neacoperită nu costă nicio cerere. Un singur client pe proces, ca listele să se ceară o dată pe oră.
+const labClient = createLabClient({ fetchModels: getLabModels, fetchLeagues: getLabLeagues, fetchMatchLab: getMatchLab });
+
+export const DEFAULT_INCLUDE = ['context', 'bot_predictions', 'ml_1x2', 'corner_card_trends', 'match', 'lab'];
 
 /**
  * Pachetul complet pentru un meci. `models` e obligatoriu; restul surselor nu
@@ -363,6 +376,7 @@ export const DEFAULT_INCLUDE = ['context', 'bot_predictions', 'ml_1x2', 'corner_
  *
  * ml_1x2 dă 404 în afara celor 5 ligi mari (sau când modelul e oprit), iar
  * corner_card_trends poate întoarce `eligible: false` — ambele sunt normale.
+ * `lab` (experimental) vine după restul, deja normalizat (`normalizeMatchLab`); pe ligile neacoperite nu se cere nimic.
  */
 export async function fetchMatchBundle(slug, { include = DEFAULT_INCLUDE, fallbackMatch = null } = {}) {
   const wanted = include.filter((name) => OPTIONAL_SOURCES[name]);
@@ -387,6 +401,12 @@ export async function fetchMatchBundle(slug, { include = DEFAULT_INCLUDE, fallba
       failed.push({ source: name, error: r.reason?.message, code: r.reason?.code, status: r.reason?.status ?? null });
     }
   });
+  if (include.includes('lab')) {
+    const m = bundle.match?.data ?? bundle.match;
+    bundle.lab = await labClient.forMatch(slug, m?.league_name ? m : fallbackMatch);
+    // Nu intră în `partial`: lipsa laboratorului nu schimbă nimic din ce a văzut botul; motivul rămâne în `bundle.lab.reason`.
+    if (bundle.lab.reason?.startsWith('error')) log.warn('lab_unavailable', { slug, reason: bundle.lab.reason });
+  }
   bundle.partial = failed.length ? failed : null;
   bundle.fetched_at = new Date().toISOString();
 
@@ -417,5 +437,5 @@ export async function getFootballDataFixtures({ competition, dateFrom, dateTo } 
 export default {
   toApiDate, listMatches, listMatchesWithMeta, listMatchesPage, MAX_PAGE_LIMIT, getMatch,
   getGranularStats, getCornerCardTrends, getMatchStats, getMatchTotals, limiter, DEFAULT_INCLUDE, extractOdds, getMatchModels, getMatchContext, getBotPredictions,
-  getMl1x2, listBots, getMatchData, getMatchOdds, getTeamData, getLeague, getLeagueSeason, getFsMatch, getFsTeam, getFsSeason, listFsLeagues, listFsCountries, getFsPlayer, getFsReferee, getFsManager, FOOTYSTATS_ROUTES, getLabModels, getLabModel, getLabModelEvaluation, getMatchLab, listBuilders, getMatchBuilder, getBuilderModel, getUpcomingMatches, getUpcomingMatchesWithMeta, fetchMatchBundle, getFootballDataFixtures, ApiError,
+  getMl1x2, listBots, getMatchData, getMatchOdds, getTeamData, getLeague, getLeagueSeason, getFsMatch, getFsTeam, getFsSeason, listFsLeagues, listFsCountries, getFsPlayer, getFsReferee, getFsManager, FOOTYSTATS_ROUTES, getLabModels, getLabLeagues, getLabModel, getLabModelEvaluation, getMatchLab, listBuilders, getMatchBuilder, getBuilderModel, getUpcomingMatches, getUpcomingMatchesWithMeta, fetchMatchBundle, getFootballDataFixtures, ApiError,
 };

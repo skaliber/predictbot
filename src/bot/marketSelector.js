@@ -13,6 +13,8 @@
  *  - `own`     — calculul propriu, Poisson din mediile acasă/deplasare (ownEstimate);
  *  - `granular`— linia calibrată din /granular-stats (Peste/Sub pe meci, BTTS);
  *  - `market`  — piața de-vigată (1X2 PredictCamp, Peste/Sub și BTTS Bet365);
+ *  - `market_lab` — mediana modelelor ProphitBet ancorate la cotă (spec 008): intră în minim; confirmă doar dacă `market`
+ *    lipsește (conține cota, deci nu e o a doua sursă lângă ea) și nu ține loc de piață de-vigată la valoare;
  *  - `corners_model` — src/models/corners.js;
  *  - `granular_raw` — frecvență brută (totaluri pe echipă, cornere): intră în
  *    minim (poate doar coborî), dar NU confirmă singură.
@@ -38,6 +40,7 @@ import { marketStatus, valueAllowed } from './marketValidation.js';
 import { flag, THRESHOLDS } from './screening.js';
 import { fsProbs, footystatsFlags } from './footystatsCheck.js';
 import { batchProb, ownLambdaProb } from './routeSources.js';
+import { labProb, labFlags } from './labCheck.js';
 
 export const SELECTOR = Object.freeze({
   minSafe: 0.80,      // același prag ca buildSafeBuilders
@@ -226,10 +229,11 @@ export function formFlag(summary, side) {
  * @param {number[]} [a.market1x2]                     cotele 1X2
  * @param {{home, away}} [a.form]                      formSummary pe echipe
  */
-export function selectorInput({ slug, match = null, dc = null, own = null, sheet = null, cornersInput = null, market1x2 = null, form = null, singleSource = false, crossLeague = false, footystats = null, routes = null } = {}) {
+export function selectorInput({ slug, match = null, dc = null, own = null, sheet = null, cornersInput = null, market1x2 = null, form = null, singleSource = false, crossLeague = false, footystats = null, routes = null, lab = null } = {}) {
   return {
     slug, match,
     routes: routes ?? null,
+    lab: lab?.available ? lab : null,
     footystats: footystats && footystats.available !== false ? footystats : null,
     dc: dc && dc.lambda_home > 0 && dc.lambda_away > 0
       ? { lambda_home: dc.lambda_home, lambda_away: dc.lambda_away, rho: Number.isFinite(dc.rho) ? dc.rho : -0.03, fallback: { home: Boolean(dc.data_sufficiency?.homeIsFallback), away: Boolean(dc.data_sufficiency?.awayIsFallback) } }
@@ -267,7 +271,11 @@ export function evaluateSelection(sel, ctx) {
     if (mats.own && input.cross_league && isSideMarket(sel)) {
       flags.push(flag('OWN_CROSS_LEAGUE', 'note', 'Calcul propriu ignorat pe piața de rezultat: echipele vin din ligi diferite.'));
     } else add('own', mats.own ? matrixProb(mats.own, sel) : null);
-    add('market', marketProbFor(sel, { fair1x2, fd }));
+    const mk = marketProbFor(sel, { fair1x2, fd });
+    add('market', mk);
+    // Ancoratele pornesc de la cotă: lângă piață doar coboară; fără ea sunt o sursă la nivelul pieței.
+    add('market_lab', labProb(sel, input.lab), mk === null, mk === null ? {} : { lower_only: true });
+    flags.push(...labFlags(sel, input.lab));
   } else {
     add('corners_model', corners?.markets?.[sel] ?? null, true, corners ? { lambda: `${corners.lambda_home}+${corners.lambda_away}` } : {});
   }

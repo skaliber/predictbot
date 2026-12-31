@@ -142,8 +142,8 @@ export function unusedFields({ totals, cornerCardTrends, lab } = {}) {
     for (const p of leaves(cornerCardTrends)) if (!covered(p, USED.cornerCardTrends)) out.push({ route: '/corner-card-trends', field: p });
   }
   if (lab) {
-    // Lab e experimental și nu intră în nicio probabilitate: modelele existente nu au consumator.
-    if (lab.experimental === true && Array.isArray(lab.models) && lab.models.length) out.push({ route: '/lab', field: 'models', available: lab.available ?? null, reason: 'experimental' });
+    // Ancoratele intră în matrice (`market_lab`, spec 008); independentele sunt doar semnal, iar modelele fără rol nu au consumator.
+    if (lab.experimental === true && (lab.models ?? []).some((m) => m?.role !== 'anchored')) out.push({ route: '/lab', field: 'models', available: lab.available ?? null, reason: 'experimental' });
   }
   return out;
 }

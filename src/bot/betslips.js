@@ -5,6 +5,7 @@
 import { slipValue } from './slipValue.js';
 import { fetchMatchBundle, getUpcomingMatchesWithMeta, getGranularStats, extractOdds } from '../dataFetcher.js';
 import { runBot } from './botLogic.js';
+import { labBlock } from './labCheck.js';
 import { sieveScore, rankSlate, slipProbability } from './sieve.js';
 import { devig } from '../betting/odds.js';
 import log from '../lib/log.js';
@@ -151,7 +152,9 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
     log.warn('granular_fetch_failed', { slug: match.slug, ...granularError });
   }
 
-  const analysis = runBot(bundle, { personalityId, simulations, match });
+  // Fără laborator în amestec: aici ancoratele intră o singură dată, ca `market_lab` în matrice / selector. Probabilitatea motorului
+  // ajunge în dosarul orb al consiliului și plafonează lista scurtă, deci nu are voie să fie trasă de cotă (spec 008, FR-007).
+  const analysis = runBot({ ...bundle, lab: null }, { personalityId, simulations, match });
   const pickedSide = SIDE_OF[analysis.selection] ?? null;
 
   const marketFair = bundle.market_odds?.['1x2']
@@ -331,6 +334,7 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
     ...(markets ? runSelector({
       match, granular, dc: analysis.models_detail?.dixon_coles ?? null, market1x2: bundle.market_odds?.['1x2'] ?? null,
       form: { home: formSummary(bundle.context?.home_form), away: formSummary(bundle.context?.away_form) }, singleSource,
+      lab: bundle.lab ? labBlock(bundle.lab, { kickoff: match?.match_date ?? null }) : null,
     }) : {}),
   };
 }
@@ -339,14 +343,14 @@ export async function analyseMatch(match, { personalityId = 'ai-analyst', simula
  * Selectorul pe datele deja aduse. O eroare aici nu strică analiza meciului:
  * pick-ul motorului rămâne, iar `market_selection.error` spune ce s-a întâmplat.
  */
-function runSelector({ match, granular, dc, market1x2, form, singleSource }) {
+function runSelector({ match, granular, dc, market1x2, form, singleSource, lab = null }) {
   try {
     const names = { home: match?.home_team, away: match?.away_team };
     const input = selectorInput({
       slug: match.slug, match: matchShape(match), dc,
       own: granular ? splitLambdas(granular) : null,
       sheet: granular ? granularSheet(granular, names) : null,
-      cornersInput: cornerInput(granular), market1x2, form, singleSource,
+      cornersInput: cornerInput(granular), market1x2, form, singleSource, lab,
       crossLeague: isCrossLeague(match?.league_name),
     });
     return { selector_input: input, market_selection: compactSelection(selectMarkets(input, { allowlist: loadAllowlist() })) };

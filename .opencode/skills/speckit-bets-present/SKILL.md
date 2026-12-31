@@ -27,6 +27,8 @@ Pe fiecare piață aleasă: cifrele pro și contra, voturile pe versiuni și run
 
 Secțiunea 11 (builderele PredictCamp) se arată întreagă, după bilete și separat de ele: cu EV-ul negativ, cu „nevalidat încă” și cu meciurile fără builder. Nu le numi recomandări și nu socoti „de acord” drept confirmare. Dacă fișa e veche, recitește-le întâi: `node scripts/withSecrets.js node scripts/builders.js collect --detail=.bets/tmp/detail.json`.
 
+Laboratorul ProphitBet se arată cu `notice`-ul lui: ancoratele „la nivelul pieței, fără avantaj sigur”, independentele „semnal, sub piață”. Nu spui că bat piața și nu socoti `market_lab` drept confirmare lângă piață.
+
 ## Rulări cu SubQ
 
 Rulare cu SubQ: adaugi ieșirea `node scripts/withSecrets.js node scripts/subq.js table` și câte meciuri au fost `unavailable`.

@@ -23,6 +23,8 @@ Pe fiecare piață: sursele, `prob_eval` = minimul, EV, verdictul și motivul. O
 
 FootyStats (`footystats_xg`, `footystats_potentials`) doar coboară probabilitatea și nu numără la „≥ 2 surse"; `FOOTYSTATS_*` din motive explică dezacordul. Etapa `footystats` e opțională, cu starea ei în `index.json`.
 
+`market_lab` = mediana modelelor ProphitBet ancorate la cotă: la nivelul pieței, fără avantaj sigur. Lângă `market` doar coboară și nu numără la „≥ 2 surse”; fără piață numără ca o sursă. `LAB_INDEPENDENT_DISAGREES` e notă: nu schimbă șansa.
+
 ## Rulări cu SubQ
 
 Rulare cu SubQ: după matrice `next` cere `subq`, înainte de runda 1 a consiliului.

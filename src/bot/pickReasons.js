@@ -14,6 +14,7 @@
  */
 
 import { footystatsReasons } from './footystatsCheck.js';
+import { labReasons } from './labCheck.js';
 import { refereeCaution } from './routeSources.js';
 import { countAbsent } from '../lib/playerNames.js';
 import { classifyExternalPick, relation } from './externalCheck.js';
@@ -283,6 +284,11 @@ export function pickReasons({ selection, detail: m = null, pick = null, panel = 
     pro.push(...f.reasons);
     con.push(...f.cautions);
   }
+
+  // Lab (spec 008): independentele care se despart de piață. În banda de zgomot nu produc nimic.
+  const lab = labReasons(selection, m?.lab_full);
+  pro.push(...lab.reasons);
+  con.push(...lab.cautions);
 
   // Arbitrul (`get_fs_referee`, rol `info`): doar avertisment pe cartonașe, nu motiv pro și nu schimbă șansa.
   const ref = refereeCaution(selection, m?.routes);

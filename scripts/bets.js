@@ -32,6 +32,7 @@ import path from 'node:path';
 import { createBetsClient, BetsError } from '../src/lib/betsApi.js';
 import * as P from '../src/bot/betsPayloads.js';
 import { teamsOf } from '../src/bot/teamData.js';
+import { withLab } from '../src/lib/labStore.js';
 import { getTeam, getTeamStats, getTeamTrends, listMatches } from '../src/dataFetcher.js';
 import { flatten } from '../src/lib/evidence.js';
 import { buildDocs, checkDocs, readSpec, renderTasks } from '../src/bot/runDocs.js';
@@ -279,7 +280,7 @@ const commands = {
     if (voted.size) for (const slug of new Set([...list.shortlist, ...list.reserves].filter((p) => !voted.has(`${p.slug}|${p.selection}`)).map((p) => p.slug))) {
       try { const v = validationFromHistory(await api.history(runId(), slug)); if (v) validations[slug] = v; } catch (err) { process.stderr.write(`history ${slug}: ${err.message}\n`); }
     }
-    const cards = legCards({ legs: opts.legs, rows: Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, r.markets ?? []])), details: args.detail ? json(args.detail).matches ?? {} : {}, externals: json(req('external')).matches ?? {},
+    const cards = legCards({ legs: opts.legs, rows: Object.fromEntries(Object.entries(records()).map(([s, r]) => [s, r.markets ?? []])), details: args.detail ? withLab(json(args.detail).matches, args.detail) : {}, externals: json(req('external')).matches ?? {},
       decisions: rep.decisions ?? [], eligible: list.eligible, excluded: list.excluded, shortlist: [...list.shortlist, ...list.reserves],
       tiers: args.detail ? tierDetailsForMatches(json(args.detail).matches ?? {}, undefined, extrasBySlug) : null, validations });
     if (args.out) writeFileSync(args.out, JSON.stringify({ ...opts, cards }, null, 2));
@@ -303,7 +304,7 @@ const commands = {
     } else out({ ...opts, cards });
   },
   async 'compose-slips'() {
-    const body = composeSlips({ report: await api.report(runId()), details: json(req('detail')).matches ?? {}, externals: json(req('external')).matches ?? {}, subq: Object.fromEntries(Object.entries(readRecords(runId())).filter(([, r]) => r.cohort === 'with')) });
+    const body = composeSlips({ report: await api.report(runId()), details: withLab(json(req('detail')).matches, args.detail), externals: json(req('external')).matches ?? {}, subq: Object.fromEntries(Object.entries(readRecords(runId())).filter(([, r]) => r.cohort === 'with')) });
     // Serverul primește doar `{ slips }` (toate legurile confirmate la vot, FR-021); restul rămâne local, cu motivul.
     writeFileSync(req('out'), JSON.stringify({ slips: body.slips }, null, 2));
     mkdirSync('.bets/tmp', { recursive: true });

@@ -39,6 +39,7 @@ locale: `X-Locale: ro` · rate limit: 120 req/min pe endpoint-urile de date.
 | `GET /matches/{slug}/ml-1x2` | probabilități ML calibrate | doar PL/LaLiga/Bundesliga/Serie A/Ligue 1; 404 în rest sau când modelul e oprit |
 | `GET /matches/{slug}/corner-card-trends` | medii colțuri/cartonașe/șuturi, linii, încredere | `eligible: false` pe ligile fără acoperire |
 | `GET /matches/{slug}/granular-stats` | Over/Under, BTTS, forme, goluri pe minut, poziție | fiecare secțiune e nullable independent |
+| `GET /matches/{slug}/lab` | modelele comune ProphitBet: `anchored` (nivelul pieței) și `independent` (fără cotă) | doar 1X2; `models: []` pe ligile nepregătite; vezi „ProphitBet Lab” |
 | `GET /bots` | catalogul de boți PredictCamp | — |
 
 ### Cotele vin din API, dar numai pe chei cu scope admin
@@ -67,7 +68,7 @@ zilnică, plafon de pagină); `user_api_keys.scope = 'admin'` dă acces la
 
 ### Rate limit: 120/min public, 6000/min pe conturi admin
 
-Un bundle costă până la 5 cereri. Refetch-ul per personalitate înmulțea costul
+Un bundle costă până la 7 cereri (cu `/ml-1x2` și `/lab`). Refetch-ul per personalitate înmulțea costul
 cu 7 și epuiza fereastra după ~3 meciuri. **Fetch-ul se face o singură dată per
 meci** (`predictMatchForBots`) și se refolosește la toate personalitățile.
 `src/lib/rateLimiter.js` ține un token bucket (`API_MAX_RPM`, implicit 100), iar
@@ -144,7 +145,9 @@ npx -y skills add machina-sports/sports-skills --skill betting --agent claude-co
 - **De-vig**: implicit **Shin** (corectează favourite-longshot bias), rezolvat prin
   **bisecție** pe z. Proporțional e disponibil ca `method: 'proportional'`.
   Edge-ul se calculează întotdeauna vs probabilitatea de-vigată, niciodată vs cota brută.
-- **Ensemble**: ponderi per personalitate, re-normalizate după excluderea surselor lipsă.
+- **Ensemble**: ponderi per personalitate, re-normalizate după excluderea surselor lipsă. `lab` (mediana ancorată
+  ProphitBet, spec 008) are 0.15 la ai-analyst / statisticianul / value-hunter, 0.10 la forma-zilei / istoricul /
+  underdog-lover și lipsește la matematicianul; fără laborator ieșirea e identică cu cea de dinainte.
 
 ## Personalități (`src/bot/personalities.js`)
 
@@ -297,26 +300,40 @@ provizorie dă doar note; doar lineup-based sub 40% dă `PLAYERELO_LINEUP_AGAINS
 (downgrade). OpenAPI-ul nu publică schemele, deci normalizatorii acceptă mai
 multe nume de câmpuri și semnalează `format_warning` când nu recunosc nimic.
 
-**ProphitBet Lab, experimental** (`src/bot/labCheck.js`, fetcherele `getLab*` /
-`getMatchLab` din `src/dataFetcher.js`, Pasul 1c). Sunt modele ML de
-laborator pe 1X2, separate de Pick / ansamblu / boți. Au mereu
-`experimental: true` și un `notice`, care se afișează. `matchDetail` citește
-`/lab/models` și cere `/matches/{slug}/lab` doar pe ligile cu modele active.
-Meciul n-are `league_id`, așa că legătura e prin `LAB_LEAGUE_NAMES`
-(id → `league_name`; nu e lista de acoperire). Fiecare model se arată separat,
-fără medie. Lab e informație, nu sursă de pick: fără EV, miză sau ROI din el.
-„Mai bun decât piața" se spune doar cu tot intervalul Δ log loss sub 0, din
-`/evaluation`. Cache: 1 h, expiră la start, iar `frozen` rămâne. Cazurile
-`available: false`, `models: []` și 404 nu sunt erori.
+**ProphitBet Lab, modelele comune** (`src/bot/labCheck.js`, `src/lib/labStore.js`, spec 008, Pasul 1c;
+PredictCamp 196, din 31 dec 2026). 22 de modele 1X2, aceleași pe toate ligile, în două roluri:
+
+- **`anchored` (11)** pornesc de la cotă: la nivelul pieței, calibrate, **fără avantaj sigur**. Mediana lor pe
+  rezultat, readusă la suma 1, e sursa `market_lab` din matrice și selector și sursa `lab` din amestecul
+  personalităților. Lângă piața de-vigată doar coboară și nu numără la „≥ 2 surse” (e aceeași cotă citită a doua
+  oară); fără piață numără ca o sursă, dar nu deblochează o valoare. Nu ține loc de piața de-vigată la valoare (`MODEL_ONLY_EDGE` rămâne) și nu
+  intră în votul de acord al modelelor.
+- **`independent` (11)**, fără cotă, sunt sub piață: niciodată sursă de șansă. `summary.versus_market`
+  (`above` / `below`) dă nota `LAB_INDEPENDENT_DISAGREES` și un motiv pro sau contra în fișă; `inside_noise` nu e semnal.
+
+Motorul `/bets` rulează **fără** `lab` în amestec: șansa lui ajunge în dosarul orb al consiliului și plafonează lista
+scurtă, deci ancoratele intră acolo o singură dată, ca `market_lab`. Amestecul cu `lab` e doar la personalități
+(CLI, crawler, API HTTP).
+
+Un model intră doar activ în `/lab/models` și arătat pe ligă (`shown`); ancoratele și calibrate, cu distanța față de
+piață măsurată și nu sigur mai slabă. După start contează doar predicția `frozen`, emisă înainte de start. Liga vine
+din `/lab/leagues` (nume → id, doar ligile cu modele arătate); ligile neacoperite nu costă cereri. Dacă
+`/lab/leagues` nu răspunde, rămâne filtrul API-ului, care întoarce oricum doar modelele arătate pe ligă; după 2 căderi la rând
+pe meci laboratorul face pauză 5 minute. `available: false`,
+`models: []`, 404 și 422 = sursă lipsă, cu motiv, nu eroare. `/evaluation` nu se cere (22 de cereri, `n = 0`).
+
+**Rolurile oarbe nu văd ancoratele** (conțin cota): blocul întreg e în `<detail>-lab.json` și îl citesc doar pașii
+care au voie să vadă cote (`withLab`); `detail.lab` are numai mediana independentelor, fără comparație cu piața.
+Nu da calea `-lab.json` consiliului, validatorilor, votanților sau SubQ. Doar 1X2, dublă șansă și DNB. Ponderile din
+personalități (0.10–0.15) și efectul sursei **nu sunt măsurate pe istoric**; nu spune nicăieri că modelele bat piața.
 
 | `GET` | Ce întoarce |
 |---|---|
-| `/lab/models` | modelele publicate: `id`, `league_id`, `algorithm`, `status`, `calibrated` |
-| `/lab/models/{id}` | hiperparametri, split-uri, raportul de antrenare (Δ log loss cu CI) |
-| `/lab/models/{id}/evaluation` | `n`, log loss, Brier, RPS, ECE, `references.market/ml1x2/ensemble` |
-| `/lab/calibration/{id}` | re-măsurări săptămânale ale calibratorului |
-| `/lab/backtests`, `/lab/backtests/{leagueId}/result` | backtest walk-forward pe ligă |
-| `/matches/{slug}/lab` | `models[]`: `model_id`, `probabilities {1,X,2}`, `double_chance`, `issued_at`, `frozen` |
+| `/lab/models` | cele 22 de modele: `id`, `role`, `algorithm`, `status`, `calibrated`, `leagues[]` (`league_id`, `state`) |
+| `/lab/leagues` | ligile: `league_id`, `name`, `models_shown`, pregătirea ligii |
+| `/lab/models/{id}` | hiperparametri, split-uri, raportul de antrenare |
+| `/lab/models/{id}/evaluation`, `/lab/calibration/{id}`, `/lab/backtests…` | evaluare pe meciuri decontate, calibrare, backtest (nefolosite de bot) |
+| `/matches/{slug}/lab` | `models[]` (`role`, `probabilities {1,X,2}`, `market_distance`, `issued_at`, `frozen`) și `summary` pe rol |
 
 ## FootyStats din contractul 173 (`src/bot/footystats*.js`, `scripts/footystats.js`, spec 004)
 
@@ -412,7 +429,7 @@ dă ≥ 55%: posibil `team_id` duplicat.
 
 ## Registru de rute, acoperire, combinații (spec 005)
 
-- **Registrul de rute** (`config/route-registry.json`, 80 de intrări: 50 de unelte de date + 30 de rute `/bets`; `config/api-tools.snapshot.json` = lista API comisă). Fiecare rută are grup, decizie
+- **Registrul de rute** (`config/route-registry.json`, 81 de intrări: 51 de unelte de date + 30 de rute `/bets`; `config/api-tools.snapshot.json` = lista API comisă). Fiecare rută are grup, decizie
   (`keep` / `integrate` / `probe` / `ignore`, cu motiv), `consumer` și `source_role` (`lower_only` doar coboară, `info` doar se afișează). `node scripts/routeRegistry.js --check` pică la rută neclasificată,
   dispărută, fără consumator sau fără client exportat din `src/routes/sources.js`; `--probe` măsoară disponibilitatea pe ligi (cache pe disc, plafon de cereri). Rută nouă în API = rând nou aici, nu în cod.
 - **Clienți și colectare** (`src/routes/sources.js`, `src/bot/routeCollect.js`): doar rutele `integrate` fără fetcher în `dataFetcher.js`. `matchDetail.js` colectează per meci (`detail.routes`, ~5 cereri; `--no-routes` le oprește; rutele pe echipă `get_team_players` / `get_team_squad` / `get_team_standings` / `list_team_matches` nu se mai colectează din 21 dec 2026, iar `routesSheet` comprimă arbitrul și sezonul ligii ca toate rutele să încapă în 12 KB)

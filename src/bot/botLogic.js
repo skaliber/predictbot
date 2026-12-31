@@ -18,6 +18,7 @@ import { evaluateBet } from '../betting/kelly.js';
 import { getPersonality } from './personalities.js';
 import { toDoubleChance } from './doubleChance.js';
 import { buildReasoning } from './reasoning.js';
+import { labBlock } from './labCheck.js';
 
 const pct = (x) => Math.round(x * 1000) / 10;
 const fromPct = (x) => (typeof x === 'number' ? x / 100 : undefined);
@@ -99,6 +100,21 @@ export function mlSource(ml) {
       calibrated: true,
       note: 'model ML calibrat, antrenat fără cote de bookmaker',
     },
+  };
+}
+
+/**
+ * Laboratorul ProphitBet (spec 008): mediana ancorată ca sursă la nivelul pieței; independentele rămân doar în `detail`,
+ * ca semnal. Orice lipsă (ligă neacoperită, feed oprit, cădere) = null, ca la ML.
+ */
+export function labSource(resp, { kickoff = null, now } = {}) {
+  if (!resp) return null;
+  const lab = labBlock(resp, { kickoff, now });
+  if (!lab.available) return null;
+  const p = lab.anchored.probs;
+  return {
+    source: p ? { home_win: p['1'], draw: p.X, away_win: p['2'] } : null,
+    detail: { experimental: true, notice: lab.notice, issued_at: lab.issued_at, frozen: lab.frozen, anchored: lab.anchored, independent: lab.independent },
   };
 }
 
@@ -288,6 +304,9 @@ export function runBot(bundle, options = {}) {
   const ml = mlSource(bundle.ml_1x2);
   if (ml) { sources.ml = ml.source; detail.ml_1x2 = ml.detail; }
 
+  const lab = labSource(bundle.lab, { kickoff: match?.match_date ?? bundle.match?.match_date ?? null });
+  if (lab) { if (lab.source) sources.lab = lab.source; detail.lab = lab.detail; }
+
   const trends = trendMarkets(bundle.corner_card_trends);
   if (trends) detail.trends = trends;
 
@@ -296,7 +315,9 @@ export function runBot(bundle, options = {}) {
   }
 
   const ensemble = blend(sources, personality.weights);
-  const consensus = agreement(sources);
+  // Ancoratele conțin cota: nu sunt un vot independent la „acord între modele".
+  const { lab: _lab, ...voters } = sources;
+  const consensus = agreement(voters);
 
   const base = { home_win: ensemble.home_win, draw: ensemble.draw, away_win: ensemble.away_win };
   const adjusted = personality.adjust(base, bundle.context) ?? base;
@@ -375,4 +396,4 @@ export function runBot(bundle, options = {}) {
   };
 }
 
-export default { runBot, buildModelSources, buildCandidates, selectPick, mlSource, trendMarkets };
+export default { runBot, buildModelSources, buildCandidates, selectPick, mlSource, labSource, trendMarkets };

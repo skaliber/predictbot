@@ -10,6 +10,7 @@
  * Log pe stderr, JSON pe stdout când lipsește `--out`.
  */
 import { writeFileSync } from 'node:fs';
+import { LAB_SOURCE, labConfirms } from '../src/bot/marketMatrix.js';
 import { fileURLToPath } from 'node:url';
 
 export const USAGE = `Utilizare: node scripts/runFeatures.js --runs=<1-26 | 3,5,26> [--out=<fișier>] [--concurrency=5]
@@ -49,17 +50,18 @@ export function normalizeMatch(m, h) {
   const oddsP = st.odds?.payload ?? {};
   const realOdds = (r) => r.odds > 1 && r.odds_source && r.odds_source !== 'estimată';
   const fm = st.fotmob?.payload?.fotmob ?? st.fotmob?.payload ?? sheet.fotmob ?? null;
-  const rowArr = rows.map((r) => [r.selection, Object.keys(r.prob_by_source ?? {}), r.verdict, realOdds(r) ? 1 : 0, (r.reason ?? '').slice(0, 70), r.prob_eval ?? null]);
+  const rowArr = rows.map((r) => [r.selection, Object.keys(r.prob_by_source ?? {}).filter((k) => k !== LAB_SOURCE || labConfirms(r.prob_by_source)), r.verdict, realOdds(r) ? 1 : 0, (r.reason ?? '').slice(0, 70), r.prob_eval ?? null]);
   return {
     slug: m.slug, league: m.league, run: m.run, kickoff: m.kickoff_at ?? m.kickoff,
     steps: Object.fromEntries(Object.entries(st).map(([k, s]) => [k, s.status])),
     granular_source: st.detail?.payload?.granular_source ?? null,
     splits_source: sheet.splits?.source ?? null, sample: sheet.splits?.sample ?? null,
-    sheet_keys: Object.keys(sheet), sheet_has: pick(sheet, SHEET_KEYS),
+    sheet_keys: Object.keys(sheet), // `lab` e scris pe fiecare meci; contează doar dacă liga e acoperită (`covered`; rulările vechi au doar `available`).
+    sheet_has: { ...pick(sheet, SHEET_KEYS), lab: Boolean(sheet.lab?.covered ?? sheet.lab?.available) },
     granular_n: Array.isArray(sheet.granular) ? sheet.granular.length : 0,
     errors: Object.keys(sheet.errors ?? {}), single_source: sheet.ensemble?.single_source ?? null,
     fs_available: sheet.footystats?.available ?? null, fs_reason: sheet.footystats?.reason ?? null,
-    lab: sheet.lab ? { available: sheet.lab.available ?? null, n: sheet.lab.models?.length ?? null } : null,
+    lab: sheet.lab ? { available: sheet.lab.covered ?? sheet.lab.available ?? null, n: sheet.lab.n ?? sheet.lab.models?.length ?? null } : null,
     odds_keys: Object.keys(oddsP), odds_sources: Object.keys(oddsP.offers ?? oddsP.odds ?? {}).slice(0, 5),
     n_rows: rows.length,
     families: rows.reduce((a, r) => { const f = r.family ?? (/^Over|^Under/.test(r.selection) ? 'goals' : 'other'); a[f] = (a[f] ?? 0) + 1; return a; }, {}),

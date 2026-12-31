@@ -155,7 +155,18 @@ BUILDERS = {
  "present": "Secțiunea 11 (builderele PredictCamp) se arată întreagă, după bilete și separat de ele: cu EV-ul negativ, cu „nevalidat încă” și cu meciurile fără builder. Nu le numi recomandări și nu socoti „de acord” drept confirmare. Dacă fișa e veche, recitește-le întâi: `%s scripts/builders.js collect --detail=%s/detail.json`." % (W, T),
  "settle": "Builderele PredictCamp se reglează separat, local: `%s scripts/builders.js settle`. Arată declarat față de observat, cu mărimea eșantionului; diferențele față de `builder.result` se raportează." % W,
 }
-for _k, _v in [*FS.items(), *BUILDERS.items()]:
+# Modelele comune ProphitBet (spec 008): ancoratele conțin cota, deci rămân în afara rolurilor oarbe.
+LAB = {
+ "detail": "`matchDetail` scrie și laboratorul ProphitBet, în două locuri: `detail-lab.json` (tot blocul, cu modelele ancorate la cotă) și `/detail/sheet/lab` (doar mediana modelelor fără cotă). **Nu dai calea `detail-lab.json` consiliului, validatorilor, votanților sau SubQ**: ancoratele conțin cota.",
+ "matrix": "`market_lab` = mediana modelelor ProphitBet ancorate la cotă: la nivelul pieței, fără avantaj sigur. Lângă `market` doar coboară și nu numără la „≥ 2 surse”; fără piață numără ca o sursă. `LAB_INDEPENDENT_DISAGREES` e notă: nu schimbă șansa.",
+ "subq": "SubQ primește din laborator doar `/detail/sheet/lab` (modelele fără cotă), niciodată `detail-lab.json`.",
+ "council-r1": "`/detail/sheet/lab/median` e mediana unor modele fără cotă, mai slabe decât piața: context pe 1X2, nu argument principal. `covered: false` = liga nu e acoperită, nu un semnal.",
+ "validate": "Laboratorul ProphitBet nu e sursă obligatorie și nu e o sursă independentă pentru verificarea datelor.",
+ "vote": "`/detail/sheet/lab` e semnal informativ din modele fără cotă, mai slabe decât piața; nu decide singur un vot.",
+ "slips": "Motivele `lab:` spun doar unde modelele fără cotă ies din zgomot față de piață. Nu le prezinți ca avantaj.",
+ "present": "Laboratorul ProphitBet se arată cu `notice`-ul lui: ancoratele „la nivelul pieței, fără avantaj sigur”, independentele „semnal, sub piață”. Nu spui că bat piața și nu socoti `market_lab` drept confirmare lângă piață.",
+}
+for _k, _v in [*FS.items(), *BUILDERS.items(), *LAB.items()]:
     ANALYSIS[_k] = (ANALYSIS.get(_k, "") + ("\n\n" if _k in ANALYSIS else "") + _v).strip()
 
 RULES = """## Reguli care nu se negociază

@@ -240,3 +240,9 @@ Solution: If `get_event_xg` returns empty for a recent top-5 match, retry later.
 Error: Team or event ID unknown
 Cause: ID was guessed instead of looked up
 Solution: Use `search_team(query="team name")` to find team IDs, or `get_daily_schedule` / `get_season_schedule` to find event IDs. Never guess IDs.
+
+## În PredictBot: probabilitățile de laborator ProphitBet
+
+Skill-ul ăsta nu are modelele ProphitBet. Ele vin din PredictCamp (`/matches/{slug}/lab`, `src/bot/labCheck.js`) și se
+folosesc pe roluri: `anchored` = citire a pieței (pornesc de la cotă, fără avantaj sigur), `independent` = doar semnal,
+sub piață. Nu le amesteca cu prognozele de aici și nu le prezenta ca părere independentă de cotă.

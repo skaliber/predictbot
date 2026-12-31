@@ -354,44 +354,31 @@ piață, scoring și compunerea biletelor.
 **Nu reimplementa pașii ăștia cu apeluri MCP separate.** Motorul are acces la
 aceleași date, plus modelele locale (Dixon-Coles, Monte Carlo 10k, Kelly).
 
-### Pasul 1c — Lab (experimental): modelele ProphitBet, doar pe ligile acoperite
+### Pasul 1c — Lab: modelele comune ProphitBet (spec 008)
 
-`matchDetail` face pasul singur (`src/bot/labCheck.js`); nu-l chema separat.
-Întâi citește `GET /lab/models` (cache 1 h). Apoi, **doar** pentru meciurile
-din ligile cu modele `active`, cere `GET /matches/{slug}/lab`. Celelalte meciuri
-nu costă nicio cerere și merg pe fluxul obișnuit. `--no-lab` sare pasul.
+`matchDetail` face pasul singur (`src/bot/labCheck.js`); nu-l chema separat. Citește `/lab/models` și
+`/lab/leagues` (cache 1 h), apoi `/matches/{slug}/lab` **doar** pe ligile cu modele arătate. `--no-lab` sare pasul.
 
-Ce primești, în `detail.json → matches[slug].lab` și în secțiunea
-„### Lab (experimental)" din `--markdown`:
-- câte un rând pe **algoritm** (o ligă poate avea mai multe modele), cu 1 / X / 2 și
-  1X / 12 / X2. Modelele **nu se mediază** și nu există „consens lab";
-- `issued_at` și `frozen` (devine adevărat la start; după aceea nu se mai
-  schimbă);
-- Δ log loss față de piață, din `/lab/models/{id}/evaluation`. Spune „mai bun
-  decât piața" doar dacă **tot** intervalul e sub 0. Cu `n = 0` (10 dec 2026)
-  scrie „încă fără meciuri decontate";
-- `notice`-ul PredictCamp, afișat întotdeauna.
+Două roluri, cântărite diferit:
 
-Forma reală a răspunsului (10 dec 2026): `probabilities: { 1, X, 2 }`,
-`double_chance: { 1X, 12, X2 }`, `model_id`, `issued_at`. Algoritmul vine din
-`/lab/models`. Meciul din `/matches` **nu are `league_id`**, deci legătura se
-face prin `LAB_LEAGUE_NAMES` (id → `league_name`). Acoperirea vine mereu din
-`/lab/models`. O ligă nouă fără nume în dicționar apare în
-`detail.lab.unmapped_leagues`: adaug-o în `LAB_LEAGUE_NAMES`, cu test.
+| Rol | Ce e | Cum intră |
+|---|---|---|
+| `anchored` (max. 11) | pornesc de la cotă; la nivelul pieței, calibrate, fără avantaj sigur | mediana = sursa `market_lab` în matrice și selector. Lângă piață doar coboară șansa și nu numără la „≥ 2 surse”; fără piață numără ca o sursă |
+| `independent` (max. 11) | fără cotă; mai slabe decât piața | doar semnal: nota `LAB_INDEPENDENT_DISAGREES` și un motiv pro / contra când mediana lor iese din zgomot |
+
+Unde sunt datele:
+- `<detail>-lab.json`: blocul întreg, cu ancoratele. Îl citesc singure matricea, selectorul, `reviewPanel` și
+  `slip-options`. **Nu da calea lui consiliului, validatorilor, votanților sau SubQ**: ancoratele conțin cota.
+- `detail.json → matches[slug].lab`: doar mediana independentelor, fără comparație cu piața. Atât văd rolurile oarbe.
+- „### Lab (experimental)” din `--markdown`: un rând pe rol, cu `notice`-ul PredictCamp, pentru utilizator.
 
 **Cum îl cântărești:**
-- Lab e **informație, nu sursă de pick**. Nu intră în minimul surselor din
-  selector, în EV, în miză sau în verdictul panelului. Feed-ul nu are cote,
-  deci nu calcula nici edge, nici valoare din el.
-- În prezentare apare ca bloc separat, marcat „Lab (experimental)", cu
-  notice-ul. Dacă modelele Lab sunt toate de cealaltă parte față de pick-ul
-  nostru 1X2, spune-o ca notă („modelele de laborator văd altfel; nevalidat").
-  Nu coborî pick-ul din cauza asta până nu există `n` decontat și un interval
-  Δ sub 0.
-- `available: false` (`feed_disabled` / `validation_pending`), `models: []`
-  și 404 înseamnă „nu există date", nu eroare. Un model suspendat dispare
-  singur.
-- Fără limbaj de pariu în blocul Lab: sunt probabilități, nu recomandări.
+- Mediana ancorată e o a doua citire a pieței, nu o părere în plus. „Matricea și Lab sunt de acord” nu e
+  confirmare dacă matricea are deja piața.
+- Independentele nu schimbă șansa, lista sau miza. Dezacordul se spune („modelele fără cotă văd altfel; sunt sub piață”).
+- Nu calcula EV, edge sau miză din Lab și nu spune că modelele bat piața: distanța lor față de cotă nu arată avantaj.
+- `available: false`, `models: []`, ligă neacoperită sau model suspendat = sursă lipsă, cu motiv, nu eroare.
+- Doar 1X2, dublă șansă și DNB. Pe goluri, cornere și cartonașe Lab nu spune nimic.
 
 ## Pasul 1d — FootyStats: xG, formă pre-meci, cote reale și lot estimativ (spec 004, 20 dec 2026)
 

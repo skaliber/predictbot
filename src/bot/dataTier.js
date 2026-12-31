@@ -88,7 +88,8 @@ export function matchDataScore(row, config = DEFAULT_CONFIG, profiles = null) {
 
   // 3. surse independente pe 1X2
   const r1 = sel1(row);
-  const n1 = r1 ? (r1[1] ?? []).length : 0;
+  // `market_lab` e cota citită a doua oară, nu o sursă în plus (ca în `tierExtras`).
+  const n1 = r1 ? (r1[1] ?? []).filter((x) => x !== 'market_lab').length : 0;
   const k = n1 >= 5 ? 'sources_1x2_ge5' : n1 >= 4 ? 'sources_1x2_ge4' : n1 >= 3 ? 'sources_1x2_ge3' : null;
   if (k) add('sources_1x2', w[k], `${n1} surse pe 1X2`);
   else missing.push(absent('sources_1x2', 'ok', `${n1} surse pe 1X2 (sub 3)`));
@@ -237,7 +238,7 @@ export function tierExtras({ rows = [], steps = {}, external = null } = {}) {
   const one = rows.find((r) => r.selection === '1') ?? null;
   const out = {};
   if (one) {
-    out.n_sources_1x2 = Object.keys(one.prob_by_source ?? {}).filter((k) => k !== 'batch_simulations').length;
+    out.n_sources_1x2 = Object.keys(one.prob_by_source ?? {}).filter((k) => !['batch_simulations', 'market_lab'].includes(k)).length;
     out.odds_1x2_real = one.odds > 1 && Boolean(one.odds_source) && one.odds_source !== 'estimată';
   }
   if (rows.some((r) => 'bet365' in (r.prob_by_source ?? {}))) out.bet365 = true;

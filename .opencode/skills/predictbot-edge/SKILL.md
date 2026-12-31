@@ -24,6 +24,7 @@ Do not retrain a global ensemble and call it progress. Do not report 1X2 accurac
 4. A pick exists only if `p_model - p_close >= threshold`. Test 3pp, 5pp, 8pp. No threshold = no edge study.
 5. Forbidden: result leak, odds after KO, train+test on the same set, using PredictCamp ensemble as ground truth.
 6. Do not hunt 1X2 on PL / LaLiga / Serie A / Bundesliga / UCL as the primary target. Prefer thin leagues and Over 2.5 / BTTS / AH.
+7. The ProphitBet lab weight in `src/bot/personalities.js` (`lab`, 0.10–0.15) is a prior, **not measured**. Raising it, or using `market_lab` as anything but a lower-only market reading, needs a walk-forward on frozen predictions (n >= 200) first.
 
 ## Data
 
@@ -32,6 +33,7 @@ Do not retrain a global ensemble and call it progress. Do not report 1X2 accurac
 | https://www.football-data.co.uk/data.php CSV | Results + closing 1X2 + OU2.5 |
 | Repo models `poisson` `dixonColes` `elo` `monteCarlo` | Features / p_model, refit per window |
 | PredictCamp MCP (`get_match_models`, `granular_stats`, `ml_1x2`, `context`) | Live features only, never labels |
+| PredictCamp `/matches/{slug}/lab` (spec 008) | `anchored` = market reading (built on the odds): never as `p_model` vs that market. `independent` = below market, signal only. No history before 31 Dec 2026: not backtestable yet |
 | Skills `betting`, `football-data`, `bets` | De-vig, Kelly, fixtures |
 
 If a slice has no closing column → **invalid backtest**. Stop and ingest data.
