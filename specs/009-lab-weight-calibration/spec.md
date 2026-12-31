@@ -58,6 +58,19 @@ ancorate. **E un proxy**, nu modelul însuși, și orice raport o spune.
   voie să fie semnificativ mai mic decât al închiderii; altfel măsurarea e invalidă.
 - **FR-019** Dubluri: aceleași echipe, același scor, la cel mult 2 zile = un singur meci. Istoricul cere și minim 3 ore între startul lui și primul meci al zilei.
 
+## Amendament 2 (după al doilea review al codului, tot înainte de orice rezultat; doar înăsprește)
+
+Până aici s-au văzut doar numărători, prețuri și încrederea publicată; niciun log loss, ROI sau acuratețe pe date reale.
+
+- **FR-020** Ansamblul PredictCamp poate servi la egalare (FR-015b) doar dacă încrederea lui e o șansă: pe 2024/25, media `ensemble_confidence` diferă de
+  media prețului de-vigat pe aceeași selecție cu cel mult 5 pp. Altfel egalarea nu se poate verifica și decizia e „rămâne, neconfirmat”. Se știe deja că pe
+  istoric media e ~63% față de ~46% la preț, deci condiția nu e îndeplinită. Raportul spune separat ce ar fi dat regula de bază (FR-007) singură.
+- **FR-021** Egalarea neatinsă (`reached = false`) înseamnă „rămâne”. Un interval e sub 0 doar dacă marginea de sus e sub −1e-9 (eroare de rotunjire).
+  Unde egalarea e validă, `w*` se alege și pe baza egalată, pe 2024/25, iar ponderea aplicată e minimul celor două.
+- **FR-022** Identitatea echipelor: o ligă în care o echipă are, într-un sezon, peste 1,35 × mediana meciurilor ligii iese din măsurare, cu motivul în
+  raport (Primeira Liga: Sporting CP apare ca Benfica). Dublură e și perechea cu aceeași ligă, aceeași oră, același scor și o echipă comună.
+- **FR-023** Cotele cu marjă peste 20% se resping. `--lab-codes` și `--skip-codes` acceptă doar coduri ale unui nume ambiguu; altfel eroare.
+
 ## Criterii de succes
 
 - **SC-001** Fiecare din cele 7 personalități are `w*`, diferență, interval și decizie.
