@@ -17,7 +17,7 @@ const pct = (x) => (x === null || x === undefined || Number.isNaN(Number(x)) ? n
 const GRANULAR_FAMILIES = new Set(['goals', 'btts', 'team_goals', 'halves', 'corners', 'cards']);
 const SRC = {
   own: 'propriu', model: 'motor', pc_mc: 'Monte Carlo', pc_totals: 'PC totaluri', granular: 'granular', bet365: 'Bet365',
-  footystats_xg: 'FS xG', footystats_potentials: 'FS potențiale', batch_simulations: 'simulări PC', own_lambda: 'Poisson din λ', market: 'piață', playerelo: 'PlayerElo',
+  footystats_xg: 'FS xG', footystats_potentials: 'FS potențiale', batch_simulations: 'simulări PC', own_lambda: 'Poisson din λ', market: 'piață', market_lab: 'Lab ancorat', playerelo: 'PlayerElo',
 };
 
 /** Probabilitățile pe surse, ca text: „motor 93% · propriu 89% · granular 80%”. */
@@ -32,7 +32,9 @@ export function sourceProbs(row) {
 const LOWER_ONLY = new Set(['footystats_xg', 'footystats_potentials', 'batch_simulations', 'own_lambda']);
 export function sourceRoles(row) {
   const probs = row?.probs ?? row?.prob_by_source ?? {};
-  return Object.fromEntries(Object.keys(probs).map((k) => [k, LOWER_ONLY.has(k) ? 'lower_only' : k === 'granular_raw' ? 'confirms_only_with_another' : 'confirms']));
+  // Lab ancorat conține cota: lângă o sursă de piață doar coboară (ca în matrice).
+  const hasMarket = ['market', 'market_s24', 'bet365'].some((k) => Number.isFinite(probs[k]));
+  return Object.fromEntries(Object.keys(probs).map((k) => [k, k === 'market_lab' ? (hasMarket ? 'lower_only' : 'confirms') : LOWER_ONLY.has(k) ? 'lower_only' : k === 'granular_raw' ? 'confirms_only_with_another' : 'confirms']));
 }
 
 /** Granularul pariului: linia, n, calibrat și intervalul. */

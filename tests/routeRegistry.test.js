@@ -20,12 +20,12 @@ const table = {
 };
 const run = (reg = registry, snap = snapshot, sources = null, opts) => validateRegistry(reg, snap, table, contract, sources, opts);
 
-test('registrul are 80 de intrări: 50 de unelte (20 / 14 / 16) + 30 de rute /bets', () => {
-  assert.equal(registry.routes.length, 80);
+test('registrul are 81 de intrări: 51 de unelte (20 / 15 / 16) + 30 de rute /bets', () => {
+  assert.equal(registry.routes.length, 81);
   assert.deepEqual(groupCounts(registry), GROUP_COUNTS);
-  assert.deepEqual(GROUP_COUNTS, { used: 20, client_unused: 14, no_client: 16, bets_server: 30 });
-  assert.equal(snapshot.tools.length, 50);
-  assert.equal(new Set(registry.routes.map((r) => r.id)).size, 80);
+  assert.deepEqual(GROUP_COUNTS, { used: 20, client_unused: 15, no_client: 16, bets_server: 30 });
+  assert.equal(snapshot.tools.length, 51);
+  assert.equal(new Set(registry.routes.map((r) => r.id)).size, 81);
 });
 
 test('JSON-ul respectă contracts/route-registry.schema.json', () => {
@@ -110,7 +110,7 @@ test('rol: nicio rută lower_only nu e consumator-sursă independentă (R9)', ()
 });
 
 test('registryMarkdown: o linie pe rută', () => {
-  assert.equal(registryMarkdown(registry).trim().split('\n').length, 82);
+  assert.equal(registryMarkdown(registry).trim().split('\n').length, 83);
 });
 
 test('SC-005: availability din registru = proba live comisă (cifrele nu se pot strica pe tăcute)', () => {

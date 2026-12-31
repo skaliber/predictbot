@@ -237,7 +237,7 @@ export function tierExtras({ rows = [], steps = {}, external = null } = {}) {
   const one = rows.find((r) => r.selection === '1') ?? null;
   const out = {};
   if (one) {
-    out.n_sources_1x2 = Object.keys(one.prob_by_source ?? {}).filter((k) => k !== 'batch_simulations').length;
+    out.n_sources_1x2 = Object.keys(one.prob_by_source ?? {}).filter((k) => !['batch_simulations', 'market_lab'].includes(k)).length;
     out.odds_1x2_real = one.odds > 1 && Boolean(one.odds_source) && one.odds_source !== 'estimată';
   }
   if (rows.some((r) => 'bet365' in (r.prob_by_source ?? {}))) out.bet365 = true;

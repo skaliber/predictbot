@@ -20,6 +20,7 @@ import path from 'node:path';
 import { selectorInput, selectMarkets, picksFromSelection } from '../src/bot/marketSelector.js';
 import { compactSelection } from '../src/bot/betslips.js';
 import { classifyExternalPick, rotationOf, wrongDate } from '../src/bot/externalCheck.js';
+import { withLab } from '../src/lib/labStore.js';
 import { loadAllowlist } from '../src/bot/marketValidation.js';
 import { marketSelectionMarkdown } from '../src/bot/marketReport.js';
 
@@ -43,7 +44,7 @@ if (!all.some((c) => c.selector_input)) {
   process.exit(2);
 }
 const detail = {};
-for (const f of typeof args.detail === 'string' ? args.detail.split(',').filter(Boolean) : []) Object.assign(detail, readJson(f, '--detail').matches ?? {});
+for (const f of typeof args.detail === 'string' ? args.detail.split(',').filter(Boolean) : []) Object.assign(detail, withLab(readJson(f, '--detail').matches, f));
 const ext = typeof args.external === 'string' ? readJson(args.external, '--external').matches ?? {} : {};
 const fdAll = typeof args.fivedollar === 'string' ? readJson(args.fivedollar, '--fivedollar').matches ?? {} : {};
 const oddsPath = typeof args.odds === 'string' ? args.odds
@@ -77,7 +78,7 @@ for (const c of all) {
     sheet: d.granular_sheet ? { source: d.granular_sheet.source, goals_usable: Boolean(d.goals_usable ?? ['predictcamp', 'scores24'].includes(d.granular_source)), markets: d.granular_sheet.markets } : base.sheet,
     cornersInput: d.corners_input ?? base.corners,
     market1x2: base.market1x2, form: base.form, singleSource: base.single_source, crossLeague: base.cross_league,
-    routes: d.routes ?? null,
+    routes: d.routes ?? null, lab: d.lab_full ?? base.lab,
   }) : { ...base };
   // Blocul FootyStats: din fișă (matchDetail --footystats=) sau direct din fișierul FootyStats; cotele doar din fișier.
   const fsEntry = fsAll[c.slug] ?? null;

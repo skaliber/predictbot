@@ -29,7 +29,8 @@ export function detailStep(d, agentId = 'detail', teams) {
   const src = ['predictcamp', 'scores24'].includes(d.granular_source) ? d.granular_source : 'missing';
   // Fișa ajunge în dosarul consiliului și al votanților orbi: fără pick-ul nostru și verdictul pe el.
   // `builder` (spec 006) stă în alt fișier; dacă ajunge totuși aici, iese: șansele lui vin în mare parte din cote.
-  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, footystats_check: _fc, footystats: fs, routes: rt, builder: _b, ...sheet } = d;
+  // La fel `lab_full` (spec 008): modelele ancorate conțin cota. `sheet.lab` are doar independentele (`blindLab`).
+  const { engine_pick: _p, own_vs_engine_pick: _o, granular_check: _g, footystats_check: _fc, footystats: fs, routes: rt, builder: _b, lab_full: _l, ...sheet } = d;
   // FootyStats (spec 004): blocul fără cote, curățat de proză de piață și cu plafon de mărime. Doar în `sheet`:
   // `payload.teams` are `additionalProperties: false`.
   if (fs !== undefined) sheet.footystats = footystatsSheet(fs);

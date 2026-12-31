@@ -20,6 +20,7 @@ import { minOdds } from './slipValue.js';
 import { sheetKey } from './granularSheet.js';
 import { fsProbs, footystatsFlags } from './footystatsCheck.js';
 import { batchProb } from './routeSources.js';
+import { labProb, labFlags } from './labCheck.js';
 
 export const MATRIX = {
   goalLines: [0.5, 1.5, 2.5, 3.5, 4.5],
@@ -36,6 +37,14 @@ export const PROB_SOURCES = ['market', 'market_s24', 'bet365', 'model', 'pc_tota
 
 /** FootyStats (spec 004): intră în minim (doar coboară), dar nu numără la `sources_n` și nu confirmă singure. */
 export const LOWER_ONLY_SOURCES = ['footystats_xg', 'footystats_potentials', 'batch_simulations'];
+
+/**
+ * Mediana modelelor ProphitBet ancorate la cotă (spec 008). Conține cota: lângă o sursă de piață e `lower_only`, fără niciuna
+ * numără ca o sursă. Numele are „market" intenționat: filtrul de dosar al serverului taie cheile de piață.
+ */
+export const LAB_SOURCE = 'market_lab';
+const MARKET_SOURCES = ['market', 'market_s24', 'bet365'];
+const has = (v) => v !== undefined && v !== null;
 
 const r1 = (x) => Math.round(x * 10) / 10;
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -230,6 +239,8 @@ export function sourceProbs(selection, { candidate = null, detail = null, extern
   // batch-simulations (spec 005): aceleași modele PredictCamp, deci doar coboară; liniile pe care le dă sursa (1X2, 2.5, BTTS).
   const bp = batchProb(sel, detail?.routes);
   if (bp !== null) out.batch_simulations = bp;
+  const lp = labProb(sel, detail?.lab_full);
+  if (lp !== null) out[LAB_SOURCE] = lp;
   for (const k of Object.keys(out)) {
     if (!Number.isFinite(out[k]) || out[k] < 0 || out[k] > 1) delete out[k];
     else out[k] = r3(out[k]);
@@ -269,8 +280,10 @@ export function evaluateRow(selection, ctx) {
   const fam = familyOf(selection);
   const probs = sourceProbs(selection, ctx);
   const pe = ctx.playerElo?.found !== false && ctx.playerElo ? playerEloProb(selection, ctx.playerElo) : null;
-  const vals = PROB_SOURCES.map((k) => probs[k]).filter((v) => v !== undefined && v !== null);
-  const lower = LOWER_ONLY_SOURCES.map((k) => probs[k]).filter((v) => v !== undefined && v !== null);
+  const labCounts = has(probs[LAB_SOURCE]) && !MARKET_SOURCES.some((k) => has(probs[k]));
+  const counted = labCounts ? [...PROB_SOURCES, LAB_SOURCE] : PROB_SOURCES;
+  const vals = counted.map((k) => probs[k]).filter(has);
+  const lower = [...LOWER_ONLY_SOURCES, ...(labCounts ? [] : [LAB_SOURCE])].map((k) => probs[k]).filter(has);
   const offer = bestOffer(offers, selection);
   const g = detail?.granular_sheet?.markets?.[selection] ?? null;
   const row = {
@@ -298,6 +311,7 @@ export function evaluateRow(selection, ctx) {
     for (const f of footystatsFlags(selection, Math.min(...vals), detail.footystats).filter((x) => x.code !== 'FOOTYSTATS_LINEUP_ESTIMATE')) why(`${f.code}: ${f.message}`);
     row.footystats_flags = footystatsFlags(selection, Math.min(...vals), detail.footystats).map((f) => ({ code: f.code, severity: f.severity }));
   }
+  if (vals.length) for (const f of labFlags(selection, detail?.lab_full)) why(`${f.code}: ${f.message}`);
   if (row.prob_eval !== null) row.min_odds = minOdds(row.prob_eval);
   if (row.prob_eval !== null && row.odds) row.ev_pct = r1((row.odds * row.prob_eval - 1) * 100);
 
@@ -313,7 +327,7 @@ export function evaluateRow(selection, ctx) {
 
   // Reguli care resping indiferent de cotă.
   const blockers = [];
-  if (vals.length < MATRIX.minSources) blockers.push(`o singură sursă (${PROB_SOURCES.find((k) => probs[k] != null)}) — nu confirmă singură`);
+  if (vals.length < MATRIX.minSources) blockers.push(`o singură sursă (${counted.find((k) => probs[k] != null)}) — nu confirmă singură`);
   if (NEEDS_GOALS_GRANULAR.has(fam) && !GOALS_USABLE.has(detail?.granular_source)) {
     blockers.push(`fără granular de goluri utilizabil (${detail?.granular_source ?? 'fișă lipsă'})`);
   }

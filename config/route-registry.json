@@ -183,42 +183,56 @@
       "consumer": "scripts/matchDetail.js",
       "source_role": null,
       "availability": null,
-      "notes": "import la linia 36",
+      "notes": "",
       "id": "list_lab_models",
       "method": "GET",
       "path": "/lab/models",
       "path_verified": true,
       "group": "used",
       "decision": "keep",
-      "reason": "modelele Lab publicate"
+      "reason": "modelele comune ProphitBet, cu rol și stare pe ligă (spec 008)"
     },
     {
       "proposed": null,
       "consumer": "scripts/matchDetail.js",
       "source_role": null,
       "availability": null,
-      "notes": "import la linia 36",
+      "notes": "",
+      "id": "list_lab_leagues",
+      "method": "GET",
+      "path": "/lab/leagues",
+      "path_verified": true,
+      "group": "used",
+      "decision": "keep",
+      "reason": "legătura nume de ligă → id și ligile cu modele afișate (spec 008)"
+    },
+    {
+      "proposed": null,
+      "consumer": null,
+      "source_role": null,
+      "availability": null,
+      "notes": "",
       "id": "get_lab_model_evaluation",
       "method": "GET",
       "path": "/lab/models/{id}/evaluation",
       "path_verified": true,
-      "group": "used",
-      "decision": "keep",
-      "reason": "evaluarea Lab față de piață"
+      "group": "client_unused",
+      "decision": "ignore",
+      "reason": "31 dec 2026: n = 0; `/matches/{slug}/lab` aduce distanța față de piață de pe testul final, iar 22 de cereri pe rulare nu ar adăuga nimic (spec 008)"
     },
     {
       "proposed": null,
       "consumer": "scripts/matchDetail.js",
       "source_role": null,
       "availability": null,
-      "notes": "import la linia 36",
+      "notes": "citită și în `fetchMatchBundle`",
       "id": "get_match_lab",
       "method": "GET",
       "path": "/matches/{slug}/lab",
       "path_verified": true,
       "group": "used",
       "decision": "keep",
-      "reason": "probabilități Lab pe meci (experimental)"
+      "reason": "1X2 pe meci: mediana ancorată = sursa `market_lab` (la nivelul pieței, lângă piață doar coboară); independentele = semnal (spec 008)"
     },
     {
       "proposed": null,
@@ -528,7 +542,7 @@
       "path_verified": false,
       "group": "no_client",
       "decision": "ignore",
-      "reason": "lab rămâne informativ, `evaluation` ajunge"
+      "reason": "re-măsurarea săptămânală suspendă singură modelele slabe; statusul vine din `list_lab_models`"
     },
     {
       "proposed": "integrate",

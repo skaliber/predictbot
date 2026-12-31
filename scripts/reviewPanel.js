@@ -14,6 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { withLab } from '../src/lib/labStore.js';
 import { matchIndex, matchCells, byKickoff } from '../src/lib/matchInfo.js';
 import { validateDossier, reconcile, buildSafeBuilders, granularGate, isGoalsSelection, voteGrid } from '../src/bot/reviewPanel.js';
 import { breakEvenOdds } from '../src/bot/slipValue.js';
@@ -172,7 +173,7 @@ if (args.detail !== undefined) {
     process.exit(2);
   }
   for (const f of detailFiles) {
-    try { Object.assign(detail.matches, JSON.parse(fs.readFileSync(f, 'utf8')).matches ?? {}); } catch (err) {
+    try { Object.assign(detail.matches, withLab(JSON.parse(fs.readFileSync(f, 'utf8')).matches, f)); } catch (err) {
       console.error(`nu pot citi --detail=${f}: ${err.message}`);
       process.exit(1);
     }

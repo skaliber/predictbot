@@ -18,6 +18,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { withLab } from '../src/lib/labStore.js';
 import { buildMatchRecord, pipelineGate, picksFromRecords, STAGES } from '../src/bot/matchPipeline.js';
 import { matchIndex, matchCells, byKickoff, mdCell } from '../src/lib/matchInfo.js';
 
@@ -36,7 +37,7 @@ const optional = (f) => (fs.existsSync(path.join(dir, f)) ? readJson(path.join(d
 const report = readJson(args.report);
 // --detail poate primi mai multe fișiere (ex. o rerulare cu --slugs): ultimul câștigă.
 const detail = {};
-for (const f of typeof args.detail === 'string' ? args.detail.split(',') : []) Object.assign(detail, readJson(f).matches ?? {});
+for (const f of typeof args.detail === 'string' ? args.detail.split(',') : []) Object.assign(detail, withLab(readJson(f).matches, f));
 const s24 = optional(`scores24-${date}.json`)?.matches ?? {};
 const fd = optional(`5dollar-${date}.json`)?.matches ?? {};
 const pe = optional(`playerelo-${date}.json`)?.matches ?? {};

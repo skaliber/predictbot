@@ -59,7 +59,7 @@ export function normalizeMatch(m, h) {
     granular_n: Array.isArray(sheet.granular) ? sheet.granular.length : 0,
     errors: Object.keys(sheet.errors ?? {}), single_source: sheet.ensemble?.single_source ?? null,
     fs_available: sheet.footystats?.available ?? null, fs_reason: sheet.footystats?.reason ?? null,
-    lab: sheet.lab ? { available: sheet.lab.available ?? null, n: sheet.lab.models?.length ?? null } : null,
+    lab: sheet.lab ? { available: sheet.lab.available ?? null, n: sheet.lab.n ?? sheet.lab.models?.length ?? null } : null,
     odds_keys: Object.keys(oddsP), odds_sources: Object.keys(oddsP.offers ?? oddsP.odds ?? {}).slice(0, 5),
     n_rows: rows.length,
     families: rows.reduce((a, r) => { const f = r.family ?? (/^Over|^Under/.test(r.selection) ? 'goals' : 'other'); a[f] = (a[f] ?? 0) + 1; return a; }, {}),

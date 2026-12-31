@@ -14,7 +14,7 @@
  *   GET /bots                             — catalogul de boți
  *   13 rute FootyStats (spec 004, contract 173): /matches/{slug}/data|odds, /teams/{slug}/data, /leagues/*, /fs/*
  *   GET /builders, /builders/model, /matches/{slug}/builder — builderele PredictCamp (spec 006, src/bot/matchBuilders.js)
- *   GET /lab/models, /matches/{slug}/lab  — ProphitBet Lab, experimental (src/bot/labCheck.js)
+ *   GET /lab/models, /lab/leagues, /matches/{slug}/lab — modelele comune ProphitBet, experimentale (src/bot/labCheck.js)
  */
 import config from './config.js';
 import log from './lib/log.js';
@@ -242,7 +242,7 @@ export async function getTeamStats(slug, period = 'last10') {
 
 /* ---------- ProphitBet Lab (experimental) — vezi src/bot/labCheck.js ---------- */
 
-/** Modelele de laborator publicate (lista se schimbă singură: nu o hardcoda). */
+/** Modelele de laborator publicate, cu rol și stare pe ligă (lista se schimbă singură: nu o hardcoda). */
 export async function getLabModels() {
   return request('/lab/models', { query: { locale: config.api.locale } });
 }
@@ -251,12 +251,17 @@ export async function getLabModel(id) {
   return request(`/lab/models/${encodeURIComponent(id)}`, { query: { locale: config.api.locale } });
 }
 
+/** Ligile laboratorului: pregătire (A / B / C), câte modele se arată. De aici vine legătura nume → id. */
+export async function getLabLeagues() {
+  return request('/lab/leagues', { query: { locale: config.api.locale } });
+}
+
 /** Performanța pe meciuri decontate: Δ log loss față de piață / ML 1X2 / ansamblu. */
 export async function getLabModelEvaluation(id) {
   return request(`/lab/models/${encodeURIComponent(id)}/evaluation`, { query: { locale: config.api.locale } });
 }
 
-/** Ultima predicție dinainte de start a fiecărui model activ; `frozen` după start. */
+/** Ultima predicție dinainte de start a fiecărui model afișat pe liga meciului; `frozen` după start. */
 export async function getMatchLab(slug) {
   return request(`/matches/${encodeURIComponent(slug)}/lab`, { query: { locale: config.api.locale } });
 }
@@ -350,9 +355,10 @@ const OPTIONAL_SOURCES = {
   ml_1x2: getMl1x2,
   granular_stats: getGranularStats,
   corner_card_trends: getCornerCardTrends,
+  lab: getMatchLab,
 };
 
-export const DEFAULT_INCLUDE = ['context', 'bot_predictions', 'ml_1x2', 'corner_card_trends', 'match'];
+export const DEFAULT_INCLUDE = ['context', 'bot_predictions', 'ml_1x2', 'corner_card_trends', 'match', 'lab'];
 
 /**
  * Pachetul complet pentru un meci. `models` e obligatoriu; restul surselor nu
@@ -363,6 +369,7 @@ export const DEFAULT_INCLUDE = ['context', 'bot_predictions', 'ml_1x2', 'corner_
  *
  * ml_1x2 dă 404 în afara celor 5 ligi mari (sau când modelul e oprit), iar
  * corner_card_trends poate întoarce `eligible: false` — ambele sunt normale.
+ * `lab` (experimental) întoarce `models: []` pe ligile neacoperite.
  */
 export async function fetchMatchBundle(slug, { include = DEFAULT_INCLUDE, fallbackMatch = null } = {}) {
   const wanted = include.filter((name) => OPTIONAL_SOURCES[name]);
@@ -417,5 +424,5 @@ export async function getFootballDataFixtures({ competition, dateFrom, dateTo } 
 export default {
   toApiDate, listMatches, listMatchesWithMeta, listMatchesPage, MAX_PAGE_LIMIT, getMatch,
   getGranularStats, getCornerCardTrends, getMatchStats, getMatchTotals, limiter, DEFAULT_INCLUDE, extractOdds, getMatchModels, getMatchContext, getBotPredictions,
-  getMl1x2, listBots, getMatchData, getMatchOdds, getTeamData, getLeague, getLeagueSeason, getFsMatch, getFsTeam, getFsSeason, listFsLeagues, listFsCountries, getFsPlayer, getFsReferee, getFsManager, FOOTYSTATS_ROUTES, getLabModels, getLabModel, getLabModelEvaluation, getMatchLab, listBuilders, getMatchBuilder, getBuilderModel, getUpcomingMatches, getUpcomingMatchesWithMeta, fetchMatchBundle, getFootballDataFixtures, ApiError,
+  getMl1x2, listBots, getMatchData, getMatchOdds, getTeamData, getLeague, getLeagueSeason, getFsMatch, getFsTeam, getFsSeason, listFsLeagues, listFsCountries, getFsPlayer, getFsReferee, getFsManager, FOOTYSTATS_ROUTES, getLabModels, getLabLeagues, getLabModel, getLabModelEvaluation, getMatchLab, listBuilders, getMatchBuilder, getBuilderModel, getUpcomingMatches, getUpcomingMatchesWithMeta, fetchMatchBundle, getFootballDataFixtures, ApiError,
 };
