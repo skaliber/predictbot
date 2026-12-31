@@ -339,7 +339,7 @@ pe meci laboratorul face pauză 5 minute. `available: false`,
 **Rolurile oarbe nu văd ancoratele** (conțin cota): blocul întreg e în `<detail>-lab.json` și îl citesc doar pașii
 care au voie să vadă cote (`withLab`); `detail.lab` are numai mediana independentelor, fără comparație cu piața.
 Nu da calea `-lab.json` consiliului, validatorilor, votanților sau SubQ. Doar 1X2, dublă șansă și DNB. Ponderile din
-personalități (0.10–0.15) și efectul sursei **nu sunt măsurate pe istoric**; nu spune nicăieri că modelele bat piața.
+personalități (0.10–0.15) au fost măsurate doar cu un proxy (prețul de-vigat, spec 009, `BACKTEST.md`) și au rămas **neconfirmate**; nu spune nicăieri că modelele bat piața.
 
 | `GET` | Ce întoarce |
 |---|---|

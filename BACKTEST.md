@@ -228,3 +228,43 @@ node scripts/backtest.js --refit --league=SA \
 
 `--from`/`--to` sunt obligatorii: fără ele, `/matches` aplică o fereastră
 implicită îngustă și întoarce o mână de meciuri.
+
+---
+
+# Ponderea sursei `lab` — 31 decembrie 2026 (spec 009)
+
+**Proxy:** nu există istoric al laboratorului, deci prețul 1X2 de-vigat (Shin) ține locul medianei ancorate. Orele lui sunt ale importului, nu ale pieței.
+Față de cotele de închidere football-data.co.uk (1.781 de meciuri, doar Anglia) nu e mai bun: +0.0023 log loss [−0.0003; +0.0047].
+
+Ponderea s-a ales pe 2024/25 (6.550 de meciuri) și s-a confirmat pe 2025/26 (6.387), pe 22 de ligi. Diferența e pereche pe meci, bootstrap 95%, negativ = mai bine.
+
+| Personalitate | Partea live | w* | L(w*) − L(live), 2025/26 | Decizie |
+|---|---|---|---|---|
+| ai-analyst | 13.0% | 50% (margine) | −0.0125 [−0.0145; −0.0106] | rămâne |
+| statisticianul | 13.0% | 50% (margine) | −0.0146 [−0.0166; −0.0126] | rămâne |
+| value-hunter | 13.0% | 50% (margine) | −0.0127 [−0.0147; −0.0107] | rămâne |
+| forma-zilei | 9.1% | 50% (margine) | −0.0133 [−0.0155; −0.0113] | rămâne |
+| istoricul | 9.1% | 50% (margine) | −0.0127 [−0.0146; −0.0109] | rămâne |
+| underdog-lover | 9.1% | 50% (margine) | −0.0148 [−0.0168; −0.0128] | rămâne |
+| matematicianul | 0% | 50% (margine) | −0.0259 [−0.0295; −0.0225] | exclus (Dixon-Coles pur) |
+
+**Regula de bază singură ar fi permis creșterea** la toate, în afară de Matematicianul. Ponderile rămân din două motive:
+
+1. Eroarea scade continuu până la 100% preț (1.0006 față de 1.0076 la 50%, ai-analyst). Testul spune că prețul bate modelele refăcute local, nu care e
+   ponderea potrivită pentru laborator: producția are alte λ și încă o sursă (`predictcamp`), iar o bază mai slabă umflă w*.
+2. Condiția care trebuia să excludă asta (baza adusă la nivelul ansamblului PredictCamp) nu se poate verifica: `ensemble_confidence` are media 62.4%, față de
+   46.3% la preț pe aceeași selecție. Condiția a fost adăugată la review, după ce se văzuse acest decalaj, dar înainte de orice log loss pe rezultate.
+
+ROI-ul rămâne negativ la ambele ponderi (ai-analyst −17.7% → −17.4%): **nimic de aici nu arată că botul sau laboratorul bate piața**.
+Răspunsul adevărat cere predicțiile `frozen` ale laboratorului și sursele live salvate înainte de start, pe câteva luni.
+
+**Clasele A–D:** pragurile rămân. Pe istoric se refac cel mult 5.5 din 10 puncte, sub primul prag (7.5), deci clasele nu se pot verifica. Se vede doar că
+granularul contează: fără el, eroarea peste piață e mai mare cu 0.088 [0.069; 0.107]. „Ligă cu laborator” nu separă nimic: −0.001 [−0.009; 0.006].
+
+**Date de reparat în PredictCamp:** Sporting CP apare ca Benfica în Primeira Liga, așa că liga a fost scoasă.
+
+```bash
+node scripts/withSecrets.js node scripts/calibrateLabWeight.js fetch --from=2022-07-01 --to=2026-06-30
+node scripts/calibrateLabWeight.js sources
+node scripts/calibrateLabWeight.js report --lab-codes=PL,PD,SA,BL1,FL1 --out=specs/009-lab-weight-calibration/validation
+```
