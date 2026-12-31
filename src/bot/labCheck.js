@@ -73,16 +73,18 @@ function rejection(p, { published, leagueIds, kickoff, now }) {
     if (!m) return 'nu e în lista modelelor active';
     if (leagueIds?.length) {
       const states = (m.leagues ?? []).filter((l) => leagueIds.includes(l.league_id)).map((l) => l.state);
-      if (states.length && !states.includes('shown')) return `ascuns pe ligă (${states.join(', ')})`;
+      if (!states.includes('shown')) return `ascuns pe ligă (${states.join(', ') || 'fără stare'})`;
     }
   }
   const probs = OUTCOMES.map((k) => num(p.probabilities?.[k]));
   if (probs.some((x) => x === null || x < 0 || x > 1) || Math.abs(probs[0] + probs[1] + probs[2] - 1) > 0.02) return 'probabilități invalide';
+  const issued = Date.parse(p.issued_at ?? '');
+  if (!Number.isFinite(issued)) return 'fără ora emiterii';
   const start = Date.parse(kickoff ?? '');
   if (Number.isFinite(start)) {
     // Doar ce s-a spus înainte de start; după start contează numai predicția înghețată.
     if (now >= start && p.frozen !== true) return 'meci început, predicție neînghețată';
-    if (Date.parse(p.issued_at ?? '') >= start) return 'emisă după start';
+    if (issued >= start) return 'emisă după start';
   }
   if (p.role === 'anchored') {
     if (p.calibrated !== true) return 'necalibrat';
@@ -152,6 +154,9 @@ export function normalizeMatchLab(resp, { models = null, leagueIds = null, kicko
     models: kept, dropped,
   };
 }
+
+/** Blocul din bundle: deja normalizat de client (filtrat pe ligă), sau răspunsul brut al API-ului. */
+export const labBlock = (x, opts) => (x?.anchored && x?.independent ? x : normalizeMatchLab(x, opts));
 
 /** Probabilitatea ancorată (fracție) pe 1X2, dublă șansă și DNB; null pe restul piețelor sau fără ancorate. */
 export function labProb(selection, lab) {
@@ -230,10 +235,17 @@ export function attachLab(matches, saved) {
  */
 export function createLabClient({ fetchModels, fetchLeagues, fetchMatchLab, now = () => Date.now(), ttlMs = LAB_TTL_MS } = {}) {
   let feedCache = null;
+  let feedPending = null;
   const matchCache = new Map();
 
+  // Meciurile analizate în paralel așteaptă aceeași cerere, nu pornesc câte una.
   async function feed() {
     if (feedCache && feedCache.until > now()) return feedCache.value;
+    feedPending ??= loadFeed().finally(() => { feedPending = null; });
+    return feedPending;
+  }
+
+  async function loadFeed() {
     let value;
     try {
       const resp = await fetchModels();
@@ -244,7 +256,9 @@ export function createLabClient({ fetchModels, fetchLeagues, fetchMatchLab, now 
     } catch (e) {
       value = { available: false, reason: errText(e), notice: null, models: [], leagues: null };
     }
-    feedCache = { value, until: now() + ttlMs };
+    // O cădere nu ține laboratorul oprit o oră în procesele lungi (API-ul HTTP).
+    const failed = value.reason?.startsWith('error') || (value.available && !value.leagues);
+    feedCache = { value, until: now() + (failed ? Math.min(ttlMs, AFTER_START_TTL_MS) : ttlMs) };
     return value;
   }
 
@@ -252,7 +266,7 @@ export function createLabClient({ fetchModels, fetchLeagues, fetchMatchLab, now 
     const f = await feed();
     if (!f.available) return empty(f.reason, f.notice);
     if (!f.models.length) return empty('no_models', f.notice);
-    const leagueIds = f.leagues?.size ? f.leagues.get(match?.league ?? match?.league_name) ?? null : null;
+    const leagueIds = f.leagues?.size ? f.leagues.get(match?.league_name ?? match?.league) ?? null : null;
     if (f.leagues?.size && !leagueIds) return empty('league_not_covered', f.notice);
     const kickoff = match?.kickoff ?? match?.match_date ?? null;
     const read = (raw) => { const v = normalizeMatchLab(raw, { models: f.models, leagueIds, kickoff, now: now() }); return { ...v, notice: v.notice ?? f.notice }; };
@@ -302,4 +316,4 @@ export function labMarkdown(lab) {
   return L.join('\n');
 }
 
-export default { activeLabModels, labLeagueIndex, normalizeMatchLab, labProb, labSignal, labFlags, labReasons, blindLab, labFile, attachLab, createLabClient, labMarkdown };
+export default { labBlock, activeLabModels, labLeagueIndex, normalizeMatchLab, labProb, labSignal, labFlags, labReasons, blindLab, labFile, attachLab, createLabClient, labMarkdown };

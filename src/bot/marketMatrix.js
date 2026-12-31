@@ -44,6 +44,8 @@ export const LOWER_ONLY_SOURCES = ['footystats_xg', 'footystats_potentials', 'ba
  */
 export const LAB_SOURCE = 'market_lab';
 const MARKET_SOURCES = ['market', 'market_s24', 'bet365'];
+/** Laboratorul ancorat numără ca sursă doar fără piață în `probs`: lângă ea e aceeași cotă, citită a doua oară. */
+export const labConfirms = (probs) => has(probs?.[LAB_SOURCE]) && !MARKET_SOURCES.some((k) => has(probs[k]));
 const has = (v) => v !== undefined && v !== null;
 
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -280,7 +282,7 @@ export function evaluateRow(selection, ctx) {
   const fam = familyOf(selection);
   const probs = sourceProbs(selection, ctx);
   const pe = ctx.playerElo?.found !== false && ctx.playerElo ? playerEloProb(selection, ctx.playerElo) : null;
-  const labCounts = has(probs[LAB_SOURCE]) && !MARKET_SOURCES.some((k) => has(probs[k]));
+  const labCounts = labConfirms(probs);
   const counted = labCounts ? [...PROB_SOURCES, LAB_SOURCE] : PROB_SOURCES;
   const vals = counted.map((k) => probs[k]).filter(has);
   const lower = [...LOWER_ONLY_SOURCES, ...(labCounts ? [] : [LAB_SOURCE])].map((k) => probs[k]).filter(has);

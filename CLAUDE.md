@@ -311,6 +311,10 @@ PredictCamp 196, din 31 dec 2026). 22 de modele 1X2, aceleași pe toate ligile, 
 - **`independent` (11)**, fără cotă, sunt sub piață: niciodată sursă de șansă. `summary.versus_market`
   (`above` / `below`) dă nota `LAB_INDEPENDENT_DISAGREES` și un motiv pro sau contra în fișă; `inside_noise` nu e semnal.
 
+Motorul `/bets` rulează **fără** `lab` în amestec: șansa lui ajunge în dosarul orb al consiliului și plafonează lista
+scurtă, deci ancoratele intră acolo o singură dată, ca `market_lab`. Amestecul cu `lab` e doar la personalități
+(CLI, crawler, API HTTP).
+
 Un model intră doar activ în `/lab/models` și arătat pe ligă (`shown`); ancoratele și calibrate, cu distanța față de
 piață măsurată și nu sigur mai slabă. După start contează doar predicția `frozen`, emisă înainte de start. Liga vine
 din `/lab/leagues` (nume → id, doar ligile cu modele arătate); ligile neacoperite nu costă cereri. `available: false`,
@@ -323,8 +327,8 @@ personalități (0.10–0.15) și efectul sursei **nu sunt măsurate pe istoric*
 
 | `GET` | Ce întoarce |
 |---|---|
-| `/lab/models` | cele 22 de modele: `id`, `role`, `algorithm`, `status`, `calibrated`, `market_distance`, `hidden_leagues` |
-| `/lab/leagues` | ligile: `league_id`, `league_name`, `models_shown`, pregătirea ligii |
+| `/lab/models` | cele 22 de modele: `id`, `role`, `algorithm`, `status`, `calibrated`, `leagues[]` (`league_id`, `state`) |
+| `/lab/leagues` | ligile: `league_id`, `name`, `models_shown`, pregătirea ligii |
 | `/lab/models/{id}` | hiperparametri, split-uri, raportul de antrenare |
 | `/lab/models/{id}/evaluation`, `/lab/calibration/{id}`, `/lab/backtests…` | evaluare pe meciuri decontate, calibrare, backtest (nefolosite de bot) |
 | `/matches/{slug}/lab` | `models[]` (`role`, `probabilities {1,X,2}`, `market_distance`, `issued_at`, `frozen`) și `summary` pe rol |

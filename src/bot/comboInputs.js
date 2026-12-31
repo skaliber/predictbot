@@ -4,7 +4,7 @@
  */
 import { dixonColesMatrix } from '../models/dixonColes.js';
 import { rotationOf } from './externalCheck.js';
-import { LOWER_ONLY_SOURCES } from './marketMatrix.js';
+import { LAB_SOURCE, LOWER_ONLY_SOURCES, labConfirms } from './marketMatrix.js';
 
 /** Rotația meciului din scores24 (`rotation[]`, echipă `home|away`): `{ heavy, changes }` sau null fără date. */
 export function rotationOfMatch(ext) {
@@ -35,7 +35,7 @@ export const rotationsFor = (slugs, externals) => Object.fromEntries([...new Set
 /** Rânduri pentru matricea de acoperire (`coverageMatrix`); sursele `lower_only` nu numără ca a doua sursă (R9) din înregistrările matricei de piețe: `[{ rows: [[selecție, surse[], verdict, cotăReală]] }]`. */
 export function coverageRowsFromRecords(recordsBySlug) {
   return Object.values(recordsBySlug).map((r) => ({
-    rows: (r.markets ?? []).map((m) => [m.selection, Object.keys(m.probs ?? {}).filter((k) => Number.isFinite(m.probs[k]) && !LOWER_ONLY_SOURCES.includes(k)), m.verdict, m.odds > 1 && !m.odds_estimated ? 1 : 0]),
+    rows: (r.markets ?? []).map((m) => [m.selection, Object.keys(m.probs ?? {}).filter((k) => Number.isFinite(m.probs[k]) && !LOWER_ONLY_SOURCES.includes(k) && (k !== LAB_SOURCE || labConfirms(m.probs))), m.verdict, m.odds > 1 && !m.odds_estimated ? 1 : 0]),
   }));
 }
 

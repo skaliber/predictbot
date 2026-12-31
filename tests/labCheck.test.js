@@ -7,11 +7,16 @@ import {
 } from '../src/bot/labCheck.js';
 import { sourceProbs, evaluateRow } from '../src/bot/marketMatrix.js';
 import { evaluateSelection, selectorInput, selectMarkets } from '../src/bot/marketSelector.js';
-import { detailStep } from '../src/bot/betsPayloads.js';
+import { detailStep, engineStep } from '../src/bot/betsPayloads.js';
 import { buildInput } from '../src/bot/subq.js';
 import { pickReasons } from '../src/bot/pickReasons.js';
 import { sourceRoles } from '../src/bot/legCards.js';
 import { tierExtras, matchInputFromDetail } from '../src/bot/dataTier.js';
+import { coverageRowsFromRecords } from '../src/bot/comboInputs.js';
+import { coverageMatrix } from '../src/bot/coverageMatrix.js';
+import { analyseMatch } from '../src/bot/betslips.js';
+import { fetchMatchBundle, limiter } from '../src/dataFetcher.js';
+import { normalizeMatch } from '../scripts/runFeatures.js';
 import { runBot, labSource } from '../src/bot/botLogic.js';
 import { personalities } from '../src/bot/personalities.js';
 
@@ -301,6 +306,73 @@ test('reasoning: bullet cu „nivelul pieței" și pondere; dezacordul doar pe s
   assert.match(run(leeds, 'matematicianul').reasoning.bullets.find((x) => x.startsWith('Lab')), /nefolosit de acest bot/);
   const md = labMarkdown(LAB);
   for (const t of [b, md, JSON.stringify(blindLab(LAB))]) assert.doesNotMatch(t, /mai bun|bat(e)? piața|recomand[aă]m|miz[aă]|ROI/i);
+});
+
+/** API fals: listele de laborator și bundle-ul meciului; numără cererile `/lab` pe meci. */
+function labFetch(hits, { lab = leeds, models = FX.models } = {}) {
+  const J = (x, status = 200) => new Response(JSON.stringify(x), { status });
+  return async (url) => {
+    const p = new URL(url).pathname;
+    if (p.endsWith('/lab/models')) return J(models);
+    if (p.endsWith('/lab/leagues')) return J(FX.leagues);
+    if (p.endsWith('/lab')) { hits.push(p); return J(lab); }
+    if (p.endsWith('/models')) return J(BUNDLE.models);
+    if (p.endsWith('/context')) return J(BUNDLE.context);
+    return J({ error: 'nf', code: 'NOT_FOUND' }, 404);
+  };
+}
+async function withFetch(impl, fn) {
+  const real = globalThis.fetch;
+  limiter.blockedUntil = 0;
+  globalThis.fetch = impl;
+  try { return await fn(); } finally { globalThis.fetch = real; }
+}
+const future = () => new Date(Date.now() + 86400_000).toISOString();
+
+test('bundle: filtrat pe ligă, o ligă neacoperită nu cere /lab; motorul /bets nu amestecă ancoratele, dosarul lui nu le vede', async () => {
+  const hits = [];
+  const m = (slug, league_name) => ({ slug, home_team: 'A', away_team: 'B', league_name, ensemble_prediction: '1', match_date: future(), market_odds: { odds_1: 1.9, odds_x: 3.4, odds_2: 4.2, source: 'livescore' } });
+  await withFetch(labFetch(hits, { lab: { ...clone(millwall), models: [...clone(millwall).models, clone(leeds.models.find((x) => x.model_id === 13))] } }), async () => {
+    const off = await fetchMatchBundle('no-lab', { fallbackMatch: m('no-lab', 'Ligat HaAl') });
+    assert.deepEqual([off.lab.available, off.lab.reason, hits.length], [false, 'league_not_covered', 0]);
+    const ch = await fetchMatchBundle('ch', { fallbackMatch: m('ch', 'Championship') });
+    assert.deepEqual([ch.lab.anchored.n, hits.length], [1, 1], 'modelul ascuns pe Championship iese și în bundle');
+  });
+  const on = await withFetch(labFetch(hits), () => analyseMatch(m('x-on', 'Premier League'), { simulations: 500, markets: true }));
+  const none = await withFetch(labFetch(hits), () => analyseMatch(m('x-on', 'Ligat HaAl'), { simulations: 500, markets: true }));
+  assert.equal(on.selector_input.lab.anchored.n, 11, 'selectorul are blocul întreg');
+  assert.deepEqual(on.support.probabilities, none.support.probabilities);
+  assert.ok(!(on.support.models_used ?? []).includes('lab'));
+  const step = JSON.stringify(engineStep(on));
+  assert.doesNotMatch(step, /anchored|market_lab|ProphitBet|"lab"/);
+  assert.equal(engineStep(on).payload.pick?.prob, engineStep(none).payload.pick?.prob);
+});
+
+test('emiterea nedatată nu se folosește; o cădere a listelor se reia după 5 minute, iar cererile paralele împart lista', async () => {
+  const undated = edit(leeds, (m) => { delete m.issued_at; });
+  const r = normalizeMatchLab(undated, { kickoff: KO, now: NOW });
+  assert.deepEqual([r.available, r.dropped[0].reason], [false, 'fără ora emiterii']);
+  const { client, calls, st, advance } = fakeApi({ models: err(503) });
+  await client.forMatch('b', PL);
+  st.models = FX.models;
+  advance(6 * 60_000);
+  const [a, b] = await Promise.all([client.forMatch('b', PL), client.forMatch('c', PL)]);
+  assert.deepEqual([a.available, b.available, calls.models], [true, true, 2]);
+});
+
+test('acoperirea și trăsăturile rulărilor: piață + ancorate = o sursă; ligă neacoperită nu dă puncte de laborator', () => {
+  const rec = (probs) => ({ a: { markets: [{ selection: '1', probs, verdict: 'respins', odds: 0 }] } });
+  assert.deepEqual(coverageRowsFromRecords(rec({ market: 0.5, market_lab: 0.5 }))[0].rows[0][1], ['market']);
+  assert.deepEqual(coverageRowsFromRecords(rec({ model: 0.5, market_lab: 0.5 }))[0].rows[0][1], ['model', 'market_lab']);
+  assert.equal(typeof coverageMatrix, 'function');
+  const feat = (lab) => normalizeMatch({ slug: 's', league: 'L' }, {
+    steps: [{ step: 'detail', status: 'ok', payload: { granular_source: 'missing', sheet: { lab } } }],
+    markets: [{ rows: [{ selection: '1', prob_by_source: { market: 0.5, market_lab: 0.5 }, verdict: 'respins' }] }],
+  });
+  const no = feat(blindLab(normalizeMatchLab(empty)));
+  const yes = feat(blindLab(LAB));
+  assert.deepEqual([no.sheet_has.lab, no.lab.available, yes.sheet_has.lab, yes.lab.available], [false, false, true, true]);
+  assert.deepEqual(yes.rows[0][1], ['market']);
 });
 
 test('labMarkdown: un rând pe rol, notice, motivele; fără date → motiv', () => {

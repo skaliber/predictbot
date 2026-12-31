@@ -18,7 +18,7 @@ import { evaluateBet } from '../betting/kelly.js';
 import { getPersonality } from './personalities.js';
 import { toDoubleChance } from './doubleChance.js';
 import { buildReasoning } from './reasoning.js';
-import { normalizeMatchLab } from './labCheck.js';
+import { labBlock } from './labCheck.js';
 
 const pct = (x) => Math.round(x * 1000) / 10;
 const fromPct = (x) => (typeof x === 'number' ? x / 100 : undefined);
@@ -109,7 +109,7 @@ export function mlSource(ml) {
  */
 export function labSource(resp, { kickoff = null, now } = {}) {
   if (!resp) return null;
-  const lab = normalizeMatchLab(resp, { kickoff, now });
+  const lab = labBlock(resp, { kickoff, now });
   if (!lab.available) return null;
   const p = lab.anchored.probs;
   return {

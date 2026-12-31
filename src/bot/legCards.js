@@ -10,6 +10,7 @@
 import { pickReasons } from './pickReasons.js';
 import { kickoffRo, leagueLabel } from '../lib/matchInfo.js';
 import { coverageGaps, REQUIRED_SOURCES } from './reviewPanel.js';
+import { labConfirms } from './marketMatrix.js';
 
 /** Procent cu o zecimală doar când nu e întreg, virgulă românească: 0,905 ⇒ „90,5”. */
 export const pctRo = (x) => (x === null || x === undefined || Number.isNaN(Number(x)) ? null : String(Number((Number(x) * 100).toFixed(1))).replace('.', ','));
@@ -33,8 +34,7 @@ const LOWER_ONLY = new Set(['footystats_xg', 'footystats_potentials', 'batch_sim
 export function sourceRoles(row) {
   const probs = row?.probs ?? row?.prob_by_source ?? {};
   // Lab ancorat conține cota: lângă o sursă de piață doar coboară (ca în matrice).
-  const hasMarket = ['market', 'market_s24', 'bet365'].some((k) => Number.isFinite(probs[k]));
-  return Object.fromEntries(Object.keys(probs).map((k) => [k, k === 'market_lab' ? (hasMarket ? 'lower_only' : 'confirms') : LOWER_ONLY.has(k) ? 'lower_only' : k === 'granular_raw' ? 'confirms_only_with_another' : 'confirms']));
+  return Object.fromEntries(Object.keys(probs).map((k) => [k, k === 'market_lab' ? (labConfirms(probs) ? 'confirms' : 'lower_only') : LOWER_ONLY.has(k) ? 'lower_only' : k === 'granular_raw' ? 'confirms_only_with_another' : 'confirms']));
 }
 
 /** Granularul pariului: linia, n, calibrat și intervalul. */

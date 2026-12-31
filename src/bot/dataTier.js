@@ -88,7 +88,8 @@ export function matchDataScore(row, config = DEFAULT_CONFIG, profiles = null) {
 
   // 3. surse independente pe 1X2
   const r1 = sel1(row);
-  const n1 = r1 ? (r1[1] ?? []).length : 0;
+  // `market_lab` e cota citită a doua oară, nu o sursă în plus (ca în `tierExtras`).
+  const n1 = r1 ? (r1[1] ?? []).filter((x) => x !== 'market_lab').length : 0;
   const k = n1 >= 5 ? 'sources_1x2_ge5' : n1 >= 4 ? 'sources_1x2_ge4' : n1 >= 3 ? 'sources_1x2_ge3' : null;
   if (k) add('sources_1x2', w[k], `${n1} surse pe 1X2`);
   else missing.push(absent('sources_1x2', 'ok', `${n1} surse pe 1X2 (sub 3)`));

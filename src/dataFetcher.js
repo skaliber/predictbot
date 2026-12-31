@@ -19,6 +19,7 @@
 import config from './config.js';
 import log from './lib/log.js';
 import { RateLimiter, sleep } from './lib/rateLimiter.js';
+import { createLabClient } from './bot/labCheck.js';
 
 /** Un singur limiter pentru tot procesul — API-ul numără per cheie, nu per apel. */
 export const limiter = new RateLimiter({
@@ -355,8 +356,11 @@ const OPTIONAL_SOURCES = {
   ml_1x2: getMl1x2,
   granular_stats: getGranularStats,
   corner_card_trends: getCornerCardTrends,
-  lab: getMatchLab,
 };
+
+// Laboratorul (spec 008) are nevoie de liga meciului și de listele zilei: modelele suspendate sau ascunse pe ligă ies, iar o ligă
+// neacoperită nu costă nicio cerere. Un singur client pe proces, ca listele să se ceară o dată pe oră.
+const labClient = createLabClient({ fetchModels: getLabModels, fetchLeagues: getLabLeagues, fetchMatchLab: getMatchLab });
 
 export const DEFAULT_INCLUDE = ['context', 'bot_predictions', 'ml_1x2', 'corner_card_trends', 'match', 'lab'];
 
@@ -369,7 +373,7 @@ export const DEFAULT_INCLUDE = ['context', 'bot_predictions', 'ml_1x2', 'corner_
  *
  * ml_1x2 dă 404 în afara celor 5 ligi mari (sau când modelul e oprit), iar
  * corner_card_trends poate întoarce `eligible: false` — ambele sunt normale.
- * `lab` (experimental) întoarce `models: []` pe ligile neacoperite.
+ * `lab` (experimental) vine după restul, deja normalizat (`normalizeMatchLab`); pe ligile neacoperite nu se cere nimic.
  */
 export async function fetchMatchBundle(slug, { include = DEFAULT_INCLUDE, fallbackMatch = null } = {}) {
   const wanted = include.filter((name) => OPTIONAL_SOURCES[name]);
@@ -394,6 +398,11 @@ export async function fetchMatchBundle(slug, { include = DEFAULT_INCLUDE, fallba
       failed.push({ source: name, error: r.reason?.message, code: r.reason?.code, status: r.reason?.status ?? null });
     }
   });
+  if (include.includes('lab')) {
+    const m = bundle.match?.data ?? bundle.match;
+    bundle.lab = await labClient.forMatch(slug, m?.league_name ? m : fallbackMatch);
+    if (bundle.lab.reason?.startsWith('error')) failed.push({ source: 'lab', error: bundle.lab.reason, code: null, status: null });
+  }
   bundle.partial = failed.length ? failed : null;
   bundle.fetched_at = new Date().toISOString();
 
