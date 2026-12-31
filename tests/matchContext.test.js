@@ -25,6 +25,9 @@ test('meciul următor: cel mai apropiat după start, nu același meci', () => {
   assert.equal(n.days_after, 3);
   assert.equal(n.venue, 'acasă');
   assert.equal(nextFixture(fx, 'Getafe', ko), null);
+  const rangers = [{ home: 'Rangers', away: 'Celtic', kickoff_at: '2026-12-22T20:00:00Z', league_name: 'Scottish Premiership' }];
+  assert.equal(nextFixture(rangers, 'Queens Park Rangers', ko), null);
+  assert.equal(nextFixture(fx, 'FC Barcelona', ko).opponent, 'Chelsea');
   assert.equal(nextStake(n).rotation_risk, 'high');
   assert.equal(nextStake({ competition: 'LaLiga', days_after: 7, opponent: 'X' }).rotation_risk, 'low');
   assert.equal(nextStake(null).known, false);

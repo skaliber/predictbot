@@ -23,9 +23,12 @@ export const QUESTIONS = [
 ];
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// „Rangers" nu e „Queens Park Rangers": numele diferă doar prin afixe de club, nu prin orice cuvânt în plus.
+const AFFIX = /^(fc|afc|cf|sc|ac|as|ss|ssc|fk|sk|nk|bk|if|cd|ud|rc|rcd|sv|vfb|vfl|tsg|club|de|the|\d+)$/;
+const core = (s) => norm(s).split(' ').filter((w) => !AFFIX.test(w)).join(' ');
 const same = (a, b) => {
   const x = norm(a), y = norm(b);
-  return Boolean(x && y && (x === y || x.includes(y) || y.includes(x)));
+  return Boolean(x && y && (x === y || (core(a) && core(a) === core(b))));
 };
 
 /** Competițiile în care o echipă mare își rotește lotul pentru meciul următor. */
