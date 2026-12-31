@@ -103,7 +103,8 @@ export function footystatsSheet(fs) {
 // Serverul scoate din dosarul consiliului doar cheile de cote; proza („odds of 1.96”, „bookmakers
 // see Inter as favourites”) trecea. Se taie propozițiile de piață înainte de trimitere.
 // Delimitare pe litere, nu \b: „cotă” și „piață” se termină în diacritice, iar codurile (MODEL_ONLY_EDGE) rămân.
-const MARKET_PROSE = /(?<![\p{L}_])(odds|bookmakers?|bookies?|bet(s|ting)?|favou?rites?|priced|prices? (of|at)|edge|pari(u|ul|uri|urile)|cot(a|ă|e(?!\s+d['’])|ei|ele)|piaț(a|ă|ei|ele))(?![\p{L}_])|\d\.\d\d to win/iu;
+// „Over 2.5 at 1.3” / „@1.97”: cota fără cuvântul „odds” (1 ian 2027); „at 1.3 goals per game” rămâne.
+const MARKET_PROSE = /(?<![\p{L}_])(odds|bookmakers?|bookies?|bet(s|ting)?|favou?rites?|priced|prices? (of|at)|edge|pari(u|ul|uri|urile)|cot(a|ă|e(?!\s+d['’])|ei|ele)|piaț(a|ă|ei|ele))(?![\p{L}_])|\d\.\d\d to win|(?<![\p{L}_])at\s+\d{1,2}\.\d{1,2}(?![\d%])(?!\s*(?:per|a|an|goals?|xg|points?|on average)(?![\p{L}]))|@\s*\d{1,2}\.\d/iu;
 const fromMarket = (x) => x?.source === 'piață';
 export function scrubMarketText(v) {
   if (Array.isArray(v)) return v.filter((x) => !fromMarket(x)).map(scrubMarketText).filter((x) => x !== '');

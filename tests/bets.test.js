@@ -235,6 +235,9 @@ test('motorul: proza și sursa de piață nu intră în payload, codurile de fla
   assert.equal(P.scrubMarketText("The striker of Cote d'Ivoire is out."), "The striker of Cote d'Ivoire is out.");
   assert.equal(P.scrubMarketText('Price is fit.'), 'Price is fit.');
   assert.equal(P.scrubMarketText('Casele de pariuri dau 1.45. We make City 1.20 to win.'), '');
+  for (const t of ['Total Goals - Over 2.5 at 1.3', 'Both Teams to Score - Yes at 1.76', 'Under 3.5 @1.97']) assert.equal(P.scrubMarketText(t), '');
+  assert.equal(P.scrubMarketText('They concede at 1.3 goals per game.'), 'They concede at 1.3 goals per game.');
+  assert.equal(P.scrubMarketText('Over 2.5 goals'), 'Over 2.5 goals');
   assert.equal(payload.flags[0].code, 'MODEL_ONLY_EDGE');
   assert.equal(payload.flags[0].message, 'Forma e slabă.');
   assert.deepEqual(payload.support.sources, [{ source: 'motor', prob: 0.7, notes: [] }]);
