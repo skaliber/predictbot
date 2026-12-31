@@ -320,7 +320,7 @@ PredictCamp 196, din 31 dec 2026). 22 de modele 1X2, aceleași pe toate ligile, 
 - **`anchored` (11)** pornesc de la cotă: la nivelul pieței, calibrate, **fără avantaj sigur**. Mediana lor pe
   rezultat, readusă la suma 1, e sursa `market_lab` din matrice și selector și sursa `lab` din amestecul
   personalităților. Lângă piața de-vigată doar coboară și nu numără la „≥ 2 surse” (e aceeași cotă citită a doua
-  oară); fără piață numără ca o sursă. Nu ține loc de piața de-vigată la valoare (`MODEL_ONLY_EDGE` rămâne) și nu
+  oară); fără piață numără ca o sursă, dar nu deblochează o valoare. Nu ține loc de piața de-vigată la valoare (`MODEL_ONLY_EDGE` rămâne) și nu
   intră în votul de acord al modelelor.
 - **`independent` (11)**, fără cotă, sunt sub piață: niciodată sursă de șansă. `summary.versus_market`
   (`above` / `below`) dă nota `LAB_INDEPENDENT_DISAGREES` și un motiv pro sau contra în fișă; `inside_noise` nu e semnal.
@@ -331,7 +331,9 @@ scurtă, deci ancoratele intră acolo o singură dată, ca `market_lab`. Amestec
 
 Un model intră doar activ în `/lab/models` și arătat pe ligă (`shown`); ancoratele și calibrate, cu distanța față de
 piață măsurată și nu sigur mai slabă. După start contează doar predicția `frozen`, emisă înainte de start. Liga vine
-din `/lab/leagues` (nume → id, doar ligile cu modele arătate); ligile neacoperite nu costă cereri. `available: false`,
+din `/lab/leagues` (nume → id, doar ligile cu modele arătate); ligile neacoperite nu costă cereri. Dacă
+`/lab/leagues` nu răspunde, rămâne filtrul API-ului, care întoarce oricum doar modelele arătate pe ligă; după 2 căderi la rând
+pe meci laboratorul face pauză 5 minute. `available: false`,
 `models: []`, 404 și 422 = sursă lipsă, cu motiv, nu eroare. `/evaluation` nu se cere (22 de cereri, `n = 0`).
 
 **Rolurile oarbe nu văd ancoratele** (conțin cota): blocul întreg e în `<detail>-lab.json` și îl citesc doar pașii

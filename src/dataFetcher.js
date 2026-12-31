@@ -37,7 +37,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(path, { base, query, headers = {}, retries = config.api.retries } = {}) {
+export async function request(path, { base, query, headers = {}, retries = config.api.retries, timeoutMs = config.api.timeoutMs } = {}) {
   const baseUrl = base ?? config.api.baseUrl;
   const url = new URL(baseUrl + path);
   for (const [k, v] of Object.entries(query ?? {})) {
@@ -48,7 +48,7 @@ export async function request(path, { base, query, headers = {}, retries = confi
   for (let attempt = 0; attempt <= retries; attempt++) {
     await limiter.acquire();
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), config.api.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
         signal: controller.signal,
@@ -243,9 +243,12 @@ export async function getTeamStats(slug, period = 'last10') {
 
 /* ---------- ProphitBet Lab (experimental) — vezi src/bot/labCheck.js ---------- */
 
+/** Laboratorul e opțional și vine după restul bundle-ului: nu are voie să țină meciul în loc (spec 008). */
+const LAB_REQUEST = { retries: 1, timeoutMs: 5000 };
+
 /** Modelele de laborator publicate, cu rol și stare pe ligă (lista se schimbă singură: nu o hardcoda). */
 export async function getLabModels() {
-  return request('/lab/models', { query: { locale: config.api.locale } });
+  return request('/lab/models', { ...LAB_REQUEST, query: { locale: config.api.locale } });
 }
 
 export async function getLabModel(id) {
@@ -254,7 +257,7 @@ export async function getLabModel(id) {
 
 /** Ligile laboratorului: pregătire (A / B / C), câte modele se arată. De aici vine legătura nume → id. */
 export async function getLabLeagues() {
-  return request('/lab/leagues', { query: { locale: config.api.locale } });
+  return request('/lab/leagues', { ...LAB_REQUEST, query: { locale: config.api.locale } });
 }
 
 /** Performanța pe meciuri decontate: Δ log loss față de piață / ML 1X2 / ansamblu. */
@@ -264,7 +267,7 @@ export async function getLabModelEvaluation(id) {
 
 /** Ultima predicție dinainte de start a fiecărui model afișat pe liga meciului; `frozen` după start. */
 export async function getMatchLab(slug) {
-  return request(`/matches/${encodeURIComponent(slug)}/lab`, { query: { locale: config.api.locale } });
+  return request(`/matches/${encodeURIComponent(slug)}/lab`, { ...LAB_REQUEST, query: { locale: config.api.locale } });
 }
 
 /* ---------- Buildere pe meci (spec 006) ---------- */
@@ -401,7 +404,8 @@ export async function fetchMatchBundle(slug, { include = DEFAULT_INCLUDE, fallba
   if (include.includes('lab')) {
     const m = bundle.match?.data ?? bundle.match;
     bundle.lab = await labClient.forMatch(slug, m?.league_name ? m : fallbackMatch);
-    if (bundle.lab.reason?.startsWith('error')) failed.push({ source: 'lab', error: bundle.lab.reason, code: null, status: null });
+    // Nu intră în `partial`: lipsa laboratorului nu schimbă nimic din ce a văzut botul; motivul rămâne în `bundle.lab.reason`.
+    if (bundle.lab.reason?.startsWith('error')) log.warn('lab_unavailable', { slug, reason: bundle.lab.reason });
   }
   bundle.partial = failed.length ? failed : null;
   bundle.fetched_at = new Date().toISOString();

@@ -117,9 +117,8 @@ export function earlyExcluded(m, flags) {
 /**
  * Surse care au voie să lipsească fără să fie semnalate: ml-1x2 dă 404 în
  * afara celor 5 ligi mari (sau când modelul e oprit) — comportament documentat.
- * Laboratorul e experimental: orice cădere a lui înseamnă doar o sursă lipsă.
  */
-const EXPECTED_FAILURE = (p) => p.source === 'lab' || (p.source === 'ml_1x2' && p.status === 404);
+const EXPECTED_FAILURE = (p) => p.source === 'ml_1x2' && p.status === 404;
 
 /** Analizează un meci: modele + screening. Întoarce candidatul sau motivul excluderii. */
 export async function analyseMatch(match, { personalityId = 'ai-analyst', simulations = 10000, markets = false } = {}) {

@@ -25,6 +25,9 @@ export const LAB_TTL_MS = 60 * 60 * 1000;
 export const FROZEN_TTL_MS = 6 * 60 * 60 * 1000;
 export const AFTER_START_TTL_MS = 5 * 60 * 1000;
 
+/** După atâtea căderi la rând pe `/matches/{slug}/lab` nu se mai cere nimic `AFTER_START_TTL_MS`. */
+const MAX_FAILS = 2;
+
 const OUTCOMES = ['1', 'X', '2'];
 const VERSUS = new Set(['inside_noise', 'above', 'below', 'not_measured']);
 const num = (x) => (Number.isFinite(Number(x)) && x !== null && x !== '' ? Number(x) : null);
@@ -39,14 +42,20 @@ export function activeLabModels(resp) {
   return (r.models ?? []).filter((m) => m?.status === 'active' && (m.target === undefined || m.target === 'result'));
 }
 
-/** `league_name` → id-urile ligilor cu modele afișate. Același nume poate avea și o ligă nepregătită: aceea nu intră. */
+const leagueKey = (x) => String(x ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Numele ligii (`leagueKey`) → id-urile ligilor cu modele afișate; `[]` = ligă cunoscută, dar nepregătită. Același nume poate avea
+ * și o ligă nepregătită: aceea nu adaugă id.
+ */
 export function labLeagueIndex(resp) {
   const r = data(resp);
   const idx = new Map();
   if (!r || r.available === false) return idx;
   for (const l of r.leagues ?? []) {
-    if (!l?.name || !(num(l.models_shown) > 0)) continue;
-    idx.set(l.name, [...(idx.get(l.name) ?? []), l.league_id]);
+    if (!l?.name) continue;
+    const k = leagueKey(l.name);
+    idx.set(k, [...(idx.get(k) ?? []), ...(num(l.models_shown) > 0 ? [l.league_id] : [])]);
   }
   return idx;
 }
@@ -236,6 +245,8 @@ export function attachLab(matches, saved) {
 export function createLabClient({ fetchModels, fetchLeagues, fetchMatchLab, now = () => Date.now(), ttlMs = LAB_TTL_MS } = {}) {
   let feedCache = null;
   let feedPending = null;
+  let fails = 0;
+  let pausedUntil = 0;
   const matchCache = new Map();
 
   // Meciurile analizate în paralel așteaptă aceeași cerere, nu pornesc câte una.
@@ -266,16 +277,22 @@ export function createLabClient({ fetchModels, fetchLeagues, fetchMatchLab, now 
     const f = await feed();
     if (!f.available) return empty(f.reason, f.notice);
     if (!f.models.length) return empty('no_models', f.notice);
-    const leagueIds = f.leagues?.size ? f.leagues.get(match?.league_name ?? match?.league) ?? null : null;
-    if (f.leagues?.size && !leagueIds) return empty('league_not_covered', f.notice);
+    const name = leagueKey(match?.league_name ?? match?.league);
+    const leagueIds = f.leagues?.size ? f.leagues.get(name) ?? null : null;
+    // Trei motive diferite: un nume lipsă sau nepotrivit nu e o ligă neacoperită și trebuie văzut.
+    if (f.leagues?.size && !leagueIds?.length) return empty(leagueIds ? 'league_not_covered' : name ? 'league_not_found' : 'league_unknown', f.notice);
     const kickoff = match?.kickoff ?? match?.match_date ?? null;
     const read = (raw) => { const v = normalizeMatchLab(raw, { models: f.models, leagueIds, kickoff, now: now() }); return { ...v, notice: v.notice ?? f.notice }; };
     const hit = matchCache.get(slug);
     if (hit && hit.until > now()) return read(hit.raw);
+    if (pausedUntil > now()) return empty('error: pauză după căderi repetate', f.notice);
     let raw;
-    try { raw = await fetchMatchLab(slug); } catch (e) {
+    try { raw = await fetchMatchLab(slug); fails = 0; } catch (e) {
       // 404 / 422 = meciul n-are predicție de laborator; restul e o cădere, cu motiv. Niciuna nu se ține în cache.
-      return empty(e?.status === 404 || e?.status === 422 ? 'no_models' : errText(e), f.notice);
+      if (e?.status === 404 || e?.status === 422) { fails = 0; return empty('no_models', f.notice); }
+      fails += 1;
+      if (fails >= MAX_FAILS) { fails = 0; pausedUntil = now() + AFTER_START_TTL_MS; }
+      return empty(errText(e), f.notice);
     }
     const value = read(raw);
     const t = now();
@@ -283,6 +300,7 @@ export function createLabClient({ fetchModels, fetchLeagues, fetchMatchLab, now 
     const until = !Number.isFinite(start) ? t + ttlMs
       : start > t ? Math.min(t + ttlMs, start)
         : value.available && value.frozen ? t + FROZEN_TTL_MS : t + Math.min(ttlMs, AFTER_START_TTL_MS);
+    for (const [k, v] of matchCache) if (v.until <= t) matchCache.delete(k); // procesul HTTP trăiește mult
     matchCache.set(slug, { raw, until });
     return value;
   }

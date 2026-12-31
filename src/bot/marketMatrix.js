@@ -344,7 +344,9 @@ export function evaluateRow(selection, ctx) {
   }
 
   const p = row.prob_eval;
-  const value = row.ev_pct !== null && row.ev_pct >= MATRIX.valueEvPct;
+  // Ancoratele pornesc de la cotă: confirmă o șansă, dar nu deblochează o valoare față de cotă (spec 008).
+  const labOnly = labCounts && vals.length - 1 < MATRIX.minSources;
+  const value = row.ev_pct !== null && row.ev_pct >= MATRIX.valueEvPct && !labOnly;
   const safe = p >= MATRIX.safeProb;
   if (blockers.length) {
     row.verdict = 'respins';
@@ -363,6 +365,9 @@ export function evaluateRow(selection, ctx) {
   } else if (safe) {
     row.verdict = 'candidat_sigur';
     why(`șansă prudentă ${r1(p * 100)}% ≥ ${MATRIX.safeProb * 100}%; EV ${row.ev_pct}% la ${row.odds}${row.odds_estimated ? ' (estimată)' : ''}`);
+  } else if (labOnly && row.ev_pct >= MATRIX.valueEvPct) {
+    row.verdict = 'respins';
+    why(`EV ${row.ev_pct}% la ${row.odds}, dar a doua sursă e doar \`${LAB_SOURCE}\`, care pornește de la cotă: nu confirmă o valoare`);
   } else {
     row.verdict = 'respins';
     why(`EV ${row.ev_pct}% sub ${MATRIX.valueEvPct}% (cota minimă ${row.min_odds}, avem ${row.odds}) și șansă ${r1(p * 100)}% sub ${MATRIX.safeProb * 100}%`);
