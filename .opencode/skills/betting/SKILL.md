@@ -141,3 +141,9 @@ Solution: Verify you are using the correct probabilities for all outcomes; check
 Error: Kelly fraction is very high (greater than 0.5)
 Cause: Edge estimate is very large — often from a miscalculated fair probability
 Solution: Use half-Kelly or quarter-Kelly for conservative sizing. Re-verify fair probability via `devig`
+
+## În PredictBot: ce NU intră ca `fair_prob`
+
+Mediana modelelor `anchored` ProphitBet (sursa `market_lab` / `lab`) pornește de la cotă. Nu o da ca `fair_prob` la
+`find_edge` sau `evaluate_bet` față de aceeași piață: diferența e zgomot, nu avantaj. Nici modelele `independent`
+nu sunt `fair_prob`: sunt mai slabe decât piața. Edge-ul se măsoară față de piața de-vigată, din surse proprii.

@@ -27,6 +27,8 @@ Pe fiecare meci: sursa granularului, forma pe teren, `own` (probabilitățile no
 
 `matchDetail` ia și builderele PredictCamp, în `detail-builders.json`, separat de `detail.json` (cu motiv când lipsesc). Rămân locale: nu dai calea fișierului consiliului, validatorilor sau votanților, iar serverul și SubQ nu îl primesc.
 
+`matchDetail` scrie și laboratorul ProphitBet, în două locuri: `detail-lab.json` (tot blocul, cu modelele ancorate la cotă) și `/detail/sheet/lab` (doar mediana modelelor fără cotă). **Nu dai calea `detail-lab.json` consiliului, validatorilor, votanților sau SubQ**: ancoratele conțin cota.
+
 ## Rulări cu SubQ
 
 Rulare cu SubQ: fișa de aici e baza pe care o primesc SubQ Snap și Savant, fără cote și fără pick-uri. Se retrimite cu `--subq` abia la pasul `subq`, nu acum.
