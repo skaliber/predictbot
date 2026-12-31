@@ -1,0 +1,510 @@
+{
+  "identity": [
+    {
+      "code": "PL",
+      "league": "Premier League",
+      "season": "2022/23",
+      "team": "Fulham FC",
+      "matches": 61,
+      "median": 38
+    },
+    {
+      "code": "8",
+      "league": "Primeira Liga",
+      "season": "2022/23",
+      "team": "Sport Lisboa e Benfica",
+      "matches": 54,
+      "median": 34
+    },
+    {
+      "code": "PD",
+      "league": "LaLiga",
+      "season": "2022/23",
+      "team": "Real Madrid CF",
+      "matches": 56,
+      "median": 37
+    },
+    {
+      "code": "362",
+      "league": "FIFA World Cup",
+      "season": "2022/23",
+      "team": "Argentina",
+      "matches": 7,
+      "median": 3
+    },
+    {
+      "code": "8",
+      "league": "Primeira Liga",
+      "season": "2023/24",
+      "team": "Sport Lisboa e Benfica",
+      "matches": 57,
+      "median": 34
+    },
+    {
+      "code": "8",
+      "league": "Primeira Liga",
+      "season": "2024/25",
+      "team": "Sport Lisboa e Benfica",
+      "matches": 57,
+      "median": 34
+    },
+    {
+      "code": "8",
+      "league": "Primeira Liga",
+      "season": "2025/26",
+      "team": "Sport Lisboa e Benfica",
+      "matches": 55,
+      "median": 33
+    }
+  ],
+  "provenance": {
+    "priced": 36385,
+    "source": {
+      "livescore_history": 36385
+    },
+    "fetched_at": {
+      "present": 36385,
+      "min": "2026-09-11T09:18:47.574Z",
+      "max": "2026-10-22T12:18:04.264Z"
+    },
+    "updated_at": {
+      "present": 36385,
+      "min": "2026-09-24T16:45:48.169Z",
+      "max": "2026-10-22T12:18:04.264Z"
+    }
+  },
+  "max_reconstructible": 6,
+  "max_observed": 5.5,
+  "quartiles": {
+    "q1": 7.5,
+    "median": 8,
+    "q3": 8.5
+  },
+  "min_group": 200,
+  "score_distribution": {
+    "2": 376,
+    "5": 3749,
+    "5.5": 13097,
+    "2.5": 1393
+  },
+  "comparisons": [
+    {
+      "split": "scor maxim observat față de rest",
+      "period": "ambele sezoane",
+      "high": {
+        "n": 13097,
+        "accuracy_pct": 50.82079865618081,
+        "accuracy_ci95": [
+          49.964470838402576,
+          51.67664510333968
+        ],
+        "calibration_pp": -1.8019724662917629,
+        "log_loss": 1.0075973306335924,
+        "excess_log_loss": 0.019256014585848743,
+        "insufficient": false
+      },
+      "low": {
+        "n": 5518,
+        "accuracy_pct": 50.07249003262052,
+        "accuracy_ci95": [
+          48.75362530100431,
+          51.391253900166554
+        ],
+        "calibration_pp": 1.0779048608674977,
+        "log_loss": 1.0080502850969826,
+        "excess_log_loss": 0.04800050488638238,
+        "insufficient": false
+      },
+      "diff": {
+        "accuracy_pp": {
+          "mean": 0.7483086235602898,
+          "lo": -0.7887415900257296,
+          "hi": 2.317053197151104
+        },
+        "abs_calibration_pp": {
+          "mean": 0.7240676054242652,
+          "lo": -0.86947856739275,
+          "hi": 2.0919993202736196
+        },
+        "excess_log_loss": {
+          "mean": -0.028744490300533634,
+          "lo": -0.03625442310701516,
+          "hi": -0.020539036733464994
+        }
+      },
+      "insufficient": false
+    },
+    {
+      "split": "scor maxim observat față de rest",
+      "period": "2024/25",
+      "high": {
+        "n": 6617,
+        "accuracy_pct": 51.47347740667977,
+        "accuracy_ci95": [
+          50.26874876702402,
+          52.67649613960539
+        ],
+        "calibration_pp": -2.1790662476638705,
+        "log_loss": 0.9995049894480431,
+        "excess_log_loss": 0.020315787823772732,
+        "insufficient": false
+      },
+      "low": {
+        "n": 2466,
+        "accuracy_pct": 48.74290348742903,
+        "accuracy_ci95": [
+          46.77355101322061,
+          50.716166545994504
+        ],
+        "calibration_pp": 2.539696391761601,
+        "log_loss": 1.0174960971901825,
+        "excess_log_loss": 0.04616843761509314,
+        "insufficient": false
+      },
+      "diff": {
+        "accuracy_pp": {
+          "mean": 2.730573919250734,
+          "lo": 0.5294857270607615,
+          "hi": 4.994077378905941
+        },
+        "abs_calibration_pp": {
+          "mean": -0.36063014409773064,
+          "lo": -2.5630166154496385,
+          "hi": 1.835411012093607
+        },
+        "excess_log_loss": {
+          "mean": -0.02585264979132041,
+          "lo": -0.03760799291650567,
+          "hi": -0.014020245266474345
+        }
+      },
+      "insufficient": false
+    },
+    {
+      "split": "scor maxim observat față de rest",
+      "period": "2025/26",
+      "high": {
+        "n": 6480,
+        "accuracy_pct": 50.15432098765432,
+        "accuracy_ci95": [
+          48.937181265349885,
+          51.37127784321316
+        ],
+        "calibration_pp": -1.4169061775050822,
+        "log_loss": 1.0158607598966736,
+        "excess_log_loss": 0.018173835648295757,
+        "insufficient": false
+      },
+      "low": {
+        "n": 3052,
+        "accuracy_pct": 51.146788990825684,
+        "accuracy_ci95": [
+          49.37300936302499,
+          52.9176852855458
+        ],
+        "calibration_pp": -0.10321503270558255,
+        "log_loss": 1.000418118445004,
+        "excess_log_loss": 0.049480805637037446,
+        "insufficient": false
+      },
+      "diff": {
+        "accuracy_pp": {
+          "mean": -0.9924680031713651,
+          "lo": -3.183958505250562,
+          "hi": 1.1724365119816222
+        },
+        "abs_calibration_pp": {
+          "mean": 1.3136911447994997,
+          "lo": -1.0100949019946437,
+          "hi": 2.1976240863789873
+        },
+        "excess_log_loss": {
+          "mean": -0.03130696998874169,
+          "lo": -0.042334943984434194,
+          "hi": -0.019894397942760603
+        }
+      },
+      "insufficient": false
+    },
+    {
+      "split": "granular prezent (min. 6 meciuri pe echipă) față de absent",
+      "period": "ambele sezoane",
+      "high": {
+        "n": 16846,
+        "accuracy_pct": 50.949780363290984,
+        "accuracy_ci95": [
+          50.194732672401756,
+          51.70439497281005
+        ],
+        "calibration_pp": -1.627471541679524,
+        "log_loss": 1.0036299736377716,
+        "excess_log_loss": 0.019398347795442153,
+        "insufficient": false
+      },
+      "low": {
+        "n": 1769,
+        "accuracy_pct": 47.25833804409271,
+        "accuracy_ci95": [
+          44.940265472536765,
+          49.58829252158972
+        ],
+        "calibration_pp": 5.519407135316843,
+        "log_loss": 1.046790942098044,
+        "excess_log_loss": 0.1075626014877902,
+        "insufficient": false
+      },
+      "diff": {
+        "accuracy_pp": {
+          "mean": 3.6914423191982793,
+          "lo": 1.1451681266273641,
+          "hi": 6.203713055996836
+        },
+        "abs_calibration_pp": {
+          "mean": -3.891935593637319,
+          "lo": -6.258319663397571,
+          "hi": -1.3723102544014678
+        },
+        "excess_log_loss": {
+          "mean": -0.08816425369234805,
+          "lo": -0.10685720707053696,
+          "hi": -0.0688840154538504
+        }
+      },
+      "insufficient": false
+    },
+    {
+      "split": "granular prezent (min. 6 meciuri pe echipă) față de absent",
+      "period": "2024/25",
+      "high": {
+        "n": 8217,
+        "accuracy_pct": 50.906656930753314,
+        "accuracy_ci95": [
+          49.82555463653303,
+          51.98691186324723
+        ],
+        "calibration_pp": -1.461352570235402,
+        "log_loss": 1.0018592942441822,
+        "excess_log_loss": 0.020079967874912123,
+        "insufficient": false
+      },
+      "low": {
+        "n": 866,
+        "accuracy_pct": 49.07621247113164,
+        "accuracy_ci95": [
+          45.75804331785802,
+          52.40254132192007
+        ],
+        "calibration_pp": 4.447972298979737,
+        "log_loss": 1.0283973095199344,
+        "excess_log_loss": 0.09617071496601695,
+        "insufficient": false
+      },
+      "diff": {
+        "accuracy_pp": {
+          "mean": 1.8304444596216718,
+          "lo": -1.9825572146518737,
+          "hi": 5.120809713765821
+        },
+        "abs_calibration_pp": {
+          "mean": -2.9866197287443352,
+          "lo": -6.334436214659,
+          "hi": 0.5554497436570406
+        },
+        "excess_log_loss": {
+          "mean": -0.07609074709110483,
+          "lo": -0.10196093297366131,
+          "hi": -0.049065032717753185
+        }
+      },
+      "insufficient": false
+    },
+    {
+      "split": "granular prezent (min. 6 meciuri pe echipă) față de absent",
+      "period": "2025/26",
+      "high": {
+        "n": 8629,
+        "accuracy_pct": 50.990844825588134,
+        "accuracy_ci95": [
+          49.935861771130824,
+          52.04494603148193
+        ],
+        "calibration_pp": -1.7856590012178124,
+        "log_loss": 1.005316110221046,
+        "excess_log_loss": 0.018749272329802415,
+        "insufficient": false
+      },
+      "low": {
+        "n": 903,
+        "accuracy_pct": 45.51495016611295,
+        "accuracy_ci95": [
+          42.29269247262251,
+          48.775207367878835
+        ],
+        "calibration_pp": 6.54694043350924,
+        "log_loss": 1.0644309042382885,
+        "excess_log_loss": 0.11848771082096349,
+        "insufficient": false
+      },
+      "diff": {
+        "accuracy_pp": {
+          "mean": 5.475894659475178,
+          "lo": 1.97724822949525,
+          "hi": 8.82563234512583
+        },
+        "abs_calibration_pp": {
+          "mean": -4.761281432291428,
+          "lo": -8.07287570108694,
+          "hi": -1.2069903832600588
+        },
+        "excess_log_loss": {
+          "mean": -0.09973843849116107,
+          "lo": -0.1272811350805864,
+          "hi": -0.0714734771654336
+        }
+      },
+      "insufficient": false
+    },
+    {
+      "split": "ligă cu laborator față de fără",
+      "period": "ambele sezoane",
+      "high": {
+        "n": 14490,
+        "accuracy_pct": 50.46928916494133,
+        "accuracy_ci95": [
+          49.65518204074963,
+          51.283147518475026
+        ],
+        "calibration_pp": -1.0665392363748454,
+        "log_loss": 1.0114566506827278,
+        "excess_log_loss": 0.0274616087297203,
+        "insufficient": false
+      },
+      "low": {
+        "n": 4125,
+        "accuracy_pct": 51.054545454545455,
+        "accuracy_ci95": [
+          49.52875529542764,
+          52.57837325123299
+        ],
+        "calibration_pp": -0.5329456566511935,
+        "log_loss": 0.9946465076559017,
+        "excess_log_loss": 0.028883417818247274,
+        "insufficient": false
+      },
+      "diff": {
+        "accuracy_pp": {
+          "mean": -0.5852562896041191,
+          "lo": -2.2983863479515665,
+          "hi": 1.1250624254972093
+        },
+        "abs_calibration_pp": {
+          "mean": 0.5335935797236518,
+          "lo": -1.0969998571287958,
+          "hi": 1.4879539306928669
+        },
+        "excess_log_loss": {
+          "mean": -0.0014218090885269735,
+          "lo": -0.008966042287808479,
+          "hi": 0.006165348083788486
+        }
+      },
+      "insufficient": false
+    },
+    {
+      "split": "ligă cu laborator față de fără",
+      "period": "2024/25",
+      "high": {
+        "n": 7300,
+        "accuracy_pct": 51.13698630136986,
+        "accuracy_ci95": [
+          49.98998308186553,
+          52.28279347999199
+        ],
+        "calibration_pp": -1.4429951547044642,
+        "log_loss": 1.0030886099536984,
+        "excess_log_loss": 0.027380906569943245,
+        "insufficient": false
+      },
+      "low": {
+        "n": 1783,
+        "accuracy_pct": 49.07459338194055,
+        "accuracy_ci95": [
+          46.75860760879642,
+          51.394558290184236
+        ],
+        "calibration_pp": 1.3336368876246067,
+        "log_loss": 1.0097156692017324,
+        "excess_log_loss": 0.02714543871460294,
+        "insufficient": false
+      },
+      "diff": {
+        "accuracy_pp": {
+          "mean": 2.062392919429307,
+          "lo": -0.5402088983474056,
+          "hi": 4.5998353936339385
+        },
+        "abs_calibration_pp": {
+          "mean": 0.10935826707985741,
+          "lo": -2.358514956915622,
+          "hi": 1.9283127658208685
+        },
+        "excess_log_loss": {
+          "mean": 0.00023546785534030515,
+          "lo": -0.011601068777255722,
+          "hi": 0.011997989835774108
+        }
+      },
+      "insufficient": false
+    },
+    {
+      "split": "ligă cu laborator față de fără",
+      "period": "2025/26",
+      "high": {
+        "n": 7190,
+        "accuracy_pct": 49.791376912378304,
+        "accuracy_ci95": [
+          48.63606304926799,
+          50.9469135900842
+        ],
+        "calibration_pp": -0.6843239090027834,
+        "log_loss": 1.0199527142879958,
+        "excess_log_loss": 0.0275435455539725,
+        "insufficient": false
+      },
+      "low": {
+        "n": 2342,
+        "accuracy_pct": 52.56191289496157,
+        "accuracy_ci95": [
+          50.53699423728483,
+          54.57844066675984
+        ],
+        "calibration_pp": -1.954003161537398,
+        "log_loss": 0.9831741271963735,
+        "excess_log_loss": 0.03020656757990304,
+        "insufficient": false
+      },
+      "diff": {
+        "accuracy_pp": {
+          "mean": -2.7705359825832665,
+          "lo": -5.021012852322407,
+          "hi": -0.4843158552358867
+        },
+        "abs_calibration_pp": {
+          "mean": -1.2696792525346146,
+          "lo": -3.3502812829491626,
+          "hi": 0.7539251792117277
+        },
+        "excess_log_loss": {
+          "mean": -0.00266302202593054,
+          "lo": -0.012589640734432533,
+          "hi": 0.007542167331364853
+        }
+      },
+      "insufficient": false
+    }
+  ],
+  "thresholds": {
+    "change": false,
+    "reason": "scorul întreg nu se poate reconstitui (maxim 6 din 10, sub pragurile din config/data-tiers.json), deci clasele A–D nu se pot verifica (FR-013)"
+  }
+}
