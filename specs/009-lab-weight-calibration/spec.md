@@ -42,6 +42,22 @@ ancorate. **E un proxy**, nu modelul însuși, și orice raport o spune.
 - **FR-013** Pragurile A–D se schimbă doar dacă scorul întreg se poate reconstitui și clasa mai bună iese semnificativ mai bună. Altfel rămân, cu motivul scris.
 - **FR-014** Nicăieri nu se spune că botul sau laboratorul bate piața.
 
+## Amendament (după review-ul codului, înainte de orice rezultat; doar înăsprește)
+
+- **FR-015** Niciuna dintre sursele live nu se reconstituie fidel: producția ia λ și ratingurile din API, reluarea le estimează local. O bază locală mai slabă
+  ar umfla `w*`. De aceea FR-007 cere în plus, tot întreg sub 0 pe 2025/26:
+  (a) subsetul cu **minim 10 meciuri** anterioare la fiecare echipă;
+  (b) varianta **egalată**: baza locală se apropie de preț cu partea `s` (cea mai mică din 0; 0,05; …; 1, aleasă pe 2024/25) la care nu mai e mai slabă decât
+  ansamblul PredictCamp, măsurat pe șansa publicată (`ensemble_confidence`) a selecției lui (`ensemble_prediction`), log loss binar pe aceleași meciuri. Fără
+  aceste câmpuri pe minim 1.000 de meciuri, decizia e „rămâne, neconfirmat”.
+- **FR-016** O scădere (`w* < live`) nu se aplică: varianta prudentă nu e prudentă în acel sens. Se raportează.
+- **FR-017** Partea efectivă se calculează **pe meci**, ca în producție: ponderea brută fixă, renormalizată peste sursele existente. `ml` există doar în top-5.
+  `w` din grilă e valoarea nominală, cu toate sursele.
+- **FR-018** Proveniența cotei se păstrează și se raportează (`source`, `fetched_at`, `updated_at`). Orele sunt ale importului (septembrie 2026), deci nu dovedesc
+  nimic despre start. Verificarea: aceleași meciuri față de cotele de închidere football-data.co.uk (Anglia, două divizii): log loss-ul prețului nostru nu are
+  voie să fie semnificativ mai mic decât al închiderii; altfel măsurarea e invalidă.
+- **FR-019** Dubluri: aceleași echipe, același scor, la cel mult 2 zile = un singur meci. Istoricul cere și minim 3 ore între startul lui și primul meci al zilei.
+
 ## Criterii de succes
 
 - **SC-001** Fiecare din cele 7 personalități are `w*`, diferență, interval și decizie.
