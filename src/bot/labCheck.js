@@ -33,7 +33,7 @@ const VERSUS = new Set(['inside_noise', 'above', 'below', 'not_measured']);
 const num = (x) => (Number.isFinite(Number(x)) && x !== null && x !== '' ? Number(x) : null);
 const r4 = (x) => Math.round(x * 1e4) / 1e4;
 const data = (x) => (x && typeof x === 'object' && 'data' in x && !('models' in x) && !('leagues' in x) ? x.data : x);
-const errText = (e) => `error: ${e?.code ?? e?.status ?? e?.message ?? 'necunoscută'}`;
+const errText = (e) => e?.name === 'AbortError' ? 'error: timeout' : `error: ${e?.code ?? e?.status ?? e?.message ?? 'necunoscută'}`;
 
 /** Modelele publicate și active pe 1X2. Feed oprit sau răspuns gol → []. */
 export function activeLabModels(resp) {

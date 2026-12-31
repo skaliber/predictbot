@@ -357,7 +357,7 @@ export function evaluateRow(selection, ctx) {
       why(`șansă prudentă ${r1(p * 100)}%, dar nicio cotă găsită — caută la casă, cota minimă pentru valoare ${row.min_odds}`);
     } else {
       row.verdict = 'respins';
-      why(`fără cotă; șansă prudentă ${r1(p * 100)}% sub ${MATRIX.safeProb * 100}% — pentru valoare ar trebui cota ≥ ${row.min_odds}`);
+      why(`fără cotă; șansă prudentă ${r1(p * 100)}% sub ${MATRIX.safeProb * 100}% — ${labOnly ? 'nu poate fi valoare fără încă o sursă pe lângă `market_lab`' : `pentru valoare ar trebui cota ≥ ${row.min_odds}`}`);
     }
   } else if (value) {
     row.verdict = 'candidat_valoare';

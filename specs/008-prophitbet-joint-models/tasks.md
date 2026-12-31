@@ -10,5 +10,5 @@
 - [x] T008 registru + instantaneu API
 - [x] T009 skill-uri, `build.py --install`, CLAUDE.md, AGENTS.md, README
 - [x] T010 `npm test`, lint, `routeRegistry --check`, probă pe API-ul real
-- [ ] T011 review Opus până nu rămâne CRITICAL / HIGH
+- [x] T011 review Opus până nu rămâne CRITICAL / HIGH
 - [ ] T012 PR, merge, deploy, verificare

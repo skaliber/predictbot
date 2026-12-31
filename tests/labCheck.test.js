@@ -376,6 +376,11 @@ test('client: două căderi la rând pe meci → pauză 5 minute, apoi se reia',
   assert.equal((await client.forMatch('a', PL)).available, true);
 });
 
+test('client: depășirea timpului se numește timeout', async () => {
+  const { client } = fakeApi({ match: new DOMException('aborted', 'AbortError') });
+  assert.equal((await client.forMatch('a', PL)).reason, 'error: timeout');
+});
+
 test('matricea: motor + ancorate confirmă o șansă, dar nu dau valoare față de cotă', () => {
   const offers = [{ selection: '1', odds: 2, source: 'casa', estimated: false }];
   const row = evaluateRow('1', { candidate: { support: { probabilities: { home_win_pct: 56, draw_pct: 24, away_win_pct: 20 } } }, detail: { lab_full: LAB }, offers });
@@ -383,6 +388,8 @@ test('matricea: motor + ancorate confirmă o șansă, dar nu dau valoare față 
   assert.ok(row.ev_pct > 5);
   assert.equal(row.verdict, 'respins');
   assert.match(row.reasons.join(), /market_lab.*nu confirmă o valoare/);
+  const noOdds = evaluateRow('1', { candidate: { support: { probabilities: { home_win_pct: 56, draw_pct: 24, away_win_pct: 20 } } }, detail: { lab_full: LAB } });
+  assert.match(noOdds.reasons.join(), /nu poate fi valoare fără încă o sursă/);
   // Cu încă o sursă proprie regula obișnuită rămâne.
   const own = evaluateRow('1', { candidate: { support: { probabilities: { home_win_pct: 56, draw_pct: 24, away_win_pct: 20 } } }, detail: { lab_full: LAB, monte_carlo: { home: 57, draw: 23, away: 20 } }, offers });
   assert.equal(own.verdict, 'candidat_valoare');
@@ -390,15 +397,18 @@ test('matricea: motor + ancorate confirmă o șansă, dar nu dau valoare față 
 
 test('bundle fără meci din listă (CLI / API HTTP): liga vine din /matches/{slug}; laborator căzut = fără `partial`', async () => {
   const base = labFetch([]);
+  let labHits = 0;
   const impl = (labStatus) => async (url) => {
     const p = new URL(url).pathname;
     if (/\/matches\/[^/]+$/.test(p)) return new Response(JSON.stringify({ slug: 'cli', league_name: 'Premier League', match_date: future() }), { status: 200 });
+    if (labStatus && p.endsWith('/lab')) labHits += 1;
     if (labStatus && p.endsWith('/lab')) return new Response('{}', { status: labStatus });
     return base(url);
   };
   assert.equal((await withFetch(impl(null), () => fetchMatchBundle('cli-1'))).lab.anchored.n, 11);
   const down = await withFetch(impl(503), () => fetchMatchBundle('cli-2'));
   assert.match(down.lab.reason, /^error/);
+  assert.equal(labHits, 2, 'o singură reîncercare');
   assert.ok(!(down.partial ?? []).some((x) => x.source === 'lab'));
 });
 
