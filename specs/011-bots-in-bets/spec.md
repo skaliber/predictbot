@@ -45,7 +45,7 @@ spre preț, restul au rămas). Raportul 010 (`validation/`) nu a fost deschis. N
 **Tabelul proprietarului**
 - **FR-008** Raportul zilei primește secțiunea 12, „Predicțiile boților (informativ, nu schimbă alegerea)”: un tabel sumar cu un rând pe meci (acord N din 7, direcție, media
   1/X/2, prețul de-vigat, câți au pariu, ora calculului, sursa) și un tabel cu un rând pe bot și meci (alegere, 1/X/2 %, încredere, valoare și EV unde există, acord).
-  Ordine cronologică, `Ora (RO) | Liga | Meci`, fără slug-uri.
+  Ordine cronologică, `Ora (RO) | Liga | Meci`, fără slug-uri. Sub titlu scrie exact: nu intră în niciun calcul, iar consiliul vede doar varianta fără preț.
 - **FR-009** Exportul integral are toate meciurile. Pe ecran, peste 15 meciuri, tabelul pe bot arată meciurile cu pariuri trecute de consiliu și spune câte au rămas în export.
 - **FR-010** Blocul întreg intră și în înregistrarea locală a meciului (`data/pipeline/<data>/<slug>.json`, cheia `bots`), fără să schimbe matricea sau gate-ul.
 
@@ -61,10 +61,11 @@ spre preț, restul au rămas). Raportul 010 (`validation/`) nu a fost deschis. N
   cu n_k/7 = 1 pe favoritul prețului. Parametrul controlului se alege la fel, pe alegere.
 - **FR-017** Parametrul = minimul log loss-ului 1X2 mediu pe alegere, la egalitate cel mai mic, separat pe variantă. Zero ales = „nu aduce nimic peste preț”.
 - **FR-018** Confirmarea: diferența pereche L(p) − L(preț) pe decembrie, bootstrap 95%, 10.000 de reeșantionări, sămânță fixă, pe meci și pe ligă × săptămână.
-- **FR-019** Varianta /bets. Locul unde ar intra ponderea, fixat acum: în matrice și în selector, pe 1, X, 2, 1X, X2, 12, sursa `market` devine p din ipoteza aleasă (preț corectat cu boții
-  orbi), iar șansa rămâne **minimul surselor**; fără preț sau cu sub 7 variante oarbe nu se schimbă nimic. Ce rulează și se măsoară: min(motor, p) față de min(motor, preț), unde motorul
-  e AI Analyst salvat (sursa `model`). Liniile: cele cu min(motor, preț) ≥ 78%, pragul listei scurte; log loss binar, media pe meci, parametrul de la FR-017 fără reglare nouă.
-  Minim 200 de meciuri. Calculul propriu și voturile consiliului nu se pot reface pe istoric; raportul o spune.
+- **FR-019** Varianta /bets. Locul unde ar intra ponderea, fixat acum: **verdictul „sigur” din matricea de piețe** (selectorul care rulează în flux), pe 1, X, 2, 1X, X2, 12: în minimul surselor,
+  `market` devine p din ipoteza aleasă (preț corectat cu boții orbi). Fără preț sau cu sub 7 variante oarbe nu se schimbă nimic. EV-ul, verdictul de valoare și `MODEL_ONLY_EDGE` rămân pe prețul
+  neatins: boții nu pot crea valoare. Lista scurtă nu citește prețul (principiul I) și deci nici p: ea rămâne pe consiliu, motor și calcul propriu.
+  Ce se măsoară: min(motor, p) față de min(motor, preț), cu motorul = AI Analyst salvat (sursa `model`), pe liniile cu min(motor, preț) ≥ 80% (`MATRIX.safeProb`); log loss binar, media pe
+  meci, parametrul de la FR-017 fără reglare nouă. Minim 200 de meciuri. Calculul propriu, `market_lab` (rămâne în minim) și consiliul nu se pot reface pe istoric; raportul o spune.
 - **FR-020** Controlul reconstituirii, cu ponderile și ρ salvate, pe toți boții. Fără `predictcamp` în surse: amestecul refăcut trebuie să redea `pre_adjustment` la cel mult 0,2 pp. Cu el: șansele
   ansamblului (nesalvate) se rezolvă din `pre_adjustment`-ul Istoricului și trebuie să redea `pre_adjustment` la ceilalți boți care îl au, la cel mult 0,3 pp (rotunjirea se propagă). Ajustarea:
   `productionOk` din spec 010. Peste 5% abateri la oricare bot: varianta oarbă nu e verificabilă și nimic nu primește pondere.

@@ -17,7 +17,7 @@
 - [ ] T010 `bets.js`, `betsPayloads.js`, `subq.js`, `dayReport.js` + teste (FR-004, FR-007, FR-008)
 
 ## Faza 4 – Decizia
-- [ ] T011 FR-024 trece: sursa în selector / lista scurtă, cu ponderea măsurată și teste. Nu trece: testul din FR-026
+- [ ] T011 FR-024 trece: corecția în verdictul „sigur” al matricei (FR-019), cu ponderea măsurată și teste. Nu trece: testul din FR-026
 
 ## Faza 5 – Documente și livrare
 - [ ] T012 `build.py` + `--install`; skill-urile `bets`, `betting`, `predictbot-edge`; `CLAUDE.md`, `AGENTS.md`, `README.md`
