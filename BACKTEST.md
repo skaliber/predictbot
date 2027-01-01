@@ -306,3 +306,34 @@ Raportul 009 citește ponderea curentă din cod: refăcut după această schimba
 măsurate înghețate (`MEASURED_LAB`).
 
 **Următorul pas:** aceeași măsurare cu `lab` însuși în loc de preț, când se strâng predicții live cu el, și o confirmare pe mai multe meciuri pentru cele la limită.
+
+# Acordul celor 7 boți față de preț — 1 ianuarie 2027 (spec 011)
+
+Întrebarea: media boților (M) sau câți au aceeași direcție (A) spun ceva peste prețul de-vigat (Shin)? Regulile au fost fixate înainte de rezultate.
+Alegere pe 20 sep – 30 nov (1.813 meciuri), confirmare pe 1–30 decembrie (816). Diferența e pereche pe meci, log loss, bootstrap 95%, negativ = mai bine.
+„Oarbă” = boții refăcuți din λ și Elo, fără `lab`, `predictcamp`, `ml`: singura variantă care ajunge în dosarul `/bets`.
+
+| Ipoteză (parametrul ales) | Condiția | n | Pe meci | Pe ligă × săptămână |
+|---|---|---|---|---|
+| M, 10% boți | oarbă − preț | 816 | −0.00003 [−0.00144; +0.00131] | −0.00003 [−0.00156; +0.00133] |
+| M | salvată − preț | 816 | −0.00005 [−0.00135; +0.00117] | −0.00005 [−0.00144; +0.00118] |
+| M | varianta /bets − preț | 255 | −0.00003 [−0.00037; +0.00034] | −0.00003 [−0.00036; +0.00032] |
+| M | oarbă − control fără boți | 816 | −0.00435 [−0.01028; +0.00135] | −0.00435 [−0.01008; +0.00134] |
+| A, β = 0,25 | oarbă − preț | 816 | +0.00447 [−0.00131; +0.01026] | +0.00447 [−0.00166; +0.01049] |
+| A | salvată − preț | 816 | +0.00482 [−0.00091; +0.01048] | +0.00482 [−0.00111; +0.01063] |
+| A | varianta /bets − preț | 255 | +0.00092 [−0.00063; +0.00267] | +0.00092 [−0.00060; +0.00260] |
+| A | oarbă − control fără boți | 816 | −0.00316 [−0.00840; +0.00207] | −0.00316 [−0.00820; +0.00182] |
+
+**Nicio pondere:** trebuiau toate intervalele sub 0 și niciunul nu e. Pe alegere, controalele fără boți (prețul ascuțit spre favorit) au câștigat mai mult
+decât boții (−0.00204 față de −0.00024 la M; −0.00498 față de −0.00405 la A).
+
+**Calibrare la 7 din 7** (varianta oarbă): sep–nov declarat 53.9%, preț 55.1%, real 59.9% [57.3; 62.3], n = 1.467; decembrie declarat 55.6%, preț 56.1%, real
+55.3% [51.6; 59.0], n = 696. Surplusul din toamnă nu s-a repetat.
+
+Limite: un singur sezon, o singură lună de confirmare, prețul de dimineață (nu închiderea), iar în varianta /bets calculul propriu, `market_lab` și consiliul nu
+se pot reface. Tabelele întregi: `specs/011-bots-in-bets/validation/bot-agreement.md`.
+
+```bash
+node scripts/withSecrets.js node scripts/calibrateLiveWeight.js results --work=<director>
+node scripts/botAgreement.js report --predictions=<data/predictions de pe server> --work=<director> --out=specs/011-bots-in-bets/validation
+```

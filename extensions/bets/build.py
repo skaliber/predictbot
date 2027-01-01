@@ -166,7 +166,18 @@ LAB = {
  "slips": "Motivele `lab:` spun doar unde modelele fără cotă ies din zgomot față de piață. Nu le prezinți ca avantaj.",
  "present": "Laboratorul ProphitBet se arată cu `notice`-ul lui: ancoratele „la nivelul pieței, fără avantaj sigur”, independentele „semnal, sub piață”. Nu spui că bat piața și nu socoti `market_lab` drept confirmare lângă piață.",
 }
-for _k, _v in [*FS.items(), *BUILDERS.items(), *LAB.items()]:
+# Predicțiile celor 7 boți (spec 011): informative; la măsurare nu s-a găsit informație peste preț. Fișierul întreg conține prețul.
+_BOTS_BLIND = "`/detail/sheet/bots` arată șansele 1/X/2 ale celor 7 boți PredictBot, fără preț, și câți au aceeași direcție. Întâi îți formezi părerea din date, abia apoi te uiți la ele. Nu e dovadă (`bets.js post` refuză căile de sub el) și nu schimbă singur o șansă: boții folosesc aceleași modele, deci 7 din 7 nu sunt 7 păreri independente. Unde te contrazic, recitești datele, nu te aliniezi."
+BOTS = {
+ "detail": "`matchDetail` scrie și predicțiile celor 7 boți PredictBot, în `detail-bots.json` (din fișierele crawler-ului; dacă lipsește vreunul, toți se calculează pe loc). `push-detail` pune în dosar doar `/detail/sheet/bots`: șansele fără preț, acordul și media. **Nu dai calea `detail-bots.json` consiliului, validatorilor, votanților sau SubQ**: are prețul, valoarea și EV-ul. Dacă lipsesc, refaci înainte de runda 1: `%s scripts/bots.js collect --detail=%s/detail.json`, apoi `push-detail --resend`. O lipsă nu oprește pasul." % (W, T),
+ "council-r1": _BOTS_BLIND,
+ "council-r2": "`/detail/sheet/bots` rămâne informativ: acordul boților nu e argument în discuție și nu se citează ca dovadă.",
+ "validate": "`/detail/sheet/bots` nu e sursă obligatorie și nu confirmă date: e calculat din aceleași modele. Nu deschizi o dispută pe el.",
+ "vote": _BOTS_BLIND,
+ "slips": "Predicțiile boților nu aleg și nu scot un leg; nu completezi un bilet din ele.",
+ "present": "Secțiunea 12 (predicțiile boților) se arată mereu, cu nota ei „informativ, nu schimbă alegerea”: tabelul pe meci (acord N din 7, direcție, medie, preț) și cel pe bot (alegere, 1/X/2, încredere, valoare, EV). Meciurile fără predicții rămân, cu motivul. Nu numi acordul confirmare și nu spui că boții bat piața: la măsurare nu s-a găsit informație peste preț.",
+}
+for _k, _v in [*FS.items(), *BUILDERS.items(), *LAB.items(), *BOTS.items()]:
     ANALYSIS[_k] = (ANALYSIS.get(_k, "") + ("\n\n" if _k in ANALYSIS else "") + _v).strip()
 
 RULES = """## Reguli care nu se negociază

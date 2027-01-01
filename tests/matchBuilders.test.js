@@ -222,7 +222,7 @@ async function runDetail(handlers, extra = [], onRequest = () => {}) {
   const report = join(dir, 'report.json');
   writeFileSync(report, JSON.stringify({ candidates: [{ slug: SLUG, match: { home: 'Club Brugge KV', away: 'Sporting Charleroi', league: 'First Division A', kickoff: '2099-12-26T12:30:00Z' } }], excluded: [] }));
   try {
-    const run = await new Promise((resolve) => execFile(process.execPath, [fileURLToPath(new URL('../scripts/matchDetail.js', import.meta.url)), `--report=${report}`, '--all', `--out=${join(dir, 'detail.json')}`, `--builders-dir=${join(dir, 'store')}`, ...extra],
+    const run = await new Promise((resolve) => execFile(process.execPath, [fileURLToPath(new URL('../scripts/matchDetail.js', import.meta.url)), `--report=${report}`, '--all', `--out=${join(dir, 'detail.json')}`, `--builders-dir=${join(dir, 'store')}`, '--no-bots', ...extra],
       { cwd: dir, env: { ...process.env, PREDICTCAMP_API_BASE_URL: `http://127.0.0.1:${server.address().port}`, PREDICT_KEY: 'test', API_RETRIES: '0' }, timeout: 20000 },
       (err, stdout, stderr) => resolve({ code: err?.code ?? 0, stderr })));
     const file = (f) => (existsSync(join(dir, f)) ? JSON.parse(readFileSync(join(dir, f), 'utf8')) : null);

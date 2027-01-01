@@ -35,6 +35,9 @@
  *
  * `<out>-builders.json` (spec 006, src/bot/matchBuilders.js): perechea PredictCamp a fiecărui meci sau motivul pentru care lipsește; separat de
  * fișă, pe care o primesc și rolurile oarbe. Ultima citire dinainte de start rămâne în data/builders/ (`--builders-dir=` o mută), pentru reglare.
+ *
+ * `<out>-bots.json` (spec 011, src/bot/botTable.js): predicțiile celor 7 boți (crawler, altfel calculate pe loc). Informativ; conține prețul,
+ * deci stă separat de fișă. `--no-bots` sare colectarea.
  */
 import { readFileSync, rmSync } from 'node:fs';
 import { getMatchData, listBuilders, getMatchBuilder, getBuilderModel } from '../src/dataFetcher.js';
@@ -53,6 +56,8 @@ import { footystatsFlags } from '../src/bot/footystatsCheck.js';
 import { attachBuilders, buildersFile, collectBuilders } from '../src/bot/matchBuilders.js';
 import { writeJsonAtomic } from '../src/lib/atomicWrite.js';
 import { saveBuilders } from '../src/bot/builderResults.js';
+import { botsFile } from '../src/bot/botTable.js';
+import { collectFromDetail } from '../src/bot/botSources.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
   // Doar primul „=" separă cheia: o cale cu „=" în ea rămâne întreagă.
@@ -236,6 +241,12 @@ if (!args['no-routes']) {
     if (args.out) writeJsonAtomic(buildersFile(args.out), collected);
     saveBuilders(attachBuilders(out, collected), typeof args['builders-dir'] === 'string' ? { root: args['builders-dir'] } : {});
   } catch (err) { process.stderr.write(`buildere: ${err.message}\n`); }
+}
+
+// Boții (spec 011), tot după ce fișa e pe disc: informativ, o cădere nu oprește pasul.
+if (args.out) rmSync(botsFile(args.out), { force: true });
+if (args.out && !args['no-bots']) {
+  try { writeJsonAtomic(botsFile(args.out), await collectFromDetail(out)); } catch (err) { process.stderr.write(`boți: ${err.message}\n`); }
 }
 
 if (args.markdown) {

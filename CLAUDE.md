@@ -455,6 +455,19 @@ Ultima citire dinainte de start rămâne în `data/builders/` (local); `scripts/
 rata observată față de cea declarată. Un verdict diferit de `builder.result` se raportează și nu se numără.
 Un meci mutat cu peste o oră rămâne nerezolvat („reprogramat"), iar un builder retras înainte de start nu se reglează. O citire căzută nu schimbă nimic din ce e scris.
 
+## Predicțiile boților în `/bets` (spec 011, informativ)
+
+`matchDetail.js` scrie `<detail>-bots.json` (`src/bot/botTable.js`, `src/bot/botSources.js`, `src/lib/crawlerStore.js`): pe (bot, meci) ultima predicție a
+crawler-ului cu `computed_at` < start, citită fără scriere (pe server din disc, altfel prin SSH). Dacă lipsește vreun bot și meciul n-a început, **toți 7** se
+calculează pe loc, fără salvare; altfel „lipsește”, cu motiv. `--no-bots` sare colectarea; o cădere nu oprește fișa.
+
+- **Dosarul** primește prin `push-detail` doar `sheet.bots` (`blindBlock`): șansele 1/X/2 reconstituite din λ și Elo (`src/bot/blindBots.js`), fără `lab`,
+  `predictcamp` și `ml`, direcția, acordul și media. Nicio cotă, valoare, EV, încredere sau alegere. `bets.js post council|vote` refuză dovezi de sub
+  `/detail/sheet/bots`; SubQ nu îl primește.
+- **Raportul**: secțiunea 12, cu alegerea, 1/X/2, încrederea, valoarea, EV-ul și acordul N din 7. Nu da calea `-bots.json` rolurilor oarbe: are prețul.
+- **Fără pondere.** Măsurat cu reguli fixate dinainte (`BACKTEST.md`): la acordul și media boților nu s-a găsit informație peste preț. Un test arată că matricea,
+  lista scurtă și biletele sunt identice cu și fără boți. 7 din 7 nu sunt 7 păreri independente.
+
 ## Selector multi-piață (`--markets=all`)
 
 `src/bot/marketSelector.js` + `src/models/corners.js` + `src/models/handicap.js`
@@ -532,6 +545,7 @@ node scripts/coverage.js --features=f.json --markdown  # acoperirea pe familii d
 node scripts/dayReport.js --funnel=<fișier> --markdown # raportul zilei, offline
 node scripts/withSecrets.js node scripts/builders.js collect --detail=<detail.json>  # recitește builderele PredictCamp înainte de start
 node scripts/builders.js show --detail=<detail.json> [--pipeline=data/pipeline/<data>]   # secțiunea 11, fără rețea
+node scripts/withSecrets.js node scripts/bots.js collect --detail=<detail.json>   # predicțiile celor 7 boți; `show` = secțiunea 12, fără rețea
 node scripts/withSecrets.js node scripts/builders.js settle   # reglarea builderelor; `report` = declarat față de observat
 npm run backtest -- --refit --limit=200            # walk-forward Dixon-Coles
 npm run serve                                      # HTTP API pe PORT (3081)

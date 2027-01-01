@@ -9,6 +9,9 @@ import { getPersonality, personalities } from './personalities.js';
 import { labLeagueIndex } from './labCheck.js';
 import { selectionHit } from '../lib/accuracy.js';
 import { logLoss, rps, pairedBootstrap, below, chooseWeight } from '../lib/weightStats.js';
+import { contextFrom, modelParams } from './blindBots.js';
+
+export { contextFrom };
 
 export const GRID_LIVE = Object.freeze(Array.from({ length: 21 }, (_, i) => i / 20));
 export const BOTS = Object.freeze(Object.keys(personalities));
@@ -42,26 +45,6 @@ export function isoWeek(day) {
   d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
   const year = d.getUTCFullYear();
   return `${year}-W${String(Math.ceil(((d - Date.UTC(year, 0, 1)) / DAY_MS + 1) / 7)).padStart(2, '0')}`;
-}
-
-/** Contextul pentru `personality.adjust`, refăcut din bulletele salvate (FR-015). Linia lipsă = cheia lipsă. */
-function contextFrom(bullets = []) {
-  const ctx = {};
-  for (const line of bullets) {
-    const form = /^(Gazde|Oaspeți): ([WDL]*)[^ ]* în ultimele (\d+) \(/.exec(line);
-    if (form) {
-      // Rezultatele necunoscute nu dau puncte: completate cu L, `max_points` rămâne cel din linie.
-      ctx[form[1] === 'Gazde' ? 'home_form' : 'away_form'] = [...form[2].padEnd(Number(form[3]), 'L')]
-        .map((result) => ({ result, goals_for: 0, goals_against: 0 }));
-      continue;
-    }
-    const h2h = /^H2H pe (\d+) meciuri: (\d+|undefined)-(\d+|undefined)-(\d+|undefined),/.exec(line);
-    if (h2h) {
-      const [n, home_wins, draws, away_wins] = h2h.slice(1).map((x) => (x === 'undefined' ? 0 : Number(x)));
-      ctx.h2h = { matches_analyzed: n, home_wins, draws, away_wins };
-    }
-  }
-  return ctx;
 }
 
 /** Filtrele de scurgere din FR-002, față de un start dat; întoarce motivul sau null. */
@@ -115,6 +98,7 @@ export function slimPrediction(raw) {
     btts: find('BTTS Yes')?.model_prob ?? null,
     goalsOdds: Object.keys(goalsOdds).length ? goalsOdds : null,
     context: contextFrom(raw.reasoning?.bullets),
+    params: modelParams(raw), weights: raw.model_weights ?? {},
     selection: raw.selection ?? null, market_picked: raw.market ?? null,
   };
 }

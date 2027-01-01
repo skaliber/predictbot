@@ -33,6 +33,8 @@ FootyStats nu e sursă obligatorie (`sources_checked` rămâne cu cele 9); dacă
 
 Laboratorul ProphitBet nu e sursă obligatorie și nu e o sursă independentă pentru verificarea datelor.
 
+`/detail/sheet/bots` nu e sursă obligatorie și nu confirmă date: e calculat din aceleași modele. Nu deschizi o dispută pe el.
+
 ## Rulări cu SubQ
 
 Fiecare `data_issues` din `subq.savant` al meciului se verifică în sursa primară și intră în `data_checks` doar dacă se confirmă. `slate_notes` de tip `identity` / `anomaly` la fel.

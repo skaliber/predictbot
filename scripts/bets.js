@@ -16,7 +16,7 @@
  *   (orice push-* primește --slug=S sau --resend, ca să retrimită un pas deja acceptat)
  *   push-shortlist --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json]   cu --detail lista se ordonează și pe clasa de date
  *   compose-slips --detail=d.json --external=s.json --out=slips.json
- *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json] [--builders=d-builders.json, implicit lângă --detail] [--markdown [--date=YYYY-MM-DD] [--no-export]] [--out=f.json]   toate opțiunile de bilete; --markdown = raportul zilei (secțiunile 0–11) + export în data/reports/<data>/
+ *   slip-options --report=r.json --external=s.json --pipeline=data/pipeline/<data> [--detail=d.json] [--builders=d-builders.json, implicit lângă --detail] [--markdown [--date=YYYY-MM-DD] [--no-export]] [--out=f.json]   toate opțiunile de bilete; --markdown = raportul zilei (secțiunile 0–12) + export în data/reports/<data>/
  *   step --slug=S --step=scores24 --status=failed|blocked_budget --reason="…"
  *   lineup --external=s.json --slug=S [--footystats=f.json] | alert-email --alert=N --check=N --message-id=ID
  *   post <council|validation|resolution|vote|slips|placed|alert|alert-check|result|docs-review> --file=f.json
@@ -42,13 +42,14 @@ import { composeShortlist, composeSlips } from '../src/bot/betsCompose.js';
 import { tierDetailsForMatches, tiersForMatches, scoreDetails, tierExtras } from '../src/bot/dataTier.js';
 import { dayReport, writeDayExport } from '../src/bot/dayReport.js';
 import { funnel as buildFunnel, funnelInputFromRun } from '../src/bot/funnel.js';
-import { dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
+import { advisoryEvidence, dossierBlock, pushable, subqEvidence } from '../src/bot/subq.js';
 import { activeState, readRecords, runDir, pushedFile } from '../src/lib/subqStore.js';
 import { preflightHealth } from '../src/bot/routeCollect.js';
 import * as routeSources from '../src/routes/sources.js';
 import { matricesFor, rotationsFor, coverageRowsFromRecords } from '../src/bot/comboInputs.js';
 import { combosSection, coverageSection, routesSection } from '../src/bot/dayReportExtra.js';
 import { attachBuilders, buildersFile, buildersSection } from '../src/bot/matchBuilders.js';
+import { blindBlock, botsFile, botsSection } from '../src/bot/botTable.js';
 import { allowlistStatus } from '../src/bot/marketValidation.js';
 import { loadRegistry, loadSnapshot } from '../src/lib/routeRegistry.js';
 import { executeRerun } from '../src/lib/rerun.js';
@@ -71,6 +72,8 @@ const records = () => { const dir = req('pipeline'); return Object.fromEntries(r
 // Rularea activă cu SubQ (--with-subq); null pentru orice altă rulare.
 const subqRun = () => { const a = activeState(ACTIVE); return a?.with_subq && String(a.run_id) === String(runId()) ? a : null; };
 const subqDone = () => existsSync(pushedFile(runId()));
+// Boții (spec 011) stau lângă fișă; fișier lipsă sau stricat = null.
+const botsOf = (detailFile) => { const f = detailFile && botsFile(detailFile); if (!f || !existsSync(f)) return null; try { return json(f); } catch (err) { process.stderr.write(`boți: ${err.message}\n`); return null; } };
 const candidatesOf = (r) => [...(r.candidates ?? []), ...(r.excluded ?? [])];
 
 /** Trimite pe fiecare meci și raportează toate eșecurile; cod de ieșire 1 dacă e vreunul. */
@@ -213,6 +216,7 @@ const commands = {
     const d = json(req('detail')).matches ?? {};
     const matches = new Map((await api.status(runId())).matches.map((m) => [m.slug, m]));
     const cache = new Map();
+    const bots = botsOf(req('detail'));
     // Opinia SubQ rămâne atașată la orice retrimitere a fișei, dar doar pe grupul `with`.
     const subq = Object.fromEntries(Object.entries(readRecords(runId())).filter(([, r]) => r.cohort === 'with'));
     if (args.subq && !existsSync(runDir(runId()))) throw new Error('nicio opinie SubQ salvată: rulează întâi scripts/subq.js ask');
@@ -220,7 +224,7 @@ const commands = {
     await each(slugs, async (s) => {
       if (!matches.has(s)) throw new Error('meciul nu e în rulare');
       const teams = d[s] && !d[s].error ? await teamsOf(matches.get(s), { getTeam, getTeamTrends, getTeamStats }, cache, await fixturesOnce(matches)) : undefined;
-      const body = P.detailStep(d[s], 'detail', teams);
+      const body = P.detailStep(d[s], 'detail', teams, blindBlock(bots?.matches?.[s]));
       if (subq[s] && body.payload) body.payload.sheet.subq = dossierBlock(subq[s]);
       return api.step(runId(), s, 'detail', body);
     });
@@ -294,10 +298,13 @@ const commands = {
       const dayFile = path.join('data', 'routes', date, 'routes-day.json');
       // Builderele (spec 006) stau lângă fișă, în `<detail>-builders.json`; lipsa lor se spune în secțiunea 11.
       const builders = () => { const bf = args.builders ?? (args.detail && buildersFile(args.detail)); if (!bf || !existsSync(bf)) return null; try { return json(bf); } catch (err) { process.stderr.write(`buildere: ${err.message}\n`); return null; } };
+      // Boții (spec 011, secțiunea 12): un fișier stricat nu strică raportul.
+      const botsCollected = botsOf(args.detail);
+      const botsPart = (shown) => { try { return botsSection({ collected: botsCollected, index, active: activeSlugs(st), focus: list.eligible.map((e) => e.slug), full: !shown }); } catch (err) { process.stderr.write(`boți: ${err.message}\n`); return { n: 12, md: '_Predicțiile boților nu pot fi afișate (fișier stricat)._' }; } };
       const build = (shown) => dayReport({ date, takeovers: rep.takeovers ?? st.takeovers ?? [], funnel: f, scored, profiles: null, cards, opts, index,
         extra: [combosSection(opts, index, shown), coverageSection(coverageRowsFromRecords(records()), allowlistStatus()),
           routesSection(loadRegistry(), loadSnapshot(), { leagues: [...new Set(st.matches.map((m) => m.league).filter(Boolean))], routesDay: existsSync(dayFile) ? json(dayFile) : null }),
-          buildersSection({ detail: attachBuilders({ matches: Object.fromEntries([...index.keys()].map((s) => [s, details[s] ?? {}])) }, builders()), records: records(), externals: extMatches, decisions: rep.decisions ?? [], active: activeSlugs(st), index })] });
+          buildersSection({ detail: attachBuilders({ matches: Object.fromEntries([...index.keys()].map((s) => [s, details[s] ?? {}])) }, builders()), records: records(), externals: extMatches, decisions: rep.decisions ?? [], active: activeSlugs(st), index }), botsPart(shown)] });
       // Fără export n-ar mai exista lista integrală nicăieri: atunci ecranul rămâne neplafonat.
       if (!args['no-export']) { const files = writeDayExport(build(), { dir: args['report-dir'] ?? path.join('data', 'reports', date) }); process.stderr.write(`raport integral: ${files.md}\n`); }
       process.stdout.write(`${build(args['no-export'] ? undefined : { multiShown: MULTI_SHOWN }).markdown}\n`);
@@ -342,6 +349,8 @@ const commands = {
     };
     if (!posts[sub]) throw new Error(`post necunoscut: ${sub}`);
     if (sub === 'council' || sub === 'vote') {
+      const botPaths = advisoryEvidence(body, ['/detail/sheet/bots']);
+      if (botPaths.length) throw new Error(`predicțiile boților nu sunt dovadă: ${botPaths.join(', ')}; citează calea originală din dosar`);
       const bad = subqEvidence(body);
       if (bad.length) throw new Error(`opinia SubQ nu e dovadă: ${bad.join(', ')}; citează calea originală din dosar`);
       if (sub === 'council' && String(args.round) === '1' && subqRun() && !subqDone()) throw new Error('rulare cu SubQ: întâi pasul `subq` (/speckit-bets-subq)');

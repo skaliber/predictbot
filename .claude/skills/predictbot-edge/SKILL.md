@@ -25,6 +25,7 @@ Do not retrain a global ensemble and call it progress. Do not report 1X2 accurac
 5. Forbidden: result leak, odds after KO, train+test on the same set, using PredictCamp ensemble as ground truth.
 6. Do not hunt 1X2 on PL / LaLiga / Serie A / Bundesliga / UCL as the primary target. Prefer thin leagues and Over 2.5 / BTTS / AH.
 7. The ProphitBet lab weight in `src/bot/personalities.js` (`lab`) was measured on saved live predictions with the de-vigged price as a proxy (spec 010, `BACKTEST.md`): only `forma-zilei` passed (0.43 raw = 30%); the others (0.10–0.15) stay as **unconfirmed** priors. Changing any of them, or using `market_lab` as anything but a lower-only market reading, needs a walk-forward on frozen predictions (n >= 200) first.
+8. Agreement between the 7 PredictBot personalities was measured against the de-vigged price (spec 011, `BACKTEST.md`; 1,813 matches to choose, 816 to confirm): **no weight**, every December interval contains 0, and price-only controls did better on selection. Do not use "7 of 7" as edge. Re-measure only on new months, with the same rules fixed in advance.
 
 ## Data
 

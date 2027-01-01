@@ -27,6 +27,8 @@ Ordinea de judecată: 1) formă și formă pe teren; 2) `own` vs ensemble / Mont
 `/detail/sheet/footystats/…`: `prematch.xg` (cu `verified`), `prematch.ppg`, `prematch.potentials`, `form.home|away[]` și `estimated_lineup.home|away` (cu `caveats[]`). Citează-le la fel ca pe restul căilor. xG-ul și potențialele sunt ale furnizorului, nu o piață; lotul estimat nu e echipa oficială.
 
 `/detail/sheet/lab/median` e mediana unor modele fără cotă, mai slabe decât piața: context pe 1X2, nu argument principal. `covered: false` = liga nu e acoperită, nu un semnal.
+
+`/detail/sheet/bots` arată șansele 1/X/2 ale celor 7 boți PredictBot, fără preț, și câți au aceeași direcție. Întâi îți formezi părerea din date, abia apoi te uiți la ele. Nu e dovadă (`bets.js post` refuză căile de sub el) și nu schimbă singur o șansă: boții folosesc aceleași modele, deci 7 din 7 nu sunt 7 păreri independente. Unde te contrazic, recitești datele, nu te aliniezi.
 - **Dovezi, nu afirmații.** `dossier … --paths --slug=<meci>` (mereu pe un singur meci, altfel ieșirea se taie) listează `cale⇥valoare`. Fiecare piață aleasă citează cel puțin 3 dovezi copiate de acolo, exact: căi diferite, minimum 2 cu valoare numerică; slug-ul, sursa, URL-ul și datele nu contează ca dovadă. Serverul le compară și refuză ce nu se potrivește. Ce nu e în dosar nu se scrie nici în `argument`.
 - Pe fiecare piață: cel puțin o cifră care susține și, dacă există, cea mai puternică împotrivă (o spui în `argument`).
 

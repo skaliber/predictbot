@@ -26,6 +26,8 @@ Builderele PredictCamp nu intră în bilete și nu completează un bilet scurt: 
 
 Motivele `lab:` spun doar unde modelele fără cotă ies din zgomot față de piață. Nu le prezinți ca avantaj.
 
+Predicțiile boților nu aleg și nu scot un leg; nu completezi un bilet din ele.
+
 ## Rulări cu SubQ
 
 Rulare cu SubQ: `compose-slips` adaugă la `cautions` un leg unde SubQ diferă ≥15pp de șansa noastră. Le citești și le prezinți; nu le ștergi și nu schimbi șansa.

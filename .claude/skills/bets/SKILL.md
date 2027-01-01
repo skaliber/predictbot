@@ -380,6 +380,18 @@ Unde sunt datele:
 - `available: false`, `models: []`, ligă neacoperită sau model suspendat = sursă lipsă, cu motiv, nu eroare.
 - Doar 1X2, dublă șansă și DNB. Pe goluri, cornere și cartonașe Lab nu spune nimic.
 
+### Pasul 1c-bis — predicțiile celor 7 boți (spec 011, informativ)
+
+`matchDetail` le ia singur: ultima predicție a crawler-ului dinainte de start, pe fiecare bot; dacă lipsește vreuna și
+meciul n-a început, toți 7 se calculează pe loc, fără salvare. `--no-bots` sare pasul; `scripts/bots.js collect|show` le reface sau le arată.
+
+- `<detail>-bots.json`: alegere, 1/X/2, încredere, valoare, EV, preț. Doar pentru raport (secțiunea 12). **Nu da calea
+  lui consiliului, validatorilor, votanților sau SubQ.**
+- `/detail/sheet/bots` din dosar: doar șansele reconstituite din λ și Elo, fără preț, plus acordul „N din 7”.
+
+**Informativ, nu schimbă alegerea.** Măsurat pe 2.629 de meciuri (`BACKTEST.md`): la acordul boților nu s-a găsit informație peste
+preț. Folosesc aceleași modele, deci 7 din 7 nu e o confirmare.
+
 ## Pasul 1d — FootyStats: xG, formă pre-meci, cote reale și lot estimativ (spec 004, 20 dec 2026)
 
 `node scripts/footystats.js --slugs=<meciurile> --out=data/external/footystats-<data>.json` (cheie admin; `--dry-run` verifică doar scope-ul).
@@ -1485,6 +1497,8 @@ Un pick fără niciun motiv în tabel nu se prezintă ca recomandare: rulează
 
 **Builderele PredictCamp** (secțiunea 11 din raportul zilei, spec 006) se arată
 separat, după bilete: o singură sursă, nevotate, cu EV-ul lor și când e negativ.
+
+**Predicțiile boților** (secțiunea 12, spec 011) se arată mereu, cu nota „informativ, nu schimbă alegerea”.
 
 **Întâi sita** (tabelul `sieve.play`, șansele de bilet `slip2`/`slip3`, lista
 „lasă"). Abia apoi, dacă e relevant, biletele din `slips`.

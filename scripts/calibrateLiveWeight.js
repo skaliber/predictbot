@@ -52,7 +52,7 @@ function realish(path) {
 const inside = (child, parent) => child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
 
 /** FR-001: nimic nu se scrie în directorul predicțiilor. */
-function writable(name, dir, predictions = null) {
+export function writable(name, dir, predictions = null) {
   if (typeof dir !== 'string' || !dir) throw new Error(`--${name}=<director> e obligatoriu`);
   const real = realish(dir);
   if (`${real}${sep}`.includes(`${sep}data${sep}predictions${sep}`) || (predictions && inside(real, realish(predictions)))) {
@@ -81,10 +81,10 @@ async function cmdResults({ work }) {
 
 /* ---------- predicții ---------- */
 
-const jsonlFiles = (dir) => readdirSync(dir).filter((f) => f.endsWith('.jsonl')).sort();
+export const jsonlFiles = (dir) => readdirSync(dir).filter((f) => f.endsWith('.jsonl')).sort();
 
 /** SC-002: suma de control pe numele și conținutul fișierelor. */
-async function checksum(dir) {
+export async function checksum(dir) {
   const hash = createHash('sha256');
   const files = jsonlFiles(dir);
   for (const name of files) {
@@ -95,7 +95,7 @@ async function checksum(dir) {
   return { files: files.length, sha256: hash.digest('hex') };
 }
 
-async function collect(dir, collector) {
+export async function collect(dir, collector) {
   let bad = 0;
   for (const name of jsonlFiles(dir)) {
     const lines = createInterface({ input: createReadStream(join(dir, name), 'utf8'), crlfDelay: Infinity });
@@ -200,7 +200,7 @@ const both = (c) => (c ? `meci ${iv(c.per_match, 5)}; grup ${iv(c.clustered, 5)}
 const cell = (x) => String(x ?? '—').replace(/\|/g, '/');
 const table = (head, body) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...body.map((r) => `| ${r.map(cell).join(' | ')} |`)].join('\n');
 
-const EXCLUSIONS = {
+export const EXCLUSIONS = {
   bad_lines: 'linii care nu se pot citi',
   invalid: 'rânduri fără slug sau cu bot necunoscut',
   lab: 'rânduri cu sursa lab deja în amestec (FR-003)',

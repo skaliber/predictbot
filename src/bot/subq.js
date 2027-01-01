@@ -39,7 +39,7 @@ const tryPayload = (fn) => { try { return fn().payload ?? null; } catch { return
 export function buildInput({ detail, teams, external }) {
   const d = detailStep(detail, 'detail', teams);
   if (d.status !== 'ok') throw new Error(d.reason);
-  const { subq: _old, ...sheet } = d.payload.sheet;
+  const { subq: _old, bots: _bots, ...sheet } = d.payload.sheet;
   const news = external && tryPayload(() => newsStep(external));
   const fm = external && tryPayload(() => fotmobStep(external, { at: new Date(0).toISOString() }));
   const { raw: _r, url: _u, ...fotmob } = fm ?? {};
@@ -162,11 +162,12 @@ export function dossierBlock(record) {
     slate_notes: (record.slate_notes ?? []).map(({ kind, note }) => ({ kind, note })) };
 }
 
-/** Dovezile de sub `subq` dintr-o poziție sau un vot: opinia nu susține nimic. */
-export function subqEvidence(body) {
+/** Dovezile de sub un bloc informativ (`prefixes`) dintr-o poziție sau un vot: blocul nu susține nimic. */
+export function advisoryEvidence(body, prefixes) {
   const all = [...(body?.evidence ?? []), ...[...(body?.picks ?? []), ...(body?.reasons ?? [])].flatMap((p) => p?.evidence ?? [])];
-  return all.map((e) => e?.path).filter((p) => String(p).startsWith(SUBQ_PATH));
+  return all.map((e) => e?.path).filter((p) => prefixes.some((x) => String(p).startsWith(x)));
 }
+export const subqEvidence = (body) => advisoryEvidence(body, [SUBQ_PATH]);
 
 const probsOf = (record, source) => (source === 'snap' ? record?.snap?.probs ?? {}
   : Object.fromEntries((record?.savant?.opinion ?? []).map((o) => [o.selection, o.prob])));
