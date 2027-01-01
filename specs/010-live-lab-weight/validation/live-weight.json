@@ -1,0 +1,4054 @@
+{
+  "spec": "010-live-lab-weight",
+  "periods": {
+    "select": [
+      "2026-09-20",
+      "2026-11-30"
+    ],
+    "confirm": [
+      "2026-12-01",
+      "2026-12-30"
+    ]
+  },
+  "iterations": 10000,
+  "counts": {
+    "rows": 36996,
+    "no_odds": 4789,
+    "margin": 56,
+    "no_result": 86,
+    "out_of_period": 14,
+    "removed_competition": 122,
+    "unfinished": 3,
+    "matches": 2629,
+    "removed_competitions": {
+      "45": {
+        "league": "Liga MX",
+        "long_matches": 1,
+        "matches": 54
+      },
+      "105": {
+        "league": "Scottish Cup",
+        "long_matches": 4,
+        "matches": 0
+      },
+      "152": {
+        "league": "FA Cup",
+        "long_matches": 11,
+        "matches": 18
+      },
+      "167": {
+        "league": "DFB-Pokal",
+        "long_matches": 1,
+        "matches": 8
+      },
+      "198": {
+        "league": "KNVB Beker",
+        "long_matches": 5,
+        "matches": 4
+      },
+      "212": {
+        "league": "Taça de Portugal",
+        "long_matches": 6,
+        "matches": 2
+      },
+      "334": {
+        "league": "Copa del Rey",
+        "long_matches": 12,
+        "matches": 25
+      },
+      "347": {
+        "league": "Türkiye Kupası",
+        "long_matches": 10,
+        "matches": 11
+      },
+      "fs27": {
+        "league": "Primera División",
+        "long_matches": 4,
+        "matches": 0
+      }
+    },
+    "bad_lines": 0
+  },
+  "data": {
+    "select": {
+      "all": 1813,
+      "covered": 1362,
+      "goal_model": 545,
+      "goal_model_covered": 376,
+      "market_log_loss": 0.944981731902234,
+      "market_log_loss_all": 0.9451990182505339
+    },
+    "confirm": {
+      "all": 816,
+      "covered": 614,
+      "goal_model": 794,
+      "goal_model_covered": 599,
+      "market_log_loss": 0.9698247453187772,
+      "market_log_loss_all": 0.9704835947420167
+    }
+  },
+  "leagues": [
+    {
+      "code": "77",
+      "league": "Championship",
+      "covered": true,
+      "select": 105,
+      "confirm": 72
+    },
+    {
+      "code": "350",
+      "league": "UEFA Nations League",
+      "covered": false,
+      "select": 122,
+      "confirm": 0
+    },
+    {
+      "code": "PL",
+      "league": "Premier League",
+      "covered": true,
+      "select": 62,
+      "confirm": 59
+    },
+    {
+      "code": "446",
+      "league": "Conference League",
+      "covered": true,
+      "select": 66,
+      "confirm": 36
+    },
+    {
+      "code": "SA",
+      "league": "Serie A",
+      "covered": true,
+      "select": 70,
+      "confirm": 29
+    },
+    {
+      "code": "245",
+      "league": "Europa League",
+      "covered": true,
+      "select": 72,
+      "confirm": 18
+    },
+    {
+      "code": "PD",
+      "league": "LaLiga",
+      "covered": true,
+      "select": 59,
+      "confirm": 31
+    },
+    {
+      "code": "CL",
+      "league": "Champions League",
+      "covered": true,
+      "select": 71,
+      "confirm": 18
+    },
+    {
+      "code": "24",
+      "league": "Brasileirão Série A",
+      "covered": true,
+      "select": 77,
+      "confirm": 10
+    },
+    {
+      "code": "6",
+      "league": "Super Lig",
+      "covered": true,
+      "select": 60,
+      "confirm": 27
+    },
+    {
+      "code": "BL1",
+      "league": "Bundesliga",
+      "covered": true,
+      "select": 58,
+      "confirm": 27
+    },
+    {
+      "code": "76",
+      "league": "MLS",
+      "covered": true,
+      "select": 73,
+      "confirm": 8
+    },
+    {
+      "code": "220",
+      "league": "Liga II",
+      "covered": true,
+      "select": 58,
+      "confirm": 22
+    },
+    {
+      "code": "60",
+      "league": "Ekstraklasa",
+      "covered": true,
+      "select": 56,
+      "confirm": 19
+    },
+    {
+      "code": "196",
+      "league": "Eredivisie",
+      "covered": true,
+      "select": 51,
+      "confirm": 23
+    },
+    {
+      "code": "75",
+      "league": "Scottish Premiership",
+      "covered": true,
+      "select": 35,
+      "confirm": 34
+    },
+    {
+      "code": "61",
+      "league": "Liga I",
+      "covered": true,
+      "select": 46,
+      "confirm": 22
+    },
+    {
+      "code": "8",
+      "league": "Primeira Liga",
+      "covered": true,
+      "select": 36,
+      "confirm": 32
+    },
+    {
+      "code": "FL1",
+      "league": "Ligue 1",
+      "covered": true,
+      "select": 50,
+      "confirm": 14
+    },
+    {
+      "code": "68",
+      "league": "First Division A",
+      "covered": true,
+      "select": 38,
+      "confirm": 25
+    },
+    {
+      "code": "9",
+      "league": "Super League Greece",
+      "covered": true,
+      "select": 40,
+      "confirm": 22
+    },
+    {
+      "code": "72",
+      "league": "1st League",
+      "covered": true,
+      "select": 46,
+      "confirm": 15
+    },
+    {
+      "code": "19",
+      "league": "NB I",
+      "covered": true,
+      "select": 38,
+      "confirm": 18
+    },
+    {
+      "code": "13",
+      "league": "Eliteserien",
+      "covered": false,
+      "select": 37,
+      "confirm": 17
+    },
+    {
+      "code": "73",
+      "league": "Ligat HaAl",
+      "covered": false,
+      "select": 20,
+      "confirm": 32
+    },
+    {
+      "code": "44",
+      "league": "Cypriot First Division",
+      "covered": false,
+      "select": 26,
+      "confirm": 23
+    },
+    {
+      "code": "64",
+      "league": "Ukrainian Premier League",
+      "covered": false,
+      "select": 35,
+      "confirm": 14
+    },
+    {
+      "code": "14",
+      "league": "Allsvenskan",
+      "covered": false,
+      "select": 46,
+      "confirm": 2
+    },
+    {
+      "code": "15",
+      "league": "Super League",
+      "covered": true,
+      "select": 29,
+      "confirm": 16
+    },
+    {
+      "code": "40",
+      "league": "Superliga",
+      "covered": true,
+      "select": 38,
+      "confirm": 6
+    },
+    {
+      "code": "43",
+      "league": "Austrian Bundesliga",
+      "covered": true,
+      "select": 28,
+      "confirm": 11
+    },
+    {
+      "code": "62",
+      "league": "Serbian SuperLiga",
+      "covered": false,
+      "select": 31,
+      "confirm": 7
+    },
+    {
+      "code": "71",
+      "league": "First Professional League",
+      "covered": false,
+      "select": 29,
+      "confirm": 8
+    },
+    {
+      "code": "17",
+      "league": "HNL",
+      "covered": false,
+      "select": 23,
+      "confirm": 14
+    },
+    {
+      "code": "63",
+      "league": "Slovak Super League",
+      "covered": false,
+      "select": 25,
+      "confirm": 12
+    },
+    {
+      "code": "22",
+      "league": "Slovenian PrvaLiga",
+      "covered": false,
+      "select": 22,
+      "confirm": 6
+    },
+    {
+      "code": "31",
+      "league": "Azerbaijan Premier League",
+      "covered": false,
+      "select": 15,
+      "confirm": 11
+    },
+    {
+      "code": "171",
+      "league": "Greek Cup",
+      "covered": false,
+      "select": 8,
+      "confirm": 12
+    },
+    {
+      "code": "162",
+      "league": "Coupe de France",
+      "covered": false,
+      "select": 0,
+      "confirm": 13
+    },
+    {
+      "code": "112",
+      "league": "Cupa României",
+      "covered": false,
+      "select": 2,
+      "confirm": 11
+    },
+    {
+      "code": "32",
+      "league": "Erovnuli Liga",
+      "covered": false,
+      "select": 6,
+      "confirm": 3
+    },
+    {
+      "code": "99",
+      "league": "Beker van België",
+      "covered": false,
+      "select": 0,
+      "confirm": 6
+    },
+    {
+      "code": "179",
+      "league": "Coppa Italia",
+      "covered": false,
+      "select": 0,
+      "confirm": 5
+    },
+    {
+      "code": "329",
+      "league": "Copa Libertadores",
+      "covered": false,
+      "select": 4,
+      "confirm": 0
+    },
+    {
+      "code": "150",
+      "league": "EFL Cup",
+      "covered": false,
+      "select": 0,
+      "confirm": 4
+    },
+    {
+      "code": "320",
+      "league": "Scottish League Cup",
+      "covered": false,
+      "select": 0,
+      "confirm": 1
+    },
+    {
+      "code": "fs587",
+      "league": "Supercoppa Italiana",
+      "covered": false,
+      "select": 0,
+      "confirm": 1
+    }
+  ],
+  "personalities": [
+    {
+      "id": "ai-analyst",
+      "live": 0.15,
+      "choice": {
+        "n": 1362,
+        "failed": 0,
+        "curve": {
+          "0": 0.9592003358788177,
+          "1": 0.944981731902234,
+          "0.05": 0.957797018702739,
+          "0.1": 0.9564665952970219,
+          "0.15": 0.9552082069054767,
+          "0.2": 0.9540211845168939,
+          "0.25": 0.9529050422304723,
+          "0.3": 0.9518594740445034,
+          "0.35": 0.9508843539966187,
+          "0.4": 0.9499797397661891,
+          "0.45": 0.9491458800493848,
+          "0.5": 0.9483832262582876,
+          "0.55": 0.9476924494095383,
+          "0.6": 0.9470744635029661,
+          "0.65": 0.9465304573228306,
+          "0.7": 0.9460619375501617,
+          "0.75": 0.9456707875749978,
+          "0.8": 0.9453593488402365,
+          "0.85": 0.9451305356885312,
+          "0.9": 0.9449880020159623,
+          "0.95": 0.94493639170697
+        },
+        "w_star": 0.95,
+        "w_a": 0.4,
+        "gap_ci": {
+          "mean": 0.005043348059219452,
+          "lo": -0.000026937622450194347,
+          "hi": 0.009993356693770402,
+          "n": 1362
+        },
+        "goal_model": {
+          "n": 376,
+          "w_star": 0.95
+        },
+        "w_applied": 0.4
+      },
+      "main": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9746658373480293,
+        "loss_w": 0.9716104593137362,
+        "loss_0": 0.9771201821810226,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.0030553780342927653,
+          "lo": -0.005929898632231401,
+          "hi": -0.0002454939850021879,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.0030553780342927653,
+          "lo": -0.005987647248765701,
+          "hi": 0.00014813679450541295,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0010134994812611314,
+          "lo": -0.0019474745837766401,
+          "hi": -0.00010301962262167684,
+          "n": 614
+        }
+      },
+      "all": {
+        "n": 816,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9793469730515724,
+        "loss_w": 0.9748118197487642,
+        "loss_0": 0.9828309895119319,
+        "loss_1": 0.9704835947420167,
+        "per_match": {
+          "mean": -0.0045351533028077625,
+          "lo": -0.007235155209047282,
+          "hi": -0.0018274483052634803,
+          "n": 816
+        },
+        "clustered": {
+          "mean": -0.0045351533028077625,
+          "lo": -0.00707282475624007,
+          "hi": -0.0018686266738759197,
+          "n": 816
+        },
+        "rps": {
+          "mean": -0.0014518089383088384,
+          "lo": -0.0023241033819799625,
+          "hi": -0.0005711108207361442,
+          "n": 816
+        }
+      },
+      "production": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9744970160078817,
+        "loss_w": 0.9713889662060986,
+        "loss_0": 0.9770683339161816,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.003108049801782389,
+          "lo": -0.00599924940292135,
+          "hi": -0.00028617699745734395,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.003108049801782389,
+          "lo": -0.0060784661371629505,
+          "hi": 0.00014246294800684687,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0010222664383754774,
+          "lo": -0.0019606775160309125,
+          "hi": -0.00010830279505462532,
+          "n": 614
+        }
+      },
+      "star": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9746658373480293,
+        "loss_w": 0.9696356454903622,
+        "loss_0": 0.9771201821810226,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.005030191857667003,
+          "lo": -0.014393719788782507,
+          "hi": 0.00435531885905936,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.005030191857667003,
+          "lo": -0.014804684453088385,
+          "hi": 0.005986010542790254,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.001710615157247317,
+          "lo": -0.0046649120697179955,
+          "hi": 0.001176089607726392,
+          "n": 614
+        }
+      },
+      "decision": {
+        "change": false,
+        "reason": "pe populația principală, pe ligă × săptămână, intervalul nu e întreg sub 0"
+      },
+      "raw_now": 0.15,
+      "raw_new": null,
+      "choice_production": {
+        "n": 1362,
+        "failed": 0,
+        "w_star": 0.95,
+        "w_a": 0.4,
+        "w_applied": 0.4
+      },
+      "choice_all_leagues": {
+        "n": 1813,
+        "failed": 0,
+        "w_star": 0.9,
+        "w_a": 0.45,
+        "w_applied": 0.45
+      },
+      "calibration": {
+        "zero": {
+          "n": 614,
+          "gap_pp": -0.30626964678953017
+        },
+        "live": {
+          "n": 614,
+          "gap_pp": 0.15059927228723036
+        },
+        "applied": {
+          "n": 614,
+          "gap_pp": -0.5432709323986903
+        },
+        "one": {
+          "n": 614,
+          "gap_pp": 1.157574768906569
+        }
+      },
+      "picks": {
+        "confirm": {
+          "all": {
+            "zero": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 798,
+              "no_bet": 18,
+              "picks_1x2": 86,
+              "value": 86,
+              "same_as_live": 781,
+              "priced": {
+                "n": 86,
+                "hits": 50,
+                "rate": 0.5813953488372093,
+                "units": 1.6499999999999981,
+                "roi": 0.019186046511627884,
+                "roi_ci": {
+                  "lo": -0.17035465116279072,
+                  "hi": 0.20779651162790694
+                }
+              },
+              "all_picks": {
+                "n": 798,
+                "hits": 475,
+                "rate": 0.5952380952380952
+              }
+            },
+            "live": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 795,
+              "no_bet": 21,
+              "picks_1x2": 69,
+              "value": 69,
+              "same_as_live": 795,
+              "priced": {
+                "n": 69,
+                "hits": 42,
+                "rate": 0.6086956521739131,
+                "units": 3.5499999999999994,
+                "roi": 0.05144927536231883,
+                "roi_ci": {
+                  "lo": -0.15739492753623194,
+                  "hi": 0.25841304347826083
+                }
+              },
+              "all_picks": {
+                "n": 795,
+                "hits": 475,
+                "rate": 0.5974842767295597
+              }
+            },
+            "applied": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 792,
+              "no_bet": 24,
+              "picks_1x2": 39,
+              "value": 39,
+              "same_as_live": 765,
+              "priced": {
+                "n": 39,
+                "hits": 26,
+                "rate": 0.6666666666666666,
+                "units": 4.109999999999999,
+                "roi": 0.10538461538461537,
+                "roi_ci": {
+                  "lo": -0.15359615384615383,
+                  "hi": 0.35641666666666666
+                }
+              },
+              "all_picks": {
+                "n": 792,
+                "hits": 475,
+                "rate": 0.5997474747474747
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 600,
+              "no_bet": 14,
+              "picks_1x2": 66,
+              "value": 66,
+              "same_as_live": 586,
+              "priced": {
+                "n": 66,
+                "hits": 40,
+                "rate": 0.6060606060606061,
+                "units": 4.469999999999999,
+                "roi": 0.0677272727272727,
+                "roi_ci": {
+                  "lo": -0.14909469696969693,
+                  "hi": 0.2878825757575757
+                }
+              },
+              "all_picks": {
+                "n": 600,
+                "hits": 359,
+                "rate": 0.5983333333333334
+              }
+            },
+            "live": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 598,
+              "no_bet": 16,
+              "picks_1x2": 52,
+              "value": 52,
+              "same_as_live": 598,
+              "priced": {
+                "n": 52,
+                "hits": 33,
+                "rate": 0.6346153846153846,
+                "units": 5.449999999999999,
+                "roi": 0.1048076923076923,
+                "roi_ci": {
+                  "lo": -0.1365432692307693,
+                  "hi": 0.34019711538461533
+                }
+              },
+              "all_picks": {
+                "n": 598,
+                "hits": 359,
+                "rate": 0.6003344481605352
+              }
+            },
+            "applied": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 596,
+              "no_bet": 18,
+              "picks_1x2": 27,
+              "value": 27,
+              "same_as_live": 573,
+              "priced": {
+                "n": 27,
+                "hits": 18,
+                "rate": 0.6666666666666666,
+                "units": 3.21,
+                "roi": 0.11888888888888889,
+                "roi_ci": {
+                  "lo": -0.20149074074074066,
+                  "hi": 0.4214814814814814
+                }
+              },
+              "all_picks": {
+                "n": 596,
+                "hits": 357,
+                "rate": 0.5989932885906041
+              }
+            }
+          }
+        },
+        "all": {
+          "all": {
+            "zero": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2575,
+              "no_bet": 54,
+              "picks_1x2": 260,
+              "value": 260,
+              "same_as_live": 2524,
+              "priced": {
+                "n": 260,
+                "hits": 155,
+                "rate": 0.5961538461538461,
+                "units": 8.43,
+                "roi": 0.03242307692307692,
+                "roi_ci": {
+                  "lo": -0.07427019230769229,
+                  "hi": 0.1384625
+                }
+              },
+              "all_picks": {
+                "n": 2575,
+                "hits": 1493,
+                "rate": 0.5798058252427184
+              }
+            },
+            "live": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2571,
+              "no_bet": 58,
+              "picks_1x2": 209,
+              "value": 209,
+              "same_as_live": 2571,
+              "priced": {
+                "n": 209,
+                "hits": 132,
+                "rate": 0.631578947368421,
+                "units": 16.68,
+                "roi": 0.07980861244019138,
+                "roi_ci": {
+                  "lo": -0.03937918660287081,
+                  "hi": 0.19507416267942582
+                }
+              },
+              "all_picks": {
+                "n": 2571,
+                "hits": 1499,
+                "rate": 0.5830416180474524
+              }
+            },
+            "applied": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2566,
+              "no_bet": 63,
+              "picks_1x2": 127,
+              "value": 127,
+              "same_as_live": 2489,
+              "priced": {
+                "n": 127,
+                "hits": 85,
+                "rate": 0.6692913385826772,
+                "units": 14.3,
+                "roi": 0.1125984251968504,
+                "roi_ci": {
+                  "lo": -0.026539370078740108,
+                  "hi": 0.2536240157480315
+                }
+              },
+              "all_picks": {
+                "n": 2566,
+                "hits": 1492,
+                "rate": 0.5814497272018706
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1937,
+              "no_bet": 39,
+              "picks_1x2": 178,
+              "value": 178,
+              "same_as_live": 1901,
+              "priced": {
+                "n": 178,
+                "hits": 107,
+                "rate": 0.601123595505618,
+                "units": 10.170000000000003,
+                "roi": 0.057134831460674176,
+                "roi_ci": {
+                  "lo": -0.07719101123595497,
+                  "hi": 0.1880912921348315
+                }
+              },
+              "all_picks": {
+                "n": 1937,
+                "hits": 1128,
+                "rate": 0.5823438306659783
+              }
+            },
+            "live": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1935,
+              "no_bet": 41,
+              "picks_1x2": 142,
+              "value": 142,
+              "same_as_live": 1935,
+              "priced": {
+                "n": 142,
+                "hits": 91,
+                "rate": 0.6408450704225352,
+                "units": 16.75,
+                "roi": 0.11795774647887323,
+                "roi_ci": {
+                  "lo": -0.03035387323943661,
+                  "hi": 0.26105809859154927
+                }
+              },
+              "all_picks": {
+                "n": 1935,
+                "hits": 1133,
+                "rate": 0.5855297157622739
+              }
+            },
+            "applied": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1933,
+              "no_bet": 43,
+              "picks_1x2": 83,
+              "value": 83,
+              "same_as_live": 1876,
+              "priced": {
+                "n": 83,
+                "hits": 56,
+                "rate": 0.6746987951807228,
+                "units": 11.770000000000003,
+                "roi": 0.1418072289156627,
+                "roi_ci": {
+                  "lo": -0.03469879518072287,
+                  "hi": 0.31590662650602425
+                }
+              },
+              "all_picks": {
+                "n": 1933,
+                "hits": 1128,
+                "rate": 0.5835488877392654
+              }
+            }
+          }
+        }
+      },
+      "replay": {
+        "confirm": {
+          "n": 614,
+          "same": 613,
+          "share": 0.998371335504886,
+          "skipped": 0
+        },
+        "select": {
+          "n": 1362,
+          "same": 137,
+          "share": 0.10058737151248165,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "id": "statisticianul",
+      "live": 0.13043478260869565,
+      "choice": {
+        "n": 1362,
+        "failed": 0,
+        "curve": {
+          "0": 0.9613144674087112,
+          "1": 0.944981731902234,
+          "0.05": 0.9597449211473897,
+          "0.1": 0.9582550329383202,
+          "0.15": 0.9568437436293968,
+          "0.2": 0.95551021733153,
+          "0.25": 0.9542538314382794,
+          "0.3": 0.9530741712312532,
+          "0.35": 0.9519710288175289,
+          "0.4": 0.9509444064195013,
+          "0.45": 0.9499945243159102,
+          "0.5": 0.949121834050851,
+          "0.55": 0.9483270379302345,
+          "0.6": 0.9476111163753338,
+          "0.65": 0.9469753655003181,
+          "0.7": 0.9464214484900538,
+          "0.75": 0.9459514662652694,
+          "0.8": 0.9455680560637036,
+          "0.85": 0.9452745319527668,
+          "0.9": 0.9450750909752706,
+          "0.95": 0.9449751270285924
+        },
+        "w_star": 0.95,
+        "w_a": 0.5,
+        "gap_ci": {
+          "mean": 0.004146707022259099,
+          "lo": -0.00034553216631626595,
+          "hi": 0.008542526743725791,
+          "n": 1362
+        },
+        "goal_model": {
+          "n": 376,
+          "w_star": 0.9
+        },
+        "w_applied": 0.5
+      },
+      "main": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9731624288518895,
+        "loss_w": 0.9696593903408459,
+        "loss_0": 0.9751028678958552,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.003503038511043794,
+          "lo": -0.0078252047826239,
+          "hi": 0.0007306208103745363,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.003503038511043794,
+          "lo": -0.008001603212401648,
+          "hi": 0.0013531548942948039,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0011961265490585773,
+          "lo": -0.0025789102790929374,
+          "hi": 0.00016490081569507452,
+          "n": 614
+        }
+      },
+      "all": {
+        "n": 816,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9779980853605983,
+        "loss_w": 0.9723419125461852,
+        "loss_0": 0.9808570296239962,
+        "loss_1": 0.9704835947420167,
+        "per_match": {
+          "mean": -0.005656172814413691,
+          "lo": -0.00969028410273765,
+          "hi": -0.0015484490329683719,
+          "n": 816
+        },
+        "clustered": {
+          "mean": -0.005656172814413691,
+          "lo": -0.00950719630164299,
+          "hi": -0.0016043935256198666,
+          "n": 816
+        },
+        "rps": {
+          "mean": -0.0018395707246846795,
+          "lo": -0.0031416312812889403,
+          "hi": -0.0005115516490221644,
+          "n": 816
+        }
+      },
+      "production": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9726700719252266,
+        "loss_w": 0.968702590754961,
+        "loss_0": 0.9750746824889278,
+        "loss_1": 0.9687120751755773,
+        "per_match": {
+          "mean": -0.003967481170265622,
+          "lo": -0.008227873261391967,
+          "hi": 0.00024269815671508813,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.003967481170265622,
+          "lo": -0.008507364127371304,
+          "hi": 0.000993040068703812,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.00121848562596944,
+          "lo": -0.0025920952988596987,
+          "hi": 0.00014020180962003232,
+          "n": 614
+        }
+      },
+      "star": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9731624288518895,
+        "loss_w": 0.969524159852609,
+        "loss_0": 0.9751028678958552,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.003638268999280975,
+          "lo": -0.01340952307246991,
+          "hi": 0.006092207617585152,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.003638268999280975,
+          "lo": -0.013920154622617446,
+          "hi": 0.007889088773122749,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0013385192250452188,
+          "lo": -0.004376277527683993,
+          "hi": 0.0016737494913301866,
+          "n": 614
+        }
+      },
+      "decision": {
+        "change": false,
+        "reason": "pe populația principală, pe meci, intervalul nu e întreg sub 0"
+      },
+      "raw_now": 0.15,
+      "raw_new": null,
+      "choice_production": {
+        "n": 1362,
+        "failed": 0,
+        "w_star": 0.95,
+        "w_a": 0.4,
+        "w_applied": 0.4
+      },
+      "choice_all_leagues": {
+        "n": 1813,
+        "failed": 0,
+        "w_star": 0.9,
+        "w_a": 0.45,
+        "w_applied": 0.45
+      },
+      "calibration": {
+        "zero": {
+          "n": 614,
+          "gap_pp": -1.1794207510332526
+        },
+        "live": {
+          "n": 614,
+          "gap_pp": -1.2065259329866005
+        },
+        "applied": {
+          "n": 614,
+          "gap_pp": -0.8432219452628007
+        },
+        "one": {
+          "n": 614,
+          "gap_pp": 1.157574768906569
+        }
+      },
+      "picks": {
+        "confirm": {
+          "all": {
+            "zero": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 460,
+              "no_bet": 356,
+              "picks_1x2": 42,
+              "value": 42,
+              "same_as_live": 451,
+              "priced": {
+                "n": 42,
+                "hits": 25,
+                "rate": 0.5952380952380952,
+                "units": -0.9200000000000008,
+                "roi": -0.021904761904761923,
+                "roi_ci": {
+                  "lo": -0.2745238095238095,
+                  "hi": 0.22642857142857142
+                }
+              },
+              "all_picks": {
+                "n": 460,
+                "hits": 296,
+                "rate": 0.6434782608695652
+              }
+            },
+            "live": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 455,
+              "no_bet": 361,
+              "picks_1x2": 33,
+              "value": 33,
+              "same_as_live": 455,
+              "priced": {
+                "n": 33,
+                "hits": 19,
+                "rate": 0.5757575757575758,
+                "units": -2.3899999999999997,
+                "roi": -0.07242424242424242,
+                "roi_ci": {
+                  "lo": -0.3454621212121213,
+                  "hi": 0.19878787878787874
+                }
+              },
+              "all_picks": {
+                "n": 455,
+                "hits": 291,
+                "rate": 0.6395604395604395
+              }
+            },
+            "applied": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 446,
+              "no_bet": 370,
+              "picks_1x2": 7,
+              "value": 7,
+              "same_as_live": 429,
+              "priced": {
+                "n": 7,
+                "hits": 4,
+                "rate": 0.5714285714285714,
+                "units": -0.99,
+                "roi": -0.14142857142857143,
+                "roi_ci": {
+                  "lo": -0.7642857142857142,
+                  "hi": 0.3628571428571429
+                }
+              },
+              "all_picks": {
+                "n": 446,
+                "hits": 288,
+                "rate": 0.6457399103139013
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 333,
+              "no_bet": 281,
+              "picks_1x2": 27,
+              "value": 27,
+              "same_as_live": 327,
+              "priced": {
+                "n": 27,
+                "hits": 18,
+                "rate": 0.6666666666666666,
+                "units": 3.13,
+                "roi": 0.11592592592592592,
+                "roi_ci": {
+                  "lo": -0.20483333333333337,
+                  "hi": 0.422962962962963
+                }
+              },
+              "all_picks": {
+                "n": 333,
+                "hits": 219,
+                "rate": 0.6576576576576577
+              }
+            },
+            "live": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 330,
+              "no_bet": 284,
+              "picks_1x2": 21,
+              "value": 21,
+              "same_as_live": 330,
+              "priced": {
+                "n": 21,
+                "hits": 12,
+                "rate": 0.5714285714285714,
+                "units": -1.34,
+                "roi": -0.06380952380952382,
+                "roi_ci": {
+                  "lo": -0.42000000000000004,
+                  "hi": 0.28428571428571425
+                }
+              },
+              "all_picks": {
+                "n": 330,
+                "hits": 214,
+                "rate": 0.6484848484848484
+              }
+            },
+            "applied": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 324,
+              "no_bet": 290,
+              "picks_1x2": 4,
+              "value": 4,
+              "same_as_live": 313,
+              "priced": {
+                "n": 4,
+                "hits": 2,
+                "rate": 0.5,
+                "units": -1.0799999999999998,
+                "roi": -0.26999999999999996,
+                "roi_ci": {
+                  "lo": -1,
+                  "hi": 0.4600000000000001
+                }
+              },
+              "all_picks": {
+                "n": 324,
+                "hits": 211,
+                "rate": 0.6512345679012346
+              }
+            }
+          }
+        },
+        "all": {
+          "all": {
+            "zero": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 1273,
+              "no_bet": 1356,
+              "picks_1x2": 125,
+              "value": 125,
+              "same_as_live": 1246,
+              "priced": {
+                "n": 125,
+                "hits": 83,
+                "rate": 0.664,
+                "units": 8.920000000000002,
+                "roi": 0.07136,
+                "roi_ci": {
+                  "lo": -0.07104599999999998,
+                  "hi": 0.21056999999999984
+                }
+              },
+              "all_picks": {
+                "n": 1273,
+                "hits": 814,
+                "rate": 0.6394344069128044
+              }
+            },
+            "live": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 1257,
+              "no_bet": 1372,
+              "picks_1x2": 98,
+              "value": 98,
+              "same_as_live": 1257,
+              "priced": {
+                "n": 98,
+                "hits": 65,
+                "rate": 0.6632653061224489,
+                "units": 5.210000000000002,
+                "roi": 0.05316326530612247,
+                "roi_ci": {
+                  "lo": -0.10265561224489791,
+                  "hi": 0.2066352040816327
+                }
+              },
+              "all_picks": {
+                "n": 1257,
+                "hits": 801,
+                "rate": 0.6372315035799523
+              }
+            },
+            "applied": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 1230,
+              "no_bet": 1399,
+              "picks_1x2": 22,
+              "value": 22,
+              "same_as_live": 1181,
+              "priced": {
+                "n": 22,
+                "hits": 16,
+                "rate": 0.7272727272727273,
+                "units": 3.1499999999999995,
+                "roi": 0.14318181818181816,
+                "roi_ci": {
+                  "lo": -0.17363636363636362,
+                  "hi": 0.42863636363636365
+                }
+              },
+              "all_picks": {
+                "n": 1230,
+                "hits": 782,
+                "rate": 0.6357723577235772
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 949,
+              "no_bet": 1027,
+              "picks_1x2": 77,
+              "value": 77,
+              "same_as_live": 930,
+              "priced": {
+                "n": 77,
+                "hits": 53,
+                "rate": 0.6883116883116883,
+                "units": 11.08,
+                "roi": 0.1438961038961039,
+                "roi_ci": {
+                  "lo": -0.03688311688311687,
+                  "hi": 0.32415584415584425
+                }
+              },
+              "all_picks": {
+                "n": 949,
+                "hits": 613,
+                "rate": 0.6459430979978925
+              }
+            },
+            "live": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 937,
+              "no_bet": 1039,
+              "picks_1x2": 58,
+              "value": 58,
+              "same_as_live": 937,
+              "priced": {
+                "n": 58,
+                "hits": 38,
+                "rate": 0.6551724137931034,
+                "units": 3.650000000000002,
+                "roi": 0.06293103448275866,
+                "roi_ci": {
+                  "lo": -0.14155603448275858,
+                  "hi": 0.2643146551724137
+                }
+              },
+              "all_picks": {
+                "n": 937,
+                "hits": 602,
+                "rate": 0.6424759871931697
+              }
+            },
+            "applied": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 921,
+              "no_bet": 1055,
+              "picks_1x2": 14,
+              "value": 14,
+              "same_as_live": 893,
+              "priced": {
+                "n": 14,
+                "hits": 10,
+                "rate": 0.7142857142857143,
+                "units": 1.7700000000000005,
+                "roi": 0.12642857142857147,
+                "roi_ci": {
+                  "lo": -0.2742857142857143,
+                  "hi": 0.48285714285714293
+                }
+              },
+              "all_picks": {
+                "n": 921,
+                "hits": 591,
+                "rate": 0.6416938110749185
+              }
+            }
+          }
+        }
+      },
+      "replay": {
+        "confirm": {
+          "n": 614,
+          "same": 614,
+          "share": 1,
+          "skipped": 0
+        },
+        "select": {
+          "n": 1362,
+          "same": 795,
+          "share": 0.5837004405286343,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "id": "forma-zilei",
+      "live": 0.09090909090909093,
+      "choice": {
+        "n": 1362,
+        "failed": 0,
+        "curve": {
+          "0": 0.9565853989434053,
+          "1": 0.944981731902234,
+          "0.05": 0.9551317318016694,
+          "0.1": 0.9537775312703808,
+          "0.15": 0.9525197992987858,
+          "0.2": 0.9513560563039593,
+          "0.25": 0.9502842710675201,
+          "0.3": 0.9493028099553963,
+          "0.35": 0.9484104009433841,
+          "0.4": 0.9476061095984042,
+          "0.45": 0.9468893253413535,
+          "0.5": 0.9462597572348228,
+          "0.55": 0.9457174393608713,
+          "0.6": 0.9452627467195456,
+          "0.65": 0.9448964236455264,
+          "0.7": 0.9446196282294984,
+          "0.75": 0.944433998507569,
+          "0.8": 0.9443417499052648,
+          "0.85": 0.9443458198657162,
+          "0.9": 0.9444500873703627,
+          "0.95": 0.9446597179072866
+        },
+        "w_star": 0.8,
+        "w_a": 0.3,
+        "gap_ci": {
+          "mean": 0.004961060050133392,
+          "lo": -0.00006283435310776777,
+          "hi": 0.009803053280922208,
+          "n": 1362
+        },
+        "goal_model": {
+          "n": 376,
+          "w_star": 0.9
+        },
+        "w_applied": 0.3
+      },
+      "main": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9752678221941684,
+        "loss_w": 0.9719780190242213,
+        "loss_0": 0.9770964780286524,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.0032898031699472967,
+          "lo": -0.00606548117418,
+          "hi": -0.0005764021197210258,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.0032898031699472967,
+          "lo": -0.005983908671373057,
+          "hi": -0.0003643973486802772,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0011591679978173153,
+          "lo": -0.0020309898327069247,
+          "hi": -0.00030844672425717033,
+          "n": 614
+        }
+      },
+      "all": {
+        "n": 816,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.981712642154404,
+        "loss_w": 0.976773239793643,
+        "loss_0": 0.9843360317525205,
+        "loss_1": 0.9704835947420167,
+        "per_match": {
+          "mean": -0.004939402360761403,
+          "lo": -0.0075975092442613695,
+          "hi": -0.0023424795810634154,
+          "n": 816
+        },
+        "clustered": {
+          "mean": -0.004939402360761403,
+          "lo": -0.007343369370037051,
+          "hi": -0.002383152171555603,
+          "n": 816
+        },
+        "rps": {
+          "mean": -0.0016501538757642692,
+          "lo": -0.0024588240018944,
+          "hi": -0.00083851119120897,
+          "n": 816
+        }
+      },
+      "production": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.975264703221568,
+        "loss_w": 0.9718813956758041,
+        "loss_0": 0.9770995041955158,
+        "loss_1": 0.9693738257227916,
+        "per_match": {
+          "mean": -0.0033833075457629057,
+          "lo": -0.005913531167759252,
+          "hi": -0.0008895753943267937,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.0033833075457629057,
+          "lo": -0.0059084340508703025,
+          "hi": -0.000547652362066653,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0010951089920055968,
+          "lo": -0.0018988914126946376,
+          "hi": -0.00030605188732313614,
+          "n": 614
+        }
+      },
+      "star": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9752678221941684,
+        "loss_w": 0.9690176511967551,
+        "loss_0": 0.9770964780286524,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.0062501709974127065,
+          "lo": -0.015524434784239784,
+          "hi": 0.0030022523916439286,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.0062501709974127065,
+          "lo": -0.015519374908659563,
+          "hi": 0.00397558714802463,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.002423330862420216,
+          "lo": -0.005322464738722681,
+          "hi": 0.0004253893893929839,
+          "n": 614
+        }
+      },
+      "decision": {
+        "change": true,
+        "reason": "toate intervalele (principal, toate meciurile, producție; pe meci și pe grupuri) sunt întregi sub 0"
+      },
+      "raw_now": 0.1,
+      "raw_new": 0.43,
+      "choice_production": {
+        "n": 1362,
+        "failed": 0,
+        "w_star": 0.9,
+        "w_a": 0.45,
+        "w_applied": 0.45
+      },
+      "choice_all_leagues": {
+        "n": 1813,
+        "failed": 0,
+        "w_star": 0.8,
+        "w_a": 0.3,
+        "w_applied": 0.3
+      },
+      "calibration": {
+        "zero": {
+          "n": 614,
+          "gap_pp": 1.0229966668339292
+        },
+        "live": {
+          "n": 614,
+          "gap_pp": 0.9854372441667472
+        },
+        "applied": {
+          "n": 614,
+          "gap_pp": 0.7724655173898002
+        },
+        "one": {
+          "n": 614,
+          "gap_pp": 1.157574768906569
+        }
+      },
+      "picks": {
+        "confirm": {
+          "all": {
+            "zero": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 816,
+              "no_bet": 0,
+              "picks_1x2": 183,
+              "value": 183,
+              "same_as_live": 807,
+              "priced": {
+                "n": 183,
+                "hits": 110,
+                "rate": 0.6010928961748634,
+                "units": 2.559999999999998,
+                "roi": 0.013989071038251354,
+                "roi_ci": {
+                  "lo": -0.11524590163934428,
+                  "hi": 0.13950819672131143
+                }
+              },
+              "all_picks": {
+                "n": 816,
+                "hits": 487,
+                "rate": 0.5968137254901961
+              }
+            },
+            "live": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 816,
+              "no_bet": 0,
+              "picks_1x2": 182,
+              "value": 182,
+              "same_as_live": 816,
+              "priced": {
+                "n": 182,
+                "hits": 110,
+                "rate": 0.6043956043956044,
+                "units": 2.459999999999998,
+                "roi": 0.013516483516483506,
+                "roi_ci": {
+                  "lo": -0.11357280219780218,
+                  "hi": 0.13896291208791206
+                }
+              },
+              "all_picks": {
+                "n": 816,
+                "hits": 489,
+                "rate": 0.5992647058823529
+              }
+            },
+            "applied": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 816,
+              "no_bet": 0,
+              "picks_1x2": 175,
+              "value": 175,
+              "same_as_live": 787,
+              "priced": {
+                "n": 175,
+                "hits": 111,
+                "rate": 0.6342857142857142,
+                "units": 7.170000000000001,
+                "roi": 0.040971428571428575,
+                "roi_ci": {
+                  "lo": -0.08492,
+                  "hi": 0.16165857142857143
+                }
+              },
+              "all_picks": {
+                "n": 816,
+                "hits": 496,
+                "rate": 0.6078431372549019
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 614,
+              "no_bet": 0,
+              "picks_1x2": 141,
+              "value": 141,
+              "same_as_live": 606,
+              "priced": {
+                "n": 141,
+                "hits": 87,
+                "rate": 0.6170212765957447,
+                "units": 7.689999999999994,
+                "roi": 0.05453900709219854,
+                "roi_ci": {
+                  "lo": -0.09142021276595742,
+                  "hi": 0.19865425531914888
+                }
+              },
+              "all_picks": {
+                "n": 614,
+                "hits": 367,
+                "rate": 0.5977198697068404
+              }
+            },
+            "live": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 614,
+              "no_bet": 0,
+              "picks_1x2": 139,
+              "value": 139,
+              "same_as_live": 614,
+              "priced": {
+                "n": 139,
+                "hits": 87,
+                "rate": 0.6258992805755396,
+                "units": 8.590000000000003,
+                "roi": 0.06179856115107916,
+                "roi_ci": {
+                  "lo": -0.08237410071942443,
+                  "hi": 0.20784532374100723
+                }
+              },
+              "all_picks": {
+                "n": 614,
+                "hits": 370,
+                "rate": 0.6026058631921825
+              }
+            },
+            "applied": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 614,
+              "no_bet": 0,
+              "picks_1x2": 134,
+              "value": 134,
+              "same_as_live": 593,
+              "priced": {
+                "n": 134,
+                "hits": 87,
+                "rate": 0.6492537313432836,
+                "units": 12.130000000000004,
+                "roi": 0.09052238805970153,
+                "roi_ci": {
+                  "lo": -0.054779850746268656,
+                  "hi": 0.23179291044776143
+                }
+              },
+              "all_picks": {
+                "n": 614,
+                "hits": 374,
+                "rate": 0.6091205211726385
+              }
+            }
+          }
+        },
+        "all": {
+          "all": {
+            "zero": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2629,
+              "no_bet": 0,
+              "picks_1x2": 572,
+              "value": 572,
+              "same_as_live": 2598,
+              "priced": {
+                "n": 572,
+                "hits": 357,
+                "rate": 0.6241258741258742,
+                "units": 33.54999999999999,
+                "roi": 0.05865384615384614,
+                "roi_ci": {
+                  "lo": -0.014948426573426567,
+                  "hi": 0.13042438811188786
+                }
+              },
+              "all_picks": {
+                "n": 2629,
+                "hits": 1542,
+                "rate": 0.5865348041080258
+              }
+            },
+            "live": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2629,
+              "no_bet": 0,
+              "picks_1x2": 557,
+              "value": 557,
+              "same_as_live": 2629,
+              "priced": {
+                "n": 557,
+                "hits": 351,
+                "rate": 0.63016157989228,
+                "units": 31.990000000000006,
+                "roi": 0.057432675044883315,
+                "roi_ci": {
+                  "lo": -0.014094254937163377,
+                  "hi": 0.12994838420107713
+                }
+              },
+              "all_picks": {
+                "n": 2629,
+                "hits": 1544,
+                "rate": 0.5872955496386458
+              }
+            },
+            "applied": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2629,
+              "no_bet": 0,
+              "picks_1x2": 528,
+              "value": 528,
+              "same_as_live": 2552,
+              "priced": {
+                "n": 528,
+                "hits": 337,
+                "rate": 0.6382575757575758,
+                "units": 23.42000000000001,
+                "roi": 0.04435606060606062,
+                "roi_ci": {
+                  "lo": -0.026288352272727248,
+                  "hi": 0.1165738636363635
+                }
+              },
+              "all_picks": {
+                "n": 2629,
+                "hits": 1545,
+                "rate": 0.5876759224039558
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1976,
+              "no_bet": 0,
+              "picks_1x2": 415,
+              "value": 415,
+              "same_as_live": 1948,
+              "priced": {
+                "n": 415,
+                "hits": 263,
+                "rate": 0.6337349397590362,
+                "units": 36.98000000000001,
+                "roi": 0.08910843373493979,
+                "roi_ci": {
+                  "lo": 0.004601204819277113,
+                  "hi": 0.17462891566265043
+                }
+              },
+              "all_picks": {
+                "n": 1976,
+                "hits": 1163,
+                "rate": 0.5885627530364372
+              }
+            },
+            "live": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1976,
+              "no_bet": 0,
+              "picks_1x2": 401,
+              "value": 401,
+              "same_as_live": 1976,
+              "priced": {
+                "n": 401,
+                "hits": 258,
+                "rate": 0.6433915211970075,
+                "units": 36.420000000000016,
+                "roi": 0.09082294264339157,
+                "roi_ci": {
+                  "lo": 0.00557917705735661,
+                  "hi": 0.175364089775561
+                }
+              },
+              "all_picks": {
+                "n": 1976,
+                "hits": 1165,
+                "rate": 0.5895748987854251
+              }
+            },
+            "applied": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1976,
+              "no_bet": 0,
+              "picks_1x2": 383,
+              "value": 383,
+              "same_as_live": 1924,
+              "priced": {
+                "n": 383,
+                "hits": 251,
+                "rate": 0.6553524804177546,
+                "units": 33.18000000000002,
+                "roi": 0.08663185378590084,
+                "roi_ci": {
+                  "lo": 0.0036546997389033825,
+                  "hi": 0.16947911227154033
+                }
+              },
+              "all_picks": {
+                "n": 1976,
+                "hits": 1167,
+                "rate": 0.5905870445344129
+              }
+            }
+          }
+        }
+      },
+      "replay": {
+        "confirm": {
+          "n": 614,
+          "same": 613,
+          "share": 0.998371335504886,
+          "skipped": 0
+        },
+        "select": {
+          "n": 1362,
+          "same": 273,
+          "share": 0.20044052863436124,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "id": "istoricul",
+      "live": 0.09090909090909091,
+      "choice": {
+        "n": 1362,
+        "failed": 0,
+        "curve": {
+          "0": 0.9633458710297871,
+          "1": 0.944981731902234,
+          "0.05": 0.9615806680245106,
+          "0.1": 0.959904451229818,
+          "0.15": 0.9583162803459545,
+          "0.2": 0.9568154224230377,
+          "0.25": 0.9554013475879252,
+          "0.3": 0.9540737280804444,
+          "0.35": 0.952832440648129,
+          "0.4": 0.9516775725221757,
+          "0.45": 0.9506094313974325,
+          "0.5": 0.9496285600893446,
+          "0.55": 0.9487357568743707,
+          "0.6": 0.9479321029880697,
+          "0.65": 0.9472189994380639,
+          "0.7": 0.9465982163231675,
+          "0.75": 0.9460719594712463,
+          "0.8": 0.9456429618442226,
+          "0.85": 0.9453146116178794,
+          "0.9": 0.9450911367382612,
+          "0.95": 0.944977880489542
+        },
+        "w_star": 0.95,
+        "w_a": 0.5,
+        "gap_ci": {
+          "mean": 0.004650679599800872,
+          "lo": -0.00020261431623348666,
+          "hi": 0.009324369391815532,
+          "n": 1362
+        },
+        "goal_model": {
+          "n": 376,
+          "w_star": 1
+        },
+        "w_applied": 0.5
+      },
+      "main": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9804639712200895,
+        "loss_w": 0.97287495273297,
+        "loss_0": 0.9827731981429659,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.0075890184871203565,
+          "lo": -0.01285312411776367,
+          "hi": -0.0023686408107211625,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.0075890184871203565,
+          "lo": -0.013206897433537066,
+          "hi": -0.0020386306461098623,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0024496714448131204,
+          "lo": -0.004063666791385993,
+          "hi": -0.0008362100731721241,
+          "n": 614
+        }
+      },
+      "all": {
+        "n": 816,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9834215327442324,
+        "loss_w": 0.9744649073330818,
+        "loss_0": 0.9861223318853661,
+        "loss_1": 0.9704835947420167,
+        "per_match": {
+          "mean": -0.008956625411152856,
+          "lo": -0.013783912768741052,
+          "hi": -0.004066087705270716,
+          "n": 816
+        },
+        "clustered": {
+          "mean": -0.008956625411152856,
+          "lo": -0.013704368619339147,
+          "hi": -0.004223853240867841,
+          "n": 816
+        },
+        "rps": {
+          "mean": -0.002839305127665154,
+          "lo": -0.004357445547672952,
+          "hi": -0.0012917504302708605,
+          "n": 816
+        }
+      },
+      "production": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.981492941723236,
+        "loss_w": 0.9778224137612544,
+        "loss_0": 0.9827708355291936,
+        "loss_1": 0.9773543047211319,
+        "per_match": {
+          "mean": -0.003670527961981218,
+          "lo": -0.0076897334171888475,
+          "hi": 0.00028248209637764596,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.003670527961981218,
+          "lo": -0.008047530872676331,
+          "hi": 0.0010511461525740744,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0012263470834907556,
+          "lo": -0.0025153796354006534,
+          "hi": 0.000010771624524600274,
+          "n": 614
+        }
+      },
+      "star": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9804639712200895,
+        "loss_w": 0.9697993489650704,
+        "loss_0": 0.9827731981429659,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.010664622255018442,
+          "lo": -0.021738552300565487,
+          "hi": 0.0005520953346725594,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.010664622255018442,
+          "lo": -0.022676113292994078,
+          "hi": 0.0013087638870768557,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.003511471039995138,
+          "lo": -0.006875169823926881,
+          "hi": -0.00016132793611031755,
+          "n": 614
+        }
+      },
+      "decision": {
+        "change": false,
+        "reason": "în varianta de producție intervalul nu e întreg sub 0"
+      },
+      "raw_now": 0.1,
+      "raw_new": null,
+      "choice_production": {
+        "n": 1362,
+        "failed": 0,
+        "w_star": 1,
+        "w_a": 0.4,
+        "w_applied": 0.4
+      },
+      "choice_all_leagues": {
+        "n": 1813,
+        "failed": 0,
+        "w_star": 0.9,
+        "w_a": 0.45,
+        "w_applied": 0.45
+      },
+      "calibration": {
+        "zero": {
+          "n": 614,
+          "gap_pp": 0.18860606286049117
+        },
+        "live": {
+          "n": 614,
+          "gap_pp": 0.28489593477077857
+        },
+        "applied": {
+          "n": 614,
+          "gap_pp": -0.18532174148235392
+        },
+        "one": {
+          "n": 614,
+          "gap_pp": 1.157574768906569
+        }
+      },
+      "picks": {
+        "confirm": {
+          "all": {
+            "zero": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 628,
+              "no_bet": 188,
+              "picks_1x2": 79,
+              "value": 79,
+              "same_as_live": 620,
+              "priced": {
+                "n": 79,
+                "hits": 46,
+                "rate": 0.5822784810126582,
+                "units": -0.7000000000000002,
+                "roi": -0.008860759493670888,
+                "roi_ci": {
+                  "lo": -0.20417721518987345,
+                  "hi": 0.18303797468354424
+                }
+              },
+              "all_picks": {
+                "n": 628,
+                "hits": 391,
+                "rate": 0.6226114649681529
+              }
+            },
+            "live": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 626,
+              "no_bet": 190,
+              "picks_1x2": 73,
+              "value": 73,
+              "same_as_live": 626,
+              "priced": {
+                "n": 73,
+                "hits": 45,
+                "rate": 0.6164383561643836,
+                "units": 3.2,
+                "roi": 0.043835616438356165,
+                "roi_ci": {
+                  "lo": -0.1521917808219178,
+                  "hi": 0.23317123287671207
+                }
+              },
+              "all_picks": {
+                "n": 626,
+                "hits": 390,
+                "rate": 0.6230031948881789
+              }
+            },
+            "applied": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 621,
+              "no_bet": 195,
+              "picks_1x2": 53,
+              "value": 53,
+              "same_as_live": 598,
+              "priced": {
+                "n": 53,
+                "hits": 34,
+                "rate": 0.6415094339622641,
+                "units": 0.9099999999999988,
+                "roi": 0.017169811320754694,
+                "roi_ci": {
+                  "lo": -0.19679245283018867,
+                  "hi": 0.22491509433962248
+                }
+              },
+              "all_picks": {
+                "n": 621,
+                "hits": 389,
+                "rate": 0.6264090177133655
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 468,
+              "no_bet": 146,
+              "picks_1x2": 54,
+              "value": 54,
+              "same_as_live": 462,
+              "priced": {
+                "n": 54,
+                "hits": 33,
+                "rate": 0.6111111111111112,
+                "units": 2.7399999999999993,
+                "roi": 0.050740740740740725,
+                "roi_ci": {
+                  "lo": -0.18555555555555556,
+                  "hi": 0.28462962962962957
+                }
+              },
+              "all_picks": {
+                "n": 468,
+                "hits": 294,
+                "rate": 0.6282051282051282
+              }
+            },
+            "live": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 468,
+              "no_bet": 146,
+              "picks_1x2": 50,
+              "value": 50,
+              "same_as_live": 468,
+              "priced": {
+                "n": 50,
+                "hits": 32,
+                "rate": 0.64,
+                "units": 4.640000000000001,
+                "roi": 0.09280000000000001,
+                "roi_ci": {
+                  "lo": -0.14461000000000007,
+                  "hi": 0.32700500000000005
+                }
+              },
+              "all_picks": {
+                "n": 468,
+                "hits": 293,
+                "rate": 0.6260683760683761
+              }
+            },
+            "applied": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 465,
+              "no_bet": 149,
+              "picks_1x2": 38,
+              "value": 38,
+              "same_as_live": 450,
+              "priced": {
+                "n": 38,
+                "hits": 25,
+                "rate": 0.6578947368421053,
+                "units": 1.87,
+                "roi": 0.049210526315789475,
+                "roi_ci": {
+                  "lo": -0.20842763157894745,
+                  "hi": 0.2876315789473684
+                }
+              },
+              "all_picks": {
+                "n": 465,
+                "hits": 292,
+                "rate": 0.6279569892473118
+              }
+            }
+          }
+        },
+        "all": {
+          "all": {
+            "zero": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2012,
+              "no_bet": 617,
+              "picks_1x2": 241,
+              "value": 241,
+              "same_as_live": 1992,
+              "priced": {
+                "n": 241,
+                "hits": 151,
+                "rate": 0.6265560165975104,
+                "units": 12.419999999999998,
+                "roi": 0.05153526970954356,
+                "roi_ci": {
+                  "lo": -0.057513485477178376,
+                  "hi": 0.15946576763485468
+                }
+              },
+              "all_picks": {
+                "n": 2012,
+                "hits": 1223,
+                "rate": 0.6078528827037774
+              }
+            },
+            "live": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2005,
+              "no_bet": 624,
+              "picks_1x2": 225,
+              "value": 225,
+              "same_as_live": 2005,
+              "priced": {
+                "n": 225,
+                "hits": 143,
+                "rate": 0.6355555555555555,
+                "units": 14.52,
+                "roi": 0.06453333333333333,
+                "roi_ci": {
+                  "lo": -0.04875999999999995,
+                  "hi": 0.17360000000000003
+                }
+              },
+              "all_picks": {
+                "n": 2005,
+                "hits": 1216,
+                "rate": 0.6064837905236907
+              }
+            },
+            "applied": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 1991,
+              "no_bet": 638,
+              "picks_1x2": 149,
+              "value": 149,
+              "same_as_live": 1916,
+              "priced": {
+                "n": 149,
+                "hits": 99,
+                "rate": 0.6644295302013423,
+                "units": 11.189999999999998,
+                "roi": 0.07510067114093959,
+                "roi_ci": {
+                  "lo": -0.049874161073825495,
+                  "hi": 0.20369127516778532
+                }
+              },
+              "all_picks": {
+                "n": 1991,
+                "hits": 1206,
+                "rate": 0.6057257659467604
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1500,
+              "no_bet": 476,
+              "picks_1x2": 154,
+              "value": 154,
+              "same_as_live": 1489,
+              "priced": {
+                "n": 154,
+                "hits": 96,
+                "rate": 0.6233766233766234,
+                "units": 10.93,
+                "roi": 0.07097402597402597,
+                "roi_ci": {
+                  "lo": -0.06850649350649349,
+                  "hi": 0.20656006493506493
+                }
+              },
+              "all_picks": {
+                "n": 1500,
+                "hits": 917,
+                "rate": 0.6113333333333333
+              }
+            },
+            "live": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1498,
+              "no_bet": 478,
+              "picks_1x2": 147,
+              "value": 147,
+              "same_as_live": 1498,
+              "priced": {
+                "n": 147,
+                "hits": 93,
+                "rate": 0.6326530612244898,
+                "units": 12.280000000000001,
+                "roi": 0.0835374149659864,
+                "roi_ci": {
+                  "lo": -0.05537585034013607,
+                  "hi": 0.2189829931972789
+                }
+              },
+              "all_picks": {
+                "n": 1498,
+                "hits": 914,
+                "rate": 0.6101468624833111
+              }
+            },
+            "applied": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1491,
+              "no_bet": 485,
+              "picks_1x2": 103,
+              "value": 103,
+              "same_as_live": 1443,
+              "priced": {
+                "n": 103,
+                "hits": 69,
+                "rate": 0.6699029126213593,
+                "units": 10.060000000000004,
+                "roi": 0.0976699029126214,
+                "roi_ci": {
+                  "lo": -0.05592718446601937,
+                  "hi": 0.24543689320388348
+                }
+              },
+              "all_picks": {
+                "n": 1491,
+                "hits": 911,
+                "rate": 0.6109993293091884
+              }
+            }
+          }
+        }
+      },
+      "replay": {
+        "confirm": {
+          "n": 614,
+          "same": 614,
+          "share": 1,
+          "skipped": 0
+        },
+        "select": {
+          "n": 1362,
+          "same": 430,
+          "share": 0.315712187958884,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "id": "matematicianul",
+      "live": 0,
+      "choice": {
+        "n": 1362,
+        "failed": 0,
+        "curve": {
+          "0": 0.9665475518576077,
+          "1": 0.944981731902234,
+          "0.05": 0.9644024813494018,
+          "0.1": 0.9623788178493892,
+          "0.15": 0.9604726707537736,
+          "0.2": 0.95868088859423,
+          "0.25": 0.9570009452128706,
+          "0.3": 0.9554308591924245,
+          "0.35": 0.9539691374734307,
+          "0.4": 0.9526147374852172,
+          "0.45": 0.9513670443129655,
+          "0.5": 0.9502258609565469,
+          "0.55": 0.9491914109286693,
+          "0.6": 0.9482643535094764,
+          "0.65": 0.947445813107562,
+          "0.7": 0.9467374255800124,
+          "0.75": 0.9461414063274964,
+          "0.8": 0.9456606479859403,
+          "0.85": 0.9452988604608948,
+          "0.9": 0.9450607746129773,
+          "0.95": 0.9449524467058601
+        },
+        "w_star": 0.95,
+        "w_a": 0.5,
+        "gap_ci": {
+          "mean": 0.005273414250686334,
+          "lo": -0.000015663024555243366,
+          "hi": 0.010278328522606267,
+          "n": 1362
+        },
+        "goal_model": {
+          "n": 376,
+          "w_star": 0.85
+        },
+        "w_applied": 0.5
+      },
+      "main": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9788011193936094,
+        "loss_w": 0.9703349390645437,
+        "loss_0": 0.9788011193936094,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.008466180329065388,
+          "lo": -0.015519348048418839,
+          "hi": -0.0015002427816840122,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.008466180329065388,
+          "lo": -0.015910228234194745,
+          "hi": -0.0005876581943751778,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0026684577783698425,
+          "lo": -0.004929757860546471,
+          "hi": -0.0004551030023156152,
+          "n": 614
+        }
+      },
+      "all": {
+        "n": 816,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9852676533999772,
+        "loss_w": 0.9733328482121818,
+        "loss_0": 0.9852676533999772,
+        "loss_1": 0.9704835947420167,
+        "per_match": {
+          "mean": -0.011934805187795949,
+          "lo": -0.01838069309886408,
+          "hi": -0.005419518005595435,
+          "n": 816
+        },
+        "clustered": {
+          "mean": -0.011934805187795949,
+          "lo": -0.018351051761031762,
+          "hi": -0.005365141196939809,
+          "n": 816
+        },
+        "rps": {
+          "mean": -0.0037210365176367833,
+          "lo": -0.005776540012722001,
+          "hi": -0.0016190478658313914,
+          "n": 816
+        }
+      },
+      "production": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9788022805033415,
+        "loss_w": 0.9702375280932357,
+        "loss_0": 0.9788022805033415,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.008564752410104131,
+          "lo": -0.015645628523768676,
+          "hi": -0.0015979610996858724,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.008564752410104131,
+          "lo": -0.016081287450896358,
+          "hi": -0.0006600206438367456,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0026952180615295845,
+          "lo": -0.004963313136152378,
+          "hi": -0.0004874458131820492,
+          "n": 614
+        }
+      },
+      "star": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9788011193936094,
+        "loss_w": 0.9694790727389687,
+        "loss_0": 0.9788011193936094,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.009322046654641175,
+          "lo": -0.022689199590926364,
+          "hi": 0.004082486251548667,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.009322046654641175,
+          "lo": -0.023663596754345536,
+          "hi": 0.006247700584137079,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.002909663420131066,
+          "lo": -0.007158615430055495,
+          "hi": 0.001282349507213862,
+          "n": 614
+        }
+      },
+      "decision": {
+        "change": false,
+        "reason": "exclus din regulă: rămâne Dixon-Coles pur (FR-016)"
+      },
+      "raw_now": 0,
+      "raw_new": null,
+      "choice_production": {
+        "n": 1362,
+        "failed": 0,
+        "w_star": 0.95,
+        "w_a": 0.5,
+        "w_applied": 0.5
+      },
+      "choice_all_leagues": {
+        "n": 1813,
+        "failed": 0,
+        "w_star": 0.9,
+        "w_a": 0.55,
+        "w_applied": 0.55
+      },
+      "calibration": {
+        "zero": {
+          "n": 614,
+          "gap_pp": -0.6001846736065758
+        },
+        "live": {
+          "n": 614,
+          "gap_pp": -0.6001846736065758
+        },
+        "applied": {
+          "n": 614,
+          "gap_pp": -0.4742519138695801
+        },
+        "one": {
+          "n": 614,
+          "gap_pp": 1.157574768906569
+        }
+      },
+      "picks": {
+        "confirm": {
+          "all": {
+            "zero": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 816,
+              "no_bet": 0,
+              "picks_1x2": 143,
+              "value": 143,
+              "same_as_live": 816,
+              "priced": {
+                "n": 143,
+                "hits": 83,
+                "rate": 0.5804195804195804,
+                "units": 4.890000000000001,
+                "roi": 0.0341958041958042,
+                "roi_ci": {
+                  "lo": -0.12182692307692304,
+                  "hi": 0.1879055944055943
+                }
+              },
+              "all_picks": {
+                "n": 816,
+                "hits": 473,
+                "rate": 0.5796568627450981
+              }
+            },
+            "live": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 816,
+              "no_bet": 0,
+              "picks_1x2": 143,
+              "value": 143,
+              "same_as_live": 816,
+              "priced": {
+                "n": 143,
+                "hits": 83,
+                "rate": 0.5804195804195804,
+                "units": 4.890000000000001,
+                "roi": 0.0341958041958042,
+                "roi_ci": {
+                  "lo": -0.12182692307692304,
+                  "hi": 0.1879055944055943
+                }
+              },
+              "all_picks": {
+                "n": 816,
+                "hits": 473,
+                "rate": 0.5796568627450981
+              }
+            },
+            "applied": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 816,
+              "no_bet": 0,
+              "picks_1x2": 62,
+              "value": 62,
+              "same_as_live": 735,
+              "priced": {
+                "n": 62,
+                "hits": 36,
+                "rate": 0.5806451612903226,
+                "units": 1.0299999999999983,
+                "roi": 0.016612903225806424,
+                "roi_ci": {
+                  "lo": -0.208391129032258,
+                  "hi": 0.2400080645161289
+                }
+              },
+              "all_picks": {
+                "n": 816,
+                "hits": 486,
+                "rate": 0.5955882352941176
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 614,
+              "no_bet": 0,
+              "picks_1x2": 98,
+              "value": 98,
+              "same_as_live": 614,
+              "priced": {
+                "n": 98,
+                "hits": 62,
+                "rate": 0.6326530612244898,
+                "units": 15.16,
+                "roi": 0.1546938775510204,
+                "roi_ci": {
+                  "lo": -0.030719387755102044,
+                  "hi": 0.34123469387755095
+                }
+              },
+              "all_picks": {
+                "n": 614,
+                "hits": 360,
+                "rate": 0.5863192182410424
+              }
+            },
+            "live": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 614,
+              "no_bet": 0,
+              "picks_1x2": 98,
+              "value": 98,
+              "same_as_live": 614,
+              "priced": {
+                "n": 98,
+                "hits": 62,
+                "rate": 0.6326530612244898,
+                "units": 15.16,
+                "roi": 0.1546938775510204,
+                "roi_ci": {
+                  "lo": -0.030719387755102044,
+                  "hi": 0.34123469387755095
+                }
+              },
+              "all_picks": {
+                "n": 614,
+                "hits": 360,
+                "rate": 0.5863192182410424
+              }
+            },
+            "applied": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 614,
+              "no_bet": 0,
+              "picks_1x2": 43,
+              "value": 43,
+              "same_as_live": 559,
+              "priced": {
+                "n": 43,
+                "hits": 26,
+                "rate": 0.6046511627906976,
+                "units": 2.9099999999999993,
+                "roi": 0.06767441860465115,
+                "roi_ci": {
+                  "lo": -0.20094186046511622,
+                  "hi": 0.33210465116279064
+                }
+              },
+              "all_picks": {
+                "n": 614,
+                "hits": 366,
+                "rate": 0.5960912052117264
+              }
+            }
+          }
+        },
+        "all": {
+          "all": {
+            "zero": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2629,
+              "no_bet": 0,
+              "picks_1x2": 444,
+              "value": 444,
+              "same_as_live": 2629,
+              "priced": {
+                "n": 444,
+                "hits": 259,
+                "rate": 0.5833333333333334,
+                "units": 23.95999999999999,
+                "roi": 0.05396396396396394,
+                "roi_ci": {
+                  "lo": -0.033333896396396445,
+                  "hi": 0.14225225225225208
+                }
+              },
+              "all_picks": {
+                "n": 2629,
+                "hits": 1516,
+                "rate": 0.5766451122099657
+              }
+            },
+            "live": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2629,
+              "no_bet": 0,
+              "picks_1x2": 444,
+              "value": 444,
+              "same_as_live": 2629,
+              "priced": {
+                "n": 444,
+                "hits": 259,
+                "rate": 0.5833333333333334,
+                "units": 23.95999999999999,
+                "roi": 0.05396396396396394,
+                "roi_ci": {
+                  "lo": -0.033333896396396445,
+                  "hi": 0.14225225225225208
+                }
+              },
+              "all_picks": {
+                "n": 2629,
+                "hits": 1516,
+                "rate": 0.5766451122099657
+              }
+            },
+            "applied": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 2629,
+              "no_bet": 0,
+              "picks_1x2": 200,
+              "value": 200,
+              "same_as_live": 2385,
+              "priced": {
+                "n": 200,
+                "hits": 119,
+                "rate": 0.595,
+                "units": 7.570000000000001,
+                "roi": 0.03785000000000001,
+                "roi_ci": {
+                  "lo": -0.0880525,
+                  "hi": 0.16070249999999997
+                }
+              },
+              "all_picks": {
+                "n": 2629,
+                "hits": 1518,
+                "rate": 0.5774058577405857
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1976,
+              "no_bet": 0,
+              "picks_1x2": 288,
+              "value": 288,
+              "same_as_live": 1976,
+              "priced": {
+                "n": 288,
+                "hits": 171,
+                "rate": 0.59375,
+                "units": 30.539999999999996,
+                "roi": 0.10604166666666665,
+                "roi_ci": {
+                  "lo": -0.004237847222222206,
+                  "hi": 0.21739670138888875
+                }
+              },
+              "all_picks": {
+                "n": 1976,
+                "hits": 1141,
+                "rate": 0.5774291497975709
+              }
+            },
+            "live": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1976,
+              "no_bet": 0,
+              "picks_1x2": 288,
+              "value": 288,
+              "same_as_live": 1976,
+              "priced": {
+                "n": 288,
+                "hits": 171,
+                "rate": 0.59375,
+                "units": 30.539999999999996,
+                "roi": 0.10604166666666665,
+                "roi_ci": {
+                  "lo": -0.004237847222222206,
+                  "hi": 0.21739670138888875
+                }
+              },
+              "all_picks": {
+                "n": 1976,
+                "hits": 1141,
+                "rate": 0.5774291497975709
+              }
+            },
+            "applied": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 1976,
+              "no_bet": 0,
+              "picks_1x2": 122,
+              "value": 122,
+              "same_as_live": 1810,
+              "priced": {
+                "n": 122,
+                "hits": 72,
+                "rate": 0.5901639344262295,
+                "units": 7.08,
+                "roi": 0.0580327868852459,
+                "roi_ci": {
+                  "lo": -0.10492008196721306,
+                  "hi": 0.21951229508196726
+                }
+              },
+              "all_picks": {
+                "n": 1976,
+                "hits": 1139,
+                "rate": 0.576417004048583
+              }
+            }
+          }
+        }
+      },
+      "replay": {
+        "confirm": {
+          "n": 614,
+          "same": 614,
+          "share": 1,
+          "skipped": 0
+        },
+        "select": {
+          "n": 1362,
+          "same": 190,
+          "share": 0.1395007342143906,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "id": "value-hunter",
+      "live": 0.15789473684210525,
+      "choice": {
+        "n": 1362,
+        "failed": 0,
+        "curve": {
+          "0": 0.9581268897292791,
+          "1": 0.944981731902234,
+          "0.05": 0.9568343594965485,
+          "0.1": 0.9556079553410095,
+          "0.15": 0.9544470542997524,
+          "0.2": 0.9533511915939303,
+          "0.25": 0.9523200572135142,
+          "0.3": 0.9513534952363644,
+          "0.35": 0.9504515059189476,
+          "0.4": 0.9496142507443236,
+          "0.45": 0.948842060784567,
+          "0.5": 0.948135448949848,
+          "0.55": 0.9474951269843794,
+          "0.6": 0.9469220284745394,
+          "0.65": 0.9464173397284167,
+          "0.7": 0.9459825412885511,
+          "0.75": 0.9456194642591421,
+          "0.8": 0.9453303679440972,
+          "0.85": 0.9451180492183675,
+          "0.9": 0.9449860010170363,
+          "0.95": 0.9449386503283627
+        },
+        "w_star": 0.95,
+        "w_a": 0.4,
+        "gap_ci": {
+          "mean": 0.004675600415959037,
+          "lo": -0.00022978304198776229,
+          "hi": 0.009502523305268911,
+          "n": 1362
+        },
+        "goal_model": {
+          "n": 376,
+          "w_star": 0.95
+        },
+        "w_applied": 0.4
+      },
+      "main": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.973707480612118,
+        "loss_w": 0.9711989110302689,
+        "loss_0": 0.975915119100449,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.0025085695818484206,
+          "lo": -0.005110337374003296,
+          "hi": 0.00003007926444830975,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.0025085695818484206,
+          "lo": -0.005177416343971813,
+          "hi": 0.00043475897855304674,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0008273365585584073,
+          "lo": -0.0016754909866049965,
+          "hi": -0.000006079764112684386,
+          "n": 614
+        }
+      },
+      "all": {
+        "n": 816,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9780580019223473,
+        "loss_w": 0.9742047247973459,
+        "loss_0": 0.9812869189123788,
+        "loss_1": 0.9704835947420167,
+        "per_match": {
+          "mean": -0.003853277125000274,
+          "lo": -0.006313932891879874,
+          "hi": -0.0013833550041541993,
+          "n": 816
+        },
+        "clustered": {
+          "mean": -0.003853277125000274,
+          "lo": -0.006168989179314081,
+          "hi": -0.001419750971624407,
+          "n": 816
+        },
+        "rps": {
+          "mean": -0.0012316398486616562,
+          "lo": -0.002038029926394056,
+          "hi": -0.0004215602624433683,
+          "n": 816
+        }
+      },
+      "production": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9735344796381482,
+        "loss_w": 0.9709461254478874,
+        "loss_0": 0.9759260114912377,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.002588354190261115,
+          "lo": -0.0052250351053641265,
+          "hi": -0.000003720153236075882,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.002588354190261115,
+          "lo": -0.005297569427452956,
+          "hi": 0.00039495096106815055,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0008427411807818242,
+          "lo": -0.0016984908516924468,
+          "hi": -0.000013220818181872134,
+          "n": 614
+        }
+      },
+      "star": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.973707480612118,
+        "loss_w": 0.9696423056434569,
+        "loss_0": 0.975915119100449,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.0040651749686612774,
+          "lo": -0.012722089102350367,
+          "hi": 0.004754641285176718,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.0040651749686612774,
+          "lo": -0.013196237857979423,
+          "hi": 0.0063152262216335025,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0013733922864533098,
+          "lo": -0.0041133333181840965,
+          "hi": 0.001312169136264278,
+          "n": 614
+        }
+      },
+      "decision": {
+        "change": false,
+        "reason": "pe populația principală, pe meci, intervalul nu e întreg sub 0"
+      },
+      "raw_now": 0.15,
+      "raw_new": null,
+      "choice_production": {
+        "n": 1362,
+        "failed": 0,
+        "w_star": 0.95,
+        "w_a": 0.4,
+        "w_applied": 0.4
+      },
+      "choice_all_leagues": {
+        "n": 1813,
+        "failed": 0,
+        "w_star": 0.9,
+        "w_a": 0.4,
+        "w_applied": 0.4
+      },
+      "calibration": {
+        "zero": {
+          "n": 614,
+          "gap_pp": -0.23081006354779854
+        },
+        "live": {
+          "n": 614,
+          "gap_pp": -0.41897640994169466
+        },
+        "applied": {
+          "n": 614,
+          "gap_pp": -0.6383561009166488
+        },
+        "one": {
+          "n": 614,
+          "gap_pp": 1.157574768906569
+        }
+      },
+      "picks": {
+        "confirm": {
+          "all": {
+            "zero": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 259,
+              "no_bet": 557,
+              "picks_1x2": 259,
+              "value": 259,
+              "same_as_live": 201,
+              "priced": {
+                "n": 259,
+                "hits": 91,
+                "rate": 0.35135135135135137,
+                "units": 2.899999999999999,
+                "roi": 0.011196911196911193,
+                "roi_ci": {
+                  "lo": -0.18745173745173752,
+                  "hi": 0.2377258687258686
+                }
+              },
+              "all_picks": {
+                "n": 259,
+                "hits": 91,
+                "rate": 0.35135135135135137
+              }
+            },
+            "live": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 201,
+              "no_bet": 615,
+              "picks_1x2": 201,
+              "value": 201,
+              "same_as_live": 201,
+              "priced": {
+                "n": 201,
+                "hits": 71,
+                "rate": 0.35323383084577115,
+                "units": 11.269999999999994,
+                "roi": 0.056069651741293504,
+                "roi_ci": {
+                  "lo": -0.18542412935323385,
+                  "hi": 0.32671766169154237
+                }
+              },
+              "all_picks": {
+                "n": 201,
+                "hits": 71,
+                "rate": 0.35323383084577115
+              }
+            },
+            "applied": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 96,
+              "no_bet": 720,
+              "picks_1x2": 96,
+              "value": 96,
+              "same_as_live": 96,
+              "priced": {
+                "n": 96,
+                "hits": 31,
+                "rate": 0.3229166666666667,
+                "units": -12.84,
+                "roi": -0.13375,
+                "roi_ci": {
+                  "lo": -0.3983385416666667,
+                  "hi": 0.1522968749999999
+                }
+              },
+              "all_picks": {
+                "n": 96,
+                "hits": 31,
+                "rate": 0.3229166666666667
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 187,
+              "no_bet": 427,
+              "picks_1x2": 187,
+              "value": 187,
+              "same_as_live": 139,
+              "priced": {
+                "n": 187,
+                "hits": 69,
+                "rate": 0.3689839572192513,
+                "units": 13.59999999999999,
+                "roi": 0.07272727272727268,
+                "roi_ci": {
+                  "lo": -0.16775668449197859,
+                  "hi": 0.35209090909090884
+                }
+              },
+              "all_picks": {
+                "n": 187,
+                "hits": 69,
+                "rate": 0.3689839572192513
+              }
+            },
+            "live": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 139,
+              "no_bet": 475,
+              "picks_1x2": 139,
+              "value": 139,
+              "same_as_live": 139,
+              "priced": {
+                "n": 139,
+                "hits": 51,
+                "rate": 0.3669064748201439,
+                "units": 19.769999999999996,
+                "roi": 0.1422302158273381,
+                "roi_ci": {
+                  "lo": -0.1707230215827338,
+                  "hi": 0.5031043165467626
+                }
+              },
+              "all_picks": {
+                "n": 139,
+                "hits": 51,
+                "rate": 0.3669064748201439
+              }
+            },
+            "applied": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 67,
+              "no_bet": 547,
+              "picks_1x2": 67,
+              "value": 67,
+              "same_as_live": 67,
+              "priced": {
+                "n": 67,
+                "hits": 22,
+                "rate": 0.3283582089552239,
+                "units": -7.1099999999999985,
+                "roi": -0.1061194029850746,
+                "roi_ci": {
+                  "lo": -0.4228395522388059,
+                  "hi": 0.24119402985074623
+                }
+              },
+              "all_picks": {
+                "n": 67,
+                "hits": 22,
+                "rate": 0.3283582089552239
+              }
+            }
+          }
+        },
+        "all": {
+          "all": {
+            "zero": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 1005,
+              "no_bet": 1624,
+              "picks_1x2": 1005,
+              "value": 1005,
+              "same_as_live": 784,
+              "priced": {
+                "n": 1005,
+                "hits": 320,
+                "rate": 0.31840796019900497,
+                "units": -4.150000000000042,
+                "roi": -0.0041293532338308875,
+                "roi_ci": {
+                  "lo": -0.11397189054726367,
+                  "hi": 0.11029925373134321
+                }
+              },
+              "all_picks": {
+                "n": 1005,
+                "hits": 320,
+                "rate": 0.31840796019900497
+              }
+            },
+            "live": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 784,
+              "no_bet": 1845,
+              "picks_1x2": 784,
+              "value": 784,
+              "same_as_live": 784,
+              "priced": {
+                "n": 784,
+                "hits": 251,
+                "rate": 0.3201530612244898,
+                "units": -4.420000000000017,
+                "roi": -0.005637755102040838,
+                "roi_ci": {
+                  "lo": -0.1295204081632653,
+                  "hi": 0.12515529336734688
+                }
+              },
+              "all_picks": {
+                "n": 784,
+                "hits": 251,
+                "rate": 0.3201530612244898
+              }
+            },
+            "applied": {
+              "n": 2629,
+              "skipped": 0,
+              "bets": 387,
+              "no_bet": 2242,
+              "picks_1x2": 387,
+              "value": 387,
+              "same_as_live": 387,
+              "priced": {
+                "n": 387,
+                "hits": 115,
+                "rate": 0.2971576227390181,
+                "units": -23.729999999999997,
+                "roi": -0.06131782945736433,
+                "roi_ci": {
+                  "lo": -0.23643604651162795,
+                  "hi": 0.11786111111111092
+                }
+              },
+              "all_picks": {
+                "n": 387,
+                "hits": 115,
+                "rate": 0.2971576227390181
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 736,
+              "no_bet": 1240,
+              "picks_1x2": 736,
+              "value": 736,
+              "same_as_live": 572,
+              "priced": {
+                "n": 736,
+                "hits": 234,
+                "rate": 0.3179347826086957,
+                "units": -3.9900000000000064,
+                "roi": -0.005421195652173922,
+                "roi_ci": {
+                  "lo": -0.12941677989130435,
+                  "hi": 0.1302724184782609
+                }
+              },
+              "all_picks": {
+                "n": 736,
+                "hits": 234,
+                "rate": 0.3179347826086957
+              }
+            },
+            "live": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 572,
+              "no_bet": 1404,
+              "picks_1x2": 572,
+              "value": 572,
+              "same_as_live": 572,
+              "priced": {
+                "n": 572,
+                "hits": 181,
+                "rate": 0.31643356643356646,
+                "units": -1.8800000000000023,
+                "roi": -0.003286713286713291,
+                "roi_ci": {
+                  "lo": -0.14687325174825178,
+                  "hi": 0.14631730769230758
+                }
+              },
+              "all_picks": {
+                "n": 572,
+                "hits": 181,
+                "rate": 0.31643356643356646
+              }
+            },
+            "applied": {
+              "n": 1976,
+              "skipped": 0,
+              "bets": 282,
+              "no_bet": 1694,
+              "picks_1x2": 282,
+              "value": 282,
+              "same_as_live": 282,
+              "priced": {
+                "n": 282,
+                "hits": 83,
+                "rate": 0.29432624113475175,
+                "units": -14.670000000000002,
+                "roi": -0.05202127659574469,
+                "roi_ci": {
+                  "lo": -0.25553191489361704,
+                  "hi": 0.1594343971631204
+                }
+              },
+              "all_picks": {
+                "n": 282,
+                "hits": 83,
+                "rate": 0.29432624113475175
+              }
+            }
+          }
+        }
+      },
+      "replay": {
+        "confirm": {
+          "n": 614,
+          "same": 614,
+          "share": 1,
+          "skipped": 0
+        },
+        "select": {
+          "n": 1362,
+          "same": 1361,
+          "share": 0.9992657856093979,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "id": "underdog-lover",
+      "live": 0.09090909090909091,
+      "choice": {
+        "n": 1362,
+        "failed": 0,
+        "curve": {
+          "0": 0.9703968034860868,
+          "1": 0.944981731902234,
+          "0.05": 0.9682397927302083,
+          "0.1": 0.9661738608976287,
+          "0.15": 0.9641982455806223,
+          "0.2": 0.9623124122587751,
+          "0.25": 0.9605160523942508,
+          "0.3": 0.9588090853925372,
+          "0.35": 0.9571916646272198,
+          "0.4": 0.955664187950469,
+          "0.45": 0.9542273133846129,
+          "0.5": 0.9528819810499046,
+          "0.55": 0.951629442883009,
+          "0.6": 0.9504713024243382,
+          "0.65": 0.9494095680416731,
+          "0.7": 0.9484467246560115,
+          "0.75": 0.9475858317830592,
+          "0.8": 0.9468306603265527,
+          "0.85": 0.9461858886920831,
+          "0.9": 0.9456573938559054,
+          "0.95": 0.94525270269896
+        },
+        "w_star": 1,
+        "w_a": 0.7,
+        "gap_ci": {
+          "mean": 0.0034649927537762954,
+          "lo": -0.0001619882574524671,
+          "hi": 0.00694162940246747,
+          "n": 1362
+        },
+        "goal_model": {
+          "n": 376,
+          "w_star": 1
+        },
+        "w_applied": 0.7
+      },
+      "main": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9813248417535442,
+        "loss_w": 0.9709411994676413,
+        "loss_0": 0.983699596899446,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.010383642285904784,
+          "lo": -0.01804871846721525,
+          "hi": -0.0025102248381719877,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.010383642285904784,
+          "lo": -0.01843004735015155,
+          "hi": -0.0017490597594765117,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0030986962384486273,
+          "lo": -0.0055585779594923826,
+          "hi": -0.0006403418781655173,
+          "n": 614
+        }
+      },
+      "all": {
+        "n": 816,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9836604178497308,
+        "loss_w": 0.9719574774504691,
+        "loss_0": 0.9863103484874669,
+        "loss_1": 0.9704835947420167,
+        "per_match": {
+          "mean": -0.011702940399262094,
+          "lo": -0.018714989798347303,
+          "hi": -0.004633977019125731,
+          "n": 816
+        },
+        "clustered": {
+          "mean": -0.011702940399262094,
+          "lo": -0.018445413444053132,
+          "hi": -0.004511311683966347,
+          "n": 816
+        },
+        "rps": {
+          "mean": -0.0035327016701680427,
+          "lo": -0.005802964958580805,
+          "hi": -0.0012757829004127717,
+          "n": 816
+        }
+      },
+      "production": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.982584398284828,
+        "loss_w": 0.9755801340549782,
+        "loss_0": 0.983721016514884,
+        "loss_1": 0.9745043269603102,
+        "per_match": {
+          "mean": -0.007004264229850438,
+          "lo": -0.013440240777554655,
+          "hi": -0.0006025552640243312,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.007004264229850438,
+          "lo": -0.013906281777614727,
+          "hi": 0.0005254576499137667,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0022737007604430384,
+          "lo": -0.004389089734229565,
+          "hi": -0.0001772341660174516,
+          "n": 614
+        }
+      },
+      "star": {
+        "n": 614,
+        "failed": 0,
+        "failed_share": 0,
+        "loss_live": 0.9813248417535442,
+        "loss_w": 0.9698247453187772,
+        "loss_0": 0.983699596899446,
+        "loss_1": 0.9698247453187772,
+        "per_match": {
+          "mean": -0.011500096434767397,
+          "lo": -0.02337018375090805,
+          "hi": 0.0009290056477733385,
+          "n": 614
+        },
+        "clustered": {
+          "mean": -0.011500096434767397,
+          "lo": -0.024012269341487445,
+          "hi": 0.0023987048319924556,
+          "n": 614
+        },
+        "rps": {
+          "mean": -0.0033610122608421934,
+          "lo": -0.007013408557491419,
+          "hi": 0.00029790848542630017,
+          "n": 614
+        }
+      },
+      "decision": {
+        "change": false,
+        "reason": "în varianta de producție intervalul nu e întreg sub 0"
+      },
+      "raw_now": 0.1,
+      "raw_new": null,
+      "choice_production": {
+        "n": 1358,
+        "failed": 4,
+        "w_star": 1,
+        "w_a": 0.85,
+        "w_applied": 0.85
+      },
+      "choice_all_leagues": {
+        "n": 1813,
+        "failed": 0,
+        "w_star": 1,
+        "w_a": 0.65,
+        "w_applied": 0.65
+      },
+      "calibration": {
+        "zero": {
+          "n": 614,
+          "gap_pp": -2.720948064812309
+        },
+        "live": {
+          "n": 614,
+          "gap_pp": -2.9403954291225656
+        },
+        "applied": {
+          "n": 614,
+          "gap_pp": -0.28234804878576947
+        },
+        "one": {
+          "n": 614,
+          "gap_pp": 1.157574768906569
+        }
+      },
+      "picks": {
+        "confirm": {
+          "all": {
+            "zero": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 816,
+              "no_bet": 0,
+              "picks_1x2": 360,
+              "value": 360,
+              "same_as_live": 791,
+              "priced": {
+                "n": 360,
+                "hits": 48,
+                "rate": 0.13333333333333333,
+                "units": -112.86999999999999,
+                "roi": -0.31352777777777774,
+                "roi_ci": {
+                  "lo": -0.5156673611111111,
+                  "hi": -0.09174166666666721
+                }
+              },
+              "all_picks": {
+                "n": 816,
+                "hits": 302,
+                "rate": 0.3700980392156863
+              }
+            },
+            "live": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 816,
+              "no_bet": 0,
+              "picks_1x2": 359,
+              "value": 359,
+              "same_as_live": 816,
+              "priced": {
+                "n": 359,
+                "hits": 47,
+                "rate": 0.1309192200557103,
+                "units": -114.94,
+                "roi": -0.32016713091922006,
+                "roi_ci": {
+                  "lo": -0.523873955431755,
+                  "hi": -0.08459401114206126
+                }
+              },
+              "all_picks": {
+                "n": 816,
+                "hits": 306,
+                "rate": 0.375
+              }
+            },
+            "applied": {
+              "n": 816,
+              "skipped": 0,
+              "bets": 816,
+              "no_bet": 0,
+              "picks_1x2": 253,
+              "value": 253,
+              "same_as_live": 632,
+              "priced": {
+                "n": 253,
+                "hits": 41,
+                "rate": 0.16205533596837945,
+                "units": -57.3,
+                "roi": -0.22648221343873517,
+                "roi_ci": {
+                  "lo": -0.4587104743083003,
+                  "hi": 0.03221837944664027
+                }
+              },
+              "all_picks": {
+                "n": 816,
+                "hits": 359,
+                "rate": 0.43995098039215685
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 614,
+              "no_bet": 0,
+              "picks_1x2": 283,
+              "value": 283,
+              "same_as_live": 597,
+              "priced": {
+                "n": 283,
+                "hits": 40,
+                "rate": 0.1413427561837456,
+                "units": -81.87,
+                "roi": -0.2892932862190813,
+                "roi_ci": {
+                  "lo": -0.5213798586572438,
+                  "hi": -0.0267871024734987
+                }
+              },
+              "all_picks": {
+                "n": 614,
+                "hits": 231,
+                "rate": 0.3762214983713355
+              }
+            },
+            "live": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 614,
+              "no_bet": 0,
+              "picks_1x2": 280,
+              "value": 280,
+              "same_as_live": 614,
+              "priced": {
+                "n": 280,
+                "hits": 39,
+                "rate": 0.1392857142857143,
+                "units": -82.44,
+                "roi": -0.29442857142857143,
+                "roi_ci": {
+                  "lo": -0.5266785714285713,
+                  "hi": -0.033773214285714434
+                }
+              },
+              "all_picks": {
+                "n": 614,
+                "hits": 235,
+                "rate": 0.38273615635179153
+              }
+            },
+            "applied": {
+              "n": 614,
+              "skipped": 0,
+              "bets": 614,
+              "no_bet": 0,
+              "picks_1x2": 195,
+              "value": 195,
+              "same_as_live": 473,
+              "priced": {
+                "n": 195,
+                "hits": 32,
+                "rate": 0.1641025641025641,
+                "units": -39.050000000000004,
+                "roi": -0.20025641025641028,
+                "roi_ci": {
+                  "lo": -0.48103205128205134,
+                  "hi": 0.11358974358974355
+                }
+              },
+              "all_picks": {
+                "n": 614,
+                "hits": 275,
+                "rate": 0.44788273615635177
+              }
+            }
+          }
+        },
+        "all": {
+          "all": {
+            "zero": {
+              "n": 2625,
+              "skipped": 4,
+              "bets": 2625,
+              "no_bet": 0,
+              "picks_1x2": 1252,
+              "value": 1252,
+              "same_as_live": 2538,
+              "priced": {
+                "n": 1252,
+                "hits": 208,
+                "rate": 0.16613418530351437,
+                "units": -238.70999999999992,
+                "roi": -0.19066293929712455,
+                "roi_ci": {
+                  "lo": -0.3024067492012778,
+                  "hi": -0.07459165335463257
+                }
+              },
+              "all_picks": {
+                "n": 2625,
+                "hits": 958,
+                "rate": 0.364952380952381
+              }
+            },
+            "live": {
+              "n": 2625,
+              "skipped": 4,
+              "bets": 2625,
+              "no_bet": 0,
+              "picks_1x2": 1250,
+              "value": 1250,
+              "same_as_live": 2625,
+              "priced": {
+                "n": 1250,
+                "hits": 207,
+                "rate": 0.1656,
+                "units": -239.97999999999993,
+                "roi": -0.19198399999999993,
+                "roi_ci": {
+                  "lo": -0.3014494,
+                  "hi": -0.07365860000000007
+                }
+              },
+              "all_picks": {
+                "n": 2625,
+                "hits": 965,
+                "rate": 0.3676190476190476
+              }
+            },
+            "applied": {
+              "n": 2625,
+              "skipped": 4,
+              "bets": 2625,
+              "no_bet": 0,
+              "picks_1x2": 950,
+              "value": 950,
+              "same_as_live": 2058,
+              "priced": {
+                "n": 950,
+                "hits": 183,
+                "rate": 0.19263157894736843,
+                "units": -96.44000000000001,
+                "roi": -0.10151578947368423,
+                "roi_ci": {
+                  "lo": -0.2330447368421052,
+                  "hi": 0.03680026315789472
+                }
+              },
+              "all_picks": {
+                "n": 2625,
+                "hits": 1113,
+                "rate": 0.424
+              }
+            }
+          },
+          "covered": {
+            "zero": {
+              "n": 1972,
+              "skipped": 4,
+              "bets": 1972,
+              "no_bet": 0,
+              "picks_1x2": 968,
+              "value": 968,
+              "same_as_live": 1907,
+              "priced": {
+                "n": 968,
+                "hits": 164,
+                "rate": 0.16942148760330578,
+                "units": -188.78,
+                "roi": -0.1950206611570248,
+                "roi_ci": {
+                  "lo": -0.3187326962809917,
+                  "hi": -0.06240676652892562
+                }
+              },
+              "all_picks": {
+                "n": 1972,
+                "hits": 729,
+                "rate": 0.3696754563894523
+              }
+            },
+            "live": {
+              "n": 1972,
+              "skipped": 4,
+              "bets": 1972,
+              "no_bet": 0,
+              "picks_1x2": 962,
+              "value": 962,
+              "same_as_live": 1972,
+              "priced": {
+                "n": 962,
+                "hits": 161,
+                "rate": 0.16735966735966737,
+                "units": -192.65,
+                "roi": -0.20025987525987526,
+                "roi_ci": {
+                  "lo": -0.3237320686070687,
+                  "hi": -0.0689287941787942
+                }
+              },
+              "all_picks": {
+                "n": 1972,
+                "hits": 733,
+                "rate": 0.37170385395537525
+              }
+            },
+            "applied": {
+              "n": 1972,
+              "skipped": 4,
+              "bets": 1972,
+              "no_bet": 0,
+              "picks_1x2": 729,
+              "value": 729,
+              "same_as_live": 1539,
+              "priced": {
+                "n": 729,
+                "hits": 139,
+                "rate": 0.1906721536351166,
+                "units": -90.50000000000001,
+                "roi": -0.12414266117969823,
+                "roi_ci": {
+                  "lo": -0.2673446502057613,
+                  "hi": 0.026392318244170078
+                }
+              },
+              "all_picks": {
+                "n": 1972,
+                "hits": 848,
+                "rate": 0.4300202839756592
+              }
+            }
+          }
+        }
+      },
+      "replay": {
+        "confirm": {
+          "n": 614,
+          "same": 612,
+          "share": 0.996742671009772,
+          "skipped": 0
+        },
+        "select": {
+          "n": 1358,
+          "same": 681,
+          "share": 0.5014727540500736,
+          "skipped": 4
+        }
+      }
+    }
+  ],
+  "checksum": {
+    "files": 103,
+    "sha256": "d7197c89459229938046e95f9b60f0baa1c944b18c897490f5f2e337ab3d268f"
+  },
+  "results_fetched_at": "2027-01-01T04:37:43.702Z"
+}

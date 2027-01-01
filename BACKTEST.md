@@ -268,3 +268,41 @@ node scripts/withSecrets.js node scripts/calibrateLabWeight.js fetch --from=2022
 node scripts/calibrateLabWeight.js sources
 node scripts/calibrateLabWeight.js report --lab-codes=PL,PD,SA,BL1,FL1 --out=specs/009-lab-weight-calibration/validation
 ```
+
+# Ponderea sursei `lab` pe predicțiile live — 1 ianuarie 2027 (spec 010)
+
+Baza e chiar predicția botului, salvată înainte de start, deci obiecția din spec 009 (surse refăcute local) dispare. **Rămâne proxy**: prețul de-vigat (Shin)
+ține locul medianei ancorate; predicții live cu `lab` nu existau (0 din 36.996 de rânduri).
+
+Alegere pe 20 sep – 30 nov (1.362 de meciuri din ligile cu laborator), confirmare pe 1–30 decembrie (614). Diferența e pereche pe meci față de ponderea live,
+log loss, bootstrap 95%, negativ = mai bine. „Aplicat” = cea mai mică pondere care pe perioada de alegere nu se distinge de minim (w*).
+
+| Personalitate | Live | w* | Aplicat | Pe meci | Pe ligă × săptămână | În producție, pe ligă × săptămână | Decizie |
+|---|---|---|---|---|---|---|---|
+| ai-analyst | 15.0% | 95% | 40% | −0.0031 [−0.0059; −0.0003] | −0.0031 [−0.0060; +0.0002] | −0.0031 [−0.0061; +0.0001] | rămâne 0.15 |
+| statisticianul | 13.0% | 95% | 50% | −0.0035 [−0.0078; +0.0007] | −0.0035 [−0.0080; +0.0014] | −0.0040 [−0.0085; +0.0010] | rămâne 0.15 |
+| **forma-zilei** | 9.1% | 80% | **30%** | −0.0033 [−0.0061; −0.0006] | −0.0033 [−0.0060; −0.0004] | −0.0034 [−0.0059; −0.0006] | **0.10 → 0.43** |
+| istoricul | 9.1% | 95% | 50% | −0.0076 [−0.0129; −0.0024] | −0.0076 [−0.0132; −0.0020] | −0.0037 [−0.0081; +0.0011] | rămâne 0.10 |
+| matematicianul | 0% | 95% | 50% | −0.0085 [−0.0155; −0.0015] | −0.0085 [−0.0159; −0.0006] | −0.0086 [−0.0161; −0.0007] | exclus (Dixon-Coles pur) |
+| value-hunter | 15.8% | 95% | 40% | −0.0025 [−0.0051; +0.0000] | −0.0025 [−0.0052; +0.0004] | −0.0026 [−0.0053; +0.0004] | rămâne 0.15 |
+| underdog-lover | 9.1% | 100% | 70% | −0.0104 [−0.0181; −0.0025] | −0.0104 [−0.0184; −0.0018] | −0.0070 [−0.0139; +0.0005] | rămâne 0.10 |
+
+- **Direcția e aceeași la toate** (mai mult preț, eroare mai mică), dar decembrie are prea puține meciuri ca să o confirme la celelalte cinci.
+- „În producție”: laboratorul intră înaintea ajustării personalității. La Istoricul, H2H-ul aplicat după amestec taie jumătate din câștig; la Underdog Lover,
+  deplasarea spre outsider. Condiția a fost adăugată la review, înainte de orice rezultat; fără ea, cele două s-ar fi schimbat.
+- Pe toate meciurile cu cotă (816) diferența e întreagă sub 0 la toate, dar ponderea acționează doar în ligile cu laborator, deci acolo se decide.
+- Șapte personalități pe aceleași meciuri, fără corecție pentru multiplicitate: o singură trecere din șase e o dovadă modestă.
+
+**Efectul pe alegeri, Forma Zilei, decembrie (816 meciuri):** 816 pariuri la ambele ponderi, 787 identice; cu valoare 182 → 175. Randament simulat pe cele cu cotă:
++1.4% [−11.4; +13.9] → +4.1% [−8.5; +16.2]. Pe toată perioada, cu regulile de azi: 557 → 528, +5.7% → +4.4%. Intervalele conțin 0: **nimic nu arată că botul
+bate piața**. La Value Hunter, 40% ar fi înjumătățit pick-urile (201 → 96).
+
+```bash
+node scripts/withSecrets.js node scripts/calibrateLiveWeight.js results --work=<director>
+node scripts/calibrateLiveWeight.js report --predictions=<data/predictions de pe server> --work=<director> --out=specs/010-live-lab-weight/validation
+```
+
+Raportul 009 citește ponderea curentă din cod: refăcut după această schimbare, coloana „live” a Formei Zilei va fi 30%, nu 9.1%. Cel din spec 010 are ponderile
+măsurate înghețate (`MEASURED_LAB`).
+
+**Următorul pas:** aceeași măsurare cu `lab` însuși în loc de preț, când se strâng predicții live cu el, și o confirmare pe mai multe meciuri pentru cele la limită.

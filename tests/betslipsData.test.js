@@ -39,6 +39,7 @@ function fakeApi({ matchStatus = 200, matchBody = listing, granular = [404, { er
 async function withFetch(fn, impl) {
   const real = globalThis.fetch;
   limiter.blockedUntil = 0;
+  limiter.timestamps = []; // cereri false: fereastra de 100/minut ar ține suita pe loc un minut
   globalThis.fetch = impl;
   try { return await fn(); } finally { globalThis.fetch = real; }
 }

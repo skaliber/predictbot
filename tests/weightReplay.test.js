@@ -60,7 +60,7 @@ test('H2H se numără din perspectiva gazdei de azi, doar din zile anterioare, u
 
 test('liveShare și rawWeight sunt inverse', () => {
   assert.ok(Math.abs(liveShare(personalities['ai-analyst']) - 0.15 / 1.15) < 1e-12);
-  assert.ok(Math.abs(liveShare(personalities['forma-zilei']) - 0.1 / 1.1) < 1e-12);
+  assert.ok(Math.abs(liveShare(personalities['forma-zilei']) - 0.43 / 1.43) < 1e-12);
   assert.equal(liveShare(personalities.matematicianul), 0);
   for (const p of Object.values(personalities)) assert.ok(Math.abs(rawWeight(liveShare(p), p) - (p.weights.lab ?? 0)) < 1e-12, p.id);
 });

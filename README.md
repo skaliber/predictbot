@@ -87,7 +87,7 @@ Statisticianul  →  Peste 2.5 goluri  @ 58.4%   edge  +4.2pp  EV  +2.1%  Kelly 
 | **Dixon-Coles** | corecție τ pentru scoruri mici, time decay `exp(-ξ·zile)`, fit prin scaling iterativ multiplicativ, ρ prin grilă 1-D |
 | **Elo** | avantaj teren propriu, egal derivat din diferența de rating, K scalat pe marjă |
 | **Monte Carlo** | eșantionare din matricea Dixon-Coles (păstrează τ), PRNG determinist cu seed |
-| **Lab ProphitBet** | mediana modelelor PredictCamp ancorate la cotă: o citire a pieței, calibrată, fără avantaj sigur; pondere 10–15% în 6 din 7 personalități, nemăsurată pe istoric |
+| **Lab ProphitBet** | mediana modelelor PredictCamp ancorate la cotă: o citire a pieței, calibrată, fără avantaj sigur; pondere brută 0.43 (30%) la Forma Zilei, măsurată pe predicții live cu prețul ca proxy (spec 010); 0.10–0.15, neconfirmată, la alte cinci |
 | **Ensemble** | blending ponderat per personalitate, re-normalizare la surse lipsă |
 
 ## Pariuri
