@@ -26,7 +26,8 @@ Prețul de-vigat (Shin) ține locul medianei ancorate. Pe testul PredictCamp, me
 - **FR-001** Sursa: `data/predictions/*.jsonl` de pe server, citite fără modificare. Scriptul scrie doar în directorul dat prin `--out` / `--work`, și refuză unul
   aflat în `data/predictions`.
 - **FR-002** Pe (bot, meci) rămâne ultima predicție cu `computed_at` < start și `market_odds.fetched_at` < start, și `fetched_at` ≤ `computed_at`. Startul = cel mai
-  devreme dintre cel salvat și cel din rezultatele API.
+  devreme dintre cel salvat și cel din rezultatele API; din el ies și ziua, săptămâna și perioada. Un meci al cărui start salvat cade în altă perioadă decât cel
+  din API iese și se numără: alegerea nu vede rezultate din decembrie, iar decembrie nu primește prețuri vechi.
 - **FR-003** Rândurile cu `model_weights.lab` se exclud din măsurare și se numără.
 - **FR-004** Șansele botului și prețul de-vigat se iau nerotunjite din `candidates` (piața 1X2). Prețul se recalculează din cote cu `devig` (Shin) și trebuie să
   coincidă cu cel salvat (toleranță 1e-6); altfel rândul iese și se numără. Cotele cu marjă peste 20% ies.
@@ -51,7 +52,7 @@ Prețul de-vigat (Shin) ține locul medianei ancorate. Pe testul PredictCamp, me
 - **FR-012a** Modelul s-a schimbat între perioade (`goal_model`: 28% din alegere, 97% din decembrie). O bază veche mai slabă ar umfla `w_a`, iar decembrie nu
   prinde asta (curba e convexă: și o pondere prea mare poate bate ponderea live). De aceea `w_a` se plafonează la minimul log loss-ului pe meciurile `goal_model`
   din perioada de alegere (populația principală). Sub 200 de astfel de meciuri: „rămâne, neconfirmat”.
-- **FR-012b** Dacă `w* > live`, dar `w_a ≤ live`, ponderea rămâne: nu se testează o scădere pe care datele de alegere nu o cer.
+- **FR-012b** Dacă `w* ≥ live`, dar `w_a ≤ live`, ponderea rămâne: nu se testează o scădere pe care datele de alegere nu o cer.
 - **FR-013** Confirmarea: diferența pereche pe meci `L(w_a) − L(live)` pe decembrie, bootstrap 95%, 10.000 de reeșantionări, sămânță fixă; pe meci și pe grupuri
   ligă × săptămână.
 - **FR-014** Ponderea se schimbă **doar dacă** sunt întregi sub 0 (marginea de sus < −1e-9), pe decembrie:
