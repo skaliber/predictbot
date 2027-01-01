@@ -15,6 +15,11 @@ export const SERVER = 'root@62.171.157.32';
 const DIR = '/etc/predictbot/secret-manager';
 const REMOTE = ['node', `${DIR}/sm-client.js`, 'get', '--token-file', `${DIR}/predictbot-prd.token`];
 
+/** Opțiunile SSH spre server (aceeași cheie peste tot). */
+export const sshArgs = () => ['-i', path.join(os.homedir(), '.ssh', 'new_contabo'), '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', SERVER];
+/** Suntem chiar pe server: tokenul de citire e local. */
+export const onServer = (exists = existsSync) => exists(`${DIR}/predictbot-prd.token`);
+
 export function missingSecrets(env) {
   return SECRET_NAMES.filter((n) => !env[n]?.trim());
 }
@@ -27,10 +32,9 @@ export function loadSecrets(env = process.env, { run = execFileSync, exists = ex
   const missing = missingSecrets(env);
   if (!missing.length) return { env: { ...env }, source: 'env', loaded: [] };
   // Pe server tokenul e local; de pe altă mașină se trece prin SSH.
-  const onServer = exists(`${DIR}/predictbot-prd.token`);
-  const [cmd, args] = onServer
+  const [cmd, args] = onServer(exists)
     ? [REMOTE[0], REMOTE.slice(1)]
-    : ['ssh', ['-i', path.join(os.homedir(), '.ssh', 'new_contabo'), '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', SERVER, REMOTE.join(' ')]];
+    : ['ssh', [...sshArgs(), REMOTE.join(' ')]];
   let values;
   try {
     values = JSON.parse(run(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 }));
@@ -58,7 +62,7 @@ export function loadSubqKey(env = process.env, { run = execFileSync, exists = ex
   if (env.SUBQ_API_KEY?.trim()) return env.SUBQ_API_KEY.trim();
   const [cmd, args] = exists(SUBQ_TOKEN)
     ? ['sh', ['-c', SUBQ_REMOTE]]
-    : ['ssh', ['-i', path.join(os.homedir(), '.ssh', 'new_contabo'), '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', SERVER, SUBQ_REMOTE]];
+    : ['ssh', [...sshArgs(), SUBQ_REMOTE]];
   let key;
   try {
     key = JSON.parse(run(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 })).SUBQ_API_KEY;

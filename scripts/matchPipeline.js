@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { withLab } from '../src/lib/labStore.js';
 import { buildMatchRecord, pipelineGate, picksFromRecords, STAGES } from '../src/bot/matchPipeline.js';
+import { botsFile } from '../src/bot/botTable.js';
 import { matchIndex, matchCells, byKickoff, mdCell } from '../src/lib/matchInfo.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((s) => s.startsWith('--'))
@@ -37,7 +38,11 @@ const optional = (f) => (fs.existsSync(path.join(dir, f)) ? readJson(path.join(d
 const report = readJson(args.report);
 // --detail poate primi mai multe fișiere (ex. o rerulare cu --slugs): ultimul câștigă.
 const detail = {};
-for (const f of typeof args.detail === 'string' ? args.detail.split(',') : []) Object.assign(detail, withLab(readJson(f).matches, f));
+const bots = {}; // spec 011: doar în fișierul meciului, matricea nu-i vede
+for (const f of typeof args.detail === 'string' ? args.detail.split(',') : []) {
+  Object.assign(detail, withLab(readJson(f).matches, f));
+  try { if (fs.existsSync(botsFile(f))) Object.assign(bots, readJson(botsFile(f)).matches); } catch (err) { process.stderr.write(`boți: ${err.message}\n`); }
+}
 const s24 = optional(`scores24-${date}.json`)?.matches ?? {};
 const fd = optional(`5dollar-${date}.json`)?.matches ?? {};
 const pe = optional(`playerelo-${date}.json`)?.matches ?? {};
@@ -64,7 +69,7 @@ const records = slugs.map((slug) => {
     decision: decisions.get(slug) ?? null,
     now,
   });
-  fs.writeFileSync(path.join(outDir, `${slug}.json`), JSON.stringify({ generated_at: new Date().toISOString(), date, ...rec }, null, 2));
+  fs.writeFileSync(path.join(outDir, `${slug}.json`), JSON.stringify({ generated_at: new Date().toISOString(), date, ...rec, ...(bots[slug] ? { bots: bots[slug] } : {}) }, null, 2));
   return rec;
 });
 const gate = pipelineGate(records);

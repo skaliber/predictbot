@@ -473,7 +473,7 @@ test('matchDetail → detail.json orb + detail-lab.json; marketSelector citește
     { cwd: dir, env: { ...process.env, PREDICTCAMP_API_BASE_URL: `http://127.0.0.1:${server.address().port}`, PREDICT_KEY: 'test', API_RETRIES: '0' }, timeout: 20000 },
     (e, stdout, stderr) => resolve({ stdout, stderr, code: e?.code ?? 0 })));
   try {
-    const base = [`--report=${f('report.json')}`, '--slugs=leeds,haifa', `--out=${f('detail.json')}`, '--no-routes', '--markdown'];
+    const base = [`--report=${f('report.json')}`, '--slugs=leeds,haifa', `--out=${f('detail.json')}`, '--no-routes', '--no-bots', '--markdown'];
     const r = await exec('matchDetail.js', base);
     assert.equal(r.code, 0, r.stderr);
     assert.equal(hits.length, 1, r.stderr);
