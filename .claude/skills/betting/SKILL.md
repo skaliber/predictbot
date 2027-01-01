@@ -148,5 +148,5 @@ Mediana modelelor `anchored` ProphitBet (sursa `market_lab` / `lab`) pornește d
 `find_edge` sau `evaluate_bet` față de aceeași piață: diferența e zgomot, nu avantaj. Nici modelele `independent`
 nu sunt `fair_prob`: sunt mai slabe decât piața. Edge-ul se măsoară față de piața de-vigată, din surse proprii.
 
-Nici media celor 7 boți PredictBot și nici acordul lor („7 din 7”) nu sunt `fair_prob`: pe decembrie 2026 nu aduc
-informație peste prețul de-vigat (spec 011, `BACKTEST.md`).
+Nici media celor 7 boți PredictBot și nici acordul lor („7 din 7”) nu sunt `fair_prob`: pe decembrie 2026 nu s-a
+găsit informație peste prețul de-vigat (spec 011, `BACKTEST.md`).

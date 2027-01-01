@@ -29,7 +29,7 @@ Secțiunea 11 (builderele PredictCamp) se arată întreagă, după bilete și se
 
 Laboratorul ProphitBet se arată cu `notice`-ul lui: ancoratele „la nivelul pieței, fără avantaj sigur”, independentele „semnal, sub piață”. Nu spui că bat piața și nu socoti `market_lab` drept confirmare lângă piață.
 
-Secțiunea 12 (predicțiile boților) se arată mereu, cu nota ei „informativ, nu schimbă alegerea”: tabelul pe meci (acord N din 7, direcție, medie, preț) și cel pe bot (alegere, 1/X/2, încredere, valoare, EV). Meciurile fără predicții rămân, cu motivul. Nu numi acordul confirmare și nu spui că boții bat piața: măsurat, nu aduc informație peste preț.
+Secțiunea 12 (predicțiile boților) se arată mereu, cu nota ei „informativ, nu schimbă alegerea”: tabelul pe meci (acord N din 7, direcție, medie, preț) și cel pe bot (alegere, 1/X/2, încredere, valoare, EV). Meciurile fără predicții rămân, cu motivul. Nu numi acordul confirmare și nu spui că boții bat piața: la măsurare nu s-a găsit informație peste preț.
 
 ## Rulări cu SubQ
 

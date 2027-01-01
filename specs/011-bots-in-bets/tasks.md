@@ -21,5 +21,5 @@
 
 ## Faza 5 – Documente și livrare
 - [x] T012 `build.py` + `--install`; skill-urile `bets`, `betting`, `predictbot-edge`; `CLAUDE.md`, `AGENTS.md`, `README.md`
-- [ ] T013 review-uri în runde până la zero CRITICAL / HIGH; `npm test`, `npm run lint`
+- [x] T013 review-uri în runde până la zero CRITICAL / HIGH; `npm test`, `npm run lint`
 - [ ] T014 PR, merge, deploy, verificare reală pe meciurile de azi și mâine (doar citire)

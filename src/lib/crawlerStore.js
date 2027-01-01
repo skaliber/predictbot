@@ -42,6 +42,7 @@ export function readCrawlerPredictions({ slugs, from, to, run = execFileSync, ex
   const days = crawlerDays(from, to, now);
   if (!wanted.size || !days.length) return [];
   if (env.PREDICTBOT_DATA_DIR || onServer(exists)) {
+    if (!existsSync(dir)) throw new Error('directorul cu predicțiile crawler-ului nu există');
     return days.flatMap((d) => {
       const f = path.join(dir, `${d}.jsonl`);
       return existsSync(f) ? rowsOf(readFileSync(f, 'utf8'), wanted) : [];

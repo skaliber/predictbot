@@ -389,7 +389,7 @@ meciul n-a început, toți 7 se calculează pe loc, fără salvare. `--no-bots` 
   lui consiliului, validatorilor, votanților sau SubQ.**
 - `/detail/sheet/bots` din dosar: doar șansele reconstituite din λ și Elo, fără preț, plus acordul „N din 7”.
 
-**Informativ, nu schimbă alegerea.** Măsurat pe 2.629 de meciuri (`BACKTEST.md`): acordul boților nu aduce informație peste
+**Informativ, nu schimbă alegerea.** Măsurat pe 2.629 de meciuri (`BACKTEST.md`): la acordul boților nu s-a găsit informație peste
 preț. Folosesc aceleași modele, deci 7 din 7 nu e o confirmare.
 
 ## Pasul 1d — FootyStats: xG, formă pre-meci, cote reale și lot estimativ (spec 004, 20 dec 2026)

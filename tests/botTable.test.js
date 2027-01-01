@@ -69,16 +69,19 @@ test('după start nu se calculează; sursă căzută și calcul căzut nu arunc�
   assert.match(r.matches.m.reason, /calcul eșuat: timeout/);
 });
 
-test('întrerupătorul: după o cădere de rețea nu se mai cere; un 422 nu oprește', async () => {
-  const matches = ['a', 'b', 'c'].map((slug) => ({ slug, kickoff: KO }));
+test('întrerupătorul: după două căderi de rețea la rând nu se mai cere; una singură sau un 422 nu oprește', async () => {
+  const matches = ['slug-a', 'slug-b', 'slug-c'].map((slug) => ({ slug, kickoff: KO }));
   const run = async (status) => {
     const calls = [];
-    const r = await collectBots({ matches, now: NOW, readStored: () => [], compute: async (s) => { calls.push(s); throw Object.assign(new Error('x'), { status }); } });
-    assert.match(r.matches.c.reason, /calcul eșuat/);
+    const r = await collectBots({ matches, now: NOW, readStored: () => [], compute: async (s) => { calls.push(s); throw Object.assign(new Error(`indisponibil pentru ${s}`), { status }); } });
+    assert.ok(!/slug-/.test(JSON.stringify(Object.values(r.matches))), 'niciun slug în motive');
     return calls.length;
   };
-  for (const s of [undefined, 500, 429]) assert.equal(await run(s), 1);
+  for (const s of [undefined, 500, 429]) assert.equal(await run(s), 2);
   assert.equal(await run(422), 3);
+  // primul meci căzut, restul bune: se calculează
+  const r = await collectBots({ matches, now: NOW, readStored: () => [], compute: async (s) => { if (s === 'slug-a') throw Object.assign(new Error('x'), { status: 500 }); return ROWS; } });
+  assert.deepEqual(matches.map((m) => r.matches[m.slug].status), ['missing', 'ok', 'ok']);
 });
 
 /** Orice cheie de preț / alegere, la orice adâncime. */
@@ -184,4 +187,11 @@ test('secțiunea 12: toate meciurile, peste 15 tabelul pe bot doar pe cele cu pa
   const r = dayReport({ date: '2027-01-01', index, extra: [{ n: 12, md: 'TEXT12' }] });
   assert.ok(r.markdown.endsWith(`## 12. ${SECTION_TITLES[12]}\n\nTEXT12`));
   assert.equal(SECTION_TITLES[12], 'Predicțiile boților (informativ, nu schimbă alegerea)');
+});
+
+test('ore diferite între boți: raportul o spune', async () => {
+  const old = ROWS.map((r, i) => (i ? r : { ...r, computed_at: '2026-12-31T06:00:00Z' }));
+  const md = async (rows) => botsSection({ collected: { matches: { m: await one({ readStored: () => rows }) } } }).md;
+  assert.match(await md(old), /ore diferite: cea mai veche/);
+  assert.doesNotMatch(await md(ROWS), /ore diferite/);
 });

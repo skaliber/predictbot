@@ -12,8 +12,8 @@ export function readStored(matches) {
   return readCrawlerPredictions({ slugs: matches.map((m) => m.slug), from: new Date(Math.min(...times)).toISOString(), to: new Date(Math.max(...times)).toISOString() });
 }
 
-/** `predictMatchForBots` nu aruncă pe un bot căzut: îl întoarce cu `error`. */
-export const compute = (slug) => predictMatchForBots(slug, { personalityIds: BOT_IDS, persist: false });
+/** `predictMatchForBots` nu aruncă pe un bot căzut: îl întoarce cu `error`. `quiet`: alegerea și valoarea nu ajung în ieșirea pasului. */
+export const compute = (slug) => predictMatchForBots(slug, { personalityIds: BOT_IDS, persist: false, quiet: true });
 
 /** Meciurile fără eroare dintr-o fișă. */
 export const detailMatches = (detail) => Object.entries(detail?.matches ?? {}).filter(([, d]) => !d.error)

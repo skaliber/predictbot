@@ -48,6 +48,6 @@ Blocul orb (`detail.sheet.bots`): `{ available, notice, computed_at, bots: { <id
 
 - **Prețul pe ușa din spate**: un test rulează `runBot` pe același bundle cu cote, laborator și ansamblu schimbate și cere bloc orb identic; un altul caută în bloc orice cheie de preț.
 - **SSH căzut**: se calculează pe loc; motivul apare în secțiune.
-- **PredictCamp căzut**: după prima cădere de rețea restul meciurilor nu mai sunt cerute; primesc motivul.
+- **PredictCamp căzut**: după două căderi de rețea la rând restul meciurilor nu mai sunt cerute; primesc un motiv general (un singur meci stricat nu le oprește pe celelalte).
 - **Rularea 32**: nu se atinge. Codul nou pe o rulare fără fișierul boților spune „necolectat” și comanda de refacere.
 - **Refacerea după un dosar deja acceptat**: `bots.js collect`, apoi `bets.js push-detail --slug=S` (sau `--resend`), doar înainte de runda 1 a consiliului.

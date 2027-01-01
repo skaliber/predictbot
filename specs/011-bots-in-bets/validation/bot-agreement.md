@@ -48,7 +48,7 @@ Fișierele de predicții (104) au aceeași sumă de control înainte și după: 
 
 ## Controlul reconstituirii (FR-020)
 
-Toleranță: 0.2 pp fără predictcamp, 0.3 pp cu ansamblul rezolvat; maximum 5.0% abateri pe bot. Stare: **trece**.
+Toleranță: 0.2 pp fără predictcamp, 0.3 pp cu ansamblul rezolvat; maximum 5.0% abateri pe bot. Stare: **trece**. La botul din al cărui amestec se rezolvă ansamblul PredictCamp, coloana „amestec” e 0 prin construcție; testul real sunt ceilalți.
 
 | bot | meciuri | abateri amestec | abateri ajustare | abateri total | parte |
 |---|---|---|---|---|---|

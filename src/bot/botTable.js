@@ -80,6 +80,10 @@ function entryOf(set, origin, why) {
   };
 }
 
+/** Raportul nu arată slug-uri: în mesajele de eroare devin „meci”. */
+const noSlug = (msg, slug) => String(msg).split(/([\w-]+)/).map((w) => (w === slug ? 'meci' : w)).join('');
+/** Căderi la rând după care restul meciurilor nu se mai cer: un singur meci stricat nu le oprește pe celelalte. */
+const BREAK_AFTER = 2;
 const isNetwork = (err) => !err?.status || err.status >= 500 || err.status === 429;
 
 /**
@@ -95,7 +99,7 @@ export async function collectBots({ matches, readStored, compute, now = new Date
   try { stored = await readStored(matches) ?? []; } catch (err) { Object.assign(source, { status: 'failed', reason: err.message }); }
   const latest = selectLatest(stored, matches);
   const out = {};
-  let down = null;
+  let failures = 0;
   for (const m of matches) {
     let set = usable(latest[m.slug] ?? {});
     let origin = 'crawler';
@@ -104,17 +108,17 @@ export async function collectBots({ matches, readStored, compute, now = new Date
     if (set.n < BOT_IDS.length) {
       if (!Number.isFinite(ko)) why = 'fără oră de start';
       else if (new Date(now).getTime() >= ko) why = 'meciul a început, nu se recalculează';
-      else if (down) why = down;
+      else if (failures >= BREAK_AFTER) why = `calcul oprit după ${BREAK_AFTER} căderi la rând ale API-ului; refă cu bots.js collect`;
       else {
         try {
           const rows = await compute(m.slug, m) ?? [];
+          failures = 0;
           const live = usable(selectLatest(rows.map((r) => ({ ...r, slug: m.slug })), [m])[m.slug]);
           if (live.n > set.n) { set = live; origin = 'live'; }
-          if (set.n < BOT_IDS.length) why = `calcul incomplet${rows.find((r) => r?.error) ? `: ${rows.find((r) => r.error).error}` : ''}`;
+          if (set.n < BOT_IDS.length) why = `calcul incomplet${rows.find((r) => r?.error) ? `: ${noSlug(rows.find((r) => r.error).error, m.slug)}` : ''}`;
         } catch (err) {
-          why = `calcul eșuat: ${err?.message ?? err}`;
-          // După prima cădere de rețea restul meciurilor nu se mai cer.
-          if (isNetwork(err)) down = why;
+          why = `calcul eșuat: ${noSlug(err?.message ?? err, m.slug)}`;
+          failures = isNetwork(err) ? failures + 1 : 0;
         }
       }
     }
@@ -167,7 +171,9 @@ export function botsSection({ collected, index = new Map(), active = null, focus
     const e = entry(slug);
     const bots = Object.values(e.bots);
     const times = bots.map((b) => b.computed_at).sort();
+    const spread = times.length > 1 && Date.parse(times.at(-1)) - Date.parse(times[0]) > 3600000;
     const notes = [e.origin === 'live' ? 'calculat pe loc' : e.origin === 'crawler' ? 'crawler' : '', e.reason ? `lipsește: ${e.reason}` : '',
+      spread ? `ore diferite: cea mai veche ${kickoffRo(times[0])}` : '',
       active && !active.includes(slug) ? '⛔ meciul nu mai e în joc' : ''].filter(Boolean).join('; ');
     return `| ${head(slug)} | ${agree(e.agreement)} | ${e.agreement?.direction ?? '—'} | ${triple(e.agreement?.mean)} | ${triple(e.market)} | ${bots.length ? bots.filter((b) => b.selection).length : '—'} | ${times.length ? mdCell(kickoffRo(times.at(-1))) : '—'} | ${mdCell(notes || '—')} |`;
   });

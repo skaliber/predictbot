@@ -42,3 +42,7 @@ test('SSH căzut: eroare fără ieșirea comenzii', () => {
   assert.throws(() => readCrawlerPredictions({ ...args, env: {}, exists: () => false, run: () => { throw Object.assign(new Error('secret'), { status: 255 }); } }),
     (e) => /cod 255/.test(e.message) && !/secret/.test(e.message));
 });
+
+test('director local lipsă: eroare, nu „nicio predicție”', () => {
+  assert.throws(() => readCrawlerPredictions({ slugs: ['a'], from: '2026-12-30T10:00:00Z', to: '2026-12-30T10:00:00Z', env: { PREDICTBOT_DATA_DIR: 'x' }, dir: '/nu/exista' }), /nu există/);
+});

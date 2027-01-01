@@ -58,7 +58,7 @@ export function agreementMarkdown(r) {
       ? `Fișierele de predicții (${r.checksum.files}) au aceeași sumă de control înainte și după: \`${r.checksum.sha256}\` (SC-003).`
       : 'Suma de control a fișierelor de predicții nu a fost luată.',
     '## Controlul reconstituirii (FR-020)',
-    `Toleranță: ${TOL_DIRECT} pp fără predictcamp, ${TOL_SOLVED} pp cu ansamblul rezolvat; maximum ${pc(MAX_FAILED_SHARE)} abateri pe bot. Stare: **${rec.ok ? 'trece' : 'nu trece'}**.`,
+    `Toleranță: ${TOL_DIRECT} pp fără predictcamp, ${TOL_SOLVED} pp cu ansamblul rezolvat; maximum ${pc(MAX_FAILED_SHARE)} abateri pe bot. Stare: **${rec.ok ? 'trece' : 'nu trece'}**. La botul din al cărui amestec se rezolvă ansamblul PredictCamp, coloana „amestec” e 0 prin construcție; testul real sunt ceilalți.`,
     table(['bot', 'meciuri', 'abateri amestec', 'abateri ajustare', 'abateri total', 'parte'],
       BOTS.map((id) => { const s = rec.bots[id]; return [id, s.n, s.blend_failed, s.adjust_failed, s.failed, pc(s.failed_share)]; })),
     '## Parametrii aleși (FR-017)',

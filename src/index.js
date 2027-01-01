@@ -22,7 +22,7 @@ export async function predictMatch(slug, opts = {}) {
   if (opts.persist) {
     result.stored_at = await savePrediction(result);
   }
-  log.info('prediction', {
+  if (!opts.quiet) log.info('prediction', {
     slug, bot: result.bot.id, prediction: result.prediction,
     confidence: result.confidence, edge_pct: result.edge_pct,
   });

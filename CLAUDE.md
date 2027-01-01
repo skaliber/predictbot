@@ -465,7 +465,7 @@ calculează pe loc, fără salvare; altfel „lipsește”, cu motiv. `--no-bots
   `predictcamp` și `ml`, direcția, acordul și media. Nicio cotă, valoare, EV, încredere sau alegere. `bets.js post council|vote` refuză dovezi de sub
   `/detail/sheet/bots`; SubQ nu îl primește.
 - **Raportul**: secțiunea 12, cu alegerea, 1/X/2, încrederea, valoarea, EV-ul și acordul N din 7. Nu da calea `-bots.json` rolurilor oarbe: are prețul.
-- **Fără pondere.** Măsurat cu reguli fixate dinainte (`BACKTEST.md`): acordul și media boților nu aduc informație peste preț. Un test arată că matricea,
+- **Fără pondere.** Măsurat cu reguli fixate dinainte (`BACKTEST.md`): la acordul și media boților nu s-a găsit informație peste preț. Un test arată că matricea,
   lista scurtă și biletele sunt identice cu și fără boți. 7 din 7 nu sunt 7 păreri independente.
 
 ## Selector multi-piață (`--markets=all`)
