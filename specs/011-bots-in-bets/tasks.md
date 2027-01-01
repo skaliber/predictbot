@@ -8,7 +8,7 @@
 - [x] T003 `src/bot/botAgreement.js` + `tests/botAgreement.test.js`, pe date sintetice cu răspuns cunoscut (FR-012…025)
 - [x] T004 `scripts/botAgreement.js` + test de script (FR-011, SC-003, SC-004)
 - [x] T005 review independent al codului de măsurare, înainte de rulare
-- [ ] T006 rulare pe server, `validation/`, `BACKTEST.md`
+- [x] T006 rulare pe server, `validation/`, `BACKTEST.md`
 
 ## Faza 3 – Tabelul și dosarul orb
 - [ ] T007 `src/lib/crawlerStore.js` + test (FR-001)
