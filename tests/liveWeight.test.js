@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  GRID_LIVE, BOTS, MIN_CONFIRM, isoWeek, slimPrediction, createCollector, liveShareNoMl, sourcesSumNoMl, rawWeightNoMl,
+  GRID_LIVE, BOTS, MIN_CONFIRM, isoWeek, slimPrediction, createCollector, liveShareNoMl, sourcesSumNoMl, rawWeightNoMl, MEASURED_LAB,
   mixProbs, productionProbs, productionOk, chooseLive, confirm, decideLive, pickEffect, replayMatch, calibration,
 } from '../src/bot/liveWeight.js';
 import { personalities } from '../src/bot/personalities.js';
@@ -311,4 +312,23 @@ test('intervalul pe ligă × săptămână e mai lat când meciurile din grup me
   });
   const c = confirm(matches, 'ai-analyst', 0.6, { iterations: 2000 });
   assert.ok(c.clustered.hi - c.clustered.lo > 3 * (c.per_match.hi - c.per_match.lo));
+});
+
+test('ponderile din cod urmează decizia din raportul spec 010', () => {
+  const report = JSON.parse(readFileSync(new URL('../specs/010-live-lab-weight/validation/live-weight.json', import.meta.url), 'utf8'));
+  assert.equal(personalities['forma-zilei'].weights.lab, rawWeightNoMl(0.3, personalities['forma-zilei']));
+  assert.deepEqual(report.personalities.map((p) => p.id).sort(), Object.keys(personalities).sort());
+  for (const p of report.personalities) {
+    assert.equal(personalities[p.id].weights.lab ?? 0, p.decision.change ? p.raw_new : p.raw_now, p.id);
+    assert.equal(MEASURED_LAB[p.id], p.raw_now, p.id);
+  }
+});
+
+test('forma-zilei: fără lab amestecul e neschimbat, iar partea live măsurată rămâne 1/11', () => {
+  const { weights } = personalities['forma-zilei'];
+  const { lab, ...without } = weights;
+  const sources = { dixonColes: obj([0.5, 0.3, 0.2]), elo: obj([0.4, 0.3, 0.3]), poisson: obj([0.45, 0.25, 0.3]), predictcamp: obj([0.6, 0.2, 0.2]) };
+  const a = blend(sources, weights), b = blend(sources, without);
+  nearAll([a.home_win, a.draw, a.away_win], [b.home_win, b.draw, b.away_win], 1e-12);
+  near(liveShareNoMl(personalities['forma-zilei']), 1 / 11);
 });

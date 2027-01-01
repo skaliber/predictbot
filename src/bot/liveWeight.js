@@ -216,9 +216,15 @@ const otherSum = (weights, names) => names.filter((k) => k !== 'lab' && k !== 'm
 /** Suma surselor fără `ml` (și fără `lab`). */
 export const sourcesSumNoMl = (personality) => otherSum(personality.weights, Object.keys(personality.weights));
 
-/** FR-008: partea efectivă a sursei `lab` live. */
+/** Ponderea brută `lab` live la momentul măsurării (spec 010): raportul se reproduce și după schimbarea ponderilor. */
+export const MEASURED_LAB = Object.freeze({
+  'ai-analyst': 0.15, statisticianul: 0.15, 'forma-zilei': 0.1, istoricul: 0.1, matematicianul: 0, 'value-hunter': 0.15,
+  'underdog-lover': 0.1,
+});
+
+/** FR-008: partea efectivă a sursei `lab` live (la momentul măsurării). */
 export function liveShareNoMl(personality) {
-  const lab = personality.weights.lab ?? 0;
+  const lab = MEASURED_LAB[personality.id] ?? personality.weights.lab ?? 0;
   return lab / (lab + sourcesSumNoMl(personality));
 }
 

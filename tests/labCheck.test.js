@@ -289,7 +289,11 @@ test('personalitățile: fără laborator ieșirea e identică; cu el, amestecul
     const w = run(leeds, id);
     const lw = w.model_weights.lab;
     if (id === 'matematicianul') { assert.equal(lw, undefined); assert.deepEqual(w.pre_adjustment, base.pre_adjustment); continue; }
-    assert.ok(lw > 0.05 && lw < 0.2, `${id}: ${lw}`);
+    // Partea efectivă: ponderea brută peste sursele prezente (spec 010: Forma Zilei ~30%, restul sub 20%).
+    const { lab, ...others } = personalities[id].weights;
+    const present = Object.keys(base.model_weights).reduce((t, k) => t + others[k], 0);
+    near(lw, lab / (lab + present), 1e-4);
+    assert.ok(id === 'forma-zilei' ? lw > 0.28 && lw < 0.32 : lw > 0.05 && lw < 0.2, `${id}: ${lw}`);
     const src = labSource(leeds, { now: NOW }).source;
     near(w.pre_adjustment.home_win_pct, 100 * lw * src.home_win + (1 - lw) * base.pre_adjustment.home_win_pct, 0.11);
     // Votul de acord nu se schimbă: ancoratele conțin cota, nu sunt un vot în plus.

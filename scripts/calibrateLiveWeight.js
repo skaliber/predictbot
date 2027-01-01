@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import {
-  GRID_LIVE, BOTS, SELECT, CONFIRM, MIN_CONFIRM, MIN_GOAL_MODEL, createCollector, liveShareNoMl, rawWeightNoMl,
+  GRID_LIVE, BOTS, SELECT, CONFIRM, MIN_CONFIRM, MIN_GOAL_MODEL, createCollector, liveShareNoMl, rawWeightNoMl, MEASURED_LAB,
   chooseLive, confirm, decideLive, pickEffect, replayMatch, calibration,
 } from '../src/bot/liveWeight.js';
 import { personalities } from '../src/bot/personalities.js';
@@ -168,7 +168,7 @@ function person(matches, botId, iterations) {
     production,
     star: at(choice.w_star), // nu decide
     decision,
-    raw_now: personality.weights.lab ?? 0,
+    raw_now: MEASURED_LAB[botId] ?? personality.weights.lab ?? 0,
     raw_new: decision.change ? rawWeightNoMl(w, personality) : null,
     choice_production: short(prodChoice),
     choice_all_leagues: short(everywhere),
@@ -244,7 +244,11 @@ export function liveMarkdown(r) {
   const c = r.counts;
   const d = r.data;
   const removed = Object.entries(c.removed_competitions ?? {});
-  const unsure = (p) => !(p.replay.confirm.share >= MIN_REPLAY);
+  const state = (x) => (x.share >= MIN_REPLAY ? 'în regulă' : 'nesigur');
+  const shares = P.map((p) => p.replay.select.share).filter(Number.isFinite).map((x) => Math.round(x * 100));
+  const range = shares.length ? ` (pick-urile salvate coincid doar în ${Math.min(...shares)}–${Math.max(...shares)}%)` : '';
+  const replayNote = `În perioada de alegere regulile de selecție erau altele decât în codul de azi${range}: tabelul pe toată perioada arată `
+    + 'regulile de azi reluate, nu ce a publicat botul. Doar tabelul din decembrie corespunde pick-urilor salvate.';
   return [
     '# Ponderea sursei ancorate, măsurată pe predicțiile live (spec 010)',
     '## Ce e proxy și ce limite are',
@@ -287,12 +291,14 @@ export function liveMarkdown(r) {
     'Miză fixă de o unitate; randamentul e simulat, în unități, doar pe pick-urile cu cotă.',
     picksTable(P, 'confirm'),
     '## Alegeri pe toată perioada, toate meciurile (informativ, nu criteriu)',
+    replayNote,
     picksTable(P, 'all'),
     '## Controlul reluării (FR-019)',
-    table(['personalitate', 'confirmare', 'alegere', 'stare'],
-      P.map((p) => [p.id, `${p.replay.confirm.same}/${p.replay.confirm.n} (${pc(p.replay.confirm.share)})`,
-        `${p.replay.select.same}/${p.replay.select.n} (${pc(p.replay.select.share)})`, unsure(p) ? 'nesigur' : 'în regulă'])),
-    `Unde starea e „nesigur” (sub ${MIN_REPLAY * 100}% potrivire în decembrie), secțiunile de alegeri nu sunt de încredere.`,
+    replayNote,
+    table(['personalitate', 'confirmare', 'stare confirmare', 'alegere', 'stare alegere'],
+      P.map((p) => [p.id, `${p.replay.confirm.same}/${p.replay.confirm.n} (${pc(p.replay.confirm.share)})`, state(p.replay.confirm),
+        `${p.replay.select.same}/${p.replay.select.n} (${pc(p.replay.select.share)})`, state(p.replay.select)])),
+    `Unde starea unei perioade e „nesigur” (sub ${MIN_REPLAY * 100}% potrivire), alegerile reluate din acea perioadă nu sunt cele publicate.`,
     '## Ligi',
     table(['cod', 'ligă', 'acoperită', 'alegere', 'confirmare'], r.leagues.map((l) => [l.code, l.league, l.covered ? 'da' : 'nu', l.select, l.confirm])),
   ].join('\n\n') + '\n';

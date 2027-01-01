@@ -5,7 +5,9 @@
  *   3. politica de selecție a pieței + vocea din reasoning (`policy`, `voice`).
  *
  * `lab` = mediana modelelor ProphitBet ancorate la cotă (spec 008): la nivelul pieței, deci trage amestecul spre piață și
- * micșorează edge-ul, nu îl creează. Pondere mică, nemăsurată pe istoric; fără laborator dispare prin re-normalizare.
+ * micșorează edge-ul, nu îl creează. Fără laborator dispare prin re-normalizare. Ponderile au fost măsurate în spec 010,
+ * pe predicții live, cu prețul de-vigat ca proxy: doar Forma Zilei a trecut regula (0.43 = 30% efectiv); celelalte rămân
+ * cele dinainte, neconfirmate.
  * Matematicianul rămâne Dixon-Coles pur.
  *
  * Diferențierea e reală: două personalități pe același meci pot alege piețe diferite.
@@ -56,7 +58,7 @@ export const personalities = {
     id: 'forma-zilei',
     name: 'Forma Zilei',
     tagline: 'Momentum. Ultimele 5 meciuri bat clasamentul.',
-    weights: { elo: 0.4, dixonColes: 0.3, poisson: 0.2, predictcamp: 0.1, lab: 0.1 },
+    weights: { elo: 0.4, dixonColes: 0.3, poisson: 0.2, predictcamp: 0.1, lab: 0.43 },
     policy: { markets: ['1x2', 'over_under', 'btts'], minEdgePct: 2, minConfidence: 50, kellyFraction: 0.2 },
     voice: 'energetic',
     adjust: (probs, ctx) => {

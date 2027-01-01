@@ -146,7 +146,7 @@ npx -y skills add machina-sports/sports-skills --skill betting --agent claude-co
   **bisecție** pe z. Proporțional e disponibil ca `method: 'proportional'`.
   Edge-ul se calculează întotdeauna vs probabilitatea de-vigată, niciodată vs cota brută.
 - **Ensemble**: ponderi per personalitate, re-normalizate după excluderea surselor lipsă. `lab` (mediana ancorată
-  ProphitBet, spec 008) are 0.15 la ai-analyst / statisticianul / value-hunter, 0.10 la forma-zilei / istoricul /
+  ProphitBet, spec 008) are 0.15 la ai-analyst / statisticianul / value-hunter, 0.43 la forma-zilei (30%, măsurat, spec 010), 0.10 la istoricul /
   underdog-lover și lipsește la matematicianul; fără laborator ieșirea e identică cu cea de dinainte.
 
 ## Personalități (`src/bot/personalities.js`)
@@ -325,7 +325,8 @@ pe meci laboratorul face pauză 5 minute. `available: false`,
 **Rolurile oarbe nu văd ancoratele** (conțin cota): blocul întreg e în `<detail>-lab.json` și îl citesc doar pașii
 care au voie să vadă cote (`withLab`); `detail.lab` are numai mediana independentelor, fără comparație cu piața.
 Nu da calea `-lab.json` consiliului, validatorilor, votanților sau SubQ. Doar 1X2, dublă șansă și DNB. Ponderile din
-personalități (0.10–0.15) au fost măsurate doar cu un proxy (prețul de-vigat, spec 009, `BACKTEST.md`) și au rămas **neconfirmate**; nu spune nicăieri că modelele bat piața.
+personalități sunt măsurate pe predicțiile live, cu prețul de-vigat ca proxy (spec 010, `BACKTEST.md`): doar forma-zilei a trecut regula (0.43); restul (0.10–0.15) au rămas
+**neconfirmate**. Nu spune nicăieri că modelele bat piața.
 
 | `GET` | Ce întoarce |
 |---|---|
