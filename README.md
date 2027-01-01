@@ -119,6 +119,8 @@ Backtest walk-forward pe 912 meciuri, 5 ligi, sezonul 2025/26:
   alta (`SMALL_SAMPLE`) nu discrimina deloc.
 - **Ponderile ensemble nu contează** — blendingul aduce 1–3%, ponderile exacte
   nimic. **Semnalul granular e aproape zgomot.**
+- **Acordul celor 7 boți nu aduce nimic peste preț** (2.629 de meciuri live, sep–dec 2026). În `/bets` apar într-un tabel
+  informativ, care nu schimbă alegerea.
 
 Cifre complete și metodologie în [BACKTEST.md](BACKTEST.md).
 

@@ -34,6 +34,8 @@ Pe fiecare meci: sursa granularului, forma pe teren, `own` (probabilitățile no
 
 `matchDetail` scrie și laboratorul ProphitBet, în două locuri: `detail-lab.json` (tot blocul, cu modelele ancorate la cotă) și `/detail/sheet/lab` (doar mediana modelelor fără cotă). **Nu dai calea `detail-lab.json` consiliului, validatorilor, votanților sau SubQ**: ancoratele conțin cota.
 
+`matchDetail` scrie și predicțiile celor 7 boți PredictBot, în `detail-bots.json` (din fișierele crawler-ului; dacă lipsește vreunul, toți se calculează pe loc). `push-detail` pune în dosar doar `/detail/sheet/bots`: șansele fără preț, acordul și media. **Nu dai calea `detail-bots.json` consiliului, validatorilor, votanților sau SubQ**: are prețul, valoarea și EV-ul. Dacă lipsesc, refaci înainte de runda 1: `node scripts/withSecrets.js node scripts/bots.js collect --detail=.bets/tmp/detail.json`, apoi `push-detail --resend`. O lipsă nu oprește pasul.
+
 ## Rulări cu SubQ
 
 Rulare cu SubQ: fișa de aici e baza pe care o primesc SubQ Snap și Savant, fără cote și fără pick-uri. Se retrimite cu `--subq` abia la pasul `subq`, nu acum.
