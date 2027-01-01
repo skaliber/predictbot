@@ -1,13 +1,13 @@
 # Taskuri
 
 ## Faza 1 – Fundație
-- [ ] T001 `src/bot/blindBots.js` + `tests/blindBots.test.js`; `contextFrom` mutat din `liveWeight.js` (FR-005, FR-006, SC-002)
-- [ ] T002 `slimPrediction` păstrează parametrii modelelor și ponderile salvate (aditiv)
+- [x] T001 `src/bot/blindBots.js` + `tests/blindBots.test.js`; `contextFrom` mutat din `liveWeight.js` (FR-005, FR-006, SC-002)
+- [x] T002 `slimPrediction` păstrează parametrii modelelor și ponderile salvate (aditiv)
 
 ## Faza 2 – Măsurarea (regulile înghețate întâi)
-- [ ] T003 `src/bot/botAgreement.js` + `tests/botAgreement.test.js`, pe date sintetice cu răspuns cunoscut (FR-012…025)
-- [ ] T004 `scripts/botAgreement.js` + test de script (FR-011, SC-003, SC-004)
-- [ ] T005 review independent al codului de măsurare, înainte de rulare
+- [x] T003 `src/bot/botAgreement.js` + `tests/botAgreement.test.js`, pe date sintetice cu răspuns cunoscut (FR-012…025)
+- [x] T004 `scripts/botAgreement.js` + test de script (FR-011, SC-003, SC-004)
+- [x] T005 review independent al codului de măsurare, înainte de rulare
 - [ ] T006 rulare pe server, `validation/`, `BACKTEST.md`
 
 ## Faza 3 – Tabelul și dosarul orb
