@@ -95,6 +95,17 @@ export function teamSlug(name) {
     .replace(/&/g, 'and').replace(/\./g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/**
+ * Slug-urile de încercat, în ordine. PredictCamp scoate „&" din slug-ul echipei
+ * („Brighton & Hove Albion FC" → brighton-hove-albion-fc, nu brighton-and-hove-albion-fc,
+ * care dă 404), dar păstrăm întâi forma cu „and" ca să nu stricăm echipele care o au.
+ */
+export function teamSlugCandidates(name) {
+  const first = teamSlug(name);
+  const noAmp = teamSlug(String(name ?? '').replace(/&/g, ' '));
+  return [...new Set([first, noAmp].filter(Boolean))];
+}
+
 const DAY = 86400000;
 
 /**
@@ -362,4 +373,4 @@ export function shortlistCouncil(picks, opts = {}) {
   return { shortlist: chosen, reserves, excluded: why, eligible: eligible.map(clean), rules: o };
 }
 
-export default { stripOdds, teamSlug, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, modelProbs, mergePicks, shortlistCouncil, pickClass, SHORTLIST, withOdds, ESTIMATED };
+export default { stripOdds, teamSlug, teamSlugCandidates, teamEvolution, botsSummary, councilDossier, asProb, mergeCouncil, councilPicks, modelProbs, mergePicks, shortlistCouncil, pickClass, SHORTLIST, withOdds, ESTIMATED };

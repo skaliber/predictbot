@@ -74,13 +74,19 @@ test('mergePicks: fără dubluri, marchează acordul și păstrează selectorul'
   assert.equal(mergePicks(out, council).length, 3);
 });
 
-import { teamSlug, teamEvolution, botsSummary } from '../src/bot/council.js';
+import { teamSlug, teamSlugCandidates, teamEvolution, botsSummary } from '../src/bot/council.js';
 
 test('teamSlug: diacritice și semne scoase', () => {
   assert.equal(teamSlug('Málaga CF'), 'malaga-cf');
   assert.equal(teamSlug('St.Truiden'), 'sttruiden');
   assert.equal(teamSlug('Borussia Mönchengladbach'), 'borussia-monchengladbach');
   assert.equal(teamSlug('Brighton & Hove Albion'), 'brighton-and-hove-albion');
+});
+
+test('teamSlugCandidates: cu „&" încearcă și forma fără „and" (PredictCamp: brighton-hove-albion-fc)', () => {
+  assert.deepEqual(teamSlugCandidates('Brighton & Hove Albion FC'), ['brighton-and-hove-albion-fc', 'brighton-hove-albion-fc']);
+  assert.deepEqual(teamSlugCandidates('Málaga CF'), ['malaga-cf']);
+  assert.deepEqual(teamSlugCandidates(''), []);
 });
 
 test('teamEvolution: zile de pauză, meciuri în 14 zile, ultimul meci înainte de start', () => {

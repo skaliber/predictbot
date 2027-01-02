@@ -18,7 +18,7 @@
  */
 import { readFileSync, writeFileSync, readdirSync, existsSync, renameSync } from 'node:fs';
 import path from 'node:path';
-import { councilDossier, mergeCouncil, councilPicks, mergePicks, teamSlug, teamEvolution, botsSummary, shortlistCouncil, SHORTLIST } from '../src/bot/council.js';
+import { councilDossier, mergeCouncil, councilPicks, mergePicks, teamSlug, teamSlugCandidates, teamEvolution, botsSummary, shortlistCouncil, SHORTLIST } from '../src/bot/council.js';
 import { getTeam, getTeamTrends, getTeamStats, getBotPredictions, getMl1x2, getMatch } from '../src/dataFetcher.js';
 import { statusExclusions } from '../src/bot/matchStatus.js';
 import { kickoffRo, leagueLabel } from '../src/lib/matchInfo.js';
@@ -54,9 +54,8 @@ if (args.dossier) {
     return cache[key];
   };
   const teamData = async (name) => {
-    const slug = teamSlug(name);
-    if (!slug) return {};
-    const team = await safe(`team:${slug}`, () => getTeam(slug));
+    let slug = null; let team = null;
+    for (const s of teamSlugCandidates(name)) { slug = s; if ((team = await safe(`team:${s}`, () => getTeam(s)))) break; }
     if (!team) return {};
     return { team, trends: await safe(`trends:${slug}`, () => getTeamTrends(slug)), stats: await safe(`stats:${slug}`, () => getTeamStats(slug, 'last10')) };
   };

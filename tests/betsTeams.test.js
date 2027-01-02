@@ -50,6 +50,15 @@ test('altă eroare decât 404 nu devine null și nu rămâne în cache', async (
   assert.equal((await teamsOf(match, api(), cache)).home.fatigue.rest_days, 4);
 });
 
+test('„&" în nume: după 404 pe forma cu „and" ia fișa de pe slug-ul fără „&"', async () => {
+  const asked = [];
+  const t = await teamsOf({ home: 'Brighton & Hove Albion FC', away: 'AC Monza', kickoff_at: KO }, api({
+    getTeam: async (s) => { asked.push(s); if (s === 'brighton-and-hove-albion-fc') throw http(404); return {}; },
+  }));
+  assert.deepEqual(asked, ['brighton-and-hove-albion-fc', 'brighton-hove-albion-fc', 'ac-monza']);
+  assert.equal(t.home.fatigue.rest_days, 4);
+});
+
 test('schema: client vechi trece; teams cu forma greșită e refuzat', () => {
   assert.deepEqual(validate(schema('step-detail'), { granular_source: 'missing', sheet: {} }), []);
   for (const teams of [{ home: null }, { home: null, away: {} }, { home: null, away: null, extra: 1 }, null]) {
