@@ -1,5 +1,5 @@
 /** Evoluția ambelor echipe ale unui meci, pentru pasul `detail` (contract 1.0.7). */
-import { teamEvolution, teamSlug } from './council.js';
+import { teamEvolution, teamSlugCandidates } from './council.js';
 import { nextFixture, nextStake } from './matchContext.js';
 
 /** 404 = echipa n-are datele; orice altă eroare oprește meciul, ca să nu devină `null`. */
@@ -11,11 +11,14 @@ export async function teamsOf(match, { getTeam, getTeamTrends, getTeamStats }, c
     if (!team) return null;
     return { team, trends: await orNull(getTeamTrends(slug)), stats: await orNull(getTeamStats(slug, 'last10')) };
   };
-  const side = async (name) => {
-    const slug = teamSlug(name);
-    if (!slug) return null;
+  const cached = (slug) => {
     if (!cache.has(slug)) cache.set(slug, load(slug).catch((err) => { cache.delete(slug); throw err; }));
-    const data = await cache.get(slug);
+    return cache.get(slug);
+  };
+  const side = async (name) => {
+    // „&" în nume: forma fără „and" doar dacă prima dă 404 (Brighton & Hove Albion).
+    let data = null;
+    for (const slug of teamSlugCandidates(name)) if ((data = await cached(slug))) break;
     const ev = data ? teamEvolution(data, match.kickoff_at) : null;
     if (!ev || !fixtures) return ev;
     // Meciul următor și miza lui (rotație): din programul zilelor următoare, o cerere pe rulare.
